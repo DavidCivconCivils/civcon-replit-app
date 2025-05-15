@@ -111,7 +111,7 @@ export default function RequisitionPreview({ data, onExportPdf, onPrint, onEmail
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-neutral-secondary">
-            {data.items.map((item, index) => (
+            {data.items && data.items.length > 0 ? data.items.map((item, index) => (
               <tr key={index}>
                 <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
                 <td className="px-4 py-2 text-sm text-neutral-text">{item.description}</td>
@@ -124,13 +124,19 @@ export default function RequisitionPreview({ data, onExportPdf, onPrint, onEmail
                   {formatCurrency(parseFloat(item.totalPrice))}
                 </td>
               </tr>
-            ))}
+            )) : (
+              <tr>
+                <td colSpan={5} className="px-4 py-4 text-center text-sm text-neutral-textLight">
+                  No items found in this requisition.
+                </td>
+              </tr>
+            )}
           </tbody>
           <tfoot className="bg-neutral-secondary">
             <tr>
               <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Subtotal:</td>
               <td className="px-4 py-2 text-sm font-medium">
-                {formatCurrency(parseFloat(data.totalAmount))}
+                {data.totalAmount ? formatCurrency(parseFloat(data.totalAmount)) : '£0.00'}
               </td>
             </tr>
           </tfoot>
@@ -188,36 +194,31 @@ export default function RequisitionPreview({ data, onExportPdf, onPrint, onEmail
       </div>
       
       {/* Action Buttons (only visible in non-print mode) */}
-      {(onPrint || onExportPdf || onEmail) && (
-        <div className="no-print flex justify-end space-x-3 mt-6">
-          {onPrint && (
-            <Button 
-              onClick={onPrint} 
-              variant="outline"
-            >
-              <Printer className="mr-2 h-4 w-4" />
-              Print
-            </Button>
-          )}
-          {onExportPdf && (
-            <Button 
-              onClick={onExportPdf} 
-              variant="outline"
-            >
-              <FileDown className="mr-2 h-4 w-4" />
-              Export PDF
-            </Button>
-          )}
-          {onEmail && (
-            <Button 
-              onClick={onEmail}
-            >
-              <Mail className="mr-2 h-4 w-4" />
-              Email
-            </Button>
-          )}
-        </div>
-      )}
+      <div className="no-print flex justify-end space-x-3 mt-6">
+        <Button 
+          onClick={onPrint} 
+          variant="outline"
+          disabled={!onPrint}
+        >
+          <Printer className="mr-2 h-4 w-4" />
+          Print
+        </Button>
+        <Button 
+          onClick={onExportPdf} 
+          variant="outline"
+          disabled={!onExportPdf}
+        >
+          <FileDown className="mr-2 h-4 w-4" />
+          Export PDF
+        </Button>
+        <Button 
+          onClick={onEmail}
+          disabled={!onEmail}
+        >
+          <Mail className="mr-2 h-4 w-4" />
+          Email
+        </Button>
+      </div>
     </div>
   );
 }
