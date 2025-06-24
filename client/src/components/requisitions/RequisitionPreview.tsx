@@ -155,8 +155,11 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           <tfoot className="bg-neutral-secondary">
             {/* Calculate subtotal and VAT amounts based on items */}
             {(() => {
+              // Safely access items array
+              const items = requisition.items || [];
+              
               // Calculate totals
-              const subtotal = requisition.items.reduce((sum, item) => {
+              const subtotal = items.reduce((sum, item) => {
                 const quantity = Number(item.quantity) || 0;
                 const unitPrice = parseFloat(item.unitPrice) || 0;
                 return sum + (quantity * unitPrice);
@@ -167,7 +170,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
               let vatCisAmount = 0;
               let vat0Items = false;
               
-              requisition.items.forEach(item => {
+              items.forEach(item => {
                 const quantity = Number(item.quantity) || 0;
                 const unitPrice = parseFloat(item.unitPrice) || 0;
                 const itemSubtotal = quantity * unitPrice;
