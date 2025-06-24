@@ -1,0 +1,152 @@
+
+● Update Todos
+  ⎿  ☒ Analyze codebase structure to find requisition-related files
+     ☐ Identify the view requisition functionality and diagnose the data loading issue
+     ☐ Fix the requisition preview to display items correctly
+     ☐ Fix the edit functionality to load existing data properly
+
+● Now let me examine the specific files that handle the "requisitions to process" view functionality and the
+  edit/preview components to identify the data loading issues.
+
+● Read(client/src/pages/orders.tsx)
+  ⎿  Read 530 lines (ctrl+r to expand)
+
+● Read(client/src/components/requisitions/RequisitionPreview.tsx)
+  ⎿  Read 309 lines (ctrl+r to expand)
+
+● Read(client/src/components/requisitions/RequisitionViewEdit.tsx)
+  ⎿  Read 563 lines (ctrl+r to expand)
+
+● Now let me check the API route that serves requisition data to understand if the data fetching is working
+  correctly:
+
+● Read(server/routes.ts)
+  ⎿  Read 100 lines (ctrl+r to expand)
+
+● Let me see more of the API routes to understand the requisition item fetching:
+
+● Search(pattern: "getRequisitionItems", path: "server")
+  ⎿  Found 2 files (ctrl+r to expand)
+
+● Read(server/storage.ts)
+  ⎿  Read 0 lines
+
+● Read(server/storage.ts)
+  ⎿  Read 480 lines (ctrl+r to expand)
+
+● Update Todos
+  ⎿  ☒ Analyze codebase structure to find requisition-related files
+     ☒ Identify the view requisition functionality and diagnose the data loading issue
+     ☐ Fix the requisition preview to display items correctly
+     ☐ Fix the edit functionality to load existing data properly
+
+● Now I can see the issue! The problem is in the API structure and data flow. Let me check the specific API route
+  that serves individual requisitions:
+
+● Search(pattern: "api/requisitions/:id/items", path: "server")
+  ⎿  Found 0 files
+
+● I've identified the issues:
+
+  1. Missing API endpoint: The RequisitionViewEdit component is trying to fetch items from
+  /api/requisitions/:id/items, but this endpoint doesn't exist in the API routes.
+  2. Data structure mismatch: The /api/requisitions/:id endpoint returns the requisition with items included in the
+   response, but the RequisitionViewEdit component is trying to fetch items separately.
+  3. Props interface mismatch: The RequisitionPreview component expects different data structure than what's being
+  passed to it.
+
+  Let me fix these issues:
+
+● Read(server/routes.ts)
+  ⎿  Read 50 lines (ctrl+r to expand)
+
+● Now let me add the missing API endpoint and fix the data fetching issues:
+
+● Read(server/routes.ts)
+  ⎿  Read 100 lines (ctrl+r to expand)
+
+● Perfect! I can see that the API route already includes items in the response. The issue is that the
+  RequisitionViewEdit component is trying to fetch items separately. Let me add the missing endpoint and fix the
+  component:
+
+● Update(server/routes.ts)
+  ⎿  Updated server/routes.ts with 28 additions
+       686        }
+       687      });
+       688
+       689 +    // Get requisition items separately (for compatibility with RequisitionViewEdit component)
+       690 +    app.get('/api/requisitions/:id/items', isAuthenticated, async (req: any, res) => {
+       691 +      try {
+       692 +        const id = parseInt(req.params.id);
+       693 +        if (isNaN(id)) {
+       694 +          return res.status(400).json({ message: "Invalid requisition ID" });
+       695 +        }
+       696 +
+       697 +        // Get the requisition first to check permissions
+       698 +        const requisition = await storage.getRequisition(id);
+       699 +        if (!requisition) {
+       700 +          return res.status(404).json({ message: "Requisition not found" });
+       701 +        }
+       702 +
+       703 +        // Check user permission (admin/finance see all, others only see their own)
+       704 +        if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !==
+     re
+           + q.user.id) {
+       705 +          return res.status(403).json({ message: "You don't have permission to view this requisition"
+     })
+           + ;
+       706 +        }
+       707 +
+       708 +        // Get requisition items
+       709 +        const items = await storage.getRequisitionItems(id);
+       710 +        res.json(items);
+       711 +      } catch (error) {
+       712 +        console.error("Error fetching requisition items:", error);
+       713 +        res.status(500).json({ message: "Failed to fetch requisition items" });
+       714 +      }
+       715 +    });
+       716 +
+       717      app.post('/api/requisitions', isAuthenticated, async (req: any, res) => {
+       718        try {
+       719          // Get user ID properly (session-based auth doesn't have claims.sub)
+
+● Now let me fix the RequisitionViewEdit component to properly handle the data structure when the requisition
+  already includes items:
+
+● Update(client/src/components/requisitions/RequisitionViewEdit.tsx)
+  ⎿  Updated client/src/components/requisitions/RequisitionViewEdit.tsx with 4 additions and 9 removals
+       39      const [isEditing, setIsEditing] = useState(false);
+       40      const { toast } = useToast();
+       41
+       42 -    // Fetch requisition details
+       42 +    // Fetch requisition details with items included
+       43      const { data: requisition, isLoading } = useQuery<Requisition & {
+       44        project: Project;
+       45        supplier: Supplier;
+       46        user: { firstName: string; lastName: string; email: string };
+       47 +      items: RequisitionItem[];
+       48      }>({
+       49        queryKey: ['/api/requisitions', requisitionId],
+       50        queryFn: async () => {
+     ...
+       52        },
+       53      });
+       54
+       55 -    // Fetch requisition items
+       56 -    const { data: items = [] } = useQuery<RequisitionItem[]>({
+       57 -      queryKey: ['/api/requisitions', requisitionId, 'items'],
+       58 -      queryFn: async () => {
+       59 -        const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
+       60 -        return res.json();
+       61 -      },
+       62 -    });
+       55 +    // Extract items from requisition data (since they're included in the main API response)
+       56 +    const items = requisition?.items || [];
+       57
+       58      // Fetch projects and suppliers for editing
+       59      const { data: projects = [] } = useQuery<Project[]>({
+
+● Now I need to fix the update mutation to properly handle updating both requisition and its items:
+
+● Read(server/routes.ts)
+  ⎿  Read 80 lines (ctrl+r to expand)
