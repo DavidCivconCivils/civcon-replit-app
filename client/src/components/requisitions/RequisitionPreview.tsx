@@ -128,23 +128,29 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-neutral-secondary">
-            {(requisition.items && requisition.items.length > 0) ? requisition.items.map((item, index) => (
-              <tr key={index}>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
-                <td className="px-4 py-2 text-sm text-neutral-text">{item.description}</td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.quantity}</td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.unit}</td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
-                  {formatCurrency(parseFloat(item.unitPrice) || 0)}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
-                  {item.vatType || "VAT 20%"}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
-                  {formatCurrency(parseFloat(item.totalPrice) || 0)}
-                </td>
-              </tr>
-            )) : (
+            {(requisition.items && requisition.items.length > 0) ? requisition.items.map((item, index) => {
+              const quantity = Number(item.quantity) || 0;
+              const unitPrice = parseFloat(item.unitPrice?.toString()) || 0;
+              const totalPrice = quantity * unitPrice;
+              
+              return (
+                <tr key={index}>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
+                  <td className="px-4 py-2 text-sm text-neutral-text">{item.description}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{quantity}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.unit}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {formatCurrency(unitPrice)}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {item.vatType || "VAT 20%"}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {formatCurrency(totalPrice)}
+                  </td>
+                </tr>
+              );
+            }) : (
               <tr>
                 <td colSpan={7} className="px-4 py-4 text-center text-sm text-neutral-textLight">
                   No items found in this requisition.
