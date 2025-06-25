@@ -1,7 +1,6 @@
 
 import nodemailer from 'nodemailer';
 import { Client } from '@azure/msal-node';
-import { GraphServiceClient } from '@microsoft/msgraph-sdk';
 
 interface EmailOptions {
   to: string;
@@ -49,7 +48,7 @@ function getTransporter() {
 }
 
 // Microsoft Graph API implementation (alternative)
-let graphClient: GraphServiceClient | null = null;
+let graphClient: any = null;
 
 async function getGraphClient() {
   if (!graphClient) {
@@ -62,34 +61,35 @@ async function getGraphClient() {
       throw new Error('Azure credentials not configured');
     }
     
-    const clientCredentials = {
-      clientId,
-      clientSecret,
-      authority: `https://login.microsoftonline.com/${tenantId}`,
-    };
-    
-    // Initialize Graph client with app-only authentication
-    graphClient = GraphServiceClient.initWithOptions({
-      authProvider: {
-        getAccessToken: async () => {
-          // Implement token acquisition logic here
-          // This is a simplified version - you'd need proper token management
-          const response = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-              grant_type: 'client_credentials',
-              client_id: clientId,
-              client_secret: clientSecret,
-              scope: 'https://graph.microsoft.com/.default'
-            })
-          });
-          
-          const data = await response.json();
-          return data.access_token;
+    try {
+      // Dynamic import to avoid startup errors if package is not properly installed
+      const { GraphServiceClient } = await import('@microsoft/msgraph-sdk');
+      
+      // Initialize Graph client with app-only authentication
+      graphClient = GraphServiceClient.initWithOptions({
+        authProvider: {
+          getAccessToken: async () => {
+            // Implement token acquisition logic here
+            // This is a simplified version - you'd need proper token management
+            const response = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                grant_type: 'client_credentials',
+                client_id: clientId,
+                client_secret: clientSecret,
+                scope: 'https://graph.microsoft.com/.default'
+              })
+            });
+            
+            const data = await response.json();
+            return data.access_token;
+          }
         }
-      }
-    });
+      });
+    } catch (error) {
+      throw new Error('Microsoft Graph SDK not properly configured or installed');
+    }
   }
   
   return graphClient;
@@ -139,39 +139,44 @@ async function sendEmailWithGraph(options: EmailOptions): Promise<{success: bool
 
 // Main email function - uses Nodemailer by default, Graph API if enabled
 export async function sendEmail(options: EmailOptions): Promise<{success: boolean, error?: any}> {
-  // Check if Graph API is configured
+  // Check if Graph API is configured and available
   const useGraphAPI = process.env.USE_GRAPH_API === 'true';
   
   if (useGraphAPI) {
     console.log('Sending email via Microsoft Graph API');
-    return await sendEmailWithGraph(options);
-  } else {
-    // Use existing Nodemailer implementation
     try {
-      const transport = getTransporter();
-      
-      const mailOptions = {
-        from: 'Civcon Office <procurement@civconcivils.co.uk>',
-        ...options
-      };
-      
-      console.log(`Attempting to send email to: ${options.to}, CC: ${options.cc || 'none'}, Subject: ${options.subject}`);
-      
-      const info = await transport.sendMail(mailOptions);
-      
-      console.log(`Email sent successfully - Message ID: ${info.messageId}`);
-      console.log(`Email accepted by: ${info.accepted?.join(', ') || 'unknown'}`);
-      if (info.rejected && info.rejected.length > 0) {
-        console.log(`Email rejected by: ${info.rejected.join(', ')}`);
-      }
-      
-      return { success: true };
+      return await sendEmailWithGraph(options);
     } catch (error) {
-      console.error('Error sending email:', error);
-      return { 
-        success: false, 
-        error: error instanceof Error ? error.message : String(error)
-      };
+      console.log('Graph API failed, falling back to Nodemailer');
+      // Fall back to Nodemailer if Graph API fails
     }
+  }
+  
+  // Use Nodemailer implementation (default)
+  try {
+    const transport = getTransporter();
+    
+    const mailOptions = {
+      from: 'Civcon Office <procurement@civconcivils.co.uk>',
+      ...options
+    };
+    
+    console.log(`Attempting to send email to: ${options.to}, CC: ${options.cc || 'none'}, Subject: ${options.subject}`);
+    
+    const info = await transport.sendMail(mailOptions);
+    
+    console.log(`Email sent successfully - Message ID: ${info.messageId}`);
+    console.log(`Email accepted by: ${info.accepted?.join(', ') || 'unknown'}`);
+    if (info.rejected && info.rejected.length > 0) {
+      console.log(`Email rejected by: ${info.rejected.join(', ')}`);
+    }
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending email:', error);
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : String(error)
+    };
   }
 }
