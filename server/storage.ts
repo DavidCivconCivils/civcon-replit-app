@@ -7,6 +7,7 @@ import {
   purchaseOrders,
   supplierItems,
   emailLogs,
+  sessions,
   quickbooksTokens,
   quickbooksSync,
   type User, 
@@ -16,8 +17,7 @@ import {
   type RequisitionItem, 
   type PurchaseOrder,
   type SupplierItem,
-  type EmailLog,
-  sessions
+  type EmailLog
 } from "@shared/schema";
 import type { 
   UpsertUser, 
