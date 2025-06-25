@@ -56,7 +56,7 @@ export default function Dashboard() {
   const activeProjects = projects?.filter(p => p.status === 'active').length || 0;
   const pendingRequisitions = requisitions?.filter(r => r.status === 'pending').length || 0;
   const activeSuppliers = suppliers?.length || 0;
-  const totalPurchaseOrders = purchaseOrders?.length || 0;
+  const totalPurchaseOrderValue = purchaseOrders?.reduce((total, po) => total + parseFloat(po.totalAmount || '0'), 0) || 0;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -108,7 +108,7 @@ export default function Dashboard() {
           
           <StatsCard 
             title="Purchase Orders" 
-            value={totalPurchaseOrders} 
+            value={`£${totalPurchaseOrderValue.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
             icon={<ShoppingCart size={20} />} 
             iconBackgroundColor="#3498db" 
           />

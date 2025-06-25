@@ -1,4 +1,3 @@
-
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Project } from "@shared/schema";
@@ -75,7 +74,7 @@ export default function ProjectsTable() {
             </Button>
           </Link>
         </div>
-        
+
         <div className="construction-table rounded-lg overflow-hidden">
           <Table>
             <TableHeader>
@@ -84,7 +83,6 @@ export default function ProjectsTable() {
                 <TableHead className="font-bold text-white">Contract</TableHead>
                 <TableHead className="font-bold text-white">Status</TableHead>
                 <TableHead className="font-bold text-white">Start Date</TableHead>
-                <TableHead className="font-bold text-white">Progress</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -92,7 +90,7 @@ export default function ProjectsTable() {
                 projects.slice(0, 5).map((project) => {
                   const { bg, text, icon: StatusIcon } = getStatusColor(project.status);
                   const startDate = new Date(project.startDate).toLocaleDateString();
-                  
+
                   return (
                     <TableRow key={project.id} className="hover:bg-orange-50 transition-colors">
                       <TableCell className="font-medium">
@@ -116,19 +114,6 @@ export default function ProjectsTable() {
                           {startDate}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="construction-progress-bar w-16">
-                            <div 
-                              className="construction-progress-fill" 
-                              style={{ width: `${Math.random() * 100}%` }}
-                            />
-                          </div>
-                          <span className="text-xs text-gray-500 font-mono">
-                            {Math.floor(Math.random() * 100)}%
-                          </span>
-                        </div>
-                      </TableCell>
                     </TableRow>
                   );
                 })
@@ -145,7 +130,7 @@ export default function ProjectsTable() {
             </TableBody>
           </Table>
         </div>
-        
+
         {/* Summary Stats */}
         {projects && projects.length > 0 && (
           <div className="mt-4 grid grid-cols-3 gap-4 text-center">
