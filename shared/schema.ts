@@ -130,6 +130,43 @@ export const supplierItems = pgTable("supplier_items", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Email logs table
+export const emailLogs = pgTable("email_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  to: varchar("to", { length: 255 }).notNull(),
+  cc: varchar("cc", { length: 500 }),
+  subject: varchar("subject", { length: 500 }).notNull(),
+  emailType: varchar("email_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order', 'notification'
+  relatedId: integer("related_id"), // ID of requisition, PO, etc.
+  status: varchar("status", { length: 20 }).notNull().default("sent"), // 'sent', 'failed'
+  errorMessage: text("error_message"),
+  sentAt: timestamp("sent_at").defaultNow(),
+});
+
+// QuickBooks integration tables
+export const quickbooksTokens = pgTable("quickbooks_tokens", {
+  id: serial("id").primaryKey(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  realmId: varchar("realm_id", { length: 255 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const quickbooksSync = pgTable("quickbooks_sync", {
+  id: serial("id").primaryKey(),
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // 'supplier', 'purchase_order', 'requisition'
+  entityId: integer("entity_id").notNull(), // ID from our system
+  qbId: varchar("qb_id", { length: 255 }).notNull(), // QuickBooks ID
+  lastSynced: timestamp("last_synced").defaultNow(),
+  syncStatus: varchar("sync_status", { length: 20 }).notNull().default("synced"), // 'synced', 'error', 'pending'
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -198,3 +235,16 @@ export const insertSupplierItemSchema = createInsertSchema(supplierItems).omit({
 
 export type InsertSupplierItem = z.infer<typeof insertSupplierItemSchema>;
 export type SupplierItem = typeof supplierItems.$inferSelect;
+
+// Email Logs
+export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
+  id: true,
+  sentAt: true,
+});
+
+export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
+export type EmailLog = typeof emailLogs.$inferSelect;
+
+// QuickBooks Types
+export type QuickBooksTokens = typeof quickbooksTokens.$inferSelect;
+export type QuickBooksSync = typeof quickbooksSync.$inferSelect;

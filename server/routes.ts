@@ -611,7 +611,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             filename: `${requisition.requisitionNumber}.pdf`,
             content: pdfBuffer
           }
-        ]
+        ],
+        userId: req.user.id,
+        emailType: 'requisition',
+        relatedId: requisition.id
       });
       
       if (emailResult.success) {
@@ -909,7 +912,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   filename: `${purchaseOrder.poNumber}.pdf`,
                   content: pdfBuffer
                 }
-              ]
+              ],
+              userId: req.user.id,
+              emailType: 'purchase_order',
+              relatedId: purchaseOrder.id
             });
             
             // Send email to requester
@@ -1461,6 +1467,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Email logs routes
+  app.get('/api/users/:id/email-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.id;
+      
+      // Check if user is requesting their own logs or is admin
+      if (req.user.id !== userId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+      
+      const emailLogs = await storage.getUserEmailLogs(userId);
+      res.json(emailLogs);
+    } catch (error) {
+      console.error("Error fetching email logs:", error);
+      res.status(500).json({ message: "Failed to fetch email logs" });
+    }
+  });
+
+  app.get('/api/email-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin can view all email logs
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+      
+      const emailLogs = await storage.getAllEmailLogs();
+      res.json(emailLogs);
+    } catch (error) {
+      console.error("Error fetching all email logs:", error);
+      res.status(500).json({ message: "Failed to fetch email logs" });
+    }
+  });
+
   // Password reset route
   app.post('/api/reset-password', async (req, res) => {
     try {
@@ -1494,6 +1533,136 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error resetting password:", error);
       res.status(500).json({ message: "An error occurred while resetting the password" });
+    }
+  });
+
+  // QuickBooks integration routes
+  const { QuickBooksService, getAuthUri, createToken } = await import('./quickbooks');
+
+  // Start QuickBooks OAuth flow
+  app.get('/api/quickbooks/auth', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can set up QuickBooks integration" });
+      }
+
+      const authUri = getAuthUri();
+      res.json({ authUri });
+    } catch (error) {
+      console.error("Error starting QB auth:", error);
+      res.status(500).json({ message: "Failed to start QuickBooks authentication" });
+    }
+  });
+
+  // QuickBooks OAuth callback
+  app.get('/api/quickbooks/callback', async (req, res) => {
+    try {
+      const parseRedirect = req.url;
+      const tokens = await createToken(parseRedirect);
+      
+      // Redirect to admin dashboard with success message
+      res.redirect('/users?qb=connected');
+    } catch (error) {
+      console.error("Error in QB callback:", error);
+      res.redirect('/users?qb=error');
+    }
+  });
+
+  // Check QuickBooks connection status
+  app.get('/api/quickbooks/status', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+
+      const tokens = await storage.getQuickBooksTokens();
+      const isConnected = tokens && new Date(tokens.expiresAt) > new Date();
+      
+      res.json({ 
+        connected: isConnected,
+        realmId: tokens?.realmId || null,
+        expiresAt: tokens?.expiresAt || null
+      });
+    } catch (error) {
+      console.error("Error checking QB status:", error);
+      res.status(500).json({ message: "Failed to check QuickBooks status" });
+    }
+  });
+
+  // Manual sync endpoint
+  app.post('/api/quickbooks/sync', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can trigger sync" });
+      }
+
+      const { entityType, entityId } = req.body;
+      
+      if (!entityType || !entityId) {
+        return res.status(400).json({ message: "Entity type and ID are required" });
+      }
+
+      const tokens = await storage.getQuickBooksTokens();
+      if (!tokens || new Date(tokens.expiresAt) <= new Date()) {
+        return res.status(400).json({ message: "QuickBooks not connected or token expired" });
+      }
+
+      const qbService = new QuickBooksService(tokens);
+      let result;
+
+      switch (entityType) {
+        case 'supplier':
+          const supplier = await storage.getSupplier(entityId);
+          if (!supplier) {
+            return res.status(404).json({ message: "Supplier not found" });
+          }
+          result = await qbService.syncSupplierToVendor(supplier);
+          await storage.saveQuickBooksSync('supplier', entityId, result.Id);
+          break;
+
+        case 'purchase_order':
+          const purchaseOrder = await storage.getPurchaseOrder(entityId);
+          if (!purchaseOrder) {
+            return res.status(404).json({ message: "Purchase order not found" });
+          }
+          
+          const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+          const supplierForPO = await storage.getSupplier(requisition.supplierId);
+          const items = await storage.getRequisitionItems(requisition.id);
+          
+          result = await qbService.syncPurchaseOrder(purchaseOrder, requisition, supplierForPO, items);
+          await storage.saveQuickBooksSync('purchase_order', entityId, result.Id);
+          break;
+
+        default:
+          return res.status(400).json({ message: "Invalid entity type" });
+      }
+
+      res.json({ success: true, qbId: result.Id });
+    } catch (error) {
+      console.error("Error syncing to QB:", error);
+      res.status(500).json({ message: "Failed to sync to QuickBooks", error: String(error) });
+    }
+  });
+
+  // Get sync status for entity
+  app.get('/api/quickbooks/sync/:entityType/:entityId', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+
+      const { entityType, entityId } = req.params;
+      const sync = await storage.getQuickBooksSync(entityType, parseInt(entityId));
+      
+      res.json({ 
+        synced: !!sync,
+        syncData: sync 
+      });
+    } catch (error) {
+      console.error("Error getting sync status:", error);
+      res.status(500).json({ message: "Failed to get sync status" });
     }
   });
 
