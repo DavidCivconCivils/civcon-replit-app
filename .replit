@@ -31,6 +31,15 @@ task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
 
+[[workflows.workflow]]
+name = "Start Redis Server"
+author = 42722805
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "redis-server --daemonize yes --port 6379 --bind 0.0.0.0"
+
 [[ports]]
 localPort = 5000
 externalPort = 80

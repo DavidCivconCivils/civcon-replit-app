@@ -87,6 +87,9 @@ function Router() {
         </MainLayout>
       </Route>
       
+      {/* 404 route */}
+      <Route path="/404" component={NotFound} />
+      
       {/* Not found route */}
       <Route>
         <NotFound />
