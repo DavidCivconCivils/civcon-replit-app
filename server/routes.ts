@@ -33,14 +33,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       const users = await storage.getUsers();
       // Don't send passwords back to client
       const usersWithoutPasswords = users.map(user => {
         const { password, ...userWithoutPassword } = user;
         return userWithoutPassword;
       });
-
+      
       res.json(usersWithoutPasswords);
     } catch (error) {
       console.error("Error fetching users:", error);
@@ -54,24 +54,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       // Check if email already exists
       const existingUser = await storage.getUserByEmail(req.body.email);
       if (existingUser) {
         return res.status(400).json({ message: "Email already in use" });
       }
-
+      
       // Hash the password
       const hashedPassword = await hashPassword(req.body.password);
-
+      
       // Create the user
       const userData = {
         ...req.body,
         password: hashedPassword,
       };
-
+      
       const newUser = await storage.createUser(userData);
-
+      
       // Don't send password back to client
       const { password, ...userWithoutPassword } = newUser;
       res.status(201).json(userWithoutPassword);
@@ -87,17 +87,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       const userId = req.params.id;
-
+      
       // Check if user exists
       const existingUser = await storage.getUser(userId);
       if (!existingUser) {
         return res.status(404).json({ message: "User not found" });
       }
-
+      
       let userData = { ...req.body };
-
+      
       // If password is provided and not empty, hash it
       if (userData.password && userData.password.trim() !== '') {
         console.log(`Updating password for user ${userId}`);
@@ -108,21 +108,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`No password update for user ${userId} - removing password field`);
         delete userData.password;
       }
-
+      
       // Remove confirmPassword field as it's not in the database
       delete userData.confirmPassword;
-
+      
       // Update the user
       console.log('Updating user with data:', { ...userData, password: userData.password ? '[REDACTED]' : undefined });
       const updatedUser = await storage.updateUser(userId, userData);
-
+      
       if (!updatedUser) {
         console.error('Failed to update user - no user returned from storage');
         return res.status(500).json({ message: "Failed to update user" });
       }
-
+      
       console.log('User updated successfully:', updatedUser.id);
-
+      
       // Don't send password back to client
       const { password, ...userWithoutPassword } = updatedUser;
       res.json(userWithoutPassword);
@@ -138,27 +138,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       const userId = req.params.id;
-
+      
       // Check if user exists
       const existingUser = await storage.getUser(userId);
       if (!existingUser) {
         return res.status(404).json({ message: "User not found" });
       }
-
+      
       // Don't allow deleting yourself
       if (userId === req.user.id) {
         return res.status(400).json({ message: "Cannot delete your own account" });
       }
-
+      
       // Delete the user
       const success = await storage.deleteUser(userId);
-
+      
       if (!success) {
         return res.status(500).json({ message: "Failed to delete user" });
       }
-
+      
       res.json({ message: "User deleted successfully" });
     } catch (error) {
       console.error("Error deleting user:", error);
@@ -183,12 +183,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid project ID" });
       }
-
+      
       const project = await storage.getProject(id);
       if (!project) {
         return res.status(404).json({ message: "Project not found" });
       }
-
+      
       res.json(project);
     } catch (error) {
       console.error("Error fetching project:", error);
@@ -200,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Projects should not be tied to users, just create them in the system
       const projectData = insertProjectSchema.parse(req.body);
-
+      
       const project = await storage.createProject(projectData);
       res.status(201).json(project);
     } catch (error) {
@@ -218,14 +218,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid project ID" });
       }
-
+      
       const projectData = insertProjectSchema.partial().parse(req.body);
       const updatedProject = await storage.updateProject(id, projectData);
-
+      
       if (!updatedProject) {
         return res.status(404).json({ message: "Project not found" });
       }
-
+      
       res.json(updatedProject);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -242,13 +242,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid project ID" });
       }
-
+      
       const deleted = await storage.deleteProject(id);
-
+      
       if (!deleted) {
         return res.status(404).json({ message: "Project not found" });
       }
-
+      
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting project:", error);
@@ -273,12 +273,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
-
+      
       const supplier = await storage.getSupplier(id);
       if (!supplier) {
         return res.status(404).json({ message: "Supplier not found" });
       }
-
+      
       res.json(supplier);
     } catch (error) {
       console.error("Error fetching supplier:", error);
@@ -290,7 +290,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Suppliers should not be tied to users, just create them in the system
       const supplierData = insertSupplierSchema.parse(req.body);
-
+      
       const supplier = await storage.createSupplier(supplierData);
       res.status(201).json(supplier);
     } catch (error) {
@@ -308,14 +308,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
-
+      
       const supplierData = insertSupplierSchema.partial().parse(req.body);
       const updatedSupplier = await storage.updateSupplier(id, supplierData);
-
+      
       if (!updatedSupplier) {
         return res.status(404).json({ message: "Supplier not found" });
       }
-
+      
       res.json(updatedSupplier);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -332,20 +332,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
-
+      
       const deleted = await storage.deleteSupplier(id);
-
+      
       if (!deleted) {
         return res.status(404).json({ message: "Supplier not found" });
       }
-
+      
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting supplier:", error);
       res.status(500).json({ message: "Failed to delete supplier" });
     }
   });
-
+  
   // Supplier Items routes
   app.get('/api/suppliers/:id/items', isAuthenticated, async (req, res) => {
     try {
@@ -353,7 +353,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(supplierId)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
-
+      
       const items = await storage.getSupplierItems(supplierId);
       res.json(items);
     } catch (error) {
@@ -361,19 +361,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch supplier items" });
     }
   });
-
+  
   app.post('/api/suppliers/:id/items', isAuthenticated, async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
-
+      
       const itemData = {
         ...req.body,
         supplierId
       };
-
+      
       const newItem = await storage.createSupplierItem(itemData);
       res.status(201).json(newItem);
     } catch (error) {
@@ -381,38 +381,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to create supplier item" });
     }
   });
-
+  
   app.put('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid item ID" });
       }
-
+      
       const updatedItem = await storage.updateSupplierItem(id, req.body);
       if (!updatedItem) {
         return res.status(404).json({ message: "Supplier item not found" });
       }
-
+      
       res.json(updatedItem);
     } catch (error) {
       console.error("Error updating supplier item:", error);
       res.status(500).json({ message: "Failed to update supplier item" });
     }
   });
-
+  
   app.delete('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid item ID" });
       }
-
+      
       const success = await storage.deleteSupplierItem(id);
       if (!success) {
         return res.status(404).json({ message: "Supplier item not found" });
       }
-
+      
       res.sendStatus(204);
     } catch (error) {
       console.error("Error deleting supplier item:", error);
@@ -425,10 +425,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Get all requisitions
       const requisitions = await storage.getRequisitions();
-
+      
       // Filter requisitions based on user role
       let filteredRequisitions;
-
+      
       if (req.user.role === 'admin' || req.user.role === 'finance') {
         // Admin and finance see all requisitions
         filteredRequisitions = requisitions;
@@ -436,14 +436,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Regular users only see their own requisitions
         filteredRequisitions = requisitions.filter(requisition => requisition.requestedById === req.user.id);
       }
-
+      
       res.json(filteredRequisitions);
     } catch (error) {
       console.error("Error fetching requisitions:", error);
       res.status(500).json({ message: "Failed to fetch requisitions" });
     }
   });
-
+  
   // Get requisition by ID with all related data
   app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
     try {
@@ -451,27 +451,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       // Get the requisition
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       // Check user permission (admin/finance see all, others only see their own)
       if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-
+      
       // Get related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const requestedBy = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       // Remove sensitive info from user
       const { password, ...userWithoutPassword } = requestedBy || {};
-
+      
       // Construct the complete requisition object with all related data
       const requisitionWithDetails = {
         ...requisition,
@@ -480,14 +480,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user: userWithoutPassword,
         items
       };
-
+      
       res.json(requisitionWithDetails);
     } catch (error) {
       console.error("Error fetching requisition details:", error);
       res.status(500).json({ message: "Failed to fetch requisition details" });
     }
   });
-
+  
   // PDF Generation endpoint
   app.get('/api/requisitions/:id/pdf', isAuthenticated, async (req: any, res) => {
     try {
@@ -495,18 +495,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       // Get all required data
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const user = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       if (!project || !supplier || !user || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to generate PDF",
@@ -518,7 +518,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       }
-
+      
       // Generate the PDF
       const pdfBuffer = await generatePDF('requisition', {
         requisition,
@@ -527,15 +527,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier,
         user
       });
-
+      
       // Set the response headers for PDF download
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="requisition-${requisition.requisitionNumber}.pdf"`);
       res.setHeader('Content-Length', pdfBuffer.length);
-
+      
       // Send the PDF
       res.send(pdfBuffer);
-
+      
     } catch (error) {
       console.error("Error generating PDF:", error);
       res.status(500).json({ message: "Failed to generate PDF", error: String(error) });
@@ -549,18 +549,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       // Get all required data
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const user = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       if (!project || !supplier || !user || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to email requisition",
@@ -572,7 +572,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       }
-
+      
       // Generate PDF
       const pdfBuffer = await generatePDF('requisition', {
         requisition,
@@ -581,13 +581,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier,
         user
       });
-
+      
       // Send email to procurement and CC requester
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = user.email;
-
+      
       console.log(`Sending requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
-
+      
       const emailResult = await sendEmail({
         to: procurementEmail,
         cc: requesterEmail,
@@ -616,7 +616,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         emailType: 'requisition',
         relatedId: requisition.id
       });
-
+      
       if (emailResult.success) {
         res.json({ 
           success: true, 
@@ -642,34 +642,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       console.log(`Fetching requisition details for ID: ${id}`);
-
+      
       // Get the requisition
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       // Check user permission (admin/finance see all, others only see their own)
       if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-
+      
       // Fetch related data
       console.log(`Fetching related data for requisition ${requisition.requisitionNumber}`);
       const items = await storage.getRequisitionItems(requisition.id);
       const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
       const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
       const user = requisition.requestedById ? await storage.getUser(requisition.requestedById) : null;
-
+      
       // Remove sensitive info from user data
       let userData = null;
       if (user) {
         const { password, ...userWithoutPassword } = user;
         userData = userWithoutPassword;
       }
-
+      
       // Construct response object
       const responseData = {
         ...requisition,
@@ -678,10 +678,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier: supplier || {},
         user: userData
       };
-
+      
       console.log(`Sending response data for requisition ${requisition.requisitionNumber}`);
       console.log(`Response has project: ${!!responseData.project}, supplier: ${!!responseData.supplier}, items: ${responseData.items.length}`);
-
+      
       res.json(responseData);
     } catch (error) {
       console.error("Error fetching requisition:", error);
@@ -721,7 +721,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Get user ID properly (session-based auth doesn't have claims.sub)
       const userId = req.user.id;
-
+      
       // Validate requisition data
       const requisitionSchema = insertRequisitionSchema.extend({
         items: z.array(insertRequisitionItemSchema.extend({
@@ -729,15 +729,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           quantity: z.coerce.number().int().positive()
         }))
       });
-
+      
       const { items, ...requisitionData } = requisitionSchema.parse({
         ...req.body,
         requestedById: userId
       });
-
+      
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
-
+      
       // Return response immediately
       res.status(201).json(requisition);
     } catch (error) {
@@ -813,51 +813,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       const { status, poNumber, rejectionReason } = req.body;
       if (!status || !['pending', 'approved', 'rejected', 'cancelled'].includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
       }
-
+      
       // If approving, require a PO number
       if (status === 'approved' && !poNumber) {
         return res.status(400).json({ message: "Purchase Order number is required for approval" });
       }
-
+      
       // If rejecting, require a reason
       if (status === 'rejected' && !rejectionReason) {
         return res.status(400).json({ message: "Rejection reason is required" });
       }
-
+      
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       // Check if the current user is the one who created the requisition
       const isRequester = requisition.requestedById === req.user.id;
       const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
-
+      
       // Only allow approval/rejection by the requisition creator or finance/admin users
       if (!isRequester && !isFinanceOrAdmin) {
         return res.status(403).json({ message: "You don't have permission to update this requisition" });
       }
-
+      
       // Update requisition status (and rejection reason if applicable)
       const updateData: any = { status };
       if (status === 'rejected' && rejectionReason) {
         updateData.rejectionReason = rejectionReason;
       }
-
+      
       const updatedRequisition = await storage.updateRequisition(id, updateData);
-
+      
       // If approved, create a purchase order
       if (status === 'approved') {
         // Get user ID properly
         const userId = req.user.id;
         console.log('Approving requisition with user:', userId);
         const user = await storage.getUser(userId);
-
+        
         // Generate purchase order only if it doesn't exist already
         const existingPO = await storage.getPurchaseOrderByRequisition(id);
         if (!existingPO) {
@@ -870,15 +870,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             totalAmount: requisition.totalAmount,
             poNumber // Use the provided PO number instead of generating one
           };
-
+          
           const purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-
+          
           // Send email to supplier and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
           const supplier = await storage.getSupplier(requisition.supplierId);
           const requester = await storage.getUser(requisition.requestedById);
           const items = await storage.getRequisitionItems(requisition.id);
-
+          
           if (project && supplier && requester && user) {
             // Generate PDF
             const pdfBuffer = await generatePDF('purchaseOrder', {
@@ -889,7 +889,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               supplier,
               approver: user
             });
-
+            
             // Send email to supplier
             await sendEmail({
               to: supplier.email,
@@ -917,7 +917,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               emailType: 'purchase_order',
               relatedId: purchaseOrder.id
             });
-
+            
             // Send email to requester
             await sendEmail({
               to: requester.email || 'requester@example.com',
@@ -945,7 +945,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               ]
             });
           }
-
+          
           // Return both the updated requisition and the new purchase order
           return res.json({ 
             requisition: updatedRequisition, 
@@ -959,7 +959,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const user = await storage.getUser(userId);
         const requester = await storage.getUser(requisition.requestedById);
         const project = await storage.getProject(requisition.projectId);
-
+        
         if (requester && project && user) {
           // Send rejection email to requester with reason
           await sendEmail({
@@ -982,7 +982,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       }
-
+      
       res.json(updatedRequisition);
     } catch (error) {
       console.error("Error updating requisition status:", error);
@@ -1007,44 +1007,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
-
+      
       // Get the purchase order
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
-
+      
       // Get the related requisition
       const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Related requisition not found" });
       }
-
+      
       // Check user permission (admin/finance see all, others only see their own)
       if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
-
+      
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const approver = await storage.getUser(purchaseOrder.approvedById);
       const requestedBy = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       // Remove sensitive info from users
       let approverData = null;
       if (approver) {
         const { password, ...approverWithoutPassword } = approver;
         approverData = approverWithoutPassword;
       }
-
+      
       let requesterData = null;
       if (requestedBy) {
         const { password, ...requesterWithoutPassword } = requestedBy;
         requesterData = requesterWithoutPassword;
       }
-
+      
       // Construct the complete purchase order object with all related data
       const purchaseOrderWithDetails = {
         ...purchaseOrder,
@@ -1055,14 +1055,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user: approverData,
         requestedBy: requesterData
       };
-
+      
       res.json(purchaseOrderWithDetails);
     } catch (error) {
       console.error("Error fetching purchase order details:", error);
       res.status(500).json({ message: "Failed to fetch purchase order details" });
     }
   });
-
+  
   // Generate PDF for purchase order
   app.get('/api/purchase-orders/:id/pdf', isAuthenticated, async (req: any, res) => {
     try {
@@ -1070,25 +1070,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
-
+      
       // Get the purchase order
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
-
+      
       // Get the related requisition
       const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Related requisition not found" });
       }
-
+      
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const approver = await storage.getUser(purchaseOrder.approvedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       if (!project || !supplier || !approver || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to generate PDF",
@@ -1100,7 +1100,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       }
-
+      
       // Generate the PDF
       const pdfBuffer = await generatePDF('purchaseOrder', {
         purchaseOrder,
@@ -1110,21 +1110,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier,
         approver
       });
-
+      
       // Set the response headers for PDF download
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="purchase-order-${purchaseOrder.poNumber}.pdf"`);
       res.setHeader('Content-Length', pdfBuffer.length);
-
+      
       // Send the PDF
       res.send(pdfBuffer);
-
+      
     } catch (error) {
       console.error("Error generating PDF:", error);
       res.status(500).json({ message: "Failed to generate PDF", error: String(error) });
     }
   });
-
+  
   // Email a purchase order to supplier
   app.post('/api/purchase-orders/:id/email', isAuthenticated, async (req: any, res) => {
     try {
@@ -1132,23 +1132,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
-
+      
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
-
+      
       // Get all required data
       const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
       if (!requisition) {
         return res.status(400).json({ message: "Related requisition not found" });
       }
-
+      
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const user = await storage.getUser(req.user.id || req.user.claims?.sub);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       if (!project || !supplier || !user || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to email purchase order",
@@ -1160,7 +1160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       }
-
+      
       // Generate PDF
       const pdfBuffer = await generatePDF('purchaseOrder', {
         purchaseOrder,
@@ -1170,19 +1170,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier,
         approver: user
       });
-
+      
       // Get the requester (person who raised the requisition)
       const requester = await storage.getUser(requisition.requestedById);
       if (!requester) {
         return res.status(400).json({ message: "Requester not found" });
       }
-
+      
       // Define recipients
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = requester.email;
-
+      
       console.log(`Sending purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
-
+      
       // Send email to supplier, procurement team, and requester
       const emailResult = await sendEmail({
         to: supplier.email,
@@ -1210,7 +1210,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         ]
       });
-
+      
       if (emailResult.success) {
         res.json({ 
           message: "Purchase order emailed successfully to supplier, procurement team, and requester",
@@ -1232,38 +1232,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const user = await storage.getUser(userId);
-
+      
       // Check if user is in finance team
       if (user?.role !== 'finance') {
         return res.status(403).json({ message: "Only finance team members can create purchase orders" });
       }
-
+      
       const purchaseOrderData = insertPurchaseOrderSchema.parse({
         ...req.body,
         approvedById: userId
       });
-
+      
       // Check if requisition exists
       const requisition = await storage.getRequisition(purchaseOrderData.requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       // Check if requisition already has a purchase order
       const existingPO = await storage.getPurchaseOrderByRequisition(purchaseOrderData.requisitionId);
       if (existingPO) {
         return res.status(400).json({ message: "This requisition already has a purchase order" });
       }
-
+      
       // Create the purchase order
       const purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-
+      
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const requester = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
-
+      
       if (project && supplier && requester) {
         // Generate PDF
         const pdfBuffer = await generatePDF('purchaseOrder', {
@@ -1274,7 +1274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           supplier,
           approver: user
         });
-
+        
         // Send email to supplier
         await sendEmail({
           to: supplier.email,
@@ -1299,7 +1299,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           ]
         });
-
+        
         // Send email to requester
         await sendEmail({
           to: requester.email || 'requester@example.com',
@@ -1319,7 +1319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ]
         });
       }
-
+      
       res.status(201).json(purchaseOrder);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -1456,7 +1456,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch monthly trend" });
     }
   });
-
+  
   app.get('/api/reports/user-expenditures', isAuthenticated, async (_req, res) => {
     try {
       const data = await storage.getUserExpenditures();
@@ -1471,12 +1471,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/users/:id/email-logs', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.params.id;
-
+      
       // Check if user is requesting their own logs or is admin
       if (req.user.id !== userId && req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       const emailLogs = await storage.getUserEmailLogs(userId);
       res.json(emailLogs);
     } catch (error) {
@@ -1491,7 +1491,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.user.role !== 'admin') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
-
+      
       const emailLogs = await storage.getAllEmailLogs();
       res.json(emailLogs);
     } catch (error) {
@@ -1504,31 +1504,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/reset-password', async (req, res) => {
     try {
       const { email, newPassword } = req.body;
-
+      
       if (!email || !newPassword) {
         return res.status(400).json({ message: "Email and new password are required" });
       }
-
+      
       // Check if user exists
       const user = await storage.getUserByEmail(email);
       if (!user) {
         // For security reasons, don't reveal if email exists or not
         return res.status(200).json({ message: "If your email is registered, a password reset link will be sent." });
       }
-
+      
       // In a real app, we might send an email with a token here
       // But for this implementation, we'll directly update the password
-
+      
       // Hash the password before storing it
       const hashedPassword = await hashPassword(newPassword);
-
+      
       // Update the password using storage's method
       const updatedUser = await storage.updateUserPassword(user.id, hashedPassword);
-
+      
       if (!updatedUser) {
         return res.status(500).json({ message: "Failed to update password" });
       }
-
+      
       res.status(200).json({ message: "Password has been reset successfully" });
     } catch (error) {
       console.error("Error resetting password:", error);
@@ -1536,145 +1536,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Plant Equipment routes
-  app.get('/api/plant-equipment', isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      // In a real implementation, this would query your database
-      // For now, returning mock data matching the frontend structure
-      const mockPlantData = [
-        {
-          id: '1',
-          plantId: 'CAT320-001',
-          type: 'Excavator',
-          make: 'Caterpillar',
-          model: '320 Next Gen',
-          supplier: 'Plant Hire UK',
-          currentProject: 'Santander House Waterproofing',
-          currentSite: 'Site A',
-          status: 'on-hire',
-          hiredOn: '2025-06-01',
-          expectedOffHire: '2025-07-15',
-          dailyRate: 450,
-          currentProjectCost: 11250,
-          nextServiceDue: '2025-07-01',
-          poCount: 3,
-          engineHours: 1250,
-          gpsLocation: 'Leeds, UK'
-        },
-        {
-          id: '2',
-          plantId: 'JCB-003',
-          type: 'Telehandler',
-          make: 'JCB',
-          model: '540-200',
-          supplier: 'Owned',
-          currentProject: '85 Churchbalk Lane',
-          currentSite: 'Main Site',
-          status: 'on-hire',
-          hiredOn: '2025-06-10',
-          expectedOffHire: '2025-06-30',
-          dailyRate: 280,
-          currentProjectCost: 4200,
-          nextServiceDue: '2025-08-15',
-          poCount: 1,
-          engineHours: 890
-        },
-        {
-          id: '3',
-          plantId: 'GEN-015',
-          type: 'Generator',
-          make: 'Cummins',
-          model: 'C150D5',
-          supplier: 'Power Solutions Ltd',
-          currentProject: '',
-          currentSite: '',
-          status: 'available',
-          hiredOn: '',
-          expectedOffHire: '',
-          dailyRate: 95,
-          currentProjectCost: 0,
-          nextServiceDue: '2025-06-28',
-          poCount: 0,
-          engineHours: 2100
-        }
-      ];
+  
 
-      res.json(mockPlantData);
-    } catch (error) {
-      console.error('Error fetching plant equipment:', error);
-      res.status(500).json({ error: 'Failed to fetch plant equipment' });
-    }
-  });
-
-  app.post('/api/plant-equipment', isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      // In a real implementation, this would create a new plant record
-      const newPlant = {
-        id: Date.now().toString(),
-        ...req.body,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-
-      res.status(201).json(newPlant);
-    } catch (error) {
-      console.error('Error creating plant equipment:', error);
-      res.status(500).json({ error: 'Failed to create plant equipment' });
-    }
-  });
-
-  app.put('/api/plant-equipment/:id/move', isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const { projectId, siteId, movementDate, reason } = req.body;
-
-      // In a real implementation, this would:
-      // 1. Update the plant's current project/site
-      // 2. Create a movement log entry
-      // 3. Automatically close cost attribution for the old project
-      // 4. Start cost attribution for the new project
-
-      res.json({ 
-        success: true, 
-        message: 'Plant moved successfully',
-        data: {
-          plantId: id,
-          newProject: projectId,
-          movementDate,
-          reason
-        }
-      });
-    } catch (error) {
-      console.error('Error moving plant equipment:', error);
-      res.status(500).json({ error: 'Failed to move plant equipment' });
-    }
-  });
-
-  app.put('/api/plant-equipment/:id/service', isAuthenticated, async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      const { serviceDate, serviceType, notes, nextServiceDue } = req.body;
-
-      // In a real implementation, this would:
-      // 1. Update the plant's service records
-      // 2. Update next service due date
-      // 3. Potentially change status to 'maintenance' temporarily
-
-      res.json({ 
-        success: true, 
-        message: 'Service recorded successfully',
-        data: {
-          plantId: id,
-          serviceDate,
-          serviceType,
-          nextServiceDue
-        }
-      });
-    } catch (error) {
-      console.error('Error recording plant service:', error);
-      res.status(500).json({ error: 'Failed to record plant service' });
-    }
-  });
+  
 
   const httpServer = createServer(app);
   return httpServer;

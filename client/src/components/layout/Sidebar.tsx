@@ -10,8 +10,7 @@ import {
   FileText, 
   ShoppingCart, 
   LogOut, 
-  Users,
-  Settings
+  Users
 } from "lucide-react";
 
 interface SidebarProps {
@@ -33,7 +32,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           <img src={CivconLogo} alt="Civcon Office" className="h-8" />
           <h1 className="text-xl font-bold ml-2">Civcon Office</h1>
         </div>
-
+        
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4">
           <div className="px-2 space-y-1">
@@ -42,7 +41,6 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             <NavLink href="/suppliers" icon={<Building2 size={18} />} text="Suppliers" active={location === "/suppliers"} />
             <NavLink href="/requisitions" icon={<FileText size={18} />} text="Requisitions" active={location === "/requisitions"} />
             <NavLink href="/orders" icon={<ShoppingCart size={18} />} text="Purchase Orders" active={location === "/orders"} />
-            <NavLink href="/plant-equipment" icon={<Settings size={18} />} text="Plant & Equipment" active={location === "/plant-equipment"} />
             {user?.role === "admin" && (
               <NavLink href="/reports" icon={<FileText size={18} />} text="Reports" active={location === "/reports"} />
             )}
@@ -51,7 +49,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             )}
           </div>
         </nav>
-
+        
         {/* User Profile */}
         <div className="p-4 border-t border-primary-light">
           <div className="flex items-center">
