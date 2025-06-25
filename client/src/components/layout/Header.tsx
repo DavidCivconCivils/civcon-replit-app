@@ -1,82 +1,37 @@
-
+import { Bell, HelpCircle, LogOut, User as UserIcon, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Bell, HelpCircle, Menu, Search } from "lucide-react";
-import { 
-  Tooltip, 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from "@/components/ui/tooltip";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { getInitials } from "@/lib/utils";
+import { useLocation } from "wouter";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
-interface HeaderProps {
-  onMenuClick: () => void;
-  title?: string;
-}
+export default function Header() {
+  const { user, logoutMutation } = useAuth();
+  const [_, setLocation] = useLocation();
 
-export default function Header({ onMenuClick, title = "Dashboard" }: HeaderProps) {
-  const { user } = useAuth();
+  const handleLogout = () => {
+    logoutMutation.mutate();
+  };
 
   return (
-    <header className="bg-white/80 backdrop-blur-xl border-b border-slate-200/60 sticky top-0 z-20 ios-nav">
+    <header className="bg-white shadow-sm z-10">
       <div className="px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-neutral-text">Civcon Office Management</h2>
           <div className="flex items-center space-x-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onMenuClick}
-              className="md:hidden rounded-full hover:bg-purple-50"
-            >
-              <Menu size={20} className="text-slate-600" />
-            </Button>
-            
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
-                <img 
-                  src="/attached_assets/Civcon Civils Logo.png" 
-                  alt="Civcon" 
-                  className="h-5 w-5 object-contain"
-                />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900 text-display">{title}</h2>
-                <p className="text-sm text-slate-500">Civcon Office Management</p>
-              </div>
-            </div>
-          </div>
-          
-          <div className="flex items-center space-x-3">
-            {/* Search Button */}
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="rounded-full text-slate-600 hover:bg-purple-50 hover:text-purple-700"
-                  >
-                    <Search size={18} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Search</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-            
-            {/* Notifications */}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="rounded-full text-slate-600 hover:bg-purple-50 hover:text-purple-700 relative"
-                  >
-                    <Bell size={18} />
-                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white"></span>
+                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight">
+                    <Bell size={20} />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -85,16 +40,11 @@ export default function Header({ onMenuClick, title = "Dashboard" }: HeaderProps
               </Tooltip>
             </TooltipProvider>
             
-            {/* Help */}
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="rounded-full text-slate-600 hover:bg-purple-50 hover:text-purple-700"
-                  >
-                    <HelpCircle size={18} />
+                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight">
+                    <HelpCircle size={20} />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -102,20 +52,58 @@ export default function Header({ onMenuClick, title = "Dashboard" }: HeaderProps
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
-            
-            {/* User Avatar */}
-            <div className="flex items-center space-x-2 pl-2">
-              <Avatar className="h-9 w-9 border-2 border-purple-100">
-                <AvatarImage src={user?.profileImageUrl || undefined} />
-                <AvatarFallback className="bg-purple-100 text-purple-700 text-sm font-semibold">
-                  {user?.firstName?.[0]}{user?.lastName?.[0]}
-                </AvatarFallback>
-              </Avatar>
-              <div className="hidden sm:block">
-                <p className="text-sm font-medium text-slate-900">{user?.firstName}</p>
-                <p className="text-xs text-slate-500 capitalize">{user?.role}</p>
-              </div>
-            </div>
+
+            {user && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2">
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="bg-primary text-primary-foreground">
+                        {getInitials(user.firstName || "", user.lastName || "")}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden md:inline-block font-medium">
+                      {user.firstName || user.email}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <div className="flex items-center gap-2 p-2">
+                    <div className="flex flex-col space-y-0.5">
+                      <p className="text-sm font-medium">
+                        {user.firstName && user.lastName
+                          ? `${user.firstName} ${user.lastName}`
+                          : user.email}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {user.email}
+                      </p>
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {user.role}
+                      </p>
+                    </div>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="cursor-pointer">
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    Profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer">
+                    <Settings className="mr-2 h-4 w-4" />
+                    Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    className="cursor-pointer"
+                    onClick={handleLogout}
+                    disabled={logoutMutation.isPending}
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    {logoutMutation.isPending ? "Signing out..." : "Sign out"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>

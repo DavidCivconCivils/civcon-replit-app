@@ -1,150 +1,511 @@
-import { useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, 
+  CardFooter, 
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Eye, EyeOff, Mail, Lock, Building2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+
+const loginSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+const registerSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  firstName: z.string().optional(),
+  lastName: z.string().optional(),
+});
+
+const resetPasswordSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  newPassword: z.string().min(8, "Password must be at least 8 characters"),
+  confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "Passwords don't match",
+  path: ["confirmPassword"],
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+type RegisterFormValues = z.infer<typeof registerSchema>;
+type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export default function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const { loginMutation } = useAuth();
+  const { user, isLoading, isAuthenticated, loginMutation, registerMutation } = useAuth();
+  const [activeTab, setActiveTab] = useState<string>("login");
+  const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
+  const [resetPasswordStatus, setResetPasswordStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
+  const [location, setLocation] = useLocation();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    // If user is already authenticated, redirect to dashboard
+    if (isAuthenticated) {
+      setLocation("/dashboard");
+    }
+  }, [isAuthenticated, setLocation]);
+
+  // Login form
+  const loginForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
+
+  // Registration form
+  const registerForm = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+      firstName: "",
+      lastName: "",
+    },
+  });
+
+  // Initialize password reset form
+  const resetPasswordForm = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: {
+      email: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+
+  // Handle form submission
+  const onLoginSubmit = (data: LoginFormValues) => {
+    loginMutation.mutate(data);
+  };
+
+  const onRegisterSubmit = (data: RegisterFormValues) => {
+    registerMutation.mutate(data);
+  };
+  
+  const { toast } = useToast();
+  
+  const handleResetPassword = async (data: ResetPasswordFormValues) => {
     try {
-      await loginMutation.mutateAsync({ email, password });
-    } catch (error) {
-      console.error("Login failed:", error);
+      setResetPasswordStatus("pending");
+      const response = await apiRequest("POST", "/api/reset-password", {
+        email: data.email,
+        newPassword: data.newPassword,
+      });
+      
+      if (response.ok) {
+        setResetPasswordStatus("success");
+        resetPasswordForm.reset();
+        toast({
+          title: "Password reset successful",
+          description: "Your password has been changed. You can now log in with your new password.",
+        });
+        setTimeout(() => {
+          setResetPasswordModalOpen(false);
+          setResetPasswordStatus("idle");
+        }, 2000);
+      } else {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to reset password");
+      }
+    } catch (error: any) {
+      setResetPasswordStatus("error");
+      toast({
+        title: "Password reset failed",
+        description: error.message || "An error occurred while resetting your password",
+        variant: "destructive",
+      });
+      console.error("Password reset error:", error);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50 to-indigo-100 flex items-center justify-center p-4">
-      {/* Background pattern */}
-      <div className="absolute inset-0 opacity-5">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-50 to-indigo-50"></div>
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-neutral flex flex-col items-center justify-center">
+        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p className="text-neutral-text">Loading authentication status...</p>
       </div>
+    );
+  }
 
-      <div className="w-full max-w-md relative z-10">
-        {/* Company Logo and Branding */}
-        <div className="text-center mb-8 animate-fadeInUp">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-white shadow-xl shadow-purple-500/10 mb-6 border border-purple-100">
-            <img 
-              src="/attached_assets/Civcon Civils Logo.png" 
-              alt="Civcon Civil Engineering" 
-              className="h-12 w-12 object-contain"
-            />
+  return (
+    <div className="min-h-screen bg-neutral flex flex-col items-center justify-center p-4">
+      <div className="max-w-md w-full">
+        <div className="mb-8 text-center">
+          <div className="flex justify-center mb-4">
+            <svg width="120" height="40" viewBox="0 0 120 40" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
+              <path d="M10 8H30C35.523 8 40 12.477 40 18V22C40 27.523 35.523 32 30 32H10C4.477 32 0 27.523 0 22V18C0 12.477 4.477 8 10 8Z" fill="currentColor"/>
+              <path d="M15 16L15 24" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+              <path d="M20 16L20 24" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+              <path d="M25 16L25 24" stroke="white" strokeWidth="2" strokeLinecap="round"/>
+              <path d="M45 12H50V28H45V12Z" fill="currentColor"/>
+              <path d="M53 12H58V15C59 13 61 12 63 12C67 12 70 15 70 19V28H65V20C65 18 64 17 62 17C60 17 58 18 58 21V28H53V12Z" fill="currentColor"/>
+              <path d="M72 12H77V15C78 13 80 12 82 12C84 12 86 13 87 15C88 13 91 12 93 12C97 12 100 15 100 19V28H95V20C95 18 94 17 92 17C90 17 89 18 89 21V28H84V20C84 18 83 17 81 17C79 17 77 18 77 21V28H72V12Z" fill="currentColor"/>
+              <path d="M103 20C103 15 107 12 112 12C117 12 120 15 120 20C120 25 117 28 112 28C107 28 103 25 103 20ZM115 20C115 18 114 16 112 16C110 16 108 18 108 20C108 22 110 24 112 24C114 24 115 22 115 20Z" fill="currentColor"/>
+            </svg>
           </div>
-          <h1 className="text-3xl font-bold brand-gradient-text mb-2">Welcome Back</h1>
-          <p className="text-slate-600">Sign in to Civcon Office</p>
-          <div className="flex items-center justify-center space-x-2 mt-2">
-            <Building2 size={16} className="text-purple-500" />
-            <span className="text-sm text-slate-500">Procurement Management System</span>
-          </div>
+          <h2 className="text-2xl font-bold text-neutral-text">Welcome to Civcon Office</h2>
+          <p className="text-neutral-textLight mt-2">Procurement management system</p>
         </div>
 
-        <Card className="ios-card animate-fadeInUp shadow-2xl shadow-purple-500/10 border-0">
-          <CardHeader className="space-y-4 pb-6">
-            <div className="text-center">
-              <CardTitle className="text-2xl font-bold text-slate-900">Sign In</CardTitle>
-              <CardDescription className="text-slate-600 mt-2">
-                Enter your credentials to access your account
-              </CardDescription>
-            </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Account Access</CardTitle>
+            <CardDescription>
+              Sign in or register to access the procurement management system
+            </CardDescription>
           </CardHeader>
-
-          <CardContent className="space-y-6">
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Email Field */}
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-sm font-medium text-slate-700">
-                  Email Address
-                </Label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="Enter your email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10 h-12 rounded-xl border-slate-200 focus:border-purple-300 focus:ring-purple-200 bg-white/50"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Password Field */}
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-sm font-medium text-slate-700">
-                  Password
-                </Label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" size={18} />
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 pr-10 h-12 rounded-xl border-slate-200 focus:border-purple-300 focus:ring-purple-200 bg-white/50"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+          <Tabs defaultValue="login" value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="login">Login</TabsTrigger>
+              <TabsTrigger value="register">Register</TabsTrigger>
+            </TabsList>
+            
+            {/* Login Form */}
+            <TabsContent value="login">
+              <CardContent className="pt-4">
+                <Form {...loginForm}>
+                  <form
+                    onSubmit={loginForm.handleSubmit(onLoginSubmit)}
+                    className="space-y-4"
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
+                    <FormField
+                      control={loginForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="your.email@example.com"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={loginForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Password</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              placeholder="••••••••"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={loginMutation.isPending}
+                    >
+                      {loginMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Signing in...
+                        </>
+                      ) : (
+                        "Sign In"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </TabsContent>
 
-              {/* Error Message */}
-              {loginMutation.error && (
-                <Alert className="border-red-200 bg-red-50 text-red-800">
-                  <AlertDescription>
-                    {loginMutation.error instanceof Error ? loginMutation.error.message : "Login failed. Please try again."}
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                className="w-full h-12 text-base font-semibold rounded-xl civcon-primary shadow-lg"
-                disabled={loginMutation.isPending}
-              >
-                {loginMutation.isPending ? (
-                  <div className="flex items-center space-x-2">
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                    <span>Signing in...</span>
+            {/* Register Form */}
+            <TabsContent value="register">
+              <CardContent className="pt-4">
+                <Form {...registerForm}>
+                  <form
+                    onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
+                    className="space-y-4"
+                  >
+                    <FormField
+                      control={registerForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="your.email@example.com"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={registerForm.control}
+                        name="firstName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>First Name</FormLabel>
+                            <FormControl>
+                              <Input placeholder="John" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={registerForm.control}
+                        name="lastName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Last Name</FormLabel>
+                            <FormControl>
+                              <Input placeholder="Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                    <FormField
+                      control={registerForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Password</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              placeholder="••••••••"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={registerMutation.isPending}
+                    >
+                      {registerMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Creating account...
+                        </>
+                      ) : (
+                        "Create Account"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              </CardContent>
+            </TabsContent>
+          </Tabs>
+          <CardFooter className="flex flex-col space-y-4">
+            <div className="bg-neutral-secondary/30 p-4 rounded-md text-sm w-full">
+              <p>This application allows you to:</p>
+              <ul className="list-disc ml-5 mt-2 space-y-1">
+                <li>Manage construction projects</li>
+                <li>Track suppliers and procurement</li>
+                <li>Create purchase requisitions</li>
+                <li>Process purchase orders</li>
+              </ul>
+            </div>
+            <div className="text-center text-sm text-neutral-textLight w-full">
+              {activeTab === "login" ? (
+                <div className="space-y-2">
+                  <div>
+                    Don't have an account?{" "}
+                    <button
+                      className="text-primary hover:underline"
+                      onClick={() => setActiveTab("register")}
+                      type="button"
+                    >
+                      Register
+                    </button>
                   </div>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </form>
-          </CardContent>
+                  <div>
+                    Forgot your password?{" "}
+                    <button
+                      className="text-primary hover:underline"
+                      onClick={() => setResetPasswordModalOpen(true)}
+                      type="button"
+                    >
+                      Reset password
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <span>
+                  Already have an account?{" "}
+                  <button
+                    className="text-primary hover:underline"
+                    onClick={() => setActiveTab("login")}
+                    type="button"
+                  >
+                    Login
+                  </button>
+                </span>
+              )}
+            </div>
+          </CardFooter>
         </Card>
 
-        {/* Footer */}
-        <div className="mt-8 text-center text-sm text-slate-500 animate-fadeInUp">
-          <div className="flex items-center justify-center space-x-2 mb-2">
-            <img 
-              src="/attached_assets/Civcon Civils Logo.png" 
-              alt="Civcon" 
-              className="h-4 w-4 object-contain opacity-60"
-            />
-            <span>&copy; {new Date().getFullYear()} Civcon Civil Engineering Ltd.</span>
-          </div>
-          <p>All rights reserved. Procurement management system.</p>
+        <div className="mt-8 text-center text-sm text-neutral-textLight">
+          <p>
+            &copy; {new Date().getFullYear()} Civcon Office. All rights reserved.
+          </p>
         </div>
       </div>
+
+      {/* Reset Password Modal */}
+      <Dialog open={resetPasswordModalOpen} onOpenChange={setResetPasswordModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+            <DialogDescription>
+              Enter your email and new password to reset your account password.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {resetPasswordStatus === "success" ? (
+            <div className="py-4">
+              <Alert className="bg-green-50 border-green-500">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <AlertTitle className="text-green-700">Success!</AlertTitle>
+                <AlertDescription className="text-green-700">
+                  Your password has been reset successfully. You can now log in with your new password.
+                </AlertDescription>
+              </Alert>
+            </div>
+          ) : resetPasswordStatus === "error" ? (
+            <div className="py-4">
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>
+                  Failed to reset password. Please check your email and try again.
+                </AlertDescription>
+              </Alert>
+            </div>
+          ) : (
+            <Form {...resetPasswordForm}>
+              <form 
+                onSubmit={resetPasswordForm.handleSubmit(handleResetPassword)}
+                className="space-y-4 py-4"
+              >
+                <FormField
+                  control={resetPasswordForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="your.email@example.com"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={resetPasswordForm.control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>New Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="••••••••"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={resetPasswordForm.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="••••••••"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter className="pt-4">
+                  <Button
+                    type="submit"
+                    disabled={resetPasswordStatus === "pending"}
+                    className="w-full"
+                  >
+                    {resetPasswordStatus === "pending" ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Resetting...
+                      </>
+                    ) : (
+                      "Reset Password"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
