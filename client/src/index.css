@@ -3,50 +3,74 @@
 @tailwind utilities;
 
 :root {
-  /* iOS-inspired colors */
-  --background: 210 40% 98%;
-  --foreground: 222 47% 11%;
-  --muted: 210 40% 96.1%;
+  /* Enhanced iOS-inspired colors with gradients */
+  --background: 210 40% 99%;
+  --background-subtle: 210 40% 97%;
+  --foreground: 222 50% 8%;
+  --muted: 210 40% 96.8%;
   --muted-foreground: 215.4 16.3% 46.9%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
+  --popover-foreground: 222 50% 8%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --primary: 211 100% 50%;
+  --card-foreground: 222 50% 8%;
+  --border: 214.3 31.8% 92.4%;
+  --input: 214.3 31.8% 94%;
+  --primary: 210 100% 56%;
+  --primary-dark: 210 100% 45%;
+  --primary-light: 210 100% 65%;
   --primary-foreground: 210 40% 98%;
   --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222 47% 11%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222 47% 11%;
+  --secondary-foreground: 222 50% 8%;
+  --accent: 210 30% 94%;
+  --accent-foreground: 222 50% 8%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
+  --success: 142 76% 36%;
+  --success-foreground: 356 29% 98%;
+  --warning: 38 92% 50%;
+  --warning-foreground: 48 96% 89%;
   --ring: 215 20.2% 65.1%;
   --radius: 0.75rem;
+  
+  /* Enhanced gradients */
+  --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
+  --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);
+  --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
 }
 
 .dark {
-  --background: 222 47% 11%;
+  --background: 222 47% 8%;
+  --background-subtle: 222 47% 10%;
   --foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
+  --muted: 217.2 32.6% 15%;
   --muted-foreground: 215 20.2% 65.1%;
-  --popover: 222 47% 11%;
+  --popover: 222 47% 9%;
   --popover-foreground: 210 40% 98%;
-  --card: 222 47% 11%;
+  --card: 222 47% 9%;
   --card-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --input: 217.2 32.6% 17.5%;
-  --primary: 211 100% 50%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 217.2 32.6% 17.5%;
+  --border: 217.2 32.6% 18%;
+  --input: 217.2 32.6% 16%;
+  --primary: 210 100% 60%;
+  --primary-dark: 210 100% 50%;
+  --primary-light: 210 100% 70%;
+  --primary-foreground: 222 47% 8%;
+  --secondary: 217.2 32.6% 15%;
   --secondary-foreground: 210 40% 98%;
-  --accent: 217.2 32.6% 17.5%;
+  --accent: 217.2 32.6% 16%;
   --accent-foreground: 210 40% 98%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 98%;
+  --destructive: 0 75% 55%;
+  --destructive-foreground: 210 40% 98%;
+  --success: 142 76% 45%;
+  --success-foreground: 222 47% 8%;
+  --warning: 38 85% 60%;
+  --warning-foreground: 222 47% 8%;
   --ring: 212.7 26.8% 83.9%;
   --radius: 0.75rem;
+  
+  /* Dark mode gradients */
+  --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
+  --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);
+  --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
 }
 
 @layer base {
@@ -60,64 +84,167 @@
   }
 
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans antialiased text-foreground;
+    background: var(--gradient-subtle);
+    min-height: 100vh;
   }
 
-  /* iOS-style transitions */
+  /* Enhanced iOS-style transitions */
   .transition-ios {
     @apply transition-all duration-300 ease-out;
   }
 
-  /* iOS-style spring animations */
+  .transition-smooth {
+    @apply transition-all duration-500 ease-in-out;
+  }
+
+  /* Enhanced iOS-style spring animations */
   .animate-spring {
     transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);
   }
 
-  /* iOS-style tap effect for buttons */
+  .animate-bounce-subtle {
+    animation: bounce-subtle 0.6s ease-in-out;
+  }
+
+  @keyframes bounce-subtle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  /* Enhanced iOS-style tap effect for buttons */
   .tap-effect {
     @apply active:scale-95 transition-transform duration-150;
   }
 
-  /* iOS-style cards and shadows */
+  .hover-lift {
+    @apply hover:-translate-y-1 hover:shadow-lg transition-all duration-200;
+  }
+
+  /* Enhanced iOS-style cards with gradients and better shadows */
   .card-ios {
-    @apply bg-white rounded-2xl shadow-sm border border-neutral-100;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04), 0 0 1px rgba(0, 0, 0, 0.1);
+    @apply rounded-2xl border border-neutral-100/50 backdrop-blur-sm;
+    background: var(--gradient-card);
+    box-shadow: 
+      0 4px 16px rgba(0, 0, 0, 0.04),
+      0 2px 4px rgba(0, 0, 0, 0.02),
+      0 0 1px rgba(0, 0, 0, 0.1);
   }
 
-  /* iOS-style larger cards with deeper shadows */
+  /* Enhanced iOS-style larger cards with deeper shadows */
   .card-ios-lg {
-    @apply bg-white rounded-2xl border border-neutral-100;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08), 0 0 10px rgba(0, 0, 0, 0.05);
+    @apply rounded-2xl border border-neutral-100/30 backdrop-blur-sm;
+    background: var(--gradient-card);
+    box-shadow: 
+      0 20px 40px rgba(0, 0, 0, 0.08),
+      0 10px 20px rgba(0, 0, 0, 0.04),
+      0 4px 8px rgba(0, 0, 0, 0.02),
+      0 0 1px rgba(0, 0, 0, 0.1);
   }
 
-  /* iOS-style buttons */
+  /* Floating effect for special cards */
+  .card-float {
+    @apply rounded-2xl border border-neutral-100/20 backdrop-blur-lg;
+    background: var(--gradient-card);
+    box-shadow: 
+      0 32px 64px rgba(0, 0, 0, 0.12),
+      0 16px 32px rgba(0, 0, 0, 0.08),
+      0 8px 16px rgba(0, 0, 0, 0.04),
+      0 0 1px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Enhanced iOS-style buttons */
   .btn-ios {
-    @apply rounded-full font-medium transition-all duration-200 active:scale-95;
+    @apply rounded-full font-medium transition-all duration-200 active:scale-95 hover:shadow-md;
+    background: var(--gradient-primary);
   }
 
-  /* iOS-style inputs */
+  .btn-ios-secondary {
+    @apply rounded-xl font-medium transition-all duration-200 active:scale-95 hover:shadow-sm;
+    background: var(--gradient-card);
+    border: 1px solid hsl(var(--border));
+  }
+
+  /* Enhanced iOS-style inputs */
   .input-ios {
-    @apply rounded-xl border border-neutral-200 transition-all duration-200 focus:ring-2 focus:ring-primary/20 focus:border-primary;
+    @apply rounded-xl border border-neutral-200/80 transition-all duration-200 focus:ring-2 focus:ring-primary/20 focus:border-primary backdrop-blur-sm;
+    background: rgba(255, 255, 255, 0.8);
   }
 
-  /* iOS blur effect backgrounds */
+  .input-ios:focus {
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: 
+      0 0 0 2px hsl(var(--primary) / 0.1),
+      0 4px 8px rgba(0, 0, 0, 0.04);
+  }
+
+  /* Enhanced iOS blur effect backgrounds */
   .blur-bg-ios {
-    @apply backdrop-blur-lg bg-white/70;
+    @apply backdrop-blur-xl;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.2);
   }
 
-  /* iOS-style bottom sheets */
+  /* Enhanced iOS-style bottom sheets */
   .bottom-sheet-ios {
-    @apply fixed bottom-0 left-0 right-0 rounded-t-2xl bg-white shadow-lg transform transition-transform duration-300 ease-out;
+    @apply fixed bottom-0 left-0 right-0 rounded-t-3xl shadow-2xl transform transition-transform duration-300 ease-out backdrop-blur-xl;
+    background: var(--gradient-card);
+    border: 1px solid hsl(var(--border) / 0.5);
   }
 
-  /* iOS-style dividers */
+  /* Enhanced iOS-style dividers */
   .divider-ios {
-    @apply h-px bg-neutral-100;
+    @apply h-px;
+    background: linear-gradient(90deg, transparent, hsl(var(--border)), transparent);
   }
 
-  /* iOS-style list items */
+  /* Enhanced iOS-style list items */
   .list-item-ios {
-    @apply flex items-center py-3 px-4 border-b border-neutral-100 last:border-b-0;
+    @apply flex items-center py-4 px-5 border-b border-neutral-100/50 last:border-b-0 transition-colors duration-200 hover:bg-neutral-50/50;
+  }
+
+  /* Glassmorphism effect */
+  .glass {
+    @apply backdrop-blur-xl border border-white/20;
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Gradient text effect */
+  .text-gradient {
+    background: var(--gradient-primary);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Enhanced focus states */
+  .focus-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-2 focus:ring-offset-background;
+  }
+
+  /* Smooth hover states */
+  .hover-scale {
+    @apply hover:scale-105 transition-transform duration-200;
+  }
+
+  /* Status indicators */
+  .status-dot {
+    @apply w-2 h-2 rounded-full;
+  }
+
+  .status-success {
+    @apply bg-green-500;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+  }
+
+  .status-warning {
+    @apply bg-amber-500;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+  }
+
+  .status-error {
+    @apply bg-red-500;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
   }
 
   /* Responsive text sizes */
