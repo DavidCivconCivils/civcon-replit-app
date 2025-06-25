@@ -1,9 +1,11 @@
+
 import nodemailer from 'nodemailer';
+import { Client } from '@azure/msal-node';
 
 interface EmailOptions {
   to: string;
-  cc?: string;  // Add support for CC recipients
-  bcc?: string; // Add support for BCC recipients
+  cc?: string;
+  bcc?: string;
   subject: string;
   text: string;
   html: string;
@@ -13,13 +15,11 @@ interface EmailOptions {
   }[];
 }
 
-// Create reusable transporter
+// Current Nodemailer implementation
 let transporter: nodemailer.Transporter;
 
-// Initialize transporter
 function getTransporter() {
   if (!transporter) {
-    // Get email configuration from environment variables or use defaults
     const emailUser = process.env.EMAIL_USER || 'procurement@civconcivils.co.uk';
     const emailPass = process.env.EMAIL_PASS || 'civcon.2134';
     const smtpHost = process.env.SMTP_HOST || 'smtp.office365.com';
@@ -27,18 +27,17 @@ function getTransporter() {
     
     console.log(`Configuring email transport: ${emailUser}@${smtpHost}:${smtpPort}`);
     
-    // Office 365 SMTP configuration
-    transporter = nodemailer.createTransport({
+    transporter = nodemailer.createTransporter({
       host: smtpHost,
       port: smtpPort,
-      secure: false, // TLS requires secure to be false
+      secure: false,
       auth: {
         user: emailUser,
         pass: emailPass
       },
       tls: {
         ciphers: 'SSLv3',
-        rejectUnauthorized: false // Helps with some Office 365 configurations
+        rejectUnauthorized: false
       }
     });
     
@@ -48,7 +47,112 @@ function getTransporter() {
   return transporter;
 }
 
+// Microsoft Graph API implementation (alternative)
+let graphClient: any = null;
+
+async function getGraphClient() {
+  if (!graphClient) {
+    // You would need to set these environment variables
+    const clientId = process.env.AZURE_CLIENT_ID;
+    const clientSecret = process.env.AZURE_CLIENT_SECRET;
+    const tenantId = process.env.AZURE_TENANT_ID;
+    
+    if (!clientId || !clientSecret || !tenantId) {
+      throw new Error('Azure credentials not configured');
+    }
+    
+    try {
+      // Dynamic import to avoid startup errors if package is not properly installed
+      const { GraphServiceClient } = await import('@microsoft/msgraph-sdk');
+      
+      // Initialize Graph client with app-only authentication
+      graphClient = GraphServiceClient.initWithOptions({
+        authProvider: {
+          getAccessToken: async () => {
+            // Implement token acquisition logic here
+            // This is a simplified version - you'd need proper token management
+            const response = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({
+                grant_type: 'client_credentials',
+                client_id: clientId,
+                client_secret: clientSecret,
+                scope: 'https://graph.microsoft.com/.default'
+              })
+            });
+            
+            const data = await response.json();
+            return data.access_token;
+          }
+        }
+      });
+    } catch (error) {
+      throw new Error('Microsoft Graph SDK not properly configured or installed');
+    }
+  }
+  
+  return graphClient;
+}
+
+async function sendEmailWithGraph(options: EmailOptions): Promise<{success: boolean, error?: any}> {
+  try {
+    const client = await getGraphClient();
+    
+    const message = {
+      subject: options.subject,
+      body: {
+        contentType: 'html',
+        content: options.html
+      },
+      toRecipients: [{
+        emailAddress: {
+          address: options.to
+        }
+      }],
+      ccRecipients: options.cc ? [{
+        emailAddress: {
+          address: options.cc
+        }
+      }] : [],
+      attachments: options.attachments?.map(att => ({
+        '@odata.type': '#microsoft.graph.fileAttachment',
+        name: att.filename,
+        contentBytes: att.content.toString('base64')
+      })) || []
+    };
+    
+    await client.users('procurement@civconcivils.co.uk').sendMail({
+      message,
+      saveToSentItems: true
+    });
+    
+    return { success: true };
+  } catch (error) {
+    console.error('Error sending email with Graph API:', error);
+    return { 
+      success: false, 
+      error: error instanceof Error ? error.message : String(error)
+    };
+  }
+}
+
+// Main email function - uses Nodemailer by default, Graph API if enabled
 export async function sendEmail(options: EmailOptions): Promise<{success: boolean, error?: any}> {
+  // Check if Graph API is configured and available
+  const useGraphAPI = process.env.USE_GRAPH_API === 'true';
+  
+  if (useGraphAPI) {
+    console.log('Sending email via Microsoft Graph API');
+    try {
+      return await sendEmailWithGraph(options);
+    } catch (error) {
+      console.log('Graph API failed, falling back to Nodemailer');
+      // Fall back to Nodemailer if Graph API fails
+    }
+  }
+  
+  // Use Nodemailer implementation (default)
   try {
     const transport = getTransporter();
     
@@ -67,25 +171,9 @@ export async function sendEmail(options: EmailOptions): Promise<{success: boolea
       console.log(`Email rejected by: ${info.rejected.join(', ')}`);
     }
     
-    if (process.env.NODE_ENV === 'development') {
-      // Check if preview URL is available for test accounts
-      if (info.messageId && info.envelope && (info as any).testAccount) {
-        console.log('Preview URL: %s', (info as any).previewUrl);
-      }
-    }
-    
     return { success: true };
   } catch (error) {
     console.error('Error sending email:', error);
-    if (error instanceof Error) {
-      console.error('Email error details:', {
-        message: error.message,
-        code: (error as any).code,
-        command: (error as any).command
-      });
-    }
-    
-    // Return error information instead of throwing
     return { 
       success: false, 
       error: error instanceof Error ? error.message : String(error)

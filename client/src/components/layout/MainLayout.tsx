@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,11 +11,12 @@ interface MainLayoutProps {
 export default function MainLayout({ children }: MainLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
 
   // Close sidebar on route change
   useEffect(() => {
     setIsSidebarOpen(false);
-  }, [location.pathname]);
+  }, [location]);
 
   if (isLoading) {
     return (
