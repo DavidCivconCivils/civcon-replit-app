@@ -14,6 +14,8 @@ import { format } from "date-fns";
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
+  address: z.string().optional(),
+  what3words: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -35,6 +37,8 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       contractNumber: project?.contractNumber || "",
       startDate: project?.startDate ? format(new Date(project.startDate), "yyyy-MM-dd") : "",
       status: project?.status || "active",
+      address: project?.address || "",
+      what3words: project?.what3words || "",
     },
   });
 
@@ -135,6 +139,32 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                   <FormLabel>Start Date</FormLabel>
                   <FormControl>
                     <Input type="date" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="address"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Address</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter project address" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="what3words"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>What3Words</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. ///chair.example.room" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
