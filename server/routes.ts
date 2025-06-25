@@ -849,8 +849,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updateData.rejectionReason = rejectionReason;
       }
 
-      const updatedRequisition = await storage.updateRequisition(```python
-id, updateData);
+      const updatedRequisition = await storage.updateRequisition(id, updateData);
 
       // If approved, create a purchase order
       if (status === 'approved') {
