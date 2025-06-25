@@ -3,11 +3,25 @@ import OAuthClient from 'intuit-oauth';
 import { storage } from './storage';
 
 // QuickBooks OAuth configuration
+const getRedirectUri = () => {
+  if (process.env.QB_REDIRECT_URI) {
+    return process.env.QB_REDIRECT_URI;
+  }
+  
+  // Fallback for development
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}/api/quickbooks/callback`;
+  }
+  
+  // This should not happen in production
+  throw new Error('QB_REDIRECT_URI or REPLIT_DEV_DOMAIN must be set');
+};
+
 const oauthClient = new OAuthClient({
   clientId: process.env.QB_CLIENT_ID || '',
   clientSecret: process.env.QB_CLIENT_SECRET || '',
   environment: process.env.QB_ENVIRONMENT || 'sandbox', // 'sandbox' or 'production'
-  redirectUri: process.env.QB_REDIRECT_URI || `https://${process.env.REPLIT_DEV_DOMAIN}/api/quickbooks/callback`
+  redirectUri: getRedirectUri()
 });
 
 export interface QBTokens {
@@ -181,6 +195,13 @@ export class QuickBooksService {
 
 // Helper functions for OAuth flow
 export function getAuthUri() {
+  // Validate required environment variables
+  if (!process.env.QB_CLIENT_ID || !process.env.QB_CLIENT_SECRET) {
+    throw new Error('QuickBooks Client ID and Client Secret must be configured in environment variables');
+  }
+  
+  console.log('QuickBooks OAuth redirect URI:', getRedirectUri());
+  
   return oauthClient.authorizeUri({
     scope: [OAuthClient.scopes.Accounting],
     state: 'testState'
