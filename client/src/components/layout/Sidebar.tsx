@@ -1,21 +1,16 @@
-
-import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import CivconLogo from "@/assets/civcon-logo.svg";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { 
   LayoutDashboard, 
+  HardHat, 
   Building2, 
   FileText, 
   ShoppingCart, 
-  Users, 
-  BarChart3, 
-  HardHat,
-  Wrench,
-  Truck,
-  ClipboardList,
-  Settings,
-  LogOut
+  LogOut, 
+  Users
 } from "lucide-react";
 
 interface SidebarProps {
@@ -23,130 +18,97 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ isOpen }: SidebarProps) {
-  const { user, logout } = useAuth();
   const [location] = useLocation();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-
-  const navigation = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard, current: location === "/" },
-    { name: "Projects", href: "/projects", icon: Building2, current: location === "/projects" },
-    { name: "Requisitions", href: "/requisitions", icon: FileText, current: location === "/requisitions" },
-    { name: "Purchase Orders", href: "/orders", icon: ShoppingCart, current: location === "/orders" },
-    { name: "Suppliers", href: "/suppliers", icon: Truck, current: location === "/suppliers" },
-    { name: "Reports", href: "/reports", icon: BarChart3, current: location === "/reports" },
-    ...(user?.role === 'admin' ? [{ name: "Users", href: "/users", icon: Users, current: location === "/users" }] : []),
-  ];
+  const { user } = useAuth();
 
   return (
-    <>
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-20 md:hidden"
-          onClick={() => {}}
-        />
-      )}
-      
-      {/* Sidebar */}
-      <div className={cn(
-        "construction-sidebar fixed inset-y-0 left-0 z-30 flex flex-col transition-all duration-300 ease-in-out",
-        isOpen ? "translate-x-0" : "-translate-x-full",
-        "md:translate-x-0 md:static md:inset-0",
-        isCollapsed ? "w-16" : "w-64"
-      )}>
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-600">
-          {!isCollapsed && (
-            <div className="flex items-center space-x-3">
-              <div className="p-2 bg-orange-500 rounded-lg">
-                <HardHat className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-white">CIVCON</h1>
-                <p className="text-xs text-gray-300 uppercase tracking-wide">PROCUREMENT</p>
-              </div>
-            </div>
-          )}
-          
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-2 rounded-lg hover:bg-gray-600 transition-colors hidden md:block"
-          >
-            <Wrench className="h-4 w-4 text-gray-300" />
-          </button>
+    <div className={cn(
+      "w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform transition-transform duration-300 ease-in-out",
+      isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+    )}>
+      <div className="flex flex-col h-full">
+        {/* Logo */}
+        <div className="p-4 flex items-center justify-center border-b border-primary-light">
+          <img src={CivconLogo} alt="Civcon Office" className="h-8" />
+          <h1 className="text-xl font-bold ml-2">Civcon Office</h1>
         </div>
-
+        
         {/* Navigation */}
-        <nav className="flex-1 px-2 py-4 space-y-1 overflow-y-auto">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link key={item.name} href={item.href}>
-                <a className={cn(
-                  "construction-nav-item group flex items-center px-3 py-3 text-sm font-medium rounded-none transition-all duration-200",
-                  item.current
-                    ? "active text-white bg-orange-500/20"
-                    : "text-gray-300 hover:text-white hover:bg-gray-600/50"
-                )}>
-                  <Icon className={cn(
-                    "flex-shrink-0 h-5 w-5 construction-icon",
-                    item.current ? "text-orange-400" : "text-gray-400 group-hover:text-orange-400"
-                  )} />
-                  {!isCollapsed && (
-                    <span className="ml-3 font-medium uppercase tracking-wide">
-                      {item.name}
-                    </span>
-                  )}
-                  {item.current && !isCollapsed && (
-                    <div className="ml-auto w-2 h-2 bg-orange-500 rounded-full" />
-                  )}
-                </a>
-              </Link>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto py-4">
+          <div className="px-2 space-y-1">
+            <NavLink href="/dashboard" icon={<LayoutDashboard size={18} />} text="Dashboard" active={location === "/dashboard"} />
+            <NavLink href="/projects" icon={<HardHat size={18} />} text="Projects" active={location === "/projects"} />
+            <NavLink href="/suppliers" icon={<Building2 size={18} />} text="Suppliers" active={location === "/suppliers"} />
+            <NavLink href="/requisitions" icon={<FileText size={18} />} text="Requisitions" active={location === "/requisitions"} />
+            <NavLink href="/orders" icon={<ShoppingCart size={18} />} text="Purchase Orders" active={location === "/orders"} />
+            {user?.role === "admin" && (
+              <NavLink href="/reports" icon={<FileText size={18} />} text="Reports" active={location === "/reports"} />
+            )}
+            {user?.role === "admin" && (
+              <NavLink href="/users" icon={<Users size={18} />} text="Users" active={location === "/users"} />
+            )}
+          </div>
         </nav>
-
-        {/* User info and logout */}
-        <div className="p-4 border-t border-gray-600">
-          {!isCollapsed && user && (
-            <div className="mb-3">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-gray-600 rounded-lg">
-                  <Users className="h-4 w-4 text-gray-300" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-white truncate">
-                    {user.firstName} {user.lastName}
-                  </p>
-                  <p className="text-xs text-gray-400 uppercase tracking-wide">
-                    {user.role}
-                  </p>
-                </div>
-              </div>
+        
+        {/* User Profile */}
+        <div className="p-4 border-t border-primary-light">
+          <div className="flex items-center">
+            <Avatar className="h-10 w-10 rounded-full bg-primary-light overflow-hidden">
+              {user?.profileImageUrl ? (
+                <AvatarImage src={user.profileImageUrl} alt="User avatar" />
+              ) : null}
+              <AvatarFallback className="bg-primary-light">
+                {user?.firstName?.charAt(0) || ''}{user?.lastName?.charAt(0) || ''}
+              </AvatarFallback>
+            </Avatar>
+            <div className="ml-3 overflow-hidden">
+              <p className="text-sm font-medium truncate">
+                {user?.firstName} {user?.lastName}
+              </p>
+              <p className="text-xs text-neutral-tertiary truncate">
+                {user?.role === 'admin' ? 'Administrator' : 
+                 user?.role === 'finance' ? 'Finance Team' : 'Project Manager'}
+              </p>
             </div>
-          )}
-          
-          <button
-            onClick={logout}
-            className={cn(
-              "construction-nav-item group flex items-center w-full px-3 py-2 text-sm font-medium text-gray-300 hover:text-white hover:bg-red-600/50 rounded-none transition-all duration-200",
-              isCollapsed ? "justify-center" : ""
-            )}
-          >
-            <LogOut className="h-4 w-4 construction-icon" />
-            {!isCollapsed && (
-              <span className="ml-3 font-medium uppercase tracking-wide">
-                Logout
-              </span>
-            )}
-          </button>
+            <div className="ml-auto flex gap-1">
+              <button
+                onClick={() => {
+                  window.location.href = "/api/logout";
+                }}
+                className="p-1 rounded-full hover:bg-primary-light"
+                title="Logout"
+              >
+                <LogOut size={16} />
+              </button>
+            </div>
+          </div>
         </div>
-
-        {/* Construction-themed decorative elements */}
-        <div className="absolute bottom-4 left-4 w-1 h-8 bg-orange-500 opacity-30" />
-        <div className="absolute bottom-4 left-7 w-1 h-4 bg-orange-500 opacity-20" />
-        <div className="absolute top-20 right-2 w-1 h-12 bg-gradient-to-b from-orange-500 to-transparent opacity-20" />
       </div>
-    </>
+    </div>
+  );
+}
+
+interface NavLinkProps {
+  href: string;
+  icon: React.ReactNode;
+  text: string;
+  active: boolean;
+}
+
+function NavLink({ href, icon, text, active }: NavLinkProps) {
+  return (
+    <div className="flex">
+      <Link href={href}>
+        <div className={cn(
+          "flex items-center w-full px-4 py-2 text-sm rounded-md transition-colors duration-200 cursor-pointer",
+          active 
+            ? "bg-primary-light" 
+            : "hover:bg-primary-light"
+        )}>
+          <span className="mr-3">{icon}</span>
+          {text}
+        </div>
+      </Link>
+    </div>
   );
 }
