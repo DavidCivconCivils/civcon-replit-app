@@ -32,6 +32,22 @@
   --chart-4: 43 74% 66%;
   --chart-5: 27 87% 67%;
   
+  /* OKLCH Color Variables */
+  --bg-dark: oklch(0.1 0.1 221);
+  --bg: oklch(0.15 0.1 221);
+  --bg-light: oklch(0.2 0.1 221);
+  --text: oklch(0.96 0.1 221);
+  --text-muted: oklch(0.76 0.1 221);
+  --highlight: oklch(0.5 0.2 221);
+  --border-custom: oklch(0.4 0.2 221);
+  --border-muted: oklch(0.3 0.2 221);
+  --primary-custom: oklch(0.76 0.2 221);
+  --secondary-custom: oklch(0.76 0.2 41);
+  --danger: oklch(0.7 0.2 30);
+  --warning: oklch(0.7 0.2 100);
+  --success: oklch(0.7 0.2 160);
+  --info: oklch(0.7 0.2 260);
+  
   /* Construction-themed colors */
   --safety-orange: 28 92% 50%;
   --steel-blue: 210 20% 25%;
@@ -595,4 +611,77 @@ body {
 
 .bg-blueprint-blue {
   background: hsl(var(--blueprint-blue));
+}
+
+/* OKLCH Utility Classes */
+.bg-dark {
+  background: var(--bg-dark);
+}
+
+.bg-custom {
+  background: var(--bg);
+}
+
+.bg-light-custom {
+  background: var(--bg-light);
+}
+
+.text-custom {
+  color: var(--text);
+}
+
+.text-muted-custom {
+  color: var(--text-muted);
+}
+
+.bg-highlight {
+  background: var(--highlight);
+}
+
+.border-custom {
+  border-color: var(--border-custom);
+}
+
+.border-muted-custom {
+  border-color: var(--border-muted);
+}
+
+.bg-primary-custom {
+  background: var(--primary-custom);
+}
+
+.bg-secondary-custom {
+  background: var(--secondary-custom);
+}
+
+.bg-danger-custom {
+  background: var(--danger);
+}
+
+.bg-warning-custom {
+  background: var(--warning);
+}
+
+.bg-success-custom {
+  background: var(--success);
+}
+
+.bg-info-custom {
+  background: var(--info);
+}
+
+.text-danger-custom {
+  color: var(--danger);
+}
+
+.text-warning-custom {
+  color: var(--warning);
+}
+
+.text-success-custom {
+  color: var(--success);
+}
+
+.text-info-custom {
+  color: var(--info);
 }
