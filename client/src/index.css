@@ -32,21 +32,21 @@
   --chart-4: 43 74% 66%;
   --chart-5: 27 87% 67%;
   
-  /* OKLCH Color Variables */
-  --bg-dark: oklch(0.1 0.1 221);
-  --bg: oklch(0.15 0.1 221);
-  --bg-light: oklch(0.2 0.1 221);
-  --text: oklch(0.96 0.1 221);
-  --text-muted: oklch(0.76 0.1 221);
-  --highlight: oklch(0.5 0.2 221);
-  --border-custom: oklch(0.4 0.2 221);
-  --border-muted: oklch(0.3 0.2 221);
-  --primary-custom: oklch(0.76 0.2 221);
-  --secondary-custom: oklch(0.76 0.2 41);
-  --danger: oklch(0.7 0.2 30);
-  --warning: oklch(0.7 0.2 100);
-  --success: oklch(0.7 0.2 160);
-  --info: oklch(0.7 0.2 260);
+  /* New Dark Theme Color Variables */
+  --bg-dark: hsl(221 100% 4%);
+  --bg: hsl(206 100% 4%);
+  --bg-light: hsl(199 100% 5%);
+  --text: hsl(195 100% 89%);
+  --text-muted: hsl(194 66% 62%);
+  --highlight: hsl(193 100% 16%);
+  --border-custom: hsl(196 100% 13%);
+  --border-muted: hsl(200 100% 10%);
+  --primary-custom: hsl(190 100% 30%);
+  --secondary-custom: hsl(17 100% 66%);
+  --danger: hsl(7 100% 66%);
+  --warning: hsl(53 100% 21%);
+  --success: hsl(162 100% 22%);
+  --info: hsl(217 100% 70%);
   
   /* Construction-themed colors */
   --safety-orange: 28 92% 50%;
@@ -91,8 +91,8 @@
 }
 
 body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background-color: var(--bg);
+  color: var(--text);
   font-family: 'Roboto Condensed', sans-serif;
   overflow-x: hidden;
 }
@@ -138,9 +138,9 @@ body {
 
 /* Industrial styling */
 .construction-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-  border: 2px solid #e0e0e0;
-  border-left: 4px solid hsl(var(--safety-orange));
+  background: linear-gradient(135deg, var(--bg-light) 0%, var(--bg-dark) 100%);
+  border: 2px solid var(--border-custom);
+  border-left: 4px solid var(--primary-custom);
   box-shadow: var(--shadow-construction);
   position: relative;
   overflow: hidden;
@@ -322,43 +322,44 @@ body {
 }
 
 .construction-table {
-  background: white;
-  border: 2px solid #e0e0e0;
+  background: var(--bg-light);
+  border: 2px solid var(--border-custom);
   border-radius: 0;
   overflow: hidden;
   box-shadow: var(--shadow-heavy);
 }
 
 .construction-table thead {
-  background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg) 100%);
+  color: var(--text);
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 0.5px;
 }
 
 .construction-table tbody tr:nth-child(even) {
-  background: #f8f9fa;
+  background: var(--bg);
 }
 
 .construction-table tbody tr:hover {
-  background: linear-gradient(135deg, rgba(255, 152, 0, 0.1) 0%, rgba(255, 152, 0, 0.05) 100%);
+  background: var(--highlight);
 }
 
 .construction-input {
-  border: 2px solid #e0e0e0;
+  border: 2px solid var(--border-custom);
   border-radius: 0;
-  background: white;
+  background: var(--bg-light);
+  color: var(--text);
   transition: all 0.3s ease;
 }
 
 .construction-input:focus {
-  border-color: hsl(var(--safety-orange));
-  box-shadow: 0 0 0 3px rgba(255, 152, 0, 0.1);
+  border-color: var(--primary-custom);
+  box-shadow: 0 0 0 3px var(--highlight);
 }
 
 .construction-sidebar {
-  background: linear-gradient(180deg, #2c3e50 0%, #34495e 100%);
+  background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg) 100%);
   position: relative;
   overflow: hidden;
 }
@@ -383,13 +384,13 @@ body {
 }
 
 .construction-nav-item:hover {
-  background: rgba(255, 152, 0, 0.1);
-  border-left-color: hsl(var(--safety-orange));
+  background: var(--highlight);
+  border-left-color: var(--primary-custom);
 }
 
 .construction-nav-item.active {
-  background: rgba(255, 152, 0, 0.2);
-  border-left-color: hsl(var(--safety-orange));
+  background: var(--highlight);
+  border-left-color: var(--primary-custom);
 }
 
 .construction-nav-item.active::after {
@@ -406,9 +407,9 @@ body {
 }
 
 .construction-stats-card {
-  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
-  border: 2px solid #e0e0e0;
-  border-left: 4px solid var(--accent-color, hsl(var(--safety-orange)));
+  background: linear-gradient(135deg, var(--bg-light) 0%, var(--bg-dark) 100%);
+  border: 2px solid var(--border-custom);
+  border-left: 4px solid var(--accent-color, var(--primary-custom));
   box-shadow: var(--shadow-construction);
   position: relative;
   overflow: hidden;
@@ -515,8 +516,8 @@ body {
 }
 
 .page-header {
-  background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
-  color: white;
+  background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg) 100%);
+  color: var(--text);
   padding: 24px;
   margin: -24px -24px 24px -24px;
   position: relative;

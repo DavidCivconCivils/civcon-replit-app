@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
@@ -46,14 +45,14 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           onClick={() => {}}
         />
       )}
-      
+
       {/* Sidebar */}
       <div className={cn(
         "construction-sidebar fixed inset-y-0 left-0 z-30 flex flex-col transition-all duration-300 ease-in-out",
         isOpen ? "translate-x-0" : "-translate-x-full",
         "md:translate-x-0 md:static md:inset-0",
         isCollapsed ? "w-16" : "w-64"
-      )}>
+      )} style={{ backgroundColor: 'var(--bg-dark)', borderRight: '2px solid var(--border-custom)' }}>
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-600">
           {!isCollapsed && (
@@ -67,7 +66,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               </div>
             </div>
           )}
-          
+
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
             className="p-2 rounded-lg hover:bg-gray-600 transition-colors hidden md:block"
@@ -125,7 +124,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               </div>
             </div>
           )}
-          
+
           <button
             onClick={logout}
             className={cn(
