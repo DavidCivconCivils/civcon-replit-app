@@ -23,12 +23,16 @@ export default function StatsCard({
           <div className="flex-1">
             <p className="text-sm font-medium text-gray-600 uppercase tracking-wide mb-1">{title}</p>
             <p className="text-3xl font-bold text-gray-900 font-mono">{value}</p>
-            <div className="construction-progress-bar mt-3">
-              <div 
-                className="construction-progress-fill" 
-                style={{ width: `${Math.min(100, (Number(value) / 100) * 100)}%` }}
-              />
-            </div>
+            {title === "Purchase Orders" ? (
+              <p className="text-sm font-medium text-gray-500 mt-1">Value</p>
+            ) : (
+              <div className="construction-progress-bar mt-3">
+                <div 
+                  className="construction-progress-fill" 
+                  style={{ width: `${Math.min(100, (Number(value) / 100) * 100)}%` }}
+                />
+              </div>
+            )}
           </div>
           <div className="ml-4">
             <div 
