@@ -693,18 +693,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-
+      
       // Get the requisition first to check permissions
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-
+      
       // Check user permission (admin/finance see all, others only see their own)
       if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-
+      
       // Get requisition items
       const items = await storage.getRequisitionItems(id);
       res.json(items);
