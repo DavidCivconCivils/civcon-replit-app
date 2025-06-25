@@ -6,21 +6,26 @@ import {
   requisitionItems, 
   purchaseOrders,
   supplierItems,
-  type User, 
-  type UpsertUser,
-  type Project,
-  type InsertProject,
-  type Supplier,
-  type InsertSupplier,
-  type Requisition,
-  type InsertRequisition,
-  type RequisitionItem,
-  type InsertRequisitionItem,
-  type PurchaseOrder,
-  type InsertPurchaseOrder,
-  type SupplierItem,
-  type InsertSupplierItem,
-  type InsertUser
+  emailLogs,
+  sessions
+} from "@shared/schema";
+import type { 
+  UpsertUser, 
+  User, 
+  Project, 
+  Supplier, 
+  Requisition, 
+  RequisitionItem, 
+  PurchaseOrder,
+  SupplierItem,
+  EmailLog,
+  InsertProject,
+  InsertSupplier,
+  InsertRequisition,
+  InsertRequisitionItem,
+  InsertPurchaseOrder,
+  InsertSupplierItem,
+  InsertEmailLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -37,28 +42,28 @@ export interface IStorage {
   createUser(user: UpsertUser): Promise<User>;
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
-  
+
   // Project operations
   getProjects(): Promise<Project[]>;
   getProject(id: number): Promise<Project | undefined>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: number): Promise<boolean>;
-  
+
   // Supplier operations
   getSuppliers(): Promise<Supplier[]>;
   getSupplier(id: number): Promise<Supplier | undefined>;
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
   deleteSupplier(id: number): Promise<boolean>;
-  
+
   // Supplier Items operations
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
   getSupplierItem(id: number): Promise<SupplierItem | undefined>;
   createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem>;
   updateSupplierItem(id: number, item: Partial<InsertSupplierItem>): Promise<SupplierItem | undefined>;
   deleteSupplierItem(id: number): Promise<boolean>;
-  
+
   // Requisition operations
   getRequisitions(): Promise<Requisition[]>;
   getRequisition(id: number): Promise<Requisition | undefined>;
@@ -69,14 +74,14 @@ export interface IStorage {
   getRequisitionItems(requisitionId: number): Promise<RequisitionItem[]>;
   createRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void>;
   deleteRequisitionItems(requisitionId: number): Promise<void>;
-  
+
   // Purchase Order operations
   getPurchaseOrders(): Promise<PurchaseOrder[]>;
   getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined>;
-  
+
   // Report operations
   getProjectExpenditures(): Promise<{ projectId: number, projectName: string, totalAmount: string }[]>;
   getRequisitionsByStatus(): Promise<{ status: string, count: number }[]>;
@@ -116,17 +121,17 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db.select().from(users).where(eq(users.email, email));
     return user;
   }
-  
+
   async createUser(userData: UpsertUser): Promise<User> {
     // Generate a random ID if one is not provided
     if (!userData.id) {
       userData.id = crypto.randomUUID();
     }
-    
+
     const [user] = await db.insert(users).values(userData).returning();
     return user;
   }
-  
+
   async updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined> {
     const [updatedUser] = await db
       .update(users)
@@ -136,10 +141,10 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(users.id, id))
       .returning();
-    
+
     return updatedUser;
   }
-  
+
   async deleteUser(id: string): Promise<boolean> {
     try {
       await db.delete(users).where(eq(users.id, id));
@@ -149,7 +154,7 @@ export class DatabaseStorage implements IStorage {
       return false;
     }
   }
-  
+
   async updateUserPassword(userId: string, newPassword: string): Promise<User | undefined> {
     console.log(`Updating password for user ID: ${userId}`);
     const [updatedUser] = await db
@@ -160,9 +165,35 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(users.id, userId))
       .returning();
-    
+
     console.log("Password update result:", updatedUser ? "Success" : "Failed");
     return updatedUser;
+  }
+
+  // Email logs methods
+  async createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog> {
+    const [emailLog] = await db
+      .insert(emailLogs)
+      .values(emailLogData)
+      .returning();
+    return emailLog;
+  }
+
+  async getUserEmailLogs(userId: string, limit: number = 50): Promise<EmailLog[]> {
+    return await db
+      .select()
+      .from(emailLogs)
+      .where(eq(emailLogs.userId, userId))
+      .orderBy(desc(emailLogs.sentAt))
+      .limit(limit);
+  }
+
+  async getAllEmailLogs(limit: number = 100): Promise<EmailLog[]> {
+    return await db
+      .select()
+      .from(emailLogs)
+      .orderBy(desc(emailLogs.sentAt))
+      .limit(limit);
   }
 
   // Project operations
@@ -222,7 +253,7 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
     return result.rowCount > 0;
   }
-  
+
   // Supplier Items operations
   async getSupplierItems(supplierId: number): Promise<SupplierItem[]> {
     return db.select().from(supplierItems).where(eq(supplierItems.supplierId, supplierId));
@@ -283,10 +314,10 @@ export class DatabaseStorage implements IStorage {
     const [{ max }] = await db.select({
       max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
     }).from(requisitions).where(sql`${requisitions.requisitionNumber} LIKE ${'REQ-' + year + '-%'}`);
-    
+
     const sequence = max ? parseInt(max) + 1 : 1;
     const requisitionNumber = `REQ-${year}-${sequence.toString().padStart(4, '0')}`;
-    
+
     // Insert requisition (no transaction support in neon-http)
     const [newRequisition] = await db
       .insert(requisitions)
@@ -295,7 +326,7 @@ export class DatabaseStorage implements IStorage {
         requisitionNumber
       })
       .returning();
-    
+
     // Insert requisition items
     if (items.length > 0) {
       await db
@@ -307,7 +338,7 @@ export class DatabaseStorage implements IStorage {
           }))
         );
     }
-    
+
     return newRequisition;
   }
 
@@ -359,7 +390,7 @@ export class DatabaseStorage implements IStorage {
 
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
-    
+
     // If no PO number provided, generate one automatically
     if (!poNumber) {
       // Generate PO number: PO-YYYY-XXXXX
@@ -367,11 +398,11 @@ export class DatabaseStorage implements IStorage {
       const [{ max }] = await db.select({
         max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
       }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
-      
+
       const sequence = max ? parseInt(max) + 1 : 1;
       poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
     }
-    
+
     const [newPurchaseOrder] = await db
       .insert(purchaseOrders)
       .values({
@@ -379,7 +410,7 @@ export class DatabaseStorage implements IStorage {
         poNumber,
       })
       .returning();
-      
+
     // Update the requisition status to approved
     await db
       .update(requisitions)
@@ -388,7 +419,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date()
       })
       .where(eq(requisitions.id, purchaseOrderData.requisitionId));
-      
+
     return newPurchaseOrder;
   }
 

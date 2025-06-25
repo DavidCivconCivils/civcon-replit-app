@@ -130,6 +130,20 @@ export const supplierItems = pgTable("supplier_items", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Email logs table
+export const emailLogs = pgTable("email_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  to: varchar("to", { length: 255 }).notNull(),
+  cc: varchar("cc", { length: 500 }),
+  subject: varchar("subject", { length: 500 }).notNull(),
+  emailType: varchar("email_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order', 'notification'
+  relatedId: integer("related_id"), // ID of requisition, PO, etc.
+  status: varchar("status", { length: 20 }).notNull().default("sent"), // 'sent', 'failed'
+  errorMessage: text("error_message"),
+  sentAt: timestamp("sent_at").defaultNow(),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -198,3 +212,12 @@ export const insertSupplierItemSchema = createInsertSchema(supplierItems).omit({
 
 export type InsertSupplierItem = z.infer<typeof insertSupplierItemSchema>;
 export type SupplierItem = typeof supplierItems.$inferSelect;
+
+// Email Logs
+export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
+  id: true,
+  sentAt: true,
+});
+
+export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
+export type EmailLog = typeof emailLogs.$inferSelect;

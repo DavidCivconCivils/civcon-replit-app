@@ -23,7 +23,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -45,10 +44,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Edit, Plus, Search, Trash } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail } from "lucide-react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import EmailLogsDialog from "@/components/users/EmailLogsDialog";
 
 // Form schema for user editing
 const userFormSchema = z.object({
@@ -82,6 +82,8 @@ export default function UsersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [emailLogsOpen, setEmailLogsOpen] = useState(false);
+  const [selectedUserForEmails, setSelectedUserForEmails] = useState<User | null>(null);
 
   // Fetch all users
   const { data: users = [], isLoading } = useQuery({
@@ -198,7 +200,7 @@ export default function UsersPage() {
     if (editingUser) {
       // Clean up the data object
       const submitData = { ...data };
-      
+
       // If password is empty or undefined, remove it and confirmPassword from the data
       if (!submitData.password || submitData.password.trim() === '') {
         delete submitData.password;
@@ -207,7 +209,7 @@ export default function UsersPage() {
         // Remove confirmPassword as it's not needed in the API call
         delete submitData.confirmPassword;
       }
-      
+
       updateUserMutation.mutate({ id: editingUser.id, data: submitData });
     } else {
       // For new users, password is required
@@ -221,7 +223,7 @@ export default function UsersPage() {
     const fullName = `${user.firstName || ""} ${user.lastName || ""}`.toLowerCase();
     const email = user.email.toLowerCase();
     const term = searchTerm.toLowerCase();
-    
+
     return fullName.includes(term) || email.includes(term);
   });
 
@@ -316,10 +318,21 @@ export default function UsersPage() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="mr-2"
                             onClick={() => handleEditUser(user)}
                           >
-                            <Edit className="h-4 w-4" />
+                            <Edit className="h-4 w-4 mr-2" />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedUserForEmails(user);
+                              setEmailLogsOpen(true);
+                            }}
+                          >
+                            <Mail className="h-4 w-4 mr-2" />
+                            Emails
                           </Button>
                           <Button
                             variant="outline"
@@ -355,7 +368,7 @@ export default function UsersPage() {
                 : "Enter the details to create a new user"}
             </DialogDescription>
           </DialogHeader>
-          
+
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
@@ -371,7 +384,7 @@ export default function UsersPage() {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -386,7 +399,7 @@ export default function UsersPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="lastName"
@@ -401,7 +414,7 @@ export default function UsersPage() {
                   )}
                 />
               </div>
-              
+
               <FormField
                 control={form.control}
                 name="role"
@@ -427,7 +440,7 @@ export default function UsersPage() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="password"
@@ -441,7 +454,7 @@ export default function UsersPage() {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="confirmPassword"
@@ -455,7 +468,7 @@ export default function UsersPage() {
                   </FormItem>
                 )}
               />
-              
+
               <DialogFooter className="mt-6">
                 <Button type="button" variant="outline" onClick={handleDialogClose}>
                   Cancel
@@ -478,6 +491,19 @@ export default function UsersPage() {
           </Form>
         </DialogContent>
       </Dialog>
+
+      {/* Email Logs Dialog */}
+      {selectedUserForEmails && (
+        <EmailLogsDialog
+          userId={selectedUserForEmails.id}
+          userName={`${selectedUserForEmails.firstName || ''} ${selectedUserForEmails.lastName || ''}`.trim() || selectedUserForEmails.email}
+          isOpen={emailLogsOpen}
+          onClose={() => {
+            setEmailLogsOpen(false);
+            setSelectedUserForEmails(null);
+          }}
+        />
+      )}
     </>
   );
 }

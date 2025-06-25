@@ -611,7 +611,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             filename: `${requisition.requisitionNumber}.pdf`,
             content: pdfBuffer
           }
-        ]
+        ],
+        userId: req.user.id,
+        emailType: 'requisition',
+        relatedId: requisition.id
       });
       
       if (emailResult.success) {
@@ -909,7 +912,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   filename: `${purchaseOrder.poNumber}.pdf`,
                   content: pdfBuffer
                 }
-              ]
+              ],
+              userId: req.user.id,
+              emailType: 'purchase_order',
+              relatedId: purchaseOrder.id
             });
             
             // Send email to requester
@@ -1458,6 +1464,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching user expenditures:", error);
       res.status(500).json({ message: "Failed to fetch user expenditures" });
+    }
+  });
+
+  // Email logs routes
+  app.get('/api/users/:id/email-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.params.id;
+      
+      // Check if user is requesting their own logs or is admin
+      if (req.user.id !== userId && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+      
+      const emailLogs = await storage.getUserEmailLogs(userId);
+      res.json(emailLogs);
+    } catch (error) {
+      console.error("Error fetching email logs:", error);
+      res.status(500).json({ message: "Failed to fetch email logs" });
+    }
+  });
+
+  app.get('/api/email-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin can view all email logs
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+      
+      const emailLogs = await storage.getAllEmailLogs();
+      res.json(emailLogs);
+    } catch (error) {
+      console.error("Error fetching all email logs:", error);
+      res.status(500).json({ message: "Failed to fetch email logs" });
     }
   });
 
