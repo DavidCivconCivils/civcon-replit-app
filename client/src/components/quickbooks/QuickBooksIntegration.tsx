@@ -64,10 +64,11 @@ export default function QuickBooksIntegration() {
         const pollTimer = setInterval(() => {
           if (authWindow.closed) {
             clearInterval(pollTimer);
-            // Refresh QuickBooks status after a short delay
+            // Refresh QuickBooks status after a short delay to allow backend processing
             setTimeout(() => {
+              console.log('Auth window closed, refreshing QuickBooks status...');
               queryClient.invalidateQueries({ queryKey: ['/api/quickbooks/status'] });
-            }, 1000);
+            }, 2000); // Increased delay to ensure backend processing is complete
           }
         }, 1000);
       } else {
