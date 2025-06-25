@@ -56,7 +56,7 @@ export default function ProjectCard({ project, onEdit }: ProjectCardProps) {
           Edit
         </button>
         <Link href={`/requisitions?projectId=${project.id}&status=pending`}>
-          <a className="text-primary text-sm hover:underline flex items-center">
+          <div className="text-primary text-sm hover:underline flex items-center cursor-pointer">
             <FileText size={16} className="mr-1" />
             Requisitions
             {outstandingCount > 0 && (
@@ -64,7 +64,7 @@ export default function ProjectCard({ project, onEdit }: ProjectCardProps) {
                 {outstandingCount}
               </span>
             )}
-          </a>
+          </div>
         </Link>
       </CardFooter>
     </Card>
