@@ -15,7 +15,7 @@ interface HeaderProps {
   title?: string;
 }
 
-export function Header({ onMenuClick, title = "Dashboard" }: HeaderProps) {
+export default function Header({ onMenuClick, title = "Dashboard" }: HeaderProps) {
   const { user } = useAuth();
 
   return (
