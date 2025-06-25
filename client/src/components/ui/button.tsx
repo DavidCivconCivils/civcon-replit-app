@@ -21,18 +21,18 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "text-primary-foreground hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200 bg-gradient-to-r from-primary to-primary-dark",
+        default: "bg-blue-500 text-white hover:bg-blue-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
         destructive:
-          "bg-gradient-to-r from-red-500 to-red-600 text-white hover:from-red-600 hover:to-red-700 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+          "bg-red-500 text-white hover:bg-red-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
         outline:
-          "border border-neutral-200/80 bg-white/80 backdrop-blur-sm hover:bg-white hover:shadow-md hover:-translate-y-0.5 text-neutral-800 rounded-full active:scale-95 transition-all duration-200",
+          "border border-neutral-200 bg-white hover:bg-neutral-50 hover:shadow-md hover:-translate-y-0.5 text-neutral-800 rounded-full active:scale-95 transition-all duration-200",
         secondary:
-          "bg-gradient-to-br from-neutral-50 to-neutral-100 text-neutral-900 hover:from-neutral-100 hover:to-neutral-200 hover:shadow-md hover:-translate-y-0.5 rounded-xl font-medium active:scale-95 transition-all duration-200 border border-neutral-200/50",
-        ghost: "hover:bg-neutral-100/80 hover:text-neutral-900 hover:shadow-sm rounded-xl shadow-none active:scale-95 transition-all duration-200 backdrop-blur-sm",
-        link: "text-primary underline-offset-4 hover:underline shadow-none hover:text-primary-dark transition-colors duration-200",
-        ios: "bg-gradient-to-br from-white to-neutral-50 border border-neutral-100/80 text-neutral-900 hover:from-neutral-50 hover:to-neutral-100 hover:shadow-lg hover:-translate-y-0.5 rounded-xl active:scale-95 transition-all duration-200 backdrop-blur-sm",
-        success: "bg-gradient-to-r from-green-500 to-green-600 text-white hover:from-green-600 hover:to-green-700 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
-        warn: "bg-gradient-to-r from-amber-400 to-amber-500 text-white hover:from-amber-500 hover:to-amber-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+          "bg-neutral-100 text-neutral-900 hover:bg-neutral-200 hover:shadow-md hover:-translate-y-0.5 rounded-xl font-medium active:scale-95 transition-all duration-200 border border-neutral-200",
+        ghost: "hover:bg-neutral-100 hover:text-neutral-900 hover:shadow-sm rounded-xl shadow-none active:scale-95 transition-all duration-200",
+        link: "text-blue-500 underline-offset-4 hover:underline shadow-none hover:text-blue-600 transition-colors duration-200",
+        ios: "bg-white border border-neutral-200 text-neutral-900 hover:bg-neutral-50 hover:shadow-lg hover:-translate-y-0.5 rounded-xl active:scale-95 transition-all duration-200",
+        success: "bg-green-500 text-white hover:bg-green-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+        warn: "bg-amber-500 text-white hover:bg-amber-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
       },
       size: {
         default: "h-10 px-5 py-2",
