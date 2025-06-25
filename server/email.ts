@@ -27,7 +27,7 @@ function getTransporter() {
     
     console.log(`Configuring email transport: ${emailUser}@${smtpHost}:${smtpPort}`);
     
-    transporter = nodemailer.createTransporter({
+    transporter = nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
       secure: false,
