@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Sync, CheckCircle, AlertCircle } from "lucide-react";
+import { ExternalLink, RefreshCw, CheckCircle, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface QBStatus {
@@ -139,7 +139,7 @@ export default function QuickBooksIntegration() {
                 variant="outline"
                 size="sm"
               >
-                <Sync className="w-4 h-4 mr-2" />
+                <RefreshCw className="w-4 h-4 mr-2" />
                 Test Sync Supplier
               </Button>
             </div>
