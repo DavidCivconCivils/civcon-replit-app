@@ -1558,15 +1558,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // QuickBooks OAuth callback
   app.get('/api/quickbooks/callback', async (req, res) => {
     try {
-      console.log('QuickBooks callback received:', req.url);
+      console.log('=== QUICKBOOKS CALLBACK RECEIVED ===');
+      console.log('Full URL:', req.url);
+      console.log('Query params:', req.query);
+      
       const parseRedirect = req.url;
       const tokens = await createToken(parseRedirect);
-      console.log('QuickBooks tokens created successfully:', { realmId: tokens.realmId, expires_at: tokens.expires_at });
+      console.log('QuickBooks tokens created successfully:', { 
+        realmId: tokens.realmId, 
+        expires_at: tokens.expires_at,
+        hasAccessToken: !!tokens.access_token 
+      });
+      
+      // Verify tokens were saved
+      console.log('Verifying tokens were saved...');
+      const savedTokens = await storage.getQuickBooksTokens();
+      console.log('Verification result:', savedTokens ? {
+        realmId: savedTokens.realmId,
+        hasAccessToken: !!savedTokens.accessToken
+      } : 'NO TOKENS FOUND');
       
       // Redirect to admin dashboard with success message
       res.redirect('/users?qb=connected');
     } catch (error) {
-      console.error("Error in QB callback:", error);
+      console.error("=== ERROR IN QB CALLBACK ===");
+      console.error("Error details:", error);
       console.error("Callback URL:", req.url);
       res.redirect('/users?qb=error');
     }
