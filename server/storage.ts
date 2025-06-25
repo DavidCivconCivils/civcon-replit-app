@@ -9,7 +9,6 @@ import {
   emailLogs,
   sessions,
   quickbooksTokens,
-  quickbooksSync,
   type User, 
   type Project, 
   type Supplier, 
@@ -275,41 +274,7 @@ export class DatabaseStorage implements IStorage {
       .returning();
   }
 
-  async saveQuickBooksSync(entityType: string, entityId: number, qbId: string, status: string = 'synced', errorMessage?: string) {
-    return await db.insert(quickbooksSync)
-      .values({
-        entityType,
-        entityId,
-        qbId,
-        syncStatus: status,
-        errorMessage
-      })
-      .returning();
-  }
-
-  async getQuickBooksSync(entityType: string, entityId: number) {
-    const sync = await db.select()
-      .from(quickbooksSync)
-      .where(and(
-        eq(quickbooksSync.entityType, entityType),
-        eq(quickbooksSync.entityId, entityId)
-      ))
-      .limit(1);
-
-    return sync.length > 0 ? sync[0] : null;
-  }
-
-  async updateQuickBooksSync(id: number, status: string, errorMessage?: string) {
-    return await db.update(quickbooksSync)
-      .set({
-        syncStatus: status,
-        errorMessage,
-        lastSynced: new Date(),
-        updatedAt: new Date()
-      })
-      .where(eq(quickbooksSync.id, id))
-      .returning();
-  }
+  
 
   // Project operations
   async getProjects(): Promise<Project[]> {

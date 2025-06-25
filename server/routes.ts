@@ -1537,7 +1537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // QuickBooks integration routes
-  const { QuickBooksService, getAuthUri, createToken } = await import('./quickbooks');
+  const { getAuthUri, createToken } = await import('./quickbooks');
 
   // Start QuickBooks OAuth flow
   app.get('/api/quickbooks/auth', isAuthenticated, async (req: any, res) => {
@@ -1618,81 +1618,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Manual sync endpoint
-  app.post('/api/quickbooks/sync', isAuthenticated, async (req: any, res) => {
-    try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: "Only admin users can trigger sync" });
-      }
-
-      const { entityType, entityId } = req.body;
-      
-      if (!entityType || !entityId) {
-        return res.status(400).json({ message: "Entity type and ID are required" });
-      }
-
-      const tokens = await storage.getQuickBooksTokens();
-      if (!tokens || new Date(tokens.expiresAt) <= new Date()) {
-        return res.status(400).json({ message: "QuickBooks not connected or token expired" });
-      }
-
-      const qbService = new QuickBooksService(tokens);
-      let result;
-
-      switch (entityType) {
-        case 'supplier':
-          const supplier = await storage.getSupplier(entityId);
-          if (!supplier) {
-            return res.status(404).json({ message: "Supplier not found" });
-          }
-          result = await qbService.syncSupplierToVendor(supplier);
-          await storage.saveQuickBooksSync('supplier', entityId, result.Id);
-          break;
-
-        case 'purchase_order':
-          const purchaseOrder = await storage.getPurchaseOrder(entityId);
-          if (!purchaseOrder) {
-            return res.status(404).json({ message: "Purchase order not found" });
-          }
-          
-          const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
-          const supplierForPO = await storage.getSupplier(requisition.supplierId);
-          const items = await storage.getRequisitionItems(requisition.id);
-          
-          result = await qbService.syncPurchaseOrder(purchaseOrder, requisition, supplierForPO, items);
-          await storage.saveQuickBooksSync('purchase_order', entityId, result.Id);
-          break;
-
-        default:
-          return res.status(400).json({ message: "Invalid entity type" });
-      }
-
-      res.json({ success: true, qbId: result.Id });
-    } catch (error) {
-      console.error("Error syncing to QB:", error);
-      res.status(500).json({ message: "Failed to sync to QuickBooks", error: String(error) });
-    }
-  });
-
-  // Get sync status for entity
-  app.get('/api/quickbooks/sync/:entityType/:entityId', isAuthenticated, async (req: any, res) => {
-    try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: "Unauthorized access" });
-      }
-
-      const { entityType, entityId } = req.params;
-      const sync = await storage.getQuickBooksSync(entityType, parseInt(entityId));
-      
-      res.json({ 
-        synced: !!sync,
-        syncData: sync 
-      });
-    } catch (error) {
-      console.error("Error getting sync status:", error);
-      res.status(500).json({ message: "Failed to get sync status" });
-    }
-  });
+  
 
   const httpServer = createServer(app);
   return httpServer;

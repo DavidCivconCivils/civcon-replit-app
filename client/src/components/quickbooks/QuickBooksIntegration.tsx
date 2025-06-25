@@ -1,10 +1,9 @@
-
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ExternalLink, RefreshCw, CheckCircle, AlertCircle } from "lucide-react";
+import { ExternalLink, CheckCircle, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface QBStatus {
@@ -32,12 +31,12 @@ export default function QuickBooksIntegration() {
         },
         credentials: 'include'
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || 'Failed to start QuickBooks authentication');
       }
-      
+
       const data = await response.json();
       return data;
     },
@@ -45,7 +44,7 @@ export default function QuickBooksIntegration() {
       if (data.authUri) {
         // Open QuickBooks authorization in new window
         const authWindow = window.open(data.authUri, 'qb_auth', 'width=600,height=700,scrollbars=yes,resizable=yes');
-        
+
         if (!authWindow) {
           toast({
             title: "Popup Blocked",
@@ -54,7 +53,7 @@ export default function QuickBooksIntegration() {
           });
           return;
         }
-        
+
         toast({
           title: "QuickBooks Authorization",
           description: "Please complete the authorization in the new window.",
@@ -80,41 +79,6 @@ export default function QuickBooksIntegration() {
       toast({
         title: "Error",
         description: error.message || "Failed to start QuickBooks authentication",
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Manual sync
-  const syncEntity = useMutation({
-    mutationFn: async ({ entityType, entityId }: { entityType: string; entityId: number }) => {
-      const response = await fetch('/api/quickbooks/sync', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include',
-        body: JSON.stringify({ entityType, entityId }),
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to sync to QuickBooks');
-      }
-      
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Entity synced to QuickBooks successfully",
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/quickbooks/status'] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Sync Error",
-        description: error.message || "Failed to sync to QuickBooks",
         variant: "destructive",
       });
     }
@@ -149,48 +113,33 @@ export default function QuickBooksIntegration() {
           )}
         </CardTitle>
         <CardDescription>
-          Sync your procurement data with QuickBooks for accounting integration
+          View your QuickBooks connection status and manage integration
         </CardDescription>
       </CardHeader>
-      
+
       <CardContent className="space-y-4">
         {qbStatus?.connected ? (
           <div className="space-y-4">
             <div className="text-sm text-gray-600">
-              <p><strong>Company ID:</strong> {qbStatus.realmId}</p>
+              <p><strong>Company ID (Realm ID):</strong> {qbStatus.realmId}</p>
               {qbStatus.expiresAt && (
                 <p><strong>Token Expires:</strong> {new Date(qbStatus.expiresAt).toLocaleDateString()}</p>
               )}
             </div>
-            
-            <div className="flex gap-2">
-              <Button
-                onClick={() => syncEntity.mutate({ entityType: 'supplier', entityId: 1 })}
-                disabled={syncEntity.isPending}
-                variant="outline"
-                size="sm"
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                Test Sync Supplier
-              </Button>
-            </div>
-            
-            <div className="p-4 bg-blue-50 rounded-lg">
-              <h4 className="font-medium text-blue-900">Integration Features</h4>
-              <ul className="text-sm text-blue-800 mt-2 space-y-1">
-                <li>• Suppliers sync to QuickBooks Vendors</li>
-                <li>• Purchase Orders sync automatically when approved</li>
-                <li>• Projects can be tracked as QuickBooks Classes</li>
-                <li>• Invoice matching for received goods</li>
-              </ul>
+
+            <div className="p-4 bg-green-50 rounded-lg">
+              <h4 className="font-medium text-green-900">✓ Successfully Connected</h4>
+              <p className="text-sm text-green-800 mt-2">
+                Your application is connected to QuickBooks. The connection will remain active until the token expires.
+              </p>
             </div>
           </div>
         ) : (
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
-              Connect your QuickBooks account to automatically sync procurement data for accounting purposes.
+              Connect your QuickBooks account to establish integration between your procurement system and QuickBooks.
             </p>
-            
+
             <Button
               onClick={() => startAuth.mutate()}
               disabled={startAuth.isPending}
@@ -199,14 +148,14 @@ export default function QuickBooksIntegration() {
               <ExternalLink className="w-4 h-4" />
               {startAuth.isPending ? 'Starting...' : 'Connect QuickBooks'}
             </Button>
-            
+
             <div className="p-4 bg-gray-50 rounded-lg">
-              <h4 className="font-medium text-gray-900">What will be synced?</h4>
+              <h4 className="font-medium text-gray-900">Connection Information</h4>
               <ul className="text-sm text-gray-700 mt-2 space-y-1">
-                <li>• Suppliers → QuickBooks Vendors</li>
-                <li>• Purchase Orders → QuickBooks Purchase Orders</li>
-                <li>• Project tracking for cost analysis</li>
-                <li>• Real-time financial data synchronization</li>
+                <li>• Establishes secure OAuth2 connection with QuickBooks</li>
+                <li>• Provides access to your QuickBooks company data</li>
+                <li>• Connection tokens are securely stored and managed</li>
+                <li>• View connection status and token expiration details</li>
               </ul>
             </div>
           </div>
