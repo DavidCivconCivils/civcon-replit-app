@@ -34,6 +34,7 @@ const requisitionItemSchema = insertRequisitionItemSchema.extend({
 
 const formSchema = insertRequisitionSchema.extend({
   items: z.array(requisitionItemSchema).min(1, "At least one item is required"),
+  deliveryMethod: z.enum(["collected", "delivered"]).default("delivered"),
   terms: z.boolean().refine(val => val === true, {
     message: "You must agree to the terms and conditions",
   }),
@@ -90,6 +91,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       requestDate: new Date().toISOString().split('T')[0],
       // Set a default delivery date to 7 days from now
       deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      deliveryMethod: "delivered",
       deliveryAddress: "",
       deliveryInstructions: "",
       totalAmount: "0",
@@ -109,8 +111,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     },
   });
 
-  // Get the watched supplier ID
+  // Get the watched supplier ID and delivery method
   const watchedSupplierId = form.watch("supplierId");
+  const watchedDeliveryMethod = form.watch("deliveryMethod");
   
   // Fetch supplier items for the selected supplier
   const { data: fetchedSupplierItems = [] } = useQuery({
@@ -269,15 +272,24 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     }
   };
 
-  // Update delivery address based on selected project
+  // Update delivery address based on delivery method and selected project
   useEffect(() => {
-    if (watchedProjectId) {
+    if (watchedDeliveryMethod === "collected") {
+      form.setValue("deliveryAddress", "Collection");
+    } else if (watchedDeliveryMethod === "delivered" && watchedProjectId) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
-        form.setValue("deliveryAddress", selectedProject.address || "");
+        const addressParts = [];
+        if (selectedProject.address) {
+          addressParts.push(selectedProject.address);
+        }
+        if (selectedProject.what3words) {
+          addressParts.push(`What3Words: ${selectedProject.what3words}`);
+        }
+        form.setValue("deliveryAddress", addressParts.join(", ") || "");
       }
     }
-  }, [watchedProjectId, projects, form]);
+  }, [watchedProjectId, watchedDeliveryMethod, projects, form]);
 
   // Add new supplier item mutation
   const addItemMutation = useMutation({
@@ -700,10 +712,38 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
+                    name="deliveryMethod"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Delivery Method <span className="text-red-500">*</span></FormLabel>
+                        <Select 
+                          onValueChange={field.onChange} 
+                          value={field.value}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select delivery method" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="delivered">Delivered</SelectItem>
+                            <SelectItem value="collected">Collected</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
                     name="deliveryDate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Delivery Date <span className="text-red-500">*</span></FormLabel>
+                        <FormLabel>
+                          {watchedDeliveryMethod === "collected" ? "Collection Date" : "Delivery Date"} 
+                          <span className="text-red-500">*</span>
+                        </FormLabel>
                         <FormControl>
                           <Input type="date" {...field} />
                         </FormControl>
@@ -717,9 +757,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     name="deliveryAddress"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Delivery Address <span className="text-red-500">*</span></FormLabel>
+                        <FormLabel>
+                          {watchedDeliveryMethod === "collected" ? "Collection Address" : "Delivery Address"} 
+                          <span className="text-red-500">*</span>
+                        </FormLabel>
                         <FormControl>
-                          <Input {...field} />
+                          <Input 
+                            {...field} 
+                            readOnly={watchedDeliveryMethod === "collected"}
+                            className={watchedDeliveryMethod === "collected" ? "bg-neutral-100" : ""}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -732,7 +779,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       name="deliveryInstructions"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Delivery Instructions</FormLabel>
+                          <FormLabel>
+                            {watchedDeliveryMethod === "collected" ? "Collection Instructions" : "Delivery Instructions"}
+                          </FormLabel>
                           <FormControl>
                             <Textarea rows={3} {...field} />
                           </FormControl>
