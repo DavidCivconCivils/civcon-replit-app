@@ -50,7 +50,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import EmailLogsDialog from "@/components/users/EmailLogsDialog";
-import QuickBooksIntegration from "@/components/quickbooks/QuickBooksIntegration";
+
 
 // Form schema for user editing
 const userFormSchema = z.object({
@@ -268,8 +268,7 @@ export default function UsersPage() {
           </CardContent>
         </Card>
 
-        {/* QuickBooks Integration Section */}
-        <QuickBooksIntegration />
+        
 
         {/* Users table */}
         <Card>

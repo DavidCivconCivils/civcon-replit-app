@@ -245,6 +245,4 @@ export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
 
-// QuickBooks Types
-export type QuickBooksTokens = typeof quickbooksTokens.$inferSelect;
-export type QuickBooksSync = typeof quickbooksSync.$inferSelect;
+
