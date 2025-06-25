@@ -61,21 +61,6 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-        // New dark theme colors
-        "bg-dark": "var(--bg-dark)",
-        "bg-main": "var(--bg)",
-        "bg-light": "var(--bg-light)",
-        "text-main": "var(--text)",
-        "text-muted": "var(--text-muted)",
-        "highlight": "var(--highlight)",
-        "border-main": "var(--border-custom)",
-        "border-muted": "var(--border-muted)",
-        "primary-main": "var(--primary-custom)",
-        "secondary-main": "var(--secondary-custom)",
-        "danger-main": "var(--danger)",
-        "warning-main": "var(--warning)",
-        "success-main": "var(--success)",
-        "info-main": "var(--info)",
       },
       keyframes: {
         "accordion-down": {
