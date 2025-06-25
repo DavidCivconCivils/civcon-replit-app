@@ -189,21 +189,37 @@ export function getAuthUri() {
 
 export async function createToken(url: string) {
   try {
+    console.log('Creating QuickBooks token from URL:', url);
     const authResponse = await oauthClient.createToken(url);
-
-    const tokens: QBTokens = {
-      access_token: authResponse.getToken().access_token,
-      refresh_token: authResponse.getToken().refresh_token,
+    console.log('OAuth response received:', {
       realmId: authResponse.realmId,
-      expires_at: new Date(Date.now() + (authResponse.getToken().expires_in * 1000))
+      hasToken: !!authResponse.getToken(),
+      tokenType: authResponse.getToken()?.token_type
+    });
+
+    const token = authResponse.getToken();
+    const tokens: QBTokens = {
+      access_token: token.access_token,
+      refresh_token: token.refresh_token,
+      realmId: authResponse.realmId,
+      expires_at: new Date(Date.now() + (token.expires_in * 1000))
     };
 
+    console.log('Saving tokens to database:', {
+      realmId: tokens.realmId,
+      expiresAt: tokens.expires_at,
+      hasAccessToken: !!tokens.access_token,
+      hasRefreshToken: !!tokens.refresh_token
+    });
+
     // Save tokens to database
-    await storage.saveQuickBooksTokens(tokens);
+    const result = await storage.saveQuickBooksTokens(tokens);
+    console.log('Tokens saved successfully:', !!result);
 
     return tokens;
   } catch (error) {
     console.error('Error creating QB token:', error);
+    console.error('Error details:', error instanceof Error ? error.message : String(error));
     throw error;
   }
 }
