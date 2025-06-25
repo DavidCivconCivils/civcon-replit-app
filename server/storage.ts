@@ -206,40 +206,58 @@ export class DatabaseStorage implements IStorage {
       hasAccessToken: !!tokens.access_token 
     });
 
-    const existingTokens = await db.select().from(quickbooksTokens).limit(1);
+    try {
+      const existingTokens = await db.select().from(quickbooksTokens).limit(1);
+      console.log('Existing tokens found:', existingTokens.length > 0);
 
-    if (existingTokens.length > 0) {
-      console.log('Updating existing tokens...');
-      const result = await db.update(quickbooksTokens)
-        .set({
-          accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
-          realmId: tokens.realmId,
-          expiresAt: tokens.expires_at,
-          updatedAt: new Date()
-        })
-        .where(eq(quickbooksTokens.id, existingTokens[0].id))
-        .returning();
-      console.log('Tokens updated successfully');
-      return result;
-    } else {
-      console.log('Inserting new tokens...');
-      const result = await db.insert(quickbooksTokens)
-        .values({
-          accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
-          realmId: tokens.realmId,
-          expiresAt: tokens.expires_at
-        })
-        .returning();
-      console.log('Tokens inserted successfully');
-      return result;
+      if (existingTokens.length > 0) {
+        console.log('Updating existing tokens...');
+        const result = await db.update(quickbooksTokens)
+          .set({
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token,
+            realmId: tokens.realmId,
+            expiresAt: tokens.expires_at,
+            updatedAt: new Date()
+          })
+          .where(eq(quickbooksTokens.id, existingTokens[0].id))
+          .returning();
+        console.log('Tokens updated successfully:', result.length > 0);
+        return result;
+      } else {
+        console.log('Inserting new tokens...');
+        const result = await db.insert(quickbooksTokens)
+          .values({
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token,
+            realmId: tokens.realmId,
+            expiresAt: tokens.expires_at
+          })
+          .returning();
+        console.log('Tokens inserted successfully:', result.length > 0);
+        return result;
+      }
+    } catch (error) {
+      console.error('Error saving QuickBooks tokens:', error);
+      console.error('Token data:', JSON.stringify(tokens, null, 2));
+      throw error;
     }
   }
 
   async getQuickBooksTokens() {
-    const tokens = await db.select().from(quickbooksTokens).limit(1);
-    return tokens.length > 0 ? tokens[0] : null;
+    try {
+      const tokens = await db.select().from(quickbooksTokens).limit(1);
+      console.log('Retrieved QuickBooks tokens:', tokens.length > 0 ? {
+        realmId: tokens[0]?.realmId,
+        expiresAt: tokens[0]?.expiresAt,
+        hasAccessToken: !!tokens[0]?.accessToken,
+        hasRefreshToken: !!tokens[0]?.refreshToken
+      } : 'no tokens found');
+      return tokens.length > 0 ? tokens[0] : null;
+    } catch (error) {
+      console.error('Error retrieving QuickBooks tokens:', error);
+      return null;
+    }
   }
 
   async updateQuickBooksTokens(tokens: any) {
