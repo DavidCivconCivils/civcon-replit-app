@@ -13,6 +13,7 @@ import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
+import PlantEquipmentPage from './pages/plant-equipment';
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "@/providers/AuthProvider";
@@ -37,56 +38,62 @@ function Router() {
       {/* Public routes */}
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
-      
+
       {/* Protected routes */}
       <Route path="/dashboard">
         <MainLayout>
           <ProtectedRoute component={Dashboard} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/projects">
         <MainLayout>
           <ProtectedRoute component={Projects} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/projects/:id">
         <MainLayout>
           <ProtectedRoute component={Projects} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/suppliers">
         <MainLayout>
           <ProtectedRoute component={Suppliers} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/requisitions">
         <MainLayout>
           <ProtectedRoute component={Requisitions} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/orders">
         <MainLayout>
           <ProtectedRoute component={Orders} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/reports">
         <MainLayout>
           <ProtectedRoute component={Reports} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/users">
         <MainLayout>
           <ProtectedRoute component={UsersPage} />
         </MainLayout>
       </Route>
-      
+
+      <Route path="/plant-equipment">
+        <MainLayout>
+          <ProtectedRoute component={PlantEquipmentPage} />
+        </MainLayout>
+      </Route>
+
       {/* Not found route */}
       <Route>
         <NotFound />
