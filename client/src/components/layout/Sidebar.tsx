@@ -32,7 +32,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           <img src={CivconLogo} alt="Civcon Office" className="h-8" />
           <h1 className="text-xl font-bold ml-2">Civcon Office</h1>
         </div>
-        
+
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4">
           <div className="px-2 space-y-1">
@@ -49,7 +49,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             )}
           </div>
         </nav>
-        
+
         {/* User Profile */}
         <div className="p-4 border-t border-primary-light">
           <div className="flex items-center">
