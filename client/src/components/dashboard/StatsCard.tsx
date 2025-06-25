@@ -24,7 +24,7 @@ export default function StatsCard({
             <p className="text-sm font-medium text-gray-600 uppercase tracking-wide mb-1">{title}</p>
             <p className="text-3xl font-bold text-gray-900 font-mono">{value}</p>
             {title === "Purchase Orders" ? (
-              <p className="text-sm font-medium text-gray-500 mt-1">Value</p>
+              <p className="text-sm font-medium text-gray-500 mt-1">Total Value</p>
             ) : (
               <div className="construction-progress-bar mt-3">
                 <div 
