@@ -144,6 +144,29 @@ export const emailLogs = pgTable("email_logs", {
   sentAt: timestamp("sent_at").defaultNow(),
 });
 
+// QuickBooks integration tables
+export const quickbooksTokens = pgTable("quickbooks_tokens", {
+  id: serial("id").primaryKey(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  realmId: varchar("realm_id", { length: 255 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const quickbooksSync = pgTable("quickbooks_sync", {
+  id: serial("id").primaryKey(),
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // 'supplier', 'purchase_order', 'requisition'
+  entityId: integer("entity_id").notNull(), // ID from our system
+  qbId: varchar("qb_id", { length: 255 }).notNull(), // QuickBooks ID
+  lastSynced: timestamp("last_synced").defaultNow(),
+  syncStatus: varchar("sync_status", { length: 20 }).notNull().default("synced"), // 'synced', 'error', 'pending'
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -221,3 +244,7 @@ export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
 
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
+
+// QuickBooks Types
+export type QuickBooksTokens = typeof quickbooksTokens.$inferSelect;
+export type QuickBooksSync = typeof quickbooksSync.$inferSelect;

@@ -7,18 +7,20 @@ import {
   purchaseOrders,
   supplierItems,
   emailLogs,
+  quickbooksTokens,
+  quickbooksSync,
+  type User, 
+  type Project, 
+  type Supplier, 
+  type Requisition, 
+  type RequisitionItem, 
+  type PurchaseOrder,
+  type SupplierItem,
+  type EmailLog,
   sessions
 } from "@shared/schema";
 import type { 
   UpsertUser, 
-  User, 
-  Project, 
-  Supplier, 
-  Requisition, 
-  RequisitionItem, 
-  PurchaseOrder,
-  SupplierItem,
-  EmailLog,
   InsertProject,
   InsertSupplier,
   InsertRequisition,
@@ -194,6 +196,86 @@ export class DatabaseStorage implements IStorage {
       .from(emailLogs)
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
+  }
+
+  // QuickBooks integration methods
+  async saveQuickBooksTokens(tokens: any) {
+    const existingTokens = await db.select().from(quickbooksTokens).limit(1);
+
+    if (existingTokens.length > 0) {
+      return await db.update(quickbooksTokens)
+        .set({
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+          realmId: tokens.realmId,
+          expiresAt: tokens.expires_at,
+          updatedAt: new Date()
+        })
+        .where(eq(quickbooksTokens.id, existingTokens[0].id))
+        .returning();
+    } else {
+      return await db.insert(quickbooksTokens)
+        .values({
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+          realmId: tokens.realmId,
+          expiresAt: tokens.expires_at
+        })
+        .returning();
+    }
+  }
+
+  async getQuickBooksTokens() {
+    const tokens = await db.select().from(quickbooksTokens).limit(1);
+    return tokens.length > 0 ? tokens[0] : null;
+  }
+
+  async updateQuickBooksTokens(tokens: any) {
+    return await db.update(quickbooksTokens)
+      .set({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        realmId: tokens.realmId,
+        expiresAt: tokens.expires_at,
+        updatedAt: new Date()
+      })
+      .returning();
+  }
+
+  async saveQuickBooksSync(entityType: string, entityId: number, qbId: string, status: string = 'synced', errorMessage?: string) {
+    return await db.insert(quickbooksSync)
+      .values({
+        entityType,
+        entityId,
+        qbId,
+        syncStatus: status,
+        errorMessage
+      })
+      .returning();
+  }
+
+  async getQuickBooksSync(entityType: string, entityId: number) {
+    const sync = await db.select()
+      .from(quickbooksSync)
+      .where(and(
+        eq(quickbooksSync.entityType, entityType),
+        eq(quickbooksSync.entityId, entityId)
+      ))
+      .limit(1);
+
+    return sync.length > 0 ? sync[0] : null;
+  }
+
+  async updateQuickBooksSync(id: number, status: string, errorMessage?: string) {
+    return await db.update(quickbooksSync)
+      .set({
+        syncStatus: status,
+        errorMessage,
+        lastSynced: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(quickbooksSync.id, id))
+      .returning();
   }
 
   // Project operations
