@@ -20,10 +20,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center" style={{ backgroundColor: 'var(--bg)' }}>
+      <div className="min-h-screen w-full flex items-center justify-center bg-neutral">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-16 w-16 animate-spin rounded-full border-4 border-t-transparent" style={{ borderColor: 'var(--primary-custom)', borderTopColor: 'transparent' }}></div>
-          <p style={{ color: 'var(--text-muted)' }}>Loading...</p>
+          <div className="h-16 w-16 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+          <p className="text-neutral-text">Loading...</p>
         </div>
       </div>
     );
@@ -31,14 +31,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center" style={{ backgroundColor: 'var(--bg)' }}>
-        <div className="p-8 rounded-lg shadow-md" style={{ backgroundColor: 'var(--bg-light)', border: '2px solid var(--border-custom)' }}>
-          <h2 className="text-2xl font-bold mb-4" style={{ color: 'var(--text)' }}>Authentication Required</h2>
-          <p className="mb-4" style={{ color: 'var(--text-muted)' }}>You need to be logged in to access this page.</p>
+      <div className="min-h-screen w-full flex items-center justify-center bg-neutral">
+        <div className="bg-white p-8 rounded-lg shadow-md">
+          <h2 className="text-2xl font-bold mb-4">Authentication Required</h2>
+          <p className="mb-4">You need to be logged in to access this page.</p>
           <a 
             href="/api/login"
-            className="inline-flex items-center justify-center px-4 py-2 rounded-md"
-            style={{ backgroundColor: 'var(--primary-custom)', color: 'var(--text)' }}
+            className="inline-flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-md"
           >
             Log In
           </a>
@@ -65,7 +64,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <Header />
         
         {/* Main content container */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8" style={{ backgroundColor: 'var(--bg)' }}>
+        <main className="flex-1 overflow-y-auto bg-neutral p-4 sm:p-6 lg:p-8">
           {children}
         </main>
       </div>
