@@ -8,8 +8,6 @@ import {
   supplierItems,
   emailLogs,
   sessions,
-  quickbooksTokens,
-  quickbooksSync,
   type User, 
   type Project, 
   type Supplier, 
@@ -196,119 +194,6 @@ export class DatabaseStorage implements IStorage {
       .from(emailLogs)
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
-  }
-
-  // QuickBooks integration methods
-  async saveQuickBooksTokens(tokens: any) {
-    console.log('=== SAVING QUICKBOOKS TOKENS ===');
-    console.log('Input tokens:', { 
-      realmId: tokens.realmId, 
-      expires_at: tokens.expires_at,
-      hasAccessToken: !!tokens.access_token,
-      hasRefreshToken: !!tokens.refresh_token
-    });
-
-    try {
-      // Check if we have valid token data
-      if (!tokens.access_token || !tokens.refresh_token || !tokens.realmId) {
-        throw new Error('Missing required token data: access_token, refresh_token, or realmId');
-      }
-
-      // Clear any existing tokens first
-      console.log('Clearing any existing tokens...');
-      await db.delete(quickbooksTokens);
-      
-      console.log('Inserting new tokens...');
-      const result = await db.insert(quickbooksTokens)
-        .values({
-          accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
-          realmId: tokens.realmId,
-          expiresAt: tokens.expires_at
-        })
-        .returning();
-      
-      console.log('Tokens saved successfully:', {
-        count: result.length,
-        realmId: result[0]?.realmId,
-        hasAccessToken: !!result[0]?.accessToken
-      });
-      
-      // Verify the save worked
-      const verification = await this.getQuickBooksTokens();
-      console.log('Verification check:', verification ? 'SUCCESS' : 'FAILED');
-      
-      return result;
-    } catch (error) {
-      console.error('=== ERROR SAVING QUICKBOOKS TOKENS ===');
-      console.error('Error details:', error);
-      console.error('Full token data:', JSON.stringify(tokens, null, 2));
-      throw error;
-    }
-  }
-
-  async getQuickBooksTokens() {
-    try {
-      const tokens = await db.select().from(quickbooksTokens).limit(1);
-      console.log('Retrieved QuickBooks tokens:', tokens.length > 0 ? {
-        realmId: tokens[0]?.realmId,
-        expiresAt: tokens[0]?.expiresAt,
-        hasAccessToken: !!tokens[0]?.accessToken,
-        hasRefreshToken: !!tokens[0]?.refreshToken
-      } : 'no tokens found');
-      return tokens.length > 0 ? tokens[0] : null;
-    } catch (error) {
-      console.error('Error retrieving QuickBooks tokens:', error);
-      return null;
-    }
-  }
-
-  async updateQuickBooksTokens(tokens: any) {
-    return await db.update(quickbooksTokens)
-      .set({
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        realmId: tokens.realmId,
-        expiresAt: tokens.expires_at,
-        updatedAt: new Date()
-      })
-      .returning();
-  }
-
-  async saveQuickBooksSync(entityType: string, entityId: number, qbId: string, status: string = 'synced', errorMessage?: string) {
-    return await db.insert(quickbooksSync)
-      .values({
-        entityType,
-        entityId,
-        qbId,
-        syncStatus: status,
-        errorMessage
-      })
-      .returning();
-  }
-
-  async getQuickBooksSync(entityType: string, entityId: number) {
-    const sync = await db.select()
-      .from(quickbooksSync)
-      .where(and(
-        eq(quickbooksSync.entityType, entityType),
-        eq(quickbooksSync.entityId, entityId)
-      ))
-      .limit(1);
-
-    return sync.length > 0 ? sync[0] : null;
-  }
-
-  async updateQuickBooksSync(id: number, status: string, errorMessage?: string) {
-    return await db.update(quickbooksSync)
-      .set({
-        syncStatus: status,
-        errorMessage,
-        lastSynced: new Date(),
-        updatedAt: new Date()
-      })
-      .where(eq(quickbooksSync.id, id))
-      .returning();
   }
 
   // Project operations
