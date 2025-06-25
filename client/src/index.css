@@ -1,281 +1,286 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  /* Enhanced iOS-inspired colors with gradients */
-  --background: 210 40% 99%;
-  --background-subtle: 210 40% 97%;
-  --foreground: 222 50% 8%;
-  --muted: 210 40% 96.8%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 222 50% 8%;
-  --card: 0 0% 100%;
-  --card-foreground: 222 50% 8%;
-  --border: 214.3 31.8% 92.4%;
-  --input: 214.3 31.8% 94%;
-  --primary: 210 100% 56%;
-  --primary-dark: 210 100% 45%;
-  --primary-light: 210 100% 65%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222 50% 8%;
-  --accent: 210 30% 94%;
-  --accent-foreground: 222 50% 8%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --success: 142 76% 36%;
-  --success-foreground: 356 29% 98%;
-  --warning: 38 92% 50%;
-  --warning-foreground: 48 96% 89%;
-  --ring: 215 20.2% 65.1%;
-  --radius: 0.75rem;
-  
-  /* Enhanced gradients */
-  --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
-  --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);
-  --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
-}
+@layer base {
+  :root {
+    --background: 248 250 252;
+    --foreground: 15 23 42;
+    --card: 255 255 255;
+    --card-foreground: 15 23 42;
+    --popover: 255 255 255;
+    --popover-foreground: 15 23 42;
+    --primary: 79 70 229;
+    --primary-foreground: 255 255 255;
+    --secondary: 241 245 249;
+    --secondary-foreground: 51 65 85;
+    --muted: 241 245 249;
+    --muted-foreground: 100 116 139;
+    --accent: 241 245 249;
+    --accent-foreground: 51 65 85;
+    --destructive: 239 68 68;
+    --destructive-foreground: 255 255 255;
+    --border: 226 232 240;
+    --input: 226 232 240;
+    --ring: 79 70 229;
+    --chart-1: 79 70 229;
+    --chart-2: 147 51 234;
+    --chart-3: 99 102 241;
+    --chart-4: 168 85 247;
+    --chart-5: 139 92 246;
+    --radius: 12px;
+    
+    /* Brand Colors */
+    --civcon-primary: 79 70 229;
+    --civcon-secondary: 147 51 234;
+    --civcon-accent: 99 102 241;
+    --civcon-light: 196 181 253;
+    --civcon-dark: 55 48 163;
+    
+    /* iOS-like Colors */
+    --ios-blue: 0 122 255;
+    --ios-gray: 142 142 147;
+    --ios-light-gray: 248 248 248;
+    --ios-separator: 198 198 200;
+    --ios-background: 255 255 255;
+    --ios-secondary-background: 247 247 247;
+    
+    /* Sidebar colors */
+    --sidebar-background: var(--civcon-primary);
+    --sidebar-foreground: 255 255 255;
+    --sidebar-primary: 255 255 255;
+    --sidebar-primary-foreground: var(--civcon-primary);
+    --sidebar-accent: 147 51 234;
+    --sidebar-accent-foreground: 255 255 255;
+    --sidebar-border: 147 51 234;
+    --sidebar-ring: 255 255 255;
+  }
 
-.dark {
-  --background: 222 47% 8%;
-  --background-subtle: 222 47% 10%;
-  --foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 15%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --popover: 222 47% 9%;
-  --popover-foreground: 210 40% 98%;
-  --card: 222 47% 9%;
-  --card-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 18%;
-  --input: 217.2 32.6% 16%;
-  --primary: 210 100% 60%;
-  --primary-dark: 210 100% 50%;
-  --primary-light: 210 100% 70%;
-  --primary-foreground: 222 47% 8%;
-  --secondary: 217.2 32.6% 15%;
-  --secondary-foreground: 210 40% 98%;
-  --accent: 217.2 32.6% 16%;
-  --accent-foreground: 210 40% 98%;
-  --destructive: 0 75% 55%;
-  --destructive-foreground: 210 40% 98%;
-  --success: 142 76% 45%;
-  --success-foreground: 222 47% 8%;
-  --warning: 38 85% 60%;
-  --warning-foreground: 222 47% 8%;
-  --ring: 212.7 26.8% 83.9%;
-  --radius: 0.75rem;
-  
-  /* Dark mode gradients */
-  --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
-  --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);
-  --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
+  .dark {
+    --background: 2 6 23;
+    --foreground: 248 250 252;
+    --card: 2 6 23;
+    --card-foreground: 248 250 252;
+    --popover: 2 6 23;
+    --popover-foreground: 248 250 252;
+    --primary: 147 51 234;
+    --primary-foreground: 255 255 255;
+    --secondary: 30 41 59;
+    --secondary-foreground: 248 250 252;
+    --muted: 30 41 59;
+    --muted-foreground: 148 163 184;
+    --accent: 30 41 59;
+    --accent-foreground: 248 250 252;
+    --destructive: 220 38 38;
+    --destructive-foreground: 248 250 252;
+    --border: 30 41 59;
+    --input: 30 41 59;
+    --ring: 147 51 234;
+    
+    --sidebar-background: var(--civcon-dark);
+    --sidebar-foreground: 255 255 255;
+    --sidebar-primary: 255 255 255;
+    --sidebar-primary-foreground: var(--civcon-dark);
+    --sidebar-accent: 147 51 234;
+    --sidebar-accent-foreground: 255 255 255;
+    --sidebar-border: 147 51 234;
+    --sidebar-ring: 255 255 255;
+  }
 }
 
 @layer base {
   * {
     @apply border-border;
   }
-
-  html {
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "rlig" 1, "calt" 1;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
 
-  body {
-    @apply font-sans antialiased text-foreground;
-    background: var(--gradient-subtle);
-    min-height: 100vh;
-  }
+/* iOS-like blur effects */
+.ios-blur {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
 
-  /* Enhanced iOS-style transitions */
-  .transition-ios {
-    @apply transition-all duration-300 ease-out;
-  }
+.ios-card {
+  @apply bg-white/80 backdrop-blur-xl border border-slate-200/60 shadow-lg shadow-slate-900/5;
+  border-radius: 16px;
+}
 
-  .transition-smooth {
-    @apply transition-all duration-500 ease-in-out;
-  }
+.ios-button {
+  @apply relative overflow-hidden transition-all duration-200 ease-out;
+  border-radius: 12px;
+}
 
-  /* Enhanced iOS-style spring animations */
-  .animate-spring {
-    transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
+.ios-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.2);
+}
 
-  .animate-bounce-subtle {
-    animation: bounce-subtle 0.6s ease-in-out;
-  }
+.ios-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.5s;
+}
 
-  @keyframes bounce-subtle {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-4px); }
-  }
+.ios-button:hover::before {
+  left: 100%;
+}
 
-  /* Enhanced iOS-style tap effect for buttons */
-  .tap-effect {
-    @apply active:scale-95 transition-transform duration-150;
-  }
+/* Civcon brand button styles */
+.civcon-primary {
+  @apply bg-purple-600 hover:bg-purple-700 text-white;
+}
 
-  .hover-lift {
-    @apply hover:-translate-y-1 hover:shadow-lg transition-all duration-200;
-  }
+.civcon-secondary {
+  @apply bg-purple-500 hover:bg-purple-600 text-white;
+}
 
-  /* Enhanced iOS-style cards with gradients and better shadows */
-  .card-ios {
-    @apply rounded-2xl border border-neutral-100/50 backdrop-blur-sm;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 4px 16px rgba(0, 0, 0, 0.04),
-      0 2px 4px rgba(0, 0, 0, 0.02),
-      0 0 1px rgba(0, 0, 0, 0.1);
-  }
+.civcon-accent {
+  @apply bg-indigo-500 hover:bg-indigo-600 text-white;
+}
 
-  /* Enhanced iOS-style larger cards with deeper shadows */
-  .card-ios-lg {
-    @apply rounded-2xl border border-neutral-100/30 backdrop-blur-sm;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 20px 40px rgba(0, 0, 0, 0.08),
-      0 10px 20px rgba(0, 0, 0, 0.04),
-      0 4px 8px rgba(0, 0, 0, 0.02),
-      0 0 1px rgba(0, 0, 0, 0.1);
-  }
+/* iOS-like navigation */
+.ios-nav {
+  @apply bg-white/95 backdrop-blur-xl border-b border-slate-200/60;
+}
 
-  /* Floating effect for special cards */
-  .card-float {
-    @apply rounded-2xl border border-neutral-100/20 backdrop-blur-lg;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 32px 64px rgba(0, 0, 0, 0.12),
-      0 16px 32px rgba(0, 0, 0, 0.08),
-      0 8px 16px rgba(0, 0, 0, 0.04),
-      0 0 1px rgba(0, 0, 0, 0.1);
-  }
+/* Custom scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
 
-  /* Enhanced iOS-style buttons */
-  .btn-ios {
-    @apply rounded-full font-medium transition-all duration-200 active:scale-95 hover:shadow-md;
-    background: var(--gradient-primary);
-  }
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
 
-  .btn-ios-secondary {
-    @apply rounded-xl font-medium transition-all duration-200 active:scale-95 hover:shadow-sm;
-    background: var(--gradient-card);
-    border: 1px solid hsl(var(--border));
-  }
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
 
-  /* Enhanced iOS-style inputs */
-  .input-ios {
-    @apply rounded-xl border border-neutral-200/80 transition-all duration-200 focus:ring-2 focus:ring-primary/20 focus:border-primary backdrop-blur-sm;
-    background: rgba(255, 255, 255, 0.8);
-  }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(0, 0, 0, 0.3);
+}
 
-  .input-ios:focus {
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 
-      0 0 0 2px hsl(var(--primary) / 0.1),
-      0 4px 8px rgba(0, 0, 0, 0.04);
-  }
+/* Typography improvements */
+.text-display {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
 
-  /* Enhanced iOS blur effect backgrounds */
-  .blur-bg-ios {
-    @apply backdrop-blur-xl;
-    background: rgba(255, 255, 255, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-  }
+.text-body {
+  font-weight: 400;
+  line-height: 1.6;
+}
 
-  /* Enhanced iOS-style bottom sheets */
-  .bottom-sheet-ios {
-    @apply fixed bottom-0 left-0 right-0 rounded-t-3xl shadow-2xl transform transition-transform duration-300 ease-out backdrop-blur-xl;
-    background: var(--gradient-card);
-    border: 1px solid hsl(var(--border) / 0.5);
-  }
+/* Glassmorphism effects */
+.glass {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
 
-  /* Enhanced iOS-style dividers */
-  .divider-ios {
-    @apply h-px;
-    background: linear-gradient(90deg, transparent, hsl(var(--border)), transparent);
-  }
+.glass-dark {
+  background: rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
 
-  /* Enhanced iOS-style list items */
-  .list-item-ios {
-    @apply flex items-center py-4 px-5 border-b border-neutral-100/50 last:border-b-0 transition-colors duration-200 hover:bg-neutral-50/50;
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
   }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
-  /* Glassmorphism effect */
-  .glass {
-    @apply backdrop-blur-xl border border-white/20;
-    background: rgba(255, 255, 255, 0.1);
-  }
+.animate-fadeInUp {
+  animation: fadeInUp 0.5s ease-out;
+}
 
-  /* Gradient text effect */
-  .text-gradient {
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
   }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
 
-  /* Enhanced focus states */
-  .focus-ring {
-    @apply focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-2 focus:ring-offset-background;
-  }
+.animate-slideInLeft {
+  animation: slideInLeft 0.3s ease-out;
+}
 
-  /* Smooth hover states */
-  .hover-scale {
-    @apply hover:scale-105 transition-transform duration-200;
-  }
+/* Status indicators */
+.status-dot {
+  @apply w-2 h-2 rounded-full inline-block;
+}
 
-  /* Status indicators */
-  .status-dot {
-    @apply w-2 h-2 rounded-full;
-  }
+.status-active {
+  @apply bg-green-500;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
+}
 
-  .status-success {
-    @apply bg-green-500;
-    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
-  }
+.status-pending {
+  @apply bg-yellow-500;
+  box-shadow: 0 0 8px rgba(234, 179, 8, 0.4);
+}
 
-  .status-warning {
-    @apply bg-amber-500;
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
-  }
+.status-inactive {
+  @apply bg-gray-400;
+}
 
-  .status-error {
-    @apply bg-red-500;
-    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
-  }
+/* Form improvements */
+.form-field {
+  @apply relative;
+}
 
-  /* Responsive text sizes */
-  h1 {
-    @apply text-3xl font-bold tracking-tight md:text-4xl;
-  }
+.form-field input:focus + label,
+.form-field input:not(:placeholder-shown) + label {
+  @apply transform -translate-y-6 scale-75 text-purple-600;
+}
 
-  h2 {
-    @apply text-2xl font-bold tracking-tight md:text-3xl;
-  }
+.form-field label {
+  @apply absolute left-3 top-3 text-gray-500 transition-all duration-200 pointer-events-none;
+}
 
-  h3 {
-    @apply text-xl font-semibold tracking-tight md:text-2xl;
-  }
+/* Card hover effects */
+.hover-lift {
+  @apply transition-all duration-300 ease-out;
+}
 
-  /* Improved table styles */
-  table {
-    @apply w-full border-collapse;
-  }
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.1);
+}
 
-  table th {
-    @apply text-sm font-medium text-neutral-600 py-3 px-4 text-left;
-  }
+/* Brand gradients for special elements only */
+.brand-gradient {
+  background: linear-gradient(135deg, rgb(79, 70, 229) 0%, rgb(147, 51, 234) 100%);
+}
 
-  table td {
-    @apply py-3 px-4 border-b border-neutral-100;
-  }
-
-  /* Text wrapping in form elements */
-  .text-wrap-anywhere {
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
+.brand-gradient-text {
+  background: linear-gradient(135deg, rgb(79, 70, 229) 0%, rgb(147, 51, 234) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
