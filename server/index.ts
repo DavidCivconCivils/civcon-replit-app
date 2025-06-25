@@ -1,45 +1,10 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { createClient } from 'redis';
-import RedisStore from 'connect-redis';
-import session from 'express-session';
 
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
-
-// Configure Redis client
-const redisClient = createClient({
-  url: 'redis://0.0.0.0:6379'
-});
-
-redisClient.on('error', (err) => {
-  console.log('Redis Client Error', err);
-});
-
-// Connect to Redis (with error handling)
-(async () => {
-  try {
-    await redisClient.connect();
-    console.log('Connected to Redis successfully');
-  } catch (err) {
-    console.error('Failed to connect to Redis:', err);
-  }
-})();
-
-// Configure session with Redis store
-app.use(session({
-  store: new RedisStore({ client: redisClient }),
-  secret: process.env.SESSION_SECRET || 'your-secret-key',
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    secure: false, // Set to true in production with HTTPS
-    httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
-  }
-}));
 
 app.use((req, res, next) => {
   const start = Date.now();

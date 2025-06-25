@@ -52,19 +52,7 @@ export function setupAuth(app: Express) {
 
   app.set("trust proxy", 1);
   
-  // More detailed session debugging
-  app.use((req, res, next) => {
-    console.log('Pre-session middleware. Cookies:', req.headers.cookie);
-    next();
-  });
-  
   app.use(session(sessionSettings));
-  
-  app.use((req, res, next) => {
-    console.log('Post-session middleware. Session ID:', req.sessionID);
-    console.log('Session data:', req.session);
-    next();
-  });
   
   app.use(passport.initialize());
   app.use(passport.session());
