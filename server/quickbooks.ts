@@ -210,7 +210,9 @@ export function getAuthUri() {
 
 export async function createToken(url: string) {
   try {
+    console.log('=== CREATING QUICKBOOKS TOKEN ===');
     console.log('Creating QuickBooks token from URL:', url);
+    
     const authResponse = await oauthClient.createToken(url);
     console.log('OAuth response received:', {
       realmId: authResponse.realmId,
@@ -219,6 +221,12 @@ export async function createToken(url: string) {
     });
 
     const token = authResponse.getToken();
+    
+    // Validate token data
+    if (!token.access_token || !token.refresh_token || !authResponse.realmId) {
+      throw new Error('Invalid token response: missing access_token, refresh_token, or realmId');
+    }
+    
     const tokens: QBTokens = {
       access_token: token.access_token,
       refresh_token: token.refresh_token,
@@ -226,21 +234,25 @@ export async function createToken(url: string) {
       expires_at: new Date(Date.now() + (token.expires_in * 1000))
     };
 
-    console.log('Saving tokens to database:', {
+    console.log('Prepared tokens for saving:', {
       realmId: tokens.realmId,
       expiresAt: tokens.expires_at,
       hasAccessToken: !!tokens.access_token,
-      hasRefreshToken: !!tokens.refresh_token
+      hasRefreshToken: !!tokens.refresh_token,
+      expiresIn: token.expires_in
     });
 
     // Save tokens to database
+    console.log('Calling storage.saveQuickBooksTokens...');
     const result = await storage.saveQuickBooksTokens(tokens);
-    console.log('Tokens saved successfully:', !!result);
+    console.log('Storage result:', result ? `Saved ${result.length} records` : 'No result returned');
 
     return tokens;
   } catch (error) {
-    console.error('Error creating QB token:', error);
-    console.error('Error details:', error instanceof Error ? error.message : String(error));
+    console.error('=== ERROR CREATING QB TOKEN ===');
+    console.error('Error details:', error);
+    console.error('Error message:', error instanceof Error ? error.message : String(error));
+    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace');
     throw error;
   }
 }
