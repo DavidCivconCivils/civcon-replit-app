@@ -200,10 +200,17 @@ export class DatabaseStorage implements IStorage {
 
   // QuickBooks integration methods
   async saveQuickBooksTokens(tokens: any) {
+    console.log('Saving QuickBooks tokens:', { 
+      realmId: tokens.realmId, 
+      expires_at: tokens.expires_at,
+      hasAccessToken: !!tokens.access_token 
+    });
+
     const existingTokens = await db.select().from(quickbooksTokens).limit(1);
 
     if (existingTokens.length > 0) {
-      return await db.update(quickbooksTokens)
+      console.log('Updating existing tokens...');
+      const result = await db.update(quickbooksTokens)
         .set({
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token,
@@ -213,8 +220,11 @@ export class DatabaseStorage implements IStorage {
         })
         .where(eq(quickbooksTokens.id, existingTokens[0].id))
         .returning();
+      console.log('Tokens updated successfully');
+      return result;
     } else {
-      return await db.insert(quickbooksTokens)
+      console.log('Inserting new tokens...');
+      const result = await db.insert(quickbooksTokens)
         .values({
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token,
@@ -222,6 +232,8 @@ export class DatabaseStorage implements IStorage {
           expiresAt: tokens.expires_at
         })
         .returning();
+      console.log('Tokens inserted successfully');
+      return result;
     }
   }
 

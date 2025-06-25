@@ -1558,13 +1558,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // QuickBooks OAuth callback
   app.get('/api/quickbooks/callback', async (req, res) => {
     try {
+      console.log('QuickBooks callback received:', req.url);
       const parseRedirect = req.url;
       const tokens = await createToken(parseRedirect);
+      console.log('QuickBooks tokens created successfully:', { realmId: tokens.realmId, expires_at: tokens.expires_at });
       
       // Redirect to admin dashboard with success message
       res.redirect('/users?qb=connected');
     } catch (error) {
       console.error("Error in QB callback:", error);
+      console.error("Callback URL:", req.url);
       res.redirect('/users?qb=error');
     }
   });
@@ -1576,11 +1579,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized access" });
       }
 
+      console.log('Checking QuickBooks status...');
       const tokens = await storage.getQuickBooksTokens();
-      const isConnected = tokens && new Date(tokens.expiresAt) > new Date();
+      console.log('Retrieved tokens:', tokens ? { 
+        realmId: tokens.realmId, 
+        expiresAt: tokens.expiresAt, 
+        hasAccessToken: !!tokens.accessToken,
+        isExpired: tokens.expiresAt ? new Date(tokens.expiresAt) <= new Date() : 'no expiry date'
+      } : 'no tokens found');
+      
+      const isConnected = tokens && tokens.accessToken && new Date(tokens.expiresAt) > new Date();
+      console.log('Connection status:', isConnected);
       
       res.json({ 
-        connected: isConnected,
+        connected: !!isConnected,
         realmId: tokens?.realmId || null,
         expiresAt: tokens?.expiresAt || null
       });

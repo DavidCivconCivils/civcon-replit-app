@@ -26,26 +26,57 @@ export default function QuickBooksIntegration() {
   const startAuth = useMutation({
     mutationFn: async () => {
       const response = await fetch('/api/quickbooks/auth', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
         credentials: 'include'
       });
       
       if (!response.ok) {
-        throw new Error('Failed to start QuickBooks authentication');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to start QuickBooks authentication');
       }
       
       const data = await response.json();
       return data;
     },
     onSuccess: (data) => {
-      // Open QuickBooks authorization in new window
-      window.open(data.authUri, '_blank', 'width=600,height=700');
-      
-      toast({
-        title: "QuickBooks Authorization",
-        description: "Please complete the authorization in the new window.",
-      });
+      if (data.authUri) {
+        // Open QuickBooks authorization in new window
+        const authWindow = window.open(data.authUri, 'qb_auth', 'width=600,height=700,scrollbars=yes,resizable=yes');
+        
+        if (!authWindow) {
+          toast({
+            title: "Popup Blocked",
+            description: "Please allow popups for this site and try again.",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        toast({
+          title: "QuickBooks Authorization",
+          description: "Please complete the authorization in the new window.",
+        });
+
+        // Poll for window closure to refresh status
+        const pollTimer = setInterval(() => {
+          if (authWindow.closed) {
+            clearInterval(pollTimer);
+            // Refresh QuickBooks status after a short delay to allow backend processing
+            setTimeout(() => {
+              console.log('Auth window closed, refreshing QuickBooks status...');
+              queryClient.invalidateQueries({ queryKey: ['/api/quickbooks/status'] });
+            }, 2000); // Increased delay to ensure backend processing is complete
+          }
+        }, 1000);
+      } else {
+        throw new Error('No authorization URL received');
+      }
     },
     onError: (error: any) => {
+      console.error('QuickBooks auth error:', error);
       toast({
         title: "Error",
         description: error.message || "Failed to start QuickBooks authentication",

@@ -1,0 +1,148 @@
+// Add these methods to your existing storage.ts file
+
+import { QBTokens } from './quickbooks-service';
+
+// If you're using a database (like your existing storage setup)
+// Add these methods to your storage class/object
+
+export const storage = {
+  // ... your existing storage methods ...
+
+  // Save QuickBooks tokens for a user
+  async saveQuickBooksTokens(tokens: QBTokens, userId?: string): Promise<void> {
+    try {
+      const userIdToUse = userId || 'default-user';
+      
+      // If you have a database table for QB tokens, use it:
+      // await db.insert(quickbooksTokens).values({
+      //   userId: userIdToUse,
+      //   accessToken: tokens.access_token,
+      //   refreshToken: tokens.refresh_token,
+      //   realmId: tokens.realmId,
+      //   expiresAt: tokens.expires_at
+      // });
+
+      // For now, using in-memory storage (replace with your DB implementation)
+      if (!global.qbTokenStorage) {
+        global.qbTokenStorage = new Map();
+      }
+      
+      global.qbTokenStorage.set(userIdToUse, {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        realmId: tokens.realmId,
+        expires_at: tokens.expires_at
+      });
+      
+      console.log('QuickBooks tokens saved for user:', userIdToUse);
+    } catch (error) {
+      console.error('Error saving QuickBooks tokens:', error);
+      throw error;
+    }
+  },
+
+  // Get QuickBooks tokens for a user
+  async getQuickBooksTokens(userId: string): Promise<QBTokens | null> {
+    try {
+      const userIdToUse = userId || 'default-user';
+      
+      // If you have a database table for QB tokens, use it:
+      // const result = await db.select().from(quickbooksTokens)
+      //   .where(eq(quickbooksTokens.userId, userIdToUse))
+      //   .limit(1);
+      // 
+      // if (result.length === 0) return null;
+      // 
+      // return {
+      //   access_token: result[0].accessToken,
+      //   refresh_token: result[0].refreshToken,
+      //   realmId: result[0].realmId,
+      //   expires_at: result[0].expiresAt
+      // };
+
+      // For now, using in-memory storage (replace with your DB implementation)
+      if (!global.qbTokenStorage) {
+        global.qbTokenStorage = new Map();
+      }
+      
+      const tokens = global.qbTokenStorage.get(userIdToUse);
+      return tokens || null;
+      
+    } catch (error) {
+      console.error('Error getting QuickBooks tokens:', error);
+      throw error;
+    }
+  },
+
+  // Update QuickBooks tokens (used for token refresh)
+  async updateQuickBooksTokens(tokens: QBTokens, userId?: string): Promise<void> {
+    try {
+      const userIdToUse = userId || 'default-user';
+      
+      // If you have a database table for QB tokens, use it:
+      // await db.update(quickbooksTokens)
+      //   .set({
+      //     accessToken: tokens.access_token,
+      //     refreshToken: tokens.refresh_token,
+      //     expiresAt: tokens.expires_at
+      //   })
+      //   .where(eq(quickbooksTokens.userId, userIdToUse));
+
+      // For now, using in-memory storage (replace with your DB implementation)
+      if (!global.qbTokenStorage) {
+        global.qbTokenStorage = new Map();
+      }
+      
+      global.qbTokenStorage.set(userIdToUse, {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token,
+        realmId: tokens.realmId,
+        expires_at: tokens.expires_at
+      });
+      
+      console.log('QuickBooks tokens updated for user:', userIdToUse);
+    } catch (error) {
+      console.error('Error updating QuickBooks tokens:', error);
+      throw error;
+    }
+  },
+
+  // Remove QuickBooks tokens (for disconnect)
+  async removeQuickBooksTokens(userId: string): Promise<void> {
+    try {
+      const userIdToUse = userId || 'default-user';
+      
+      // If you have a database table for QB tokens, use it:
+      // await db.delete(quickbooksTokens)
+      //   .where(eq(quickbooksTokens.userId, userIdToUse));
+
+      // For now, using in-memory storage (replace with your DB implementation)
+      if (!global.qbTokenStorage) {
+        global.qbTokenStorage = new Map();
+      }
+      
+      global.qbTokenStorage.delete(userIdToUse);
+      
+      console.log('QuickBooks tokens removed for user:', userIdToUse);
+    } catch (error) {
+      console.error('Error removing QuickBooks tokens:', error);
+      throw error;
+    }
+  }
+};
+
+// If you want to use a proper database table, here's a Drizzle schema example:
+/*
+import { pgTable, text, timestamp, varchar } from 'drizzle-orm/pg-core';
+
+export const quickbooksTokens = pgTable('quickbooks_tokens', {
+  id: varchar('id', { length: 255 }).primaryKey(),
+  userId: varchar('user_id', { length: 255 }).notNull(),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  realmId: varchar('realm_id', { length: 255 }).notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull()
+});
+*/

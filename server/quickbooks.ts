@@ -1,4 +1,3 @@
-
 import QuickBooks from 'node-quickbooks';
 import OAuthClient from 'intuit-oauth';
 import { storage } from './storage';
@@ -8,7 +7,7 @@ const oauthClient = new OAuthClient({
   clientId: process.env.QB_CLIENT_ID || '',
   clientSecret: process.env.QB_CLIENT_SECRET || '',
   environment: process.env.QB_ENVIRONMENT || 'sandbox', // 'sandbox' or 'production'
-  redirectUri: process.env.QB_REDIRECT_URI || 'http://localhost:5000/api/quickbooks/callback'
+  redirectUri: process.env.QB_REDIRECT_URI || `https://${process.env.REPLIT_DEV_DOMAIN}/api/quickbooks/callback`
 });
 
 export interface QBTokens {
@@ -20,7 +19,7 @@ export interface QBTokens {
 
 export class QuickBooksService {
   private qbo: any;
-  
+
   constructor(tokens: QBTokens) {
     this.qbo = new QuickBooks(
       process.env.QB_CLIENT_ID || '',
@@ -75,7 +74,7 @@ export class QuickBooksService {
     try {
       // First, find or create the vendor
       const vendor = await this.findOrCreateVendor(supplier);
-      
+
       const qbPurchaseOrder = {
         VendorRef: {
           value: vendor.Id
@@ -121,7 +120,7 @@ export class QuickBooksService {
       if (existingVendor) {
         return existingVendor;
       }
-      
+
       // Create new vendor if not found
       return await this.syncSupplierToVendor(supplier);
     } catch (error) {
@@ -163,7 +162,7 @@ export class QuickBooksService {
   async refreshToken() {
     try {
       const authResponse = await oauthClient.refresh();
-      
+
       // Update tokens in database
       await storage.updateQuickBooksTokens({
         access_token: authResponse.getToken().access_token,
@@ -191,7 +190,7 @@ export function getAuthUri() {
 export async function createToken(url: string) {
   try {
     const authResponse = await oauthClient.createToken(url);
-    
+
     const tokens: QBTokens = {
       access_token: authResponse.getToken().access_token,
       refresh_token: authResponse.getToken().refresh_token,
@@ -201,7 +200,7 @@ export async function createToken(url: string) {
 
     // Save tokens to database
     await storage.saveQuickBooksTokens(tokens);
-    
+
     return tokens;
   } catch (error) {
     console.error('Error creating QB token:', error);
