@@ -47,12 +47,12 @@ function NavLink({ href, icon, text, active }: { href: string; icon: React.React
 }
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const { user, logout } = useAuth();
+  const { user, logoutMutation } = useAuth();
   const [location] = useLocation();
 
   const handleLogout = async () => {
     try {
-      await logout.mutateAsync();
+      await logoutMutation.mutateAsync();
     } catch (error) {
       console.error("Logout failed:", error);
     }
@@ -127,12 +127,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             </div>
             <button
               onClick={handleLogout}
-              disabled={logout.isPending}
+              disabled={logoutMutation.isPending}
               className="w-full mt-3 flex items-center justify-center space-x-2 px-4 py-3 rounded-xl bg-red-500/20 text-white hover:bg-red-500/30 transition-all duration-200 group relative overflow-hidden"
             >
               <LogOut size={16} />
               <span className="font-medium">
-                {logout.isPending ? "Signing out..." : "Sign Out"}
+                {logoutMutation.isPending ? "Signing out..." : "Sign Out"}
               </span>
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full transition-transform duration-500 group-hover:translate-x-full" />
             </button>

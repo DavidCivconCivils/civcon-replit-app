@@ -1,7 +1,3 @@
-` tags.
-
-```xml
-<replit_final_file>
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -15,12 +11,12 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const { login } = useAuth();
+  const { loginMutation } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await login.mutateAsync({ email, password });
+      await loginMutation.mutateAsync({ email, password });
     } catch (error) {
       console.error("Login failed:", error);
     }
@@ -30,7 +26,7 @@ export default function Login() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-purple-50 to-indigo-100 flex items-center justify-center p-4">
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-5">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="none" fill-rule="evenodd"%3E%3Cg fill="%234f46e5" fill-opacity="0.1"%3E%3Ccircle cx="30" cy="30" r="2"/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')]"></div>
+        <div className="absolute inset-0 bg-gradient-to-br from-purple-50 to-indigo-50"></div>
       </div>
 
       <div className="w-full max-w-md relative z-10">
@@ -109,10 +105,10 @@ export default function Login() {
               </div>
 
               {/* Error Message */}
-              {login.error && (
+              {loginMutation.error && (
                 <Alert className="border-red-200 bg-red-50 text-red-800">
                   <AlertDescription>
-                    {login.error instanceof Error ? login.error.message : "Login failed. Please try again."}
+                    {loginMutation.error instanceof Error ? loginMutation.error.message : "Login failed. Please try again."}
                   </AlertDescription>
                 </Alert>
               )}
@@ -121,9 +117,9 @@ export default function Login() {
               <Button
                 type="submit"
                 className="w-full h-12 text-base font-semibold rounded-xl civcon-primary shadow-lg"
-                disabled={login.isPending}
+                disabled={loginMutation.isPending}
               >
-                {login.isPending ? (
+                {loginMutation.isPending ? (
                   <div className="flex items-center space-x-2">
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
                     <span>Signing in...</span>
