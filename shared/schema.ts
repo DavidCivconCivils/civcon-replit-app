@@ -50,7 +50,11 @@ export const projects = pgTable("projects", {
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   status: varchar("status", { length: 50 }).notNull().default("active"),
-  address: text("address"),
+  addressLine1: varchar("address_line_1", { length: 255 }),
+  addressLine2: varchar("address_line_2", { length: 255 }),
+  city: varchar("city", { length: 100 }),
+  postCode: varchar("post_code", { length: 20 }),
+  region: varchar("region", { length: 100 }),
   what3words: varchar("what3words", { length: 255 }),
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
@@ -186,6 +190,8 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  addressLine2: z.string().optional(),
 });
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type Project = typeof projects.$inferSelect;
