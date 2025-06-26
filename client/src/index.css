@@ -40,6 +40,31 @@
   --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
 }
 
+/* Map component styles */
+.map-container {
+  position: relative;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.map-placeholder {
+  background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
+  border: 2px dashed #d1d5db;
+  transition: border-color 0.2s ease;
+}
+
+.map-placeholder:hover {
+  border-color: #9ca3af;
+}
+
+.location-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+
 .dark {
   --background: 222 47% 8%;
   --background-subtle: 222 47% 10%;
