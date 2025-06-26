@@ -14,7 +14,11 @@ import { format } from "date-fns";
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
-  address: z.string().optional(),
+  addressLine1: z.string().optional(),
+  addressLine2: z.string().optional(),
+  city: z.string().optional(),
+  postCode: z.string().optional(),
+  region: z.string().optional(),
   what3words: z.string().optional(),
 });
 
@@ -37,7 +41,11 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       contractNumber: project?.contractNumber || "",
       startDate: project?.startDate ? format(new Date(project.startDate), "yyyy-MM-dd") : "",
       status: project?.status || "active",
-      address: project?.address || "",
+      addressLine1: project?.addressLine1 || "",
+      addressLine2: project?.addressLine2 || "",
+      city: project?.city || "",
+      postCode: project?.postCode || "",
+      region: project?.region || "",
       what3words: project?.what3words || "",
     },
   });
@@ -146,12 +154,64 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
             />
             <FormField
               control={form.control}
-              name="address"
+              name="addressLine1"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Address</FormLabel>
+                  <FormLabel>Address Line 1</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter project address" {...field} />
+                    <Input placeholder="Enter address line 1" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="addressLine2"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Address Line 2 (Optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter address line 2" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="city"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>City</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter city" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="postCode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Post Code</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter post code" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="region"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Region</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter region" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

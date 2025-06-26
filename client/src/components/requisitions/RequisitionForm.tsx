@@ -280,8 +280,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
         const addressParts = [];
-        if (selectedProject.address) {
-          addressParts.push(selectedProject.address);
+        if (selectedProject.addressLine1) {
+          addressParts.push(selectedProject.addressLine1);
+        }
+        if (selectedProject.addressLine2) {
+          addressParts.push(selectedProject.addressLine2);
+        }
+        if (selectedProject.city) {
+          addressParts.push(selectedProject.city);
+        }
+        if (selectedProject.postCode) {
+          addressParts.push(selectedProject.postCode);
+        }
+        if (selectedProject.region) {
+          addressParts.push(selectedProject.region);
         }
         if (selectedProject.what3words) {
           addressParts.push(`What3Words: ${selectedProject.what3words}`);
@@ -297,8 +309,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
         const addressParts = [];
-        if (selectedProject.address) {
-          addressParts.push(selectedProject.address);
+        if (selectedProject.addressLine1) {
+          addressParts.push(selectedProject.addressLine1);
+        }
+        if (selectedProject.addressLine2) {
+          addressParts.push(selectedProject.addressLine2);
+        }
+        if (selectedProject.city) {
+          addressParts.push(selectedProject.city);
+        }
+        if (selectedProject.postCode) {
+          addressParts.push(selectedProject.postCode);
+        }
+        if (selectedProject.region) {
+          addressParts.push(selectedProject.region);
         }
         if (selectedProject.what3words) {
           addressParts.push(`What3Words: ${selectedProject.what3words}`);
