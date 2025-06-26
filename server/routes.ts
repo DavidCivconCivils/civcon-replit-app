@@ -722,6 +722,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user ID properly (session-based auth doesn't have claims.sub)
       const userId = req.user.id;
       
+      // Extract email flag from request
+      const { emailToFinance, ...requestBody } = req.body;
+      
       // Validate requisition data
       const requisitionSchema = insertRequisitionSchema.extend({
         items: z.array(insertRequisitionItemSchema.extend({
@@ -731,14 +734,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       const { items, ...requisitionData } = requisitionSchema.parse({
-        ...req.body,
+        ...requestBody,
         requestedById: userId
       });
       
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
-      // Return response immediately
+      // If email flag is set, send email to finance team
+      if (emailToFinance) {
+        try {
+          // Get finance users
+          const financeUsers = await storage.getUsers();
+          const financeEmails = financeUsers
+            .filter(user => user.role === 'finance' || user.role === 'admin')
+            .map(user => user.email)
+            .filter(email => email);
+
+          if (financeEmails.length > 0) {
+            // Import sendEmail function
+            const { sendEmail } = await import('./email');
+            
+            // Get project and supplier details for email
+            const project = await storage.getProject(requisition.projectId);
+            const supplier = await storage.getSupplier(requisition.supplierId);
+            const requester = await storage.getUser(userId);
+            
+            const emailSubject = `New Requisition Submitted: ${requisition.requisitionNumber}`;
+            const emailBody = `
+              <h2>New Purchase Requisition Submitted</h2>
+              <p><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</p>
+              <p><strong>Project:</strong> ${project?.name || 'Unknown'}</p>
+              <p><strong>Supplier:</strong> ${supplier?.name || 'Unknown'}</p>
+              <p><strong>Requested By:</strong> ${requester?.firstName} ${requester?.lastName} (${requester?.email})</p>
+              <p><strong>Total Amount:</strong> £${requisition.totalAmount}</p>
+              <p><strong>Delivery Date:</strong> ${requisition.deliveryDate}</p>
+              
+              <p>Please review and approve this requisition in the procurement system.</p>
+              
+              <p>Best regards,<br>Civcon Procurement System</p>
+            `;
+
+            // Send email to all finance users
+            await sendEmail({
+              to: financeEmails.join(','),
+              subject: emailSubject,
+              text: `New requisition ${requisition.requisitionNumber} submitted for approval.`,
+              html: emailBody
+            });
+
+            console.log(`Email sent to finance team for requisition ${requisition.requisitionNumber}`);
+          }
+        } catch (emailError) {
+          console.error('Error sending email to finance team:', emailError);
+          // Don't fail the requisition creation if email fails
+        }
+      }
+      
+      // Return response
       res.status(201).json(requisition);
     } catch (error) {
       if (error instanceof ZodError) {

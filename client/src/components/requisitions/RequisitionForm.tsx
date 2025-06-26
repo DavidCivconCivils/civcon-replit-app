@@ -213,27 +213,41 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   };
 
   // Form submission handler
-  const createRequisition = async (values: FormValues) => {
+  const createRequisition = async (values: FormValues, emailToFinance = false) => {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
     
-    // Preview the requisition in the modal
+    // Submit the requisition with email flag
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
       status: "Pending",
       project,
       supplier,
       user: user,
+      emailToFinance,
     });
+  };
+
+  // Handle submit and email to finance
+  const handleSubmitAndEmail = async () => {
+    const isValid = await form.trigger();
+    if (isValid) {
+      const values = form.getValues();
+      mutation.mutate({ ...values, emailToFinance: true });
+    }
   };
 
   // Mutation for creating requisitions
   const mutation = useMutation({
-    mutationFn: createRequisition,
-    onSuccess: () => {
+    mutationFn: (values: FormValues & { emailToFinance?: boolean }) => 
+      createRequisition(values, values.emailToFinance),
+    onSuccess: (data, variables) => {
+      const emailSent = variables.emailToFinance;
       toast({
         title: "Requisition Created",
-        description: "Your requisition has been successfully submitted for approval.",
+        description: emailSent 
+          ? "Your requisition has been successfully submitted and emailed to finance team."
+          : "Your requisition has been successfully submitted for approval.",
       });
       
       // Reset form and preview
@@ -948,19 +962,37 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Back to Items
                 </Button>
-                <Button 
-                  type="submit" 
-                  disabled={mutation.isPending}
-                >
-                  {mutation.isPending ? (
-                    <>Submitting...</>
-                  ) : (
-                    <>
-                      <Send className="mr-2 h-4 w-4" />
-                      Submit Requisition
-                    </>
-                  )}
-                </Button>
+                <div className="flex gap-3">
+                  <Button 
+                    type="submit" 
+                    variant="outline"
+                    disabled={mutation.isPending}
+                  >
+                    {mutation.isPending ? (
+                      <>Submitting...</>
+                    ) : (
+                      <>
+                        <Send className="mr-2 h-4 w-4" />
+                        Submit Requisition
+                      </>
+                    )}
+                  </Button>
+                  <Button 
+                    type="button" 
+                    onClick={handleSubmitAndEmail}
+                    disabled={mutation.isPending}
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    {mutation.isPending ? (
+                      <>Submitting...</>
+                    ) : (
+                      <>
+                        <Send className="mr-2 h-4 w-4" />
+                        Submit & Email to Finance
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </TabsContent>
           </Tabs>
