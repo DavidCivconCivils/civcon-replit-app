@@ -191,16 +191,6 @@ export async function generatePDF(
 
   if (deliveryData.deliveryAddress) {
     deliveryAddressLines = deliveryData.deliveryAddress.split(',').map(line => line.trim()).filter(line => line);
-  } else if (project) {
-    // If no specific delivery address, use project address
-    const projectAddressParts = [];
-    if (project.addressLine1) projectAddressParts.push(project.addressLine1);
-    if (project.addressLine2) projectAddressParts.push(project.addressLine2);
-    if (project.city) projectAddressParts.push(project.city);
-    if (project.postCode) projectAddressParts.push(project.postCode);
-    if (project.region) projectAddressParts.push(project.region);
-    if (project.what3words) projectAddressParts.push(`What3Words: ${project.what3words}`);
-    deliveryAddressLines = projectAddressParts;
   }
 
   if (deliveryData.deliveryInstructions && deliveryData.deliveryInstructions.trim()) {
