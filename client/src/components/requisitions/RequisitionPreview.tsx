@@ -79,22 +79,6 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
               ? `${requisition.project.name} (${requisition.project.contractNumber})` 
               : "No project specified"}
           </p>
-          {requisition.project && (
-            <div className="text-xs text-neutral-textLight mt-1">
-              {(() => {
-                const addressParts = [];
-                if (requisition.project.addressLine1) addressParts.push(requisition.project.addressLine1);
-                if (requisition.project.addressLine2) addressParts.push(requisition.project.addressLine2);
-                if (requisition.project.city) addressParts.push(requisition.project.city);
-                if (requisition.project.postCode) addressParts.push(requisition.project.postCode);
-                if (requisition.project.region) addressParts.push(requisition.project.region);
-                return addressParts.length > 0 ? addressParts.join(", ") : null;
-              })()}
-              {requisition.project.what3words && (
-                <div>What3Words: {requisition.project.what3words}</div>
-              )}
-            </div>
-          )}
         </div>
         <div>
           <p className="text-sm text-neutral-textLight">Date:</p>

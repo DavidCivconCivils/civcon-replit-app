@@ -56,22 +56,6 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail }: Pur
               ? `${project.name} (${project.contractNumber || 'No contract'})` 
               : "Not specified"}
           </p>
-          {project && (
-            <div className="text-xs text-neutral-textLight mt-1">
-              {(() => {
-                const addressParts = [];
-                if (project.addressLine1) addressParts.push(project.addressLine1);
-                if (project.addressLine2) addressParts.push(project.addressLine2);
-                if (project.city) addressParts.push(project.city);
-                if (project.postCode) addressParts.push(project.postCode);
-                if (project.region) addressParts.push(project.region);
-                return addressParts.length > 0 ? addressParts.join(", ") : null;
-              })()}
-              {project.what3words && (
-                <div>What3Words: {project.what3words}</div>
-              )}
-            </div>
-          )}
         </div>
         <div>
           <p className="text-sm text-neutral-textLight">Date Issued:</p>
