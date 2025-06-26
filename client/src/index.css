@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import 'leaflet/dist/leaflet.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -31,7 +33,7 @@
   --warning-foreground: 48 96% 89%;
   --ring: 215 20.2% 65.1%;
   --radius: 0.75rem;
-  
+
   /* Enhanced gradients */
   --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
   --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);
@@ -66,7 +68,7 @@
   --warning-foreground: 222 47% 8%;
   --ring: 212.7 26.8% 83.9%;
   --radius: 0.75rem;
-  
+
   /* Dark mode gradients */
   --gradient-primary: linear-gradient(135deg, hsl(var(--primary)) 0%, hsl(var(--primary-dark)) 100%);
   --gradient-card: linear-gradient(145deg, hsl(var(--card)) 0%, hsl(var(--background-subtle)) 100%);

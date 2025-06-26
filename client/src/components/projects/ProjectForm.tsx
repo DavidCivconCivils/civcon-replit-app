@@ -1,3 +1,7 @@
+The requested changes involve adding map integration using Leaflet and OpenStreetMap, including a map component and handling location selection in a React form.
+```
+
+```replit_final_file
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
+import { MapComponent } from "@/components/ui/map";
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
@@ -157,7 +162,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                 </FormItem>
               )}
             />
-            <FormField
+             <FormField
               control={form.control}
               name="what3words"
               render={({ field }) => (
