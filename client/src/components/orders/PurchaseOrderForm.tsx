@@ -160,7 +160,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                         ) : requisitions && requisitions.length > 0 ? (
                           requisitions.map((req: any) => (
                             <SelectItem key={req.id} value={req.id.toString()}>
-                              {req.requisitionNumber} - ${parseFloat(req.totalAmount).toFixed(2)}
+                              {req.requisitionNumber} - £{parseFloat(req.totalAmount).toFixed(2)}
                             </SelectItem>
                           ))
                         ) : (
@@ -232,7 +232,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                     </div>
                     <div>
                       <span className="text-neutral-textLight">Total Amount:</span>
-                      <p className="font-medium">${parseFloat(requisitionDetails.totalAmount).toFixed(2)}</p>
+                      <p className="font-medium">£{parseFloat(requisitionDetails.totalAmount).toFixed(2)}</p>
                     </div>
                   </div>
                 </div>
