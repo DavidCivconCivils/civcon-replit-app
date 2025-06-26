@@ -117,6 +117,10 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- June 26, 2025. Added "Submit & Email to Finance" button to requisitions form
+  - Sends email to procurement@civconcivils.co.uk with CC to requisition creator  
+  - Includes PDF attachment and detailed requisition information
+  - Uses same email infrastructure as existing requisition email functionality
 - June 24, 2025. Initial setup
 ```
 

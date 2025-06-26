@@ -741,52 +741,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
-      // If email flag is set, send email to finance team
+      // If email flag is set, send email to procurement and CC the creator
       if (emailToFinance) {
         try {
-          // Get finance users
-          const financeUsers = await storage.getUsers();
-          const financeEmails = financeUsers
-            .filter(user => user.role === 'finance' || user.role === 'admin')
-            .map(user => user.email)
-            .filter(email => email);
-
-          if (financeEmails.length > 0) {
-            // Import sendEmail function
+          // Get required data for email
+          const project = await storage.getProject(requisition.projectId);
+          const supplier = await storage.getSupplier(requisition.supplierId);
+          const requester = await storage.getUser(userId);
+          const items = await storage.getRequisitionItems(requisition.id);
+          
+          if (project && supplier && requester && items.length > 0) {
+            // Import required functions
             const { sendEmail } = await import('./email');
+            const { generatePDF } = await import('./pdf');
             
-            // Get project and supplier details for email
-            const project = await storage.getProject(requisition.projectId);
-            const supplier = await storage.getSupplier(requisition.supplierId);
-            const requester = await storage.getUser(userId);
+            // Generate PDF for attachment
+            const pdfBuffer = await generatePDF('requisition', {
+              requisition,
+              items,
+              project,
+              supplier,
+              user: requester
+            });
             
-            const emailSubject = `New Requisition Submitted: ${requisition.requisitionNumber}`;
-            const emailBody = `
-              <h2>New Purchase Requisition Submitted</h2>
-              <p><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</p>
-              <p><strong>Project:</strong> ${project?.name || 'Unknown'}</p>
-              <p><strong>Supplier:</strong> ${supplier?.name || 'Unknown'}</p>
-              <p><strong>Requested By:</strong> ${requester?.firstName} ${requester?.lastName} (${requester?.email})</p>
-              <p><strong>Total Amount:</strong> £${requisition.totalAmount}</p>
-              <p><strong>Delivery Date:</strong> ${requisition.deliveryDate}</p>
-              
-              <p>Please review and approve this requisition in the procurement system.</p>
-              
-              <p>Best regards,<br>Civcon Procurement System</p>
-            `;
+            // Send email to procurement and CC requester
+            const procurementEmail = 'procurement@civconcivils.co.uk';
+            const requesterEmail = requester.email;
 
-            // Send email to all finance users
-            await sendEmail({
-              to: financeEmails.join(','),
-              subject: emailSubject,
-              text: `New requisition ${requisition.requisitionNumber} submitted for approval.`,
-              html: emailBody
+            console.log(`Sending requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
+            
+            const emailResult = await sendEmail({
+              to: procurementEmail,
+              cc: requesterEmail,
+              subject: `New Purchase Requisition: ${requisition.requisitionNumber}`,
+              text: `A new purchase requisition (${requisition.requisitionNumber}) has been submitted by ${requester.firstName || ''} ${requester.lastName || ''} for project ${project.name}. Please review for procurement processing.`,
+              html: `
+                <h1>New Purchase Requisition</h1>
+                <p>A new purchase requisition has been submitted with the following details:</p>
+                <ul>
+                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                  <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+                  <li><strong>Supplier:</strong> ${supplier.name}</li>
+                  <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
+                  <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
+                  <li><strong>Delivery Date:</strong> ${requisition.deliveryDate}</li>
+                </ul>
+                <p>Please review this requisition for procurement processing.</p>
+                <p>For any questions, please contact Civcon Office.</p>
+              `,
+              attachments: [
+                {
+                  filename: `${requisition.requisitionNumber}.pdf`,
+                  content: pdfBuffer
+                }
+              ],
+              userId: userId,
+              emailType: 'requisition',
+              relatedId: requisition.id
             });
 
-            console.log(`Email sent to finance team for requisition ${requisition.requisitionNumber}`);
+            if (emailResult.success) {
+              console.log(`Email sent successfully for requisition ${requisition.requisitionNumber}`);
+            } else {
+              console.error('Failed to send requisition email:', emailResult.error);
+            }
           }
         } catch (emailError) {
-          console.error('Error sending email to finance team:', emailError);
+          console.error('Error sending requisition email:', emailError);
           // Don't fail the requisition creation if email fails
         }
       }
