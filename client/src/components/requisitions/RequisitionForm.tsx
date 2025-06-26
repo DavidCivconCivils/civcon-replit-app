@@ -291,6 +291,26 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     }
   }, [watchedProjectId, watchedDeliveryMethod, projects, form]);
 
+  // Prefill delivery address when project changes (even if delivery method is not yet set)
+  useEffect(() => {
+    if (watchedProjectId && watchedDeliveryMethod !== "collected") {
+      const selectedProject = projects.find(project => project.id === watchedProjectId);
+      if (selectedProject) {
+        const addressParts = [];
+        if (selectedProject.address) {
+          addressParts.push(selectedProject.address);
+        }
+        if (selectedProject.what3words) {
+          addressParts.push(`What3Words: ${selectedProject.what3words}`);
+        }
+        const combinedAddress = addressParts.join(", ");
+        if (combinedAddress) {
+          form.setValue("deliveryAddress", combinedAddress);
+        }
+      }
+    }
+  }, [watchedProjectId, projects, form]);
+
   // Add new supplier item mutation
   const addItemMutation = useMutation({
     mutationFn: async (data: AddItemFormValues & { supplierId: number }) => {
@@ -766,6 +786,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             {...field} 
                             readOnly={watchedDeliveryMethod === "collected"}
                             className={watchedDeliveryMethod === "collected" ? "bg-neutral-100" : ""}
+                            placeholder={watchedDeliveryMethod === "delivered" ? "Project address will be prefilled, but you can edit it" : "Collection address"}
                           />
                         </FormControl>
                         <FormMessage />
