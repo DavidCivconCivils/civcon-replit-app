@@ -46,7 +46,7 @@ export const users = pgTable("users", {
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
-  contractNumber: varchar("contract_number", { length: 50 }).notNull().unique(),
+  contractNumber: varchar("contract_number", { length: 100 }).notNull(),
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   status: varchar("status", { length: 50 }).notNull().default("active"),
@@ -56,7 +56,7 @@ export const projects = pgTable("projects", {
   postCode: varchar("post_code", { length: 20 }),
   region: varchar("region", { length: 100 }),
   what3words: varchar("what3words", { length: 255 }),
-  userId: varchar("user_id").references(() => users.id),
+  userId: varchar("user_id", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -191,7 +191,12 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
   createdAt: true,
   updatedAt: true,
 }).extend({
+  addressLine1: z.string().optional(),
   addressLine2: z.string().optional(),
+  city: z.string().optional(),
+  postCode: z.string().optional(),
+  region: z.string().optional(),
+  what3words: z.string().optional(),
 });
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type Project = typeof projects.$inferSelect;
@@ -250,5 +255,3 @@ export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
 
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
-
-
