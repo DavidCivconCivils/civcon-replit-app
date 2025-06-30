@@ -16,7 +16,7 @@ export function formatCurrency(amount: number | string): string {
 
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return 'N/A';
-
+  
   try {
     const dateObj = new Date(date);
     if (isNaN(dateObj.getTime())) {

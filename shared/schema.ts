@@ -94,7 +94,7 @@ export const requisitionItems = pgTable("requisition_items", {
   id: serial("id").primaryKey(),
   requisitionId: integer("requisition_id").references(() => requisitions.id).notNull(),
   description: text("description").notNull(),
-  quantity: numeric("quantity", { precision: 10, scale: 2 }).notNull(),
+  quantity: integer("quantity").notNull(),
   unit: varchar("unit", { length: 50 }).notNull(),
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
@@ -113,19 +113,6 @@ export const purchaseOrders = pgTable("purchase_orders", {
   issueDate: date("issue_date").notNull(),
   status: varchar("status", { length: 50 }).notNull().default("issued"),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// Purchase Order Items table
-export const purchaseOrderItems = pgTable("purchase_order_items", {
-  id: serial("id").primaryKey(),
-  purchaseOrderId: integer("purchase_order_id").references(() => purchaseOrders.id).notNull(),
-  description: text("description").notNull(),
-  quantity: numeric("quantity", { precision: 10, scale: 2 }).notNull(),
-  unit: varchar("unit", { length: 50 }).notNull(),
-  unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
-  totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -218,8 +205,6 @@ export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).
   requisitionId: true,
   createdAt: true,
   updatedAt: true,
-}).extend({
-  quantity: z.coerce.number().positive("Quantity must be a positive number"),
 });
 export type InsertRequisitionItem = z.infer<typeof insertRequisitionItemSchema>;
 export type RequisitionItem = typeof requisitionItems.$inferSelect;
@@ -241,17 +226,6 @@ export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit
 export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 
-export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({
-  id: true,
-  purchaseOrderId: true,
-  createdAt: true,
-  updatedAt: true,
-}).extend({
-  quantity: z.coerce.number().positive("Quantity must be a positive number"),
-});
-export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
-export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
-
 // Supplier Items
 export const insertSupplierItemSchema = createInsertSchema(supplierItems).omit({
   id: true,
@@ -270,3 +244,5 @@ export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
 
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
+
+
