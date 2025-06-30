@@ -205,6 +205,8 @@ export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).
   requisitionId: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  quantity: z.coerce.number().positive("Quantity must be positive"),
 });
 export type InsertRequisitionItem = z.infer<typeof insertRequisitionItemSchema>;
 export type RequisitionItem = typeof requisitionItems.$inferSelect;
