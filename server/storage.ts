@@ -7,6 +7,7 @@ import {
   purchaseOrders,
   supplierItems,
   emailLogs,
+  notifications,
   sessions,
   type User, 
   type Project, 
@@ -15,7 +16,8 @@ import {
   type RequisitionItem, 
   type PurchaseOrder,
   type SupplierItem,
-  type EmailLog
+  type EmailLog,
+  type Notification
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -25,7 +27,8 @@ import type {
   InsertRequisitionItem,
   InsertPurchaseOrder,
   InsertSupplierItem,
-  InsertEmailLog
+  InsertEmailLog,
+  InsertNotification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -88,6 +91,14 @@ export interface IStorage {
   getTopSuppliers(limit: number): Promise<{ supplierId: number, supplierName: string, orderCount: number, totalAmount: string }[]>;
   getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]>;
   getUserExpenditures(): Promise<{ userId: string, userName: string, totalAmount: string, requisitionCount: number }[]>;
+
+  // Notification operations
+  getNotifications(userId: string, limit?: number): Promise<Notification[]>;
+  getUnreadNotificationCount(userId: string): Promise<number>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationAsRead(notificationId: number, userId: string): Promise<boolean>;
+  markAllNotificationsAsRead(userId: string): Promise<boolean>;
+  deleteNotification(notificationId: number, userId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -504,6 +515,81 @@ export class DatabaseStorage implements IStorage {
     .where(eq(requisitions.status, 'approved'))
     .groupBy(users.id, users.firstName, users.lastName)
     .orderBy(desc(sql`SUM(${requisitions.totalAmount})`));
+  }
+
+  // Notification operations
+  async getNotifications(userId: string, limit: number = 50): Promise<Notification[]> {
+    return await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt))
+      .limit(limit);
+  }
+
+  async getUnreadNotificationCount(userId: string): Promise<number> {
+    const result = await db
+      .select({ count: count() })
+      .from(notifications)
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ));
+    
+    return result[0]?.count || 0;
+  }
+
+  async createNotification(notificationData: InsertNotification): Promise<Notification> {
+    const [notification] = await db
+      .insert(notifications)
+      .values(notificationData)
+      .returning();
+    
+    return notification;
+  }
+
+  async markNotificationAsRead(notificationId: number, userId: string): Promise<boolean> {
+    const result = await db
+      .update(notifications)
+      .set({ 
+        isRead: true, 
+        readAt: new Date() 
+      })
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ))
+      .returning();
+    
+    return result.length > 0;
+  }
+
+  async markAllNotificationsAsRead(userId: string): Promise<boolean> {
+    const result = await db
+      .update(notifications)
+      .set({ 
+        isRead: true, 
+        readAt: new Date() 
+      })
+      .where(and(
+        eq(notifications.userId, userId),
+        eq(notifications.isRead, false)
+      ))
+      .returning();
+    
+    return result.length > 0;
+  }
+
+  async deleteNotification(notificationId: number, userId: string): Promise<boolean> {
+    const result = await db
+      .delete(notifications)
+      .where(and(
+        eq(notifications.id, notificationId),
+        eq(notifications.userId, userId)
+      ))
+      .returning();
+    
+    return result.length > 0;
   }
 }
 
