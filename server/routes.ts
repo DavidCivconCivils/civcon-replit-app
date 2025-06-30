@@ -1687,6 +1687,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test endpoint to create sample notifications
+  app.post('/api/notifications/create-samples', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      
+      // Create sample notifications for testing
+      const sampleNotifications = [
+        {
+          userId: userId,
+          type: 'requisition_approval',
+          title: 'New Requisition Requires Approval',
+          message: 'David Miguel has submitted requisition REQ-2025-0029 for £2,450.00 requiring your approval.',
+          entityType: 'requisition',
+          entityId: 29,
+          actionUrl: '/requisitions',
+          priority: 'high'
+        },
+        {
+          userId: userId,
+          type: 'purchase_order_assigned',
+          title: 'Purchase Order Assigned',
+          message: 'Purchase order PO-CCE9142 (£1,750.50) has been assigned to you for processing.',
+          entityType: 'purchase_order',
+          entityId: 12,
+          actionUrl: '/orders',
+          priority: 'normal'
+        },
+        {
+          userId: userId,
+          type: 'status_change',
+          title: 'Requisition Status Updated',
+          message: 'REQ-2025-0028 status changed from "pending" to "approved".',
+          entityType: 'requisition',
+          entityId: 28,
+          actionUrl: '/requisitions',
+          priority: 'normal'
+        }
+      ];
+
+      for (const notification of sampleNotifications) {
+        await storage.createNotification(notification);
+      }
+
+      res.json({ 
+        success: true, 
+        message: `Created ${sampleNotifications.length} sample notifications`,
+        count: sampleNotifications.length
+      });
+    } catch (error) {
+      console.error("Error creating sample notifications:", error);
+      res.status(500).json({ message: "Failed to create sample notifications" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
