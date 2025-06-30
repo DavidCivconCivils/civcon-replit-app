@@ -67,3 +67,70 @@ export function getStatusColor(status: string): {
       return { bg: "bg-neutral-secondary", text: "text-black" };
   }
 }
+
+export function getRequisitionStatusConfig(status: string): {
+  label: string;
+  bgColor: string;
+  textColor: string;
+  borderColor: string;
+  icon?: string;
+} {
+  switch (status.toLowerCase()) {
+    case "pending":
+      return {
+        label: "Pending Approval",
+        bgColor: "bg-amber-100",
+        textColor: "text-amber-800",
+        borderColor: "border-amber-200",
+        icon: "⏳"
+      };
+    case "approved":
+      return {
+        label: "Approved",
+        bgColor: "bg-green-100",
+        textColor: "text-green-800",
+        borderColor: "border-green-200",
+        icon: "✅"
+      };
+    case "rejected":
+      return {
+        label: "Rejected",
+        bgColor: "bg-red-100",
+        textColor: "text-red-800",
+        borderColor: "border-red-200",
+        icon: "❌"
+      };
+    case "cancelled":
+      return {
+        label: "Cancelled",
+        bgColor: "bg-gray-100",
+        textColor: "text-gray-800",
+        borderColor: "border-gray-200",
+        icon: "🚫"
+      };
+    case "processing":
+      return {
+        label: "Processing",
+        bgColor: "bg-blue-100",
+        textColor: "text-blue-800",
+        borderColor: "border-blue-200",
+        icon: "🔄"
+      };
+    case "completed":
+      return {
+        label: "Completed",
+        bgColor: "bg-emerald-100",
+        textColor: "text-emerald-800",
+        borderColor: "border-emerald-200",
+        icon: "✔️"
+      };
+    default:
+      return {
+        label: status.charAt(0).toUpperCase() + status.slice(1),
+        bgColor: "bg-gray-100",
+        textColor: "text-gray-800",
+        borderColor: "border-gray-200",
+        icon: "📋"
+      };
+  }
+}
