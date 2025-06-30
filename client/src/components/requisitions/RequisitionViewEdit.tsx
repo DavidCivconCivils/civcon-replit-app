@@ -189,17 +189,49 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         description: "",
         quantity: 1,
         unit: "Each",
-        unitPrice: "0.00",
+        unitPrice: 0,
         totalPrice: "0.00",
         vatType: "VAT 20%",
         vatAmount: "0.00"
       }
     ]);
+    calculateTotals();
   };
 
   const removeItem = (index: number) => {
     const currentItems = form.getValues("items");
     form.setValue("items", currentItems.filter((_, i) => i !== index));
+    calculateTotals();
+  };
+
+  // Calculate totals automatically
+  const calculateTotals = () => {
+    const items = form.getValues("items");
+    let grandTotal = 0;
+
+    items.forEach((item, index) => {
+      const quantity = parseFloat(item.quantity?.toString() || "0");
+      const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
+      const totalPrice = quantity * unitPrice;
+      
+      // Calculate VAT
+      let vatAmount = 0;
+      if (item.vatType === "VAT 20%") {
+        vatAmount = totalPrice * 0.2;
+      }
+      
+      // Update form values
+      form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
+      form.setValue(`items.${index}.vatAmount`, vatAmount.toFixed(2));
+      
+      grandTotal += totalPrice;
+    });
+    
+    // Update total amount in form (if the field exists)
+    const totalAmountField = form.getValues("totalAmount");
+    if (totalAmountField !== undefined) {
+      form.setValue("totalAmount", grandTotal.toFixed(2));
+    }
   };
 
   if (isLoading) {
@@ -412,8 +444,12 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             render={({ field }) => (
                               <Input 
                                 type="number" 
+                                step="0.001"
                                 {...field} 
-                                onChange={(e) => field.onChange(parseInt(e.target.value) || 1)}
+                                onChange={(e) => {
+                                  field.onChange(parseFloat(e.target.value) || 0);
+                                  setTimeout(calculateTotals, 0);
+                                }}
                                 className="w-20"
                               />
                             )}
