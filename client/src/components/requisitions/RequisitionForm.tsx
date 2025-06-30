@@ -28,8 +28,8 @@ import { BasicDropdown } from "@/components/ui/basic-dropdown";
 // Combine the schemas for form validation
 const requisitionItemSchema = insertRequisitionItemSchema.extend({
   id: z.number().optional(),
-  // Make sure quantity is always parsed as a number
-  quantity: z.coerce.number().int().positive("Quantity must be a positive number"),
+  // Make sure quantity is always parsed as a number (allowing decimals)
+  quantity: z.coerce.number().positive("Quantity must be a positive number"),
 });
 
 const formSchema = insertRequisitionSchema.extend({
@@ -99,7 +99,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       items: [
         {
           description: "",
-          quantity: 1,
+          quantity: 1.0,
           unit: "Each",
           unitPrice: "0",
           totalPrice: "0",
@@ -180,7 +180,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const addItem = () => {
     append({
       description: "",
-      quantity: 1,
+      quantity: 1.0,
       unit: "Each",
       unitPrice: "0",
       totalPrice: "0",
@@ -606,11 +606,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                 <Input 
                                   {...field} 
                                   type="number" 
-                                  min="1" 
+                                  min="0.01"
+                                  step="0.01"
                                   className="block w-20 border-0 p-0 focus:ring-0 text-sm text-neutral-text text-center mx-auto" 
                                   placeholder="Qty"
                                   onChange={(e) => {
-                                    field.onChange(e);
+                                    field.onChange(parseFloat(e.target.value) || 0);
                                     calculateTotals();
                                   }}
                                 />
