@@ -44,7 +44,7 @@ export default function Dashboard() {
   // Create sample notifications mutation
   const createSampleNotificationsMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest('/api/notifications/create-samples', 'POST');
+      return apiRequest('POST', '/api/notifications/create-samples');
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
