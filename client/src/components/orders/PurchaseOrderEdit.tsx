@@ -307,7 +307,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ description: "", quantity: 1.0, unit: "", unitPrice: 0 })}
+                  onClick={() => append({ description: "", quantity: 1, unit: "", unitPrice: 0 })}
                 >
                   <Plus className="h-4 w-4 mr-1" />
                   Add Item
@@ -347,13 +347,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                             <FormItem>
                               <FormLabel>Quantity</FormLabel>
                               <FormControl>
-                                <Input 
-                                  {...field} 
-                                  type="number" 
-                                  min="0.01" 
-                                  step="0.01"
-                                  onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
-                                />
+                                <Input {...field} type="number" min="1" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
