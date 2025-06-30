@@ -23,7 +23,7 @@ const purchaseOrderEditSchema = z.object({
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
-    quantity: z.coerce.number().int().positive("Quantity must be positive"),
+    quantity: z.coerce.number().positive("Quantity must be positive"),
     unit: z.string().min(1, "Unit is required"),
     unitPrice: z.coerce.number().positive("Unit price must be positive"),
   })).min(1, "At least one item is required"),
@@ -79,7 +79,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         items: (data.items || []).map((item: any) => ({
           id: item.id,
           description: item.description || "",
-          quantity: parseInt(item.quantity?.toString() || "0"),
+          quantity: parseFloat(item.quantity?.toString() || "0"),
           unit: item.unit || "",
           unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
         })),
@@ -307,7 +307,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ description: "", quantity: 1, unit: "", unitPrice: 0 })}
+                  onClick={() => append({ description: "", quantity: 1.0, unit: "", unitPrice: 0 })}
                 >
                   <Plus className="h-4 w-4 mr-1" />
                   Add Item
@@ -347,7 +347,13 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                             <FormItem>
                               <FormLabel>Quantity</FormLabel>
                               <FormControl>
-                                <Input {...field} type="number" min="1" />
+                                <Input 
+                                  {...field} 
+                                  type="number" 
+                                  min="0.01" 
+                                  step="0.01"
+                                  onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                                />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
