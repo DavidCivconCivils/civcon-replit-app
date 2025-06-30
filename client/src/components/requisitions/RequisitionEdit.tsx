@@ -30,7 +30,7 @@ const requisitionEditSchema = z.object({
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
-    quantity: z.coerce.number().int().positive("Quantity must be positive"),
+    quantity: z.coerce.number().positive("Quantity must be positive"),
     unit: z.string().min(1, "Unit is required"), 
     unitPrice: z.coerce.number().positive("Unit price must be positive"),
   })).min(1, "At least one item is required")
@@ -94,7 +94,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
         items: (data.items || []).map((item: any) => ({
           id: item.id,
           description: item.description || "",
-          quantity: parseInt(item.quantity?.toString() || "0"),
+          quantity: parseFloat(item.quantity?.toString() || "0"),
           unit: item.unit || "",
           unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
         })),
@@ -152,7 +152,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
   const addItem = () => {
     append({
       description: "",
-      quantity: 1,
+      quantity: 1.0,
       unit: "",
       unitPrice: 0,
     });
@@ -379,10 +379,10 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
                                   <FormControl>
                                     <Input
                                       type="number"
-                                      min="1"
-                                      step="1"
+                                      min="0.01"
+                                      step="0.01"
                                       {...field}
-                                      onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                                      onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                                     />
                                   </FormControl>
                                   <FormMessage />
