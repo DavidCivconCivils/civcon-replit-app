@@ -73,9 +73,7 @@ export function NotificationCenter() {
   // Delete notification
   const deleteNotificationMutation = useMutation({
     mutationFn: async (notificationId: number) => {
-      return apiRequest(`/api/notifications/${notificationId}`, {
-        method: 'DELETE'
-      });
+      return apiRequest(`/api/notifications/${notificationId}`, 'DELETE');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
@@ -97,7 +95,7 @@ export function NotificationCenter() {
     }
 
     // Navigate to action URL if provided
-    if (notification.actionUrl) {
+    if (notification.actionUrl && notification.actionUrl.trim()) {
       window.location.href = notification.actionUrl;
     }
   };
@@ -199,8 +197,8 @@ export function NotificationCenter() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
                             <span className="text-lg">{getNotificationIcon(notification.type)}</span>
-                            <span className={`text-xs px-2 py-1 rounded-full ${getPriorityColor(notification.priority)}`}>
-                              {notification.priority}
+                            <span className={`text-xs px-2 py-1 rounded-full ${getPriorityColor(notification.priority || 'normal')}`}>
+                              {notification.priority || 'normal'}
                             </span>
                             {!notification.isRead && (
                               <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
@@ -213,7 +211,7 @@ export function NotificationCenter() {
                             {notification.message}
                           </p>
                           <p className="text-xs text-gray-400 mt-2">
-                            {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+                            {notification.createdAt ? formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }) : 'Just now'}
                           </p>
                         </div>
                         <div className="flex flex-col gap-1">
