@@ -167,6 +167,22 @@ export const quickbooksSync = pgTable("quickbooks_sync", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Notifications table
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id),
+  type: varchar("type", { length: 50 }).notNull(), // 'requisition_approval', 'purchase_order_assigned', 'status_change', etc.
+  title: varchar("title", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  entityType: varchar("entity_type", { length: 50 }), // 'requisition', 'purchase_order', 'project'
+  entityId: integer("entity_id"),
+  actionUrl: varchar("action_url", { length: 500 }), // URL to navigate to when clicked
+  isRead: boolean("is_read").default(false),
+  priority: varchar("priority", { length: 20 }).default("normal"), // 'low', 'normal', 'high', 'urgent'
+  createdAt: timestamp("created_at").defaultNow(),
+  readAt: timestamp("read_at"),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -246,5 +262,15 @@ export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
 
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;
 export type EmailLog = typeof emailLogs.$inferSelect;
+
+// Notifications
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  readAt: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
 
 
