@@ -103,7 +103,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         items: items.map(item => ({
           id: item.id,
           description: item.description,
-          quantity: item.quantity,
+          quantity: parseFloat(item.quantity.toString()),
           unit: item.unit,
           unitPrice: parseFloat(item.unitPrice.toString())
         }))
