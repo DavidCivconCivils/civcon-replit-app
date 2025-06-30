@@ -39,11 +39,44 @@ export default function Dashboard() {
   const activeSuppliers = suppliers?.length || 0;
   const totalPurchaseOrders = purchaseOrders?.length || 0;
 
+  const { toast } = useToast();
+
+  // Create sample notifications mutation
+  const createSampleNotificationsMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('/api/notifications/create-samples', 'POST');
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications/unread-count'] });
+      toast({
+        title: "Sample Notifications Created",
+        description: `Successfully created ${data.count} sample notifications`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create sample notifications",
+        variant: "destructive",
+      });
+    }
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-neutral-text">Dashboard</h1>
         <div className="flex space-x-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => createSampleNotificationsMutation.mutate()}
+            disabled={createSampleNotificationsMutation.isPending}
+          >
+            <Bell className="h-4 w-4 mr-2" />
+            Test Notifications
+          </Button>
           <span className="text-sm text-neutral-textLight">Today: <span className="font-medium">{currentDate}</span></span>
         </div>
       </div>
