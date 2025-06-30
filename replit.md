@@ -117,6 +117,12 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- June 30, 2025. Enhanced decimal quantity support and automatic total calculation
+  - Updated database schema from integer to numeric for all quantity fields
+  - Added automatic total calculation to requisition and purchase order editing forms
+  - Fixed backend validation to support decimal quantities (2.5, 1.25, 0.75, etc.)
+  - Quantities now update totals automatically when changed in editing forms
+  - Email functionality verified working with decimal quantities
 - June 26, 2025. Added "Submit & Email to Finance" button to requisitions form
   - Sends email to procurement@civconcivils.co.uk with CC to requisition creator  
   - Includes PDF attachment and detailed requisition information
