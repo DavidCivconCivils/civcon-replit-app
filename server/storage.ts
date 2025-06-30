@@ -345,7 +345,11 @@ export class DatabaseStorage implements IStorage {
         .values(
           items.map(item => ({
             ...item,
-            requisitionId: newRequisition.id
+            requisitionId: newRequisition.id,
+            quantity: item.quantity.toString(),
+            unitPrice: item.unitPrice.toString(),
+            totalPrice: item.totalPrice?.toString(),
+            vatAmount: item.vatAmount?.toString()
           }))
         );
     }
@@ -377,7 +381,11 @@ export class DatabaseStorage implements IStorage {
         .values(
           items.map(item => ({
             ...item,
-            requisitionId
+            requisitionId,
+            quantity: item.quantity.toString(),
+            unitPrice: item.unitPrice.toString(),
+            totalPrice: item.totalPrice?.toString(),
+            vatAmount: item.vatAmount?.toString()
           }))
         );
     }
