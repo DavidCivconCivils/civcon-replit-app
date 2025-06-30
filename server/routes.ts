@@ -727,10 +727,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Validate requisition data
       const requisitionSchema = insertRequisitionSchema.extend({
-        items: z.array(insertRequisitionItemSchema.extend({
-          // Allow decimal quantities
-          quantity: z.coerce.number().positive()
-        }))
+        items: z.array(insertRequisitionItemSchema)
       });
       
       const { items, ...requisitionData } = requisitionSchema.parse({
@@ -738,14 +735,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         requestedById: userId
       });
       
-      // Convert quantities to strings for database storage
-      const itemsForStorage = items.map(item => ({
-        ...item,
-        quantity: item.quantity.toString()
-      }));
-      
       // Create the requisition
-      const requisition = await storage.createRequisition(requisitionData, itemsForStorage);
+      const requisition = await storage.createRequisition(requisitionData, items);
       
       // If email flag is set, send email to procurement and CC the creator
       if (emailToFinance) {
