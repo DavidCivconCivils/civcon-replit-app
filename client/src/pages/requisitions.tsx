@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -357,10 +358,7 @@ export default function Requisitions() {
                             <TableCell>{formatDate(req.requestDate)}</TableCell>
                             <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
                             <TableCell>
-                              <span className={`px-2 py-1 text-xs rounded-full ${bg} ${text}`}>
-                                {req.status === "pending" ? "Sent for Approval" : 
-                                 req.status.charAt(0).toUpperCase() + req.status.slice(1)}
-                              </span>
+                              <StatusBadge status={req.status} variant="compact" />
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex space-x-2 justify-end">

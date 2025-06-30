@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Requisition } from "@shared/schema";
 import { formatDate, getStatusColor } from "@/lib/utils";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, CalendarDays } from "lucide-react";
 
@@ -59,9 +60,7 @@ export default function RecentRequisitions() {
                   </p>
                 </div>
                 <div className="flex items-center">
-                  <span className={`px-2 py-1 text-xs rounded-full ${bg} ${text} mr-2`}>
-                    {req.status.charAt(0).toUpperCase() + req.status.slice(1)}
-                  </span>
+                  <StatusBadge status={req.status} variant="compact" className="mr-2" />
                   <Link href={`/requisitions/${req.id}`}>
                     <a>
                       <ChevronRight className="text-neutral-textLight" size={18} />

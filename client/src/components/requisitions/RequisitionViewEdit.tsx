@@ -272,11 +272,10 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold">{requisition.requisitionNumber}</h2>
-          <p className="text-neutral-textLight">
-            Status: <span className={`font-medium ${requisition.status === 'pending' ? 'text-yellow-600' : requisition.status === 'approved' ? 'text-green-600' : 'text-red-600'}`}>
-              {requisition.status.charAt(0).toUpperCase() + requisition.status.slice(1)}
-            </span>
-          </p>
+          <div className="flex items-center gap-2">
+            <span className="text-neutral-textLight">Status:</span>
+            <StatusBadge status={requisition.status} variant="detailed" />
+          </div>
         </div>
         <div className="flex gap-2">
           {allowEdit && !isEditing && (
