@@ -127,6 +127,20 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     },
   });
 
+  // Calculate totals automatically
+  const calculateTotals = () => {
+    const items = form.getValues("items");
+    let grandTotal = 0;
+
+    items.forEach((item) => {
+      const quantity = parseFloat(item.quantity?.toString() || "0");
+      const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
+      const totalPrice = quantity * unitPrice;
+      
+      grandTotal += totalPrice;
+    });
+  };
+
   const onSubmit = (data: PurchaseOrderEditFormValues) => {
     updatePurchaseOrderMutation.mutate(data);
   };
@@ -307,7 +321,10 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ description: "", quantity: 1, unit: "", unitPrice: 0 })}
+                  onClick={() => {
+                    append({ description: "", quantity: 1, unit: "", unitPrice: 0 });
+                    calculateTotals();
+                  }}
                 >
                   <Plus className="h-4 w-4 mr-1" />
                   Add Item
