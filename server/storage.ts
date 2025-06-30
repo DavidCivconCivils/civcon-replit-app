@@ -31,7 +31,7 @@ import type {
   InsertNotification
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, count, sum, gte, lte } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 
@@ -529,7 +529,7 @@ export class DatabaseStorage implements IStorage {
 
   async getUnreadNotificationCount(userId: string): Promise<number> {
     const result = await db
-      .select({ count: count() })
+      .select({ count: count(notifications.id) })
       .from(notifications)
       .where(and(
         eq(notifications.userId, userId),
