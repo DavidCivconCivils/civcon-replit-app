@@ -842,9 +842,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Validate requisition data
       const requisitionSchema = insertRequisitionSchema.extend({
-        items: z.array(insertRequisitionItemSchema.extend({
-          quantity: z.coerce.number().int().positive()
-        }))
+        items: z.array(insertRequisitionItemSchema)
       });
 
       const { items, ...requisitionData } = requisitionSchema.parse(req.body);
@@ -1423,7 +1421,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         items: z.array(z.object({
           id: z.number().optional(),
           description: z.string().min(1),
-          quantity: z.coerce.number().int().positive(),
+          quantity: z.coerce.number().positive(),
           unit: z.string().min(1),
           unitPrice: z.coerce.number().positive(),
         })).optional(),
