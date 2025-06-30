@@ -117,6 +117,14 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- June 30, 2025. Built comprehensive notification system for task management
+  - Added notifications database table with user assignments, priorities, and status tracking
+  - Created NotificationCenter component with bell icon and real-time unread count badge
+  - Implemented notification management features (mark as read, delete, mark all as read)
+  - Added automatic notification generation for requisition approvals and task assignments
+  - Integrated notification center into header with 30-second refresh intervals
+  - Built NotificationService for automated task allocation notifications
+  - Added test functionality to create sample notifications for verification
 - June 30, 2025. Enhanced decimal quantity support and automatic total calculation
   - Updated database schema from integer to numeric for all quantity fields
   - Added automatic total calculation to requisition and purchase order editing forms
