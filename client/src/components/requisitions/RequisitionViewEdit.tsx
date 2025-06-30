@@ -27,7 +27,7 @@ const requisitionEditSchema = insertRequisitionSchema.omit({ totalAmount: true }
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
-    quantity: z.coerce.number().int().positive("Quantity must be positive"),
+    quantity: z.coerce.number().positive("Quantity must be positive"),
     unit: z.string().min(1, "Unit is required"),
     unitPrice: z.coerce.number().positive("Unit price must be positive"),
   })).min(1, "At least one item is required")
