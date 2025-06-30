@@ -103,9 +103,9 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         items: items.map(item => ({
           id: item.id,
           description: item.description,
-          quantity: parseFloat(item.quantity.toString()),
+          quantity: parseFloat(item.quantity?.toString() || "0"),
           unit: item.unit,
-          unitPrice: parseFloat(item.unitPrice.toString())
+          unitPrice: parseFloat(item.unitPrice?.toString() || "0")
         }))
       });
     }
@@ -151,6 +151,24 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
 
   const handleEdit = () => {
     setIsEditing(true);
+    // Populate form data when entering edit mode
+    if (requisition && items.length > 0) {
+      form.reset({
+        projectId: requisition.projectId,
+        supplierId: requisition.supplierId,
+        requestDate: requisition.requestDate,
+        deliveryDate: requisition.deliveryDate,
+        deliveryAddress: requisition.deliveryAddress,
+        deliveryInstructions: requisition.deliveryInstructions || "",
+        items: items.map(item => ({
+          id: item.id,
+          description: item.description,
+          quantity: parseFloat(item.quantity?.toString() || "0"),
+          unit: item.unit,
+          unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
+        }))
+      });
+    }
   };
 
   const handleCancel = () => {
@@ -165,13 +183,11 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         deliveryInstructions: requisition.deliveryInstructions || "",
         totalAmount: requisition.totalAmount,
         items: items.map(item => ({
+          id: item.id,
           description: item.description,
-          quantity: item.quantity,
+          quantity: parseFloat(item.quantity?.toString() || "0"),
           unit: item.unit,
-          unitPrice: item.unitPrice,
-          totalPrice: item.totalPrice,
-          vatType: item.vatType || "VAT 20%",
-          vatAmount: item.vatAmount || "0.00"
+          unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
         }))
       });
     }
