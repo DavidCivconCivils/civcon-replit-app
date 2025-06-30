@@ -490,13 +490,9 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                           />
                         </TableCell>
                         <TableCell>
-                          <FormField
-                            control={form.control}
-                            name={`items.${index}.totalPrice`}
-                            render={({ field }) => (
-                              <Input {...field} className="w-24" />
-                            )}
-                          />
+                          <div className="w-24 px-3 py-2 bg-gray-50 border rounded text-sm">
+                            £{((form.watch(`items.${index}.quantity`) || 0) * (form.watch(`items.${index}.unitPrice`) || 0)).toFixed(2)}
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Button
@@ -512,6 +508,19 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     ))}
                   </TableBody>
                 </Table>
+                
+                {/* Grand Total */}
+                <div className="mt-4 pt-4 border-t">
+                  <div className="flex justify-end">
+                    <div className="text-lg font-semibold">
+                      Total: £{form.watch("items").reduce((sum, item) => {
+                        const quantity = parseFloat(item?.quantity?.toString() || "0");
+                        const unitPrice = parseFloat(item?.unitPrice?.toString() || "0");
+                        return sum + (quantity * unitPrice);
+                      }, 0).toFixed(2)}
+                    </div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </form>
