@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Project, Requisition, PurchaseOrder } from "@shared/schema";
 import StatsCard from "@/components/dashboard/StatsCard";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
 import RecentRequisitions from "@/components/dashboard/RecentRequisitions";
-import { HardHat, FileText, Building2, ShoppingCart, Plus, Building, UserPen, BarChart3 } from "lucide-react";
+import { HardHat, FileText, Building2, ShoppingCart, Plus, Building, UserPen, BarChart3, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Dashboard() {
   const { user } = useAuth();
