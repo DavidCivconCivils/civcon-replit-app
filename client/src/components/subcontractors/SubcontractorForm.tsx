@@ -126,7 +126,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
   const addCertificationMutation = useMutation({
     mutationFn: async (data: CertificationFormData) => {
       if (!subcontractor?.id) throw new Error("No subcontractor ID");
-      
+
       const submitData = {
         ...data,
         expiryDate: new Date(data.expiryDate).toISOString(),
@@ -174,12 +174,14 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
   });
 
   // Get expiry status
-  const getExpiryStatus = (expiryDate: string) => {
+  const getExpiryStatus = (expiryDate: string | null) => {
+    if (!expiryDate) return { status: 'valid', daysUntilExpiry: 9999, variant: 'default' as const }; // Treat no expiry date as valid
+
     const expiry = new Date(expiryDate);
     const today = new Date();
     const diffTime = expiry.getTime() - today.getTime();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 0) return { status: 'expired', daysUntilExpiry: diffDays, variant: 'destructive' as const };
     if (diffDays <= 30) return { status: 'expiring', daysUntilExpiry: diffDays, variant: 'secondary' as const };
     return { status: 'valid', daysUntilExpiry: diffDays, variant: 'default' as const };
@@ -301,7 +303,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
               {/* Insurance Information */}
               <div className="space-y-4">
                 <h3 className="text-lg font-medium">Insurance Information</h3>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -462,8 +464,8 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </TableHeader>
                 <TableBody>
                   {certifications.map((cert) => {
-                    const status = getExpiryStatus(cert.expiryDate.toString());
-                    
+                    const status = getExpiryStatus(cert.expiryDate ? cert.expiryDate.toString() : null);
+
                     return (
                       <TableRow key={cert.id}>
                         <TableCell className="font-medium">{cert.certificationName}</TableCell>
