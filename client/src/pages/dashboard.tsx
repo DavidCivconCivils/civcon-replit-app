@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 
 export default function Dashboard() {
   const { user } = useAuth();

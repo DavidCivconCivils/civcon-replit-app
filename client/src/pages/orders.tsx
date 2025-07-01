@@ -289,10 +289,9 @@ export default function Orders() {
                         <TableCell>{formatDate(order.issueDate)}</TableCell>
                         <TableCell>{formatCurrency(parseFloat(order.totalAmount.toString()))}</TableCell>
                         <TableCell>
-                          <StatusBadge 
+                          <StatusBadgeWithHelp 
                             status={order.status} 
-                            type="purchase_order" 
-                            variant="compact" 
+                            type="purchase_order"
                           />
                         </TableCell>
                         <TableCell className="text-right">
