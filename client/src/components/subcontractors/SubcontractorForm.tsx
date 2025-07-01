@@ -26,7 +26,8 @@ interface SubcontractorFormProps {
 
 // Form schema for subcontractor
 const subcontractorFormSchema = insertSubcontractorSchema.extend({
-  insuranceExpiryDate: z.string().optional(),
+  publicLiabilityExpiryDate: z.string().min(1, "Public Liability expiry date is required"),
+  employerLiabilityExpiryDate: z.string().min(1, "Employer Liability expiry date is required"),
 });
 
 type SubcontractorFormData = z.infer<typeof subcontractorFormSchema>;
@@ -40,11 +41,28 @@ const certificationFormSchema = z.object({
 
 type CertificationFormData = z.infer<typeof certificationFormSchema>;
 
+// Utility function to get expiry status
+const getExpiryStatus = (expiryDate: string | null) => {
+  if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
+  
+  const expiry = new Date(expiryDate);
+  const today = new Date();
+  const timeDiff = expiry.getTime() - today.getTime();
+  const daysUntilExpiry = Math.ceil(timeDiff / (1000 * 3600 * 24));
+
+  if (daysUntilExpiry < 0) {
+    return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
+  } else if (daysUntilExpiry <= 30) {
+    return { status: "expiring", daysUntilExpiry, variant: "warning" as const };
+  } else {
+    return { status: "valid", daysUntilExpiry, variant: "success" as const };
+  }
+};
+
 export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }: SubcontractorFormProps) {
   const { toast } = useToast();
   const [showCertificationForm, setShowCertificationForm] = useState(false);
 
-  // Subcontractor form
   const form = useForm<SubcontractorFormData>({
     resolver: zodResolver(subcontractorFormSchema),
     defaultValues: {
@@ -53,18 +71,14 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
       email: "",
       phone: "",
       address: "",
-      insurancePolicyNumber: "",
-      insuranceExpiryDate: "",
-    },
-  });
-
-  // Certification form
-  const certificationForm = useForm<CertificationFormData>({
-    resolver: zodResolver(certificationFormSchema),
-    defaultValues: {
-      certificationName: "",
-      certificationId: "",
-      expiryDate: "",
+      // Public Liability Insurance (Required)
+      publicLiabilityPolicyNumber: "",
+      publicLiabilityExpiryDate: "",
+      publicLiabilityCoverAmount: "",
+      // Employer Liability Insurance (Required)
+      employerLiabilityPolicyNumber: "",
+      employerLiabilityExpiryDate: "",
+      employerLiabilityCoverAmount: "",
     },
   });
 
@@ -77,10 +91,18 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
         email: subcontractor.email || "",
         phone: subcontractor.phone || "",
         address: subcontractor.address || "",
-        insurancePolicyNumber: subcontractor.insurancePolicyNumber || "",
-        insuranceExpiryDate: subcontractor.insuranceExpiryDate 
-          ? new Date(subcontractor.insuranceExpiryDate).toISOString().split('T')[0] 
+        // Public Liability Insurance (Required)
+        publicLiabilityPolicyNumber: subcontractor.publicLiabilityPolicyNumber || "",
+        publicLiabilityExpiryDate: subcontractor.publicLiabilityExpiryDate 
+          ? new Date(subcontractor.publicLiabilityExpiryDate).toISOString().split('T')[0] 
           : "",
+        publicLiabilityCoverAmount: subcontractor.publicLiabilityCoverAmount || "",
+        // Employer Liability Insurance (Required)
+        employerLiabilityPolicyNumber: subcontractor.employerLiabilityPolicyNumber || "",
+        employerLiabilityExpiryDate: subcontractor.employerLiabilityExpiryDate 
+          ? new Date(subcontractor.employerLiabilityExpiryDate).toISOString().split('T')[0] 
+          : "",
+        employerLiabilityCoverAmount: subcontractor.employerLiabilityCoverAmount || "",
       });
     }
   }, [subcontractor, form]);
@@ -91,19 +113,12 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     enabled: !!subcontractor?.id,
   });
 
-  // Submit subcontractor mutation
-  const submitMutation = useMutation({
+  // Subcontractor mutation
+  const subcontractorMutation = useMutation({
     mutationFn: async (data: SubcontractorFormData) => {
-      const submitData = {
-        ...data,
-        insuranceExpiryDate: data.insuranceExpiryDate ? new Date(data.insuranceExpiryDate).toISOString() : null,
-      };
-
-      if (subcontractor) {
-        return apiRequest('PUT', `/api/subcontractors/${subcontractor.id}`, submitData);
-      } else {
-        return apiRequest('POST', '/api/subcontractors', submitData);
-      }
+      const url = subcontractor ? `/api/subcontractors/${subcontractor.id}` : '/api/subcontractors';
+      const method = subcontractor ? 'PUT' : 'POST';
+      return apiRequest(url, { method, body: JSON.stringify(data) });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
@@ -113,40 +128,47 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
       });
       onSuccess();
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: `Failed to ${subcontractor ? 'update' : 'create'} subcontractor`,
+        description: error.message || `Failed to ${subcontractor ? 'update' : 'create'} subcontractor`,
         variant: "destructive",
       });
     },
   });
 
-  // Add certification mutation
-  const addCertificationMutation = useMutation({
+  // Certification form
+  const certForm = useForm<CertificationFormData>({
+    resolver: zodResolver(certificationFormSchema),
+    defaultValues: {
+      certificationName: "",
+      certificationId: "",
+      expiryDate: "",
+    },
+  });
+
+  // Certification mutation
+  const certificationMutation = useMutation({
     mutationFn: async (data: CertificationFormData) => {
-      if (!subcontractor?.id) throw new Error("No subcontractor ID");
-
-      const submitData = {
-        ...data,
-        expiryDate: new Date(data.expiryDate).toISOString(),
-      };
-
-      return apiRequest('POST', `/api/subcontractors/${subcontractor.id}/certifications`, submitData);
+      if (!subcontractor?.id) throw new Error("Subcontractor ID is required");
+      return apiRequest(`/api/subcontractors/${subcontractor.id}/certifications`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
-      certificationForm.reset();
-      setShowCertificationForm(false);
       toast({
         title: "Success",
         description: "Certification added successfully",
       });
+      certForm.reset();
+      setShowCertificationForm(false);
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to add certification",
+        description: error.message || "Failed to add certification",
         variant: "destructive",
       });
     },
@@ -155,7 +177,10 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
   // Delete certification mutation
   const deleteCertificationMutation = useMutation({
     mutationFn: async (certificationId: number) => {
-      return apiRequest('DELETE', `/api/subcontractor-certifications/${certificationId}`);
+      if (!subcontractor?.id) throw new Error("Subcontractor ID is required");
+      return apiRequest(`/api/subcontractors/${subcontractor.id}/certifications/${certificationId}`, {
+        method: 'DELETE',
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
@@ -164,62 +189,50 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
         description: "Certification deleted successfully",
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to delete certification",
+        description: error.message || "Failed to delete certification",
         variant: "destructive",
       });
     },
   });
 
-  // Get expiry status
-  const getExpiryStatus = (expiryDate: string | null) => {
-    if (!expiryDate) return { status: 'valid', daysUntilExpiry: 9999, variant: 'default' as const }; // Treat no expiry date as valid
-
-    const expiry = new Date(expiryDate);
-    const today = new Date();
-    const diffTime = expiry.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) return { status: 'expired', daysUntilExpiry: diffDays, variant: 'destructive' as const };
-    if (diffDays <= 30) return { status: 'expiring', daysUntilExpiry: diffDays, variant: 'secondary' as const };
-    return { status: 'valid', daysUntilExpiry: diffDays, variant: 'default' as const };
-  };
-
   const onSubmit = (data: SubcontractorFormData) => {
-    submitMutation.mutate(data);
+    subcontractorMutation.mutate(data);
   };
 
   const onCertificationSubmit = (data: CertificationFormData) => {
-    addCertificationMutation.mutate(data);
+    certificationMutation.mutate(data);
   };
 
-  const handleDeleteCertification = (certificationId: number) => {
-    if (window.confirm('Are you sure you want to delete this certification?')) {
-      deleteCertificationMutation.mutate(certificationId);
-    }
-  };
+  const publicLiabilityExpiryStatus = form.watch('publicLiabilityExpiryDate') 
+    ? getExpiryStatus(form.watch('publicLiabilityExpiryDate'))
+    : { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
+
+  const employerLiabilityExpiryStatus = form.watch('employerLiabilityExpiryDate') 
+    ? getExpiryStatus(form.watch('employerLiabilityExpiryDate'))
+    : { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
 
   return (
     <div className="space-y-6">
-      {/* Subcontractor Basic Information */}
       <Card>
         <CardHeader>
-          <CardTitle>Basic Information</CardTitle>
+          <CardTitle>{subcontractor ? 'Edit Subcontractor' : 'Add New Subcontractor'}</CardTitle>
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              {/* Basic Information */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        Company Name
-                        <HelpTooltip content="The official company name of the subcontractor" />
+                      <FormLabel>
+                        Company Name *
+                        <HelpTooltip content="The official registered name of the subcontractor company" />
                       </FormLabel>
                       <FormControl>
                         <Input placeholder="Enter company name" {...field} />
@@ -234,12 +247,12 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                   name="contactPerson"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
+                      <FormLabel>
                         Contact Person
                         <HelpTooltip content="Primary contact person at the subcontractor company" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter contact person name" {...field} value={field.value || ""} />
+                        <Input placeholder="Enter contact person name" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -251,12 +264,12 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        Email
+                      <FormLabel>
+                        Email Address
                         <HelpTooltip content="Primary email address for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input type="email" placeholder="Enter email address" {...field} value={field.value || ""} />
+                        <Input placeholder="Enter email address" type="email" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -268,12 +281,12 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="flex items-center gap-2">
-                        Phone
+                      <FormLabel>
+                        Phone Number
                         <HelpTooltip content="Primary phone number for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter phone number" {...field} value={field.value || ""} />
+                        <Input placeholder="Enter phone number" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -286,12 +299,12 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 name="address"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="flex items-center gap-2">
+                    <FormLabel>
                       Address
-                      <HelpTooltip content="Complete business address of the subcontractor" />
+                      <HelpTooltip content="Full business address of the subcontractor" />
                     </FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Enter full address" rows={3} {...field} value={field.value || ""} />
+                      <Textarea placeholder="Enter full address" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -300,22 +313,25 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
 
               <Separator />
 
-              {/* Insurance Information */}
+              {/* Public Liability Insurance - Required */}
               <div className="space-y-4">
-                <h3 className="text-lg font-medium">Insurance Information</h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <h3 className="text-lg font-semibold text-red-600 flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5" />
+                  Public Liability Insurance (Required)
+                </h3>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <FormField
                     control={form.control}
-                    name="insurancePolicyNumber"
+                    name="publicLiabilityPolicyNumber"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          Insurance Policy Number
-                          <HelpTooltip content="The policy number for the subcontractor's insurance coverage" />
+                        <FormLabel>
+                          Policy Number *
+                          <HelpTooltip content="The policy number for Public Liability Insurance" />
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="Enter policy number" {...field} value={field.value || ""} />
+                          <Input placeholder="Enter policy number" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -324,15 +340,41 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
 
                   <FormField
                     control={form.control}
-                    name="insuranceExpiryDate"
+                    name="publicLiabilityExpiryDate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="flex items-center gap-2">
-                          Insurance Expiry Date
-                          <HelpTooltip content="When the insurance policy expires - critical for compliance tracking" />
+                        <FormLabel>
+                          Expiry Date *
+                          <HelpTooltip content="When the Public Liability Insurance expires" />
                         </FormLabel>
                         <FormControl>
                           <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        {publicLiabilityExpiryStatus.status !== "unknown" && (
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant={publicLiabilityExpiryStatus.variant} className="text-xs">
+                              {publicLiabilityExpiryStatus.status === "expired" ? "EXPIRED" :
+                               publicLiabilityExpiryStatus.status === "expiring" ? `EXPIRES IN ${publicLiabilityExpiryStatus.daysUntilExpiry} ${publicLiabilityExpiryStatus.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                               "VALID"}
+                            </Badge>
+                          </div>
+                        )}
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="publicLiabilityCoverAmount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Cover Amount
+                          <HelpTooltip content="The coverage amount (e.g., £2,000,000)" />
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., £2,000,000" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -341,12 +383,93 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={onCancel}>
-                  Cancel
+              <Separator />
+
+              {/* Employer Liability Insurance - Required */}
+              <div className="space-y-4">
+                <h3 className="text-lg font-semibold text-red-600 flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5" />
+                  Employer Liability Insurance (Required)
+                </h3>
+                
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="employerLiabilityPolicyNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Policy Number *
+                          <HelpTooltip content="The policy number for Employer Liability Insurance" />
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter policy number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="employerLiabilityExpiryDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Expiry Date *
+                          <HelpTooltip content="When the Employer Liability Insurance expires" />
+                        </FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        {employerLiabilityExpiryStatus.status !== "unknown" && (
+                          <div className="flex items-center gap-2 mt-1">
+                            <Badge variant={employerLiabilityExpiryStatus.variant} className="text-xs">
+                              {employerLiabilityExpiryStatus.status === "expired" ? "EXPIRED" :
+                               employerLiabilityExpiryStatus.status === "expiring" ? `EXPIRES IN ${employerLiabilityExpiryStatus.daysUntilExpiry} ${employerLiabilityExpiryStatus.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                               "VALID"}
+                            </Badge>
+                          </div>
+                        )}
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="employerLiabilityCoverAmount"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Cover Amount
+                          <HelpTooltip content="The coverage amount (e.g., £10,000,000)" />
+                        </FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., £10,000,000" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-4 pt-4">
+                <Button 
+                  type="submit" 
+                  disabled={subcontractorMutation.isPending}
+                  className="flex-1"
+                >
+                  {subcontractorMutation.isPending ? 'Saving...' : subcontractor ? 'Update Subcontractor' : 'Create Subcontractor'}
                 </Button>
-                <Button type="submit" disabled={submitMutation.isPending}>
-                  {submitMutation.isPending ? 'Saving...' : subcontractor ? 'Update' : 'Create'} Subcontractor
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={onCancel}
+                  className="flex-1"
+                >
+                  Cancel
                 </Button>
               </div>
             </form>
@@ -354,109 +477,101 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
         </CardContent>
       </Card>
 
-      {/* Certifications Section - Only show when editing */}
+      {/* Certifications Management - Optional */}
       {subcontractor && (
         <Card>
           <CardHeader>
-            <div className="flex justify-between items-center">
-              <CardTitle className="flex items-center gap-2">
-                Certifications
-                <HelpTooltip content="Professional certifications held by the subcontractor with expiry tracking" />
-              </CardTitle>
+            <CardTitle className="flex items-center justify-between">
+              <span>Certifications (Optional)</span>
               <Button
-                onClick={() => setShowCertificationForm(true)}
+                type="button"
+                onClick={() => setShowCertificationForm(!showCertificationForm)}
+                variant="outline"
                 size="sm"
+                className="flex items-center gap-2"
               >
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-4 w-4" />
                 Add Certification
               </Button>
-            </div>
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {showCertificationForm && (
-              <Card className="mb-4">
-                <CardHeader>
-                  <CardTitle className="text-base">Add New Certification</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Form {...certificationForm}>
-                    <form onSubmit={certificationForm.handleSubmit(onCertificationSubmit)} className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <FormField
-                          control={certificationForm.control}
-                          name="certificationName"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Certification Name</FormLabel>
-                              <FormControl>
-                                <Input placeholder="e.g., CSCS, NIEC" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+              <Form {...certForm}>
+                <form onSubmit={certForm.handleSubmit(onCertificationSubmit)} className="space-y-4 mb-6 p-4 border rounded-lg bg-muted/50">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <FormField
+                      control={certForm.control}
+                      name="certificationName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Certification Name</FormLabel>
+                          <FormControl>
+                            <Input placeholder="e.g., CSCS Card" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                        <FormField
-                          control={certificationForm.control}
-                          name="certificationId"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Certification ID</FormLabel>
-                              <FormControl>
-                                <Input placeholder="Certificate number/ID" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
+                    <FormField
+                      control={certForm.control}
+                      name="certificationId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Certification ID</FormLabel>
+                          <FormControl>
+                            <Input placeholder="Enter certification ID" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                        <FormField
-                          control={certificationForm.control}
-                          name="expiryDate"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Expiry Date</FormLabel>
-                              <FormControl>
-                                <Input type="date" {...field} />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
+                    <FormField
+                      control={certForm.control}
+                      name="expiryDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Expiry Date</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
-                      <div className="flex justify-end space-x-2">
-                        <Button 
-                          type="button" 
-                          variant="outline" 
-                          onClick={() => {
-                            setShowCertificationForm(false);
-                            certificationForm.reset();
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                        <Button type="submit" disabled={addCertificationMutation.isPending}>
-                          {addCertificationMutation.isPending ? 'Adding...' : 'Add'} Certification
-                        </Button>
-                      </div>
-                    </form>
-                  </Form>
-                </CardContent>
-              </Card>
+                  <div className="flex gap-2">
+                    <Button 
+                      type="submit" 
+                      disabled={certificationMutation.isPending}
+                      size="sm"
+                    >
+                      {certificationMutation.isPending ? 'Adding...' : 'Add Certification'}
+                    </Button>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      onClick={() => setShowCertificationForm(false)}
+                      size="sm"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </form>
+              </Form>
             )}
 
             {certificationsLoading ? (
-              <div className="text-center py-4">
-                <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-primary border-r-transparent"></div>
-                <p className="mt-2 text-sm text-gray-600">Loading certifications...</p>
-              </div>
+              <div className="text-center py-4">Loading certifications...</div>
             ) : certifications && certifications.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Certification</TableHead>
-                    <TableHead>ID/Number</TableHead>
+                    <TableHead>Certification Name</TableHead>
+                    <TableHead>Certification ID</TableHead>
                     <TableHead>Expiry Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -469,27 +584,22 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                     return (
                       <TableRow key={cert.id}>
                         <TableCell className="font-medium">{cert.certificationName}</TableCell>
-                        <TableCell className="font-mono">{cert.certificationId}</TableCell>
-                        <TableCell>{formatDate(cert.expiryDate)}</TableCell>
+                        <TableCell>{cert.certificationId}</TableCell>
+                        <TableCell>{cert.expiryDate ? formatDate(cert.expiryDate.toString()) : 'N/A'}</TableCell>
                         <TableCell>
-                          <Badge variant={status.variant}>
-                            {status.status === 'expired' && <AlertTriangle className="h-3 w-3 mr-1" />}
-                            {status.status === 'expiring' && <Clock className="h-3 w-3 mr-1" />}
-                            {status.status === 'valid' && <CheckCircle className="h-3 w-3 mr-1" />}
-                            {status.status === 'expired' 
-                              ? `Expired ${Math.abs(status.daysUntilExpiry)} days ago`
-                              : status.status === 'expiring'
-                              ? `Expires in ${status.daysUntilExpiry} days`
-                              : 'Valid'
-                            }
+                          <Badge variant={status.variant} className="text-xs">
+                            {status.status === "expired" ? "EXPIRED" :
+                             status.status === "expiring" ? `EXPIRES IN ${status.daysUntilExpiry} ${status.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                             status.status === "valid" ? "VALID" : "UNKNOWN"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-red-600 hover:text-red-700"
-                            onClick={() => handleDeleteCertification(cert.id)}
+                            size="sm"
+                            onClick={() => deleteCertificationMutation.mutate(cert.id)}
+                            disabled={deleteCertificationMutation.isPending}
+                            className="text-red-600 hover:text-red-700"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -500,9 +610,9 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </TableBody>
               </Table>
             ) : (
-              <div className="text-center py-8 text-gray-500">
+              <div className="text-center py-8 text-muted-foreground">
                 <p>No certifications added yet.</p>
-                <p className="text-sm">Click "Add Certification" to get started.</p>
+                <p className="text-sm">Certifications are optional but help track additional qualifications.</p>
               </div>
             )}
           </CardContent>
