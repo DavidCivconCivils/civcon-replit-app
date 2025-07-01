@@ -56,7 +56,7 @@ export const HELP_CONTENT = {
     requisitionFlow: "Requisitions follow this process: Draft → Submit for Approval → Pending → Approved/Rejected → Convert to Purchase Order",
     purchaseOrderFlow: "Purchase orders follow: Draft → Issue to Supplier → Confirmed → Delivered → Completed",
     approvalWorkflow: "Only users with Finance or Admin roles can approve requisitions and create purchase orders.",
-    deliveryMethods: "Choose how items will be delivered: to site, to office, or collected by your team.",
+    deliveryMethod: "Choose how items will be delivered: to site, to office, or collected by your team.",
     vatCalculation: "VAT is calculated automatically based on the VAT type selected for each item."
   },
 
