@@ -188,7 +188,7 @@ async function sendEmailWithNodemailer(options: EmailOptions): Promise<{success:
       const transport = getTransporter();
   
       const mailOptions = {
-        from: 'Civcon Office <procurement@civconcivils.co.uk>',
+        from: 'Civcon Civil Engineering Ltd <procurement@civconcivils.co.uk>',
         ...options
       };
   
