@@ -117,6 +117,13 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- January 1, 2025. Implemented comprehensive contextual help tooltip system
+  - Created HelpTooltip component with procurement-specific explanations for all form fields
+  - Added StatusBadgeWithHelp component combining status indicators with contextual help
+  - Implemented help tooltips on key form fields (Project, Supplier, Delivery Method)
+  - Added detailed explanations for all requisition and purchase order statuses
+  - Integrated procurement process guidance throughout the application
+  - Enhanced user experience with contextual explanations and workflow guidance
 - June 30, 2025. Built comprehensive notification system for task management
   - Added notifications database table with user assignments, priorities, and status tracking
   - Created NotificationCenter component with bell icon and real-time unread count badge
