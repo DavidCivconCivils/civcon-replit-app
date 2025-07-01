@@ -667,6 +667,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Email subcontractor about expired insurance
+  app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
+    try {
+      const subcontractorId = parseInt(req.params.id);
+      if (isNaN(subcontractorId)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+
+      // Get subcontractor details
+      const subcontractor = await storage.getSubcontractor(subcontractorId);
+      if (!subcontractor) {
+        return res.status(404).json({ message: "Subcontractor not found" });
+      }
+
+      if (!subcontractor.email) {
+        return res.status(400).json({ message: "Subcontractor has no email address on file" });
+      }
+
+      // Check which insurances are expired or expiring soon
+      const today = new Date();
+      const thirtyDaysFromNow = new Date(today.getTime() + (30 * 24 * 60 * 60 * 1000));
+
+      const getExpiryStatus = (expiryDate: Date) => {
+        const timeDiff = expiryDate.getTime() - today.getTime();
+        const daysUntilExpiry = Math.ceil(timeDiff / (1000 * 3600 * 24));
+        
+        if (daysUntilExpiry < 0) {
+          return { status: 'expired', daysUntilExpiry: Math.abs(daysUntilExpiry) };
+        } else if (daysUntilExpiry <= 30) {
+          return { status: 'expiring', daysUntilExpiry };
+        } else {
+          return { status: 'valid', daysUntilExpiry };
+        }
+      };
+
+      const publicLiabilityStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate);
+      const employerLiabilityStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate);
+
+      // Check if any insurance needs attention
+      const hasExpiredInsurance = publicLiabilityStatus.status === 'expired' || employerLiabilityStatus.status === 'expired';
+      const hasExpiringInsurance = publicLiabilityStatus.status === 'expiring' || employerLiabilityStatus.status === 'expiring';
+
+      if (!hasExpiredInsurance && !hasExpiringInsurance) {
+        return res.status(400).json({ message: "No insurance issues found - all insurances are valid" });
+      }
+
+      // Generate email content based on insurance status
+      let urgencyLevel = hasExpiredInsurance ? 'URGENT' : 'IMPORTANT';
+      let subject = `${urgencyLevel}: Insurance Documentation Required - ${subcontractor.name}`;
+
+      let insuranceIssues = [];
+      
+      if (publicLiabilityStatus.status === 'expired') {
+        insuranceIssues.push(`• Public Liability Insurance (Policy: ${subcontractor.publicLiabilityPolicyNumber}) - EXPIRED ${publicLiabilityStatus.daysUntilExpiry} days ago`);
+      } else if (publicLiabilityStatus.status === 'expiring') {
+        insuranceIssues.push(`• Public Liability Insurance (Policy: ${subcontractor.publicLiabilityPolicyNumber}) - Expires in ${publicLiabilityStatus.daysUntilExpiry} days`);
+      }
+
+      if (employerLiabilityStatus.status === 'expired') {
+        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - EXPIRED ${employerLiabilityStatus.daysUntilExpiry} days ago`);
+      } else if (employerLiabilityStatus.status === 'expiring') {
+        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - Expires in ${employerLiabilityStatus.daysUntilExpiry} days`);
+      }
+
+      const formatDate = (date: Date) => {
+        return date.toLocaleDateString('en-GB', { 
+          day: '2-digit', 
+          month: '2-digit', 
+          year: 'numeric' 
+        });
+      };
+
+      const emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+            <h2 style="color: #dc3545; margin: 0;">Insurance Documentation Required</h2>
+            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civils Ltd - Procurement Department</p>
+          </div>
+
+          <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
+            <p>Dear ${subcontractor.contactPerson || 'Sir/Madam'},</p>
+            
+            <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your insurance documentation requires immediate attention.</p>
+            
+            <div style="background-color: ${hasExpiredInsurance ? '#f8d7da' : '#fff3cd'}; border-left: 4px solid ${hasExpiredInsurance ? '#dc3545' : '#ffc107'}; padding: 15px; margin: 20px 0;">
+              <h3 style="margin: 0 0 10px 0; color: ${hasExpiredInsurance ? '#721c24' : '#856404'};">Insurance Issues Identified:</h3>
+              ${insuranceIssues.map(issue => `<p style="margin: 5px 0;">${issue}</p>`).join('')}
+            </div>
+
+            <p><strong>Required Action:</strong></p>
+            <p>To maintain compliance with our procurement requirements and ensure continuous work authorization, please provide updated insurance certificates for the items listed above.</p>
+
+            <p><strong>What We Need:</strong></p>
+            <ul>
+              <li>Updated insurance certificates showing current coverage</li>
+              <li>Policy numbers and coverage amounts</li>
+              <li>New expiry dates</li>
+              <li>Confirmation that coverage meets our minimum requirements</li>
+            </ul>
+
+            <p><strong>Minimum Coverage Requirements:</strong></p>
+            <ul>
+              <li>Public Liability Insurance: Minimum £2,000,000</li>
+              <li>Employer Liability Insurance: Minimum £10,000,000</li>
+            </ul>
+
+            ${hasExpiredInsurance ? 
+              '<p style="background-color: #f8d7da; padding: 10px; border-radius: 4px; color: #721c24;"><strong>IMPORTANT:</strong> Work may be suspended until valid insurance documentation is provided.</p>' : 
+              '<p style="background-color: #d1ecf1; padding: 10px; border-radius: 4px; color: #0c5460;"><strong>Please Note:</strong> To avoid any work interruption, please provide updated documentation before the expiry dates listed above.</p>'
+            }
+
+            <p><strong>How to Submit:</strong></p>
+            <p>Please email the updated insurance certificates to: <a href="mailto:procurement@civconcivils.co.uk">procurement@civconcivils.co.uk</a></p>
+
+            <p>If you have any questions or need clarification on our insurance requirements, please don't hesitate to contact our procurement team.</p>
+
+            <p>Thank you for your prompt attention to this matter and your continued partnership with Civcon Civils Ltd.</p>
+
+            <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #dee2e6;">
+              <p style="margin: 0;"><strong>Kind regards,</strong></p>
+              <p style="margin: 5px 0 0 0;">Procurement Department</p>
+              <p style="margin: 0; color: #6c757d;">Civcon Civils Ltd</p>
+              <p style="margin: 0; color: #6c757d;">Email: procurement@civconcivils.co.uk</p>
+            </div>
+          </div>
+
+          <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; text-align: center;">
+            <p style="margin: 0; font-size: 12px; color: #6c757d;">
+              This is an automated message. Please do not reply directly to this email.
+              <br>Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+            </p>
+          </div>
+        </div>
+      `;
+
+      const emailText = `
+Insurance Documentation Required - ${subcontractor.name}
+
+Dear ${subcontractor.contactPerson || 'Sir/Madam'},
+
+We are writing to inform you that some of your insurance documentation requires immediate attention.
+
+Insurance Issues Identified:
+${insuranceIssues.join('\n')}
+
+Required Action:
+Please provide updated insurance certificates for the items listed above.
+
+What We Need:
+- Updated insurance certificates showing current coverage
+- Policy numbers and coverage amounts  
+- New expiry dates
+- Confirmation that coverage meets our minimum requirements
+
+Minimum Coverage Requirements:
+- Public Liability Insurance: Minimum £2,000,000
+- Employer Liability Insurance: Minimum £10,000,000
+
+${hasExpiredInsurance ? 
+  'IMPORTANT: Work may be suspended until valid insurance documentation is provided.' : 
+  'Please Note: To avoid any work interruption, please provide updated documentation before the expiry dates listed above.'
+}
+
+How to Submit:
+Please email the updated insurance certificates to: procurement@civconcivils.co.uk
+
+Thank you for your prompt attention to this matter.
+
+Kind regards,
+Procurement Department
+Civcon Civils Ltd
+Email: procurement@civconcivils.co.uk
+
+Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+      `;
+
+      // Send the email
+      const emailResult = await sendEmail({
+        to: subcontractor.email,
+        cc: req.user.email, // CC the person sending the email
+        subject: subject,
+        text: emailText,
+        html: emailHtml
+      });
+
+      if (emailResult.success) {
+        res.json({ 
+          message: "Insurance reminder email sent successfully",
+          emailSent: true,
+          recipient: subcontractor.email,
+          issuesFound: insuranceIssues.length,
+          urgencyLevel
+        });
+      } else {
+        console.error("Failed to send insurance reminder email:", emailResult.error);
+        res.status(500).json({ message: "Failed to send email" });
+      }
+      
+    } catch (error) {
+      console.error("Error sending insurance reminder email:", error);
+      res.status(500).json({ message: "Failed to send insurance reminder email" });
+    }
+  });
+
   // Requisition routes
   app.get('/api/requisitions', isAuthenticated, async (req: any, res) => {
     try {
