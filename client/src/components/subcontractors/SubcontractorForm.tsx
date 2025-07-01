@@ -289,7 +289,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                       <HelpTooltip content="Complete business address of the subcontractor" />
                     </FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Enter full address" rows={3} {...field} />
+                      <Textarea placeholder="Enter full address" rows={3} {...field} value={field.value || ""} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -313,7 +313,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                           <HelpTooltip content="The policy number for the subcontractor's insurance coverage" />
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="Enter policy number" {...field} />
+                          <Input placeholder="Enter policy number" {...field} value={field.value || ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -462,7 +462,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </TableHeader>
                 <TableBody>
                   {certifications.map((cert) => {
-                    const status = getExpiryStatus(cert.expiryDate);
+                    const status = getExpiryStatus(cert.expiryDate.toString());
                     
                     return (
                       <TableRow key={cert.id}>
