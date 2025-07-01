@@ -19,7 +19,7 @@ import type { Project, Supplier } from "@shared/schema";
 const purchaseOrderEditSchema = z.object({
   poNumber: z.string().min(1, "PO number is required"),
   issueDate: z.string().min(1, "Issue date is required"),
-  status: z.enum(["draft", "issued", "received", "cancelled"]),
+  status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]),
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
@@ -107,7 +107,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         })),
       };
       
-      return apiRequest(`/api/purchase-orders/${purchaseOrderId}`, 'PUT', updateData);
+      return apiRequest('PUT', `/api/purchase-orders/${purchaseOrderId}`, updateData);
     },
     onSuccess: () => {
       toast({
@@ -235,8 +235,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                         <SelectContent>
                           <SelectItem value="draft">Draft</SelectItem>
                           <SelectItem value="issued">Issued</SelectItem>
-                          <SelectItem value="received">Received</SelectItem>
+                          <SelectItem value="confirmed">Confirmed</SelectItem>
+                          <SelectItem value="delivered">Delivered</SelectItem>
+                          <SelectItem value="completed">Completed</SelectItem>
                           <SelectItem value="cancelled">Cancelled</SelectItem>
+                          <SelectItem value="on_hold">On Hold</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />

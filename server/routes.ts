@@ -1416,7 +1416,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updateSchema = z.object({
         poNumber: z.string().min(1).optional(),
         issueDate: z.string().optional(),
-        status: z.enum(["draft", "issued", "received", "cancelled"]).optional(),
+        status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]).optional(),
         totalAmount: z.string().optional(),
         items: z.array(z.object({
           id: z.number().optional(),
