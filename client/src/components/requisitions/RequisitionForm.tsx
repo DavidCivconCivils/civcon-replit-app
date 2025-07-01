@@ -763,7 +763,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     name="deliveryMethod"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Delivery Method <span className="text-red-500">*</span></FormLabel>
+                        <div className="flex items-center gap-2">
+                          <FormLabel>Delivery Method <span className="text-red-500">*</span></FormLabel>
+                          <HelpTooltip 
+                            content={HELP_CONTENT.fields.deliveryMethod}
+                            side="right"
+                          />
+                        </div>
                         <Select 
                           onValueChange={field.onChange} 
                           value={field.value}

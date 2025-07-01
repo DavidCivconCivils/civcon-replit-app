@@ -13,10 +13,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
 import { Filter, Search, Eye, Edit, Mail, CheckCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 
 export default function Orders() {
   const { user } = useAuth();
@@ -179,10 +181,34 @@ export default function Orders() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+          <HelpTooltip 
+            content={HELP_CONTENT.processes.purchaseOrderFlow}
+            side="right"
+          />
+        </div>
         {isFinanceOrAdmin && (
           <Button onClick={() => setIsFormOpen(true)}>Create Purchase Order</Button>
         )}
+      </div>
+      
+      {/* Procurement Process Overview */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <div className="flex items-start gap-2">
+          <div className="flex-shrink-0">
+            <HelpTooltip 
+              content={HELP_CONTENT.processes.approvalWorkflow}
+              side="right"
+            />
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-blue-900 mb-1">Procurement Process Overview</h3>
+            <p className="text-sm text-blue-800">
+              {HELP_CONTENT.processes.requisitionFlow}
+            </p>
+          </div>
+        </div>
       </div>
       
       <Tabs defaultValue="orders" value={activeTab} onValueChange={setActiveTab} className="w-full">
