@@ -667,6 +667,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add the route structure that the frontend expects
+  app.delete('/api/subcontractors/:subcontractorId/certifications/:certificationId', isAuthenticated, async (req, res) => {
+    try {
+      const subcontractorId = parseInt(req.params.subcontractorId);
+      const certificationId = parseInt(req.params.certificationId);
+      
+      if (isNaN(subcontractorId) || isNaN(certificationId)) {
+        return res.status(400).json({ message: "Invalid subcontractor or certification ID" });
+      }
+      
+      const success = await storage.deleteSubcontractorCertification(certificationId);
+      if (!success) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting certification:", error);
+      res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+
   // Email subcontractor about expired insurance
   app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
     try {
