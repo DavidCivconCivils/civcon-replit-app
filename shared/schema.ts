@@ -191,8 +191,14 @@ export const subcontractors = pgTable("subcontractors", {
   email: varchar("email", { length: 255 }),
   phone: varchar("phone", { length: 50 }),
   address: text("address"),
-  insurancePolicyNumber: varchar("insurance_policy_number", { length: 255 }),
-  insuranceExpiryDate: timestamp("insurance_expiry_date"),
+  // Public Liability Insurance (Required)
+  publicLiabilityPolicyNumber: varchar("public_liability_policy_number", { length: 255 }).notNull(),
+  publicLiabilityExpiryDate: timestamp("public_liability_expiry_date").notNull(),
+  publicLiabilityCoverAmount: varchar("public_liability_cover_amount", { length: 100 }), // e.g., "£2,000,000"
+  // Employer Liability Insurance (Required)
+  employerLiabilityPolicyNumber: varchar("employer_liability_policy_number", { length: 255 }).notNull(),
+  employerLiabilityExpiryDate: timestamp("employer_liability_expiry_date").notNull(),
+  employerLiabilityCoverAmount: varchar("employer_liability_cover_amount", { length: 100 }), // e.g., "£10,000,000"
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -308,8 +314,14 @@ export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit
   phone: z.string().optional().nullable(),
   email: z.union([z.string().email(), z.literal("")]).optional().nullable(),
   address: z.string().optional().nullable(),
-  insurancePolicyNumber: z.string().optional().nullable(),
-  insuranceExpiryDate: z.union([z.string(), z.date()]).transform((val) => val ? new Date(val) : null).nullable().optional(),
+  // Public Liability Insurance (Required)
+  publicLiabilityPolicyNumber: z.string().min(1, "Public Liability policy number is required"),
+  publicLiabilityExpiryDate: z.union([z.string(), z.date()]).transform((val) => new Date(val)),
+  publicLiabilityCoverAmount: z.string().optional().nullable(),
+  // Employer Liability Insurance (Required)
+  employerLiabilityPolicyNumber: z.string().min(1, "Employer Liability policy number is required"),
+  employerLiabilityExpiryDate: z.union([z.string(), z.date()]).transform((val) => new Date(val)),
+  employerLiabilityCoverAmount: z.string().optional().nullable(),
 });
 
 export type InsertSubcontractor = z.infer<typeof insertSubcontractorSchema>;

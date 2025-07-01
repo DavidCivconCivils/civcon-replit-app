@@ -464,7 +464,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </TableHeader>
                 <TableBody>
                   {certifications.map((cert) => {
-                    const status = getExpiryStatus(cert.expiryDate ? cert.expiryDate.toString() : null);
+                    const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'default' as const };
 
                     return (
                       <TableRow key={cert.id}>
