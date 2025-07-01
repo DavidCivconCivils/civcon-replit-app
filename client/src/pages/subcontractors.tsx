@@ -85,6 +85,26 @@ export default function Subcontractors() {
     },
   });
 
+  // Email insurance reminder mutation
+  const emailReminderMutation = useMutation({
+    mutationFn: async (subcontractorId: number) => {
+      return apiRequest(`/api/subcontractors/${subcontractorId}/email-insurance-reminder`, 'POST');
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Email Sent Successfully",
+        description: `Insurance reminder sent to ${data.recipient}. Found ${data.issuesFound} insurance issue(s).`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to Send Email",
+        description: error.message || "Could not send insurance reminder email",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Filter subcontractors based on search
   const filteredSubcontractors = subcontractors?.filter(subcontractor =>
     subcontractor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -313,6 +333,24 @@ export default function Subcontractors() {
                       {isFinanceOrAdmin && (
                         <TableCell className="text-right">
                           <div className="flex space-x-2 justify-end">
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-blue-600 hover:text-blue-700"
+                                    onClick={() => emailReminderMutation.mutate(subcontractor.id)}
+                                    disabled={emailReminderMutation.isPending}
+                                  >
+                                    <Mail className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Send insurance reminder email</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                             <Button
                               variant="ghost"
                               size="icon"
