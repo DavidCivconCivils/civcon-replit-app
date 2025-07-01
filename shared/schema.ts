@@ -183,6 +183,31 @@ export const notifications = pgTable("notifications", {
   readAt: timestamp("read_at"),
 });
 
+// Subcontractors table
+export const subcontractors = pgTable("subcontractors", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  contactPerson: varchar("contact_person", { length: 255 }),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  address: text("address"),
+  insurancePolicyNumber: varchar("insurance_policy_number", { length: 255 }),
+  insuranceExpiryDate: timestamp("insurance_expiry_date"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Subcontractor certifications table
+export const subcontractorCertifications = pgTable("subcontractor_certifications", {
+  id: serial("id").primaryKey(),
+  subcontractorId: integer("subcontractor_id").notNull().references(() => subcontractors.id, { onDelete: "cascade" }),
+  certificationName: varchar("certification_name", { length: 255 }).notNull(),
+  certificationId: varchar("certification_id", { length: 255 }).notNull(),
+  expiryDate: timestamp("expiry_date").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -272,5 +297,28 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+
+// Subcontractors
+export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  phone: z.string().optional(),
+  email: z.string().email().optional(),
+});
+
+export type InsertSubcontractor = z.infer<typeof insertSubcontractorSchema>;
+export type Subcontractor = typeof subcontractors.$inferSelect;
+
+// Subcontractor Certifications
+export const insertSubcontractorCertificationSchema = createInsertSchema(subcontractorCertifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubcontractorCertification = z.infer<typeof insertSubcontractorCertificationSchema>;
+export type SubcontractorCertification = typeof subcontractorCertifications.$inferSelect;
 
 

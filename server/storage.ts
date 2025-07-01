@@ -8,6 +8,8 @@ import {
   supplierItems,
   emailLogs,
   notifications,
+  subcontractors,
+  subcontractorCertifications,
   sessions,
   type User, 
   type Project, 
@@ -17,7 +19,9 @@ import {
   type PurchaseOrder,
   type SupplierItem,
   type EmailLog,
-  type Notification
+  type Notification,
+  type Subcontractor,
+  type SubcontractorCertification
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -99,6 +103,19 @@ export interface IStorage {
   markNotificationAsRead(notificationId: number, userId: string): Promise<boolean>;
   markAllNotificationsAsRead(userId: string): Promise<boolean>;
   deleteNotification(notificationId: number, userId: string): Promise<boolean>;
+
+  // Subcontractor operations
+  getSubcontractors(): Promise<Subcontractor[]>;
+  getSubcontractor(id: number): Promise<Subcontractor | undefined>;
+  createSubcontractor(subcontractor: InsertSubcontractor): Promise<Subcontractor>;
+  updateSubcontractor(id: number, subcontractor: Partial<InsertSubcontractor>): Promise<Subcontractor | undefined>;
+  deleteSubcontractor(id: number): Promise<boolean>;
+
+  // Subcontractor Certification operations
+  getSubcontractorCertifications(subcontractorId: number): Promise<SubcontractorCertification[]>;
+  createSubcontractorCertification(certification: InsertSubcontractorCertification): Promise<SubcontractorCertification>;
+  updateSubcontractorCertification(id: number, certification: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined>;
+  deleteSubcontractorCertification(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
