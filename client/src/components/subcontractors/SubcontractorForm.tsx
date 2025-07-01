@@ -109,7 +109,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
 
   // Fetch certifications if editing
   const { data: certifications, isLoading: certificationsLoading } = useQuery<SubcontractorCertification[]>({
-    queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'],
+    queryKey: [`/api/subcontractors/${subcontractor?.id}/certifications`],
     enabled: !!subcontractor?.id,
   });
 
@@ -155,7 +155,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     },
     onSuccess: () => {
       // Invalidate both the certifications query and the main subcontractors query
-      queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/subcontractors/${subcontractor?.id}/certifications`] });
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
       toast({
         title: "Success",
@@ -181,7 +181,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     },
     onSuccess: () => {
       // Invalidate both the certifications query and the main subcontractors query
-      queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/subcontractors/${subcontractor?.id}/certifications`] });
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
       toast({
         title: "Success",
