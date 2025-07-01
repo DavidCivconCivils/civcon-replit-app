@@ -98,9 +98,14 @@ export default function Subcontractors() {
       return apiRequest('POST', `/api/subcontractors/${subcontractorId}/email-insurance-reminder`);
     },
     onSuccess: (data: any) => {
+      const totalIssues = data.insuranceIssuesFound + data.certificationIssuesFound;
+      const issueTypes = [];
+      if (data.insuranceIssuesFound > 0) issueTypes.push(`${data.insuranceIssuesFound} insurance issue(s)`);
+      if (data.certificationIssuesFound > 0) issueTypes.push(`${data.certificationIssuesFound} certification issue(s)`);
+      
       toast({
         title: "Email Sent Successfully",
-        description: `Insurance reminder sent to ${data.recipient}. Found ${data.issuesFound} insurance issue(s).`,
+        description: `Documentation reminder sent to ${data.recipient}. Found ${issueTypes.join(' and ')}.`,
       });
     },
     onError: (error: any) => {

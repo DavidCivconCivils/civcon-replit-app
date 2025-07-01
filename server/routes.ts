@@ -747,7 +747,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let urgencyLevel = hasExpiredInsurance ? 'URGENT' : 'IMPORTANT';
       let subject = `${urgencyLevel}: Insurance Documentation Required - ${subcontractor.name}`;
 
-      let insuranceIssues = [];
+      let insuranceIssues: string[] = [];
+      let certificationIssues: string[] = [];
       
       if (publicLiabilityStatus.status === 'expired') {
         insuranceIssues.push(`• Public Liability Insurance (Policy: ${subcontractor.publicLiabilityPolicyNumber}) - EXPIRED ${publicLiabilityStatus.daysUntilExpiry} days ago`);
@@ -761,13 +762,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - Expires in ${employerLiabilityStatus.daysUntilExpiry} days`);
       }
 
-      // Add expired/expiring certifications to the issues list
+      // Add expired/expiring certifications to separate list
       expiredCertifications.forEach(cert => {
         const certStatus = getExpiryStatus(new Date(cert.expiryDate));
         if (certStatus.status === 'expired') {
-          insuranceIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - EXPIRED ${certStatus.daysUntilExpiry} days ago`);
+          certificationIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - EXPIRED ${certStatus.daysUntilExpiry} days ago`);
         } else if (certStatus.status === 'expiring') {
-          insuranceIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - Expires in ${certStatus.daysUntilExpiry} days`);
+          certificationIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - Expires in ${certStatus.daysUntilExpiry} days`);
         }
       });
 
@@ -782,34 +783,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-            <h2 style="color: #dc3545; margin: 0;">Insurance Documentation Required</h2>
-            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civils Ltd - Procurement Department</p>
+            <h2 style="color: #dc3545; margin: 0;">Insurance & Certification Documentation Required</h2>
+            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civil Engineering Ltd - Procurement Department</p>
           </div>
 
           <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
             <p>Dear ${subcontractor.contactPerson || 'Sir/Madam'},</p>
             
-            <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your insurance documentation requires immediate attention.</p>
+            <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your documentation requires immediate attention.</p>
             
+            ${insuranceIssues.length > 0 ? `
             <div style="background-color: ${hasExpiredInsurance ? '#f8d7da' : '#fff3cd'}; border-left: 4px solid ${hasExpiredInsurance ? '#dc3545' : '#ffc107'}; padding: 15px; margin: 20px 0;">
               <h3 style="margin: 0 0 10px 0; color: ${hasExpiredInsurance ? '#721c24' : '#856404'};">Insurance Issues Identified:</h3>
               ${insuranceIssues.map(issue => `<p style="margin: 5px 0;">${issue}</p>`).join('')}
             </div>
+            ` : ''}
+
+            ${certificationIssues.length > 0 ? `
+            <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
+              <h3 style="margin: 0 0 10px 0; color: #856404;">Certification Issues Identified:</h3>
+              ${certificationIssues.map(issue => `<p style="margin: 5px 0;">${issue}</p>`).join('')}
+            </div>
+            ` : ''}
 
             <p><strong>Required Action:</strong></p>
-            <p>To maintain compliance with our procurement requirements and ensure continuous work authorization, please provide updated insurance certificates for the items listed above.</p>
+            <p>To maintain compliance with our procurement requirements and ensure continuous work authorization, please provide updated documentation for the items listed above.</p>
 
             <p><strong>What We Need:</strong></p>
             <ul>
-              <li>Updated insurance certificates showing current coverage</li>
-              <li>Policy numbers and coverage amounts</li>
+              ${insuranceIssues.length > 0 ? '<li>Updated insurance certificates showing current coverage</li>' : ''}
+              ${certificationIssues.length > 0 ? '<li>Updated certifications with current validity</li>' : ''}
+              <li>Policy numbers and coverage amounts (for insurance)</li>
+              <li>Certification IDs and validity periods (for certifications)</li>
               <li>New expiry dates</li>
               <li>Confirmation that coverage meets our minimum requirements</li>
             </ul>
 
             <p><strong>Minimum Coverage Requirements:</strong></p>
             <ul>
-              <li>Public Liability Insurance: Minimum £2,000,000</li>
+              <li>Public Liability Insurance: Minimum £10,000,000</li>
               <li>Employer Liability Insurance: Minimum £10,000,000</li>
             </ul>
 
@@ -819,16 +831,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
 
             <p><strong>How to Submit:</strong></p>
-            <p>Please email the updated insurance certificates to: <a href="mailto:procurement@civconcivils.co.uk">procurement@civconcivils.co.uk</a></p>
+            <p>Please email the updated documentation to: <a href="mailto:procurement@civconcivils.co.uk">procurement@civconcivils.co.uk</a></p>
 
-            <p>If you have any questions or need clarification on our insurance requirements, please don't hesitate to contact our procurement team.</p>
+            <p>If you have any questions or need clarification on our requirements, please don't hesitate to contact our procurement team.</p>
 
-            <p>Thank you for your prompt attention to this matter and your continued partnership with Civcon Civils Ltd.</p>
+            <p>Thank you for your prompt attention to this matter and your continued partnership with Civcon Civil Engineering Ltd.</p>
 
             <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #dee2e6;">
               <p style="margin: 0;"><strong>Kind regards,</strong></p>
               <p style="margin: 5px 0 0 0;">Procurement Department</p>
-              <p style="margin: 0; color: #6c757d;">Civcon Civils Ltd</p>
+              <p style="margin: 0; color: #6c757d;">Civcon Civil Engineering Ltd</p>
               <p style="margin: 0; color: #6c757d;">Email: procurement@civconcivils.co.uk</p>
             </div>
           </div>
@@ -843,26 +855,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       `;
 
       const emailText = `
-Insurance Documentation Required - ${subcontractor.name}
+Insurance & Certification Documentation Required - ${subcontractor.name}
 
 Dear ${subcontractor.contactPerson || 'Sir/Madam'},
 
-We are writing to inform you that some of your insurance documentation requires immediate attention.
+We are writing to inform you that some of your documentation requires immediate attention.
 
+${insuranceIssues.length > 0 ? `
 Insurance Issues Identified:
 ${insuranceIssues.join('\n')}
+` : ''}
+
+${certificationIssues.length > 0 ? `
+Certification Issues Identified:
+${certificationIssues.join('\n')}
+` : ''}
 
 Required Action:
-Please provide updated insurance certificates for the items listed above.
+Please provide updated documentation for the items listed above.
 
 What We Need:
-- Updated insurance certificates showing current coverage
-- Policy numbers and coverage amounts  
+${insuranceIssues.length > 0 ? '- Updated insurance certificates showing current coverage\n' : ''}${certificationIssues.length > 0 ? '- Updated certifications with current validity\n' : ''}- Policy numbers and coverage amounts (for insurance)
+- Certification IDs and validity periods (for certifications)
 - New expiry dates
 - Confirmation that coverage meets our minimum requirements
 
 Minimum Coverage Requirements:
-- Public Liability Insurance: Minimum £2,000,000
+- Public Liability Insurance: Minimum £10,000,000
 - Employer Liability Insurance: Minimum £10,000,000
 
 ${hasExpiredInsurance ? 
@@ -871,13 +890,13 @@ ${hasExpiredInsurance ?
 }
 
 How to Submit:
-Please email the updated insurance certificates to: procurement@civconcivils.co.uk
+Please email the updated documentation to: procurement@civconcivils.co.uk
 
 Thank you for your prompt attention to this matter.
 
 Kind regards,
 Procurement Department
-Civcon Civils Ltd
+Civcon Civil Engineering Ltd
 Email: procurement@civconcivils.co.uk
 
 Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
@@ -894,12 +913,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       if (emailResult.success) {
         res.json({ 
-          message: "Insurance reminder email sent successfully",
+          message: "Documentation reminder email sent successfully",
           emailSent: true,
           recipient: subcontractor.email,
-          issuesFound: insuranceIssues.length,
-          urgencyLevel,
-          expiredCertifications: expiredCertifications.length
+          insuranceIssuesFound: insuranceIssues.length,
+          certificationIssuesFound: certificationIssues.length,
+          urgencyLevel
         });
       } else {
         console.error("Failed to send insurance reminder email:", emailResult.error);
