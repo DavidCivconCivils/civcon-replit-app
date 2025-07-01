@@ -1,14 +1,17 @@
 import { cn } from "@/lib/utils";
-import { getRequisitionStatusConfig } from "@/lib/utils";
+import { getRequisitionStatusConfig, getPurchaseOrderStatusConfig } from "@/lib/utils";
 
 interface StatusBadgeProps {
   status: string;
+  type?: "requisition" | "purchase_order";
   variant?: "default" | "compact" | "detailed";
   className?: string;
 }
 
-export function StatusBadge({ status, variant = "default", className }: StatusBadgeProps) {
-  const config = getRequisitionStatusConfig(status);
+export function StatusBadge({ status, type = "requisition", variant = "default", className }: StatusBadgeProps) {
+  const config = type === "purchase_order" 
+    ? getPurchaseOrderStatusConfig(status)
+    : getRequisitionStatusConfig(status);
   
   if (variant === "compact") {
     return (

@@ -134,3 +134,78 @@ export function getRequisitionStatusConfig(status: string): {
       };
   }
 }
+
+export function getPurchaseOrderStatusConfig(status: string): {
+  label: string;
+  bgColor: string;
+  textColor: string;
+  borderColor: string;
+  icon?: string;
+} {
+  switch (status.toLowerCase()) {
+    case "draft":
+      return {
+        label: "Draft",
+        bgColor: "bg-slate-100",
+        textColor: "text-slate-800",
+        borderColor: "border-slate-200",
+        icon: "📝"
+      };
+    case "issued":
+      return {
+        label: "Issued",
+        bgColor: "bg-blue-100",
+        textColor: "text-blue-800",
+        borderColor: "border-blue-200",
+        icon: "📤"
+      };
+    case "confirmed":
+      return {
+        label: "Confirmed",
+        bgColor: "bg-green-100",
+        textColor: "text-green-800",
+        borderColor: "border-green-200",
+        icon: "✅"
+      };
+    case "delivered":
+      return {
+        label: "Delivered",
+        bgColor: "bg-emerald-100",
+        textColor: "text-emerald-800",
+        borderColor: "border-emerald-200",
+        icon: "📦"
+      };
+    case "completed":
+      return {
+        label: "Completed",
+        bgColor: "bg-purple-100",
+        textColor: "text-purple-800",
+        borderColor: "border-purple-200",
+        icon: "✔️"
+      };
+    case "cancelled":
+      return {
+        label: "Cancelled",
+        bgColor: "bg-red-100",
+        textColor: "text-red-800",
+        borderColor: "border-red-200",
+        icon: "❌"
+      };
+    case "on_hold":
+      return {
+        label: "On Hold",
+        bgColor: "bg-amber-100",
+        textColor: "text-amber-800",
+        borderColor: "border-amber-200",
+        icon: "⏸️"
+      };
+    default:
+      return {
+        label: status.charAt(0).toUpperCase() + status.slice(1),
+        bgColor: "bg-gray-100",
+        textColor: "text-gray-800",
+        borderColor: "border-gray-200",
+        icon: "📋"
+      };
+  }
+}
