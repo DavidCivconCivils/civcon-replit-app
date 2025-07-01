@@ -420,6 +420,76 @@ export default function Subcontractors() {
           />
         </DialogContent>
       </Dialog>
+
+      {/* Certifications View Dialog */}
+      <Dialog open={!!viewCertificationsFor} onOpenChange={(open) => !open && setViewCertificationsFor(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>
+              Certifications for {viewCertificationsFor?.name}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {certificationsLoading ? (
+            <div className="text-center py-8">
+              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+              <p className="mt-2 text-gray-600">Loading certifications...</p>
+            </div>
+          ) : certifications && certifications.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Certification Name</TableHead>
+                  <TableHead>Certification ID</TableHead>
+                  <TableHead>Expiry Date</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {certifications.map((cert) => {
+                  const getExpiryStatus = (expiryDate: string | null) => {
+                    if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
+                    
+                    const expiry = new Date(expiryDate);
+                    const today = new Date();
+                    const timeDiff = expiry.getTime() - today.getTime();
+                    const daysUntilExpiry = Math.ceil(timeDiff / (1000 * 3600 * 24));
+
+                    if (daysUntilExpiry < 0) {
+                      return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
+                    } else if (daysUntilExpiry <= 30) {
+                      return { status: "expiring", daysUntilExpiry, variant: "default" as const };
+                    } else {
+                      return { status: "valid", daysUntilExpiry, variant: "default" as const };
+                    }
+                  };
+
+                  const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'default' as const };
+
+                  return (
+                    <TableRow key={cert.id}>
+                      <TableCell className="font-medium">{cert.certificationName}</TableCell>
+                      <TableCell>{cert.certificationId}</TableCell>
+                      <TableCell>{cert.expiryDate ? formatDate(cert.expiryDate.toString()) : 'N/A'}</TableCell>
+                      <TableCell>
+                        <Badge variant={status.variant} className="text-xs">
+                          {status.status === "expired" ? "EXPIRED" :
+                           status.status === "expiring" ? `EXPIRES IN ${status.daysUntilExpiry} ${status.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                           status.status === "valid" ? "VALID" : "UNKNOWN"}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="text-center py-8">
+              <div className="text-gray-500">No certifications found for this subcontractor.</div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
