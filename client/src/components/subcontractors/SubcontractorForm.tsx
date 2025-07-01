@@ -118,7 +118,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     mutationFn: async (data: SubcontractorFormData) => {
       const url = subcontractor ? `/api/subcontractors/${subcontractor.id}` : '/api/subcontractors';
       const method = subcontractor ? 'PUT' : 'POST';
-      return apiRequest(url, method, data);
+      return apiRequest(method, url, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
@@ -151,7 +151,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
   const certificationMutation = useMutation({
     mutationFn: async (data: CertificationFormData) => {
       if (!subcontractor?.id) throw new Error("Subcontractor ID is required");
-      return apiRequest(`/api/subcontractors/${subcontractor.id}/certifications`, 'POST', data);
+      return apiRequest('POST', `/api/subcontractors/${subcontractor.id}/certifications`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
@@ -175,7 +175,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
   const deleteCertificationMutation = useMutation({
     mutationFn: async (certificationId: number) => {
       if (!subcontractor?.id) throw new Error("Subcontractor ID is required");
-      return apiRequest(`/api/subcontractors/${subcontractor.id}/certifications/${certificationId}`, 'DELETE');
+      return apiRequest('DELETE', `/api/subcontractors/${subcontractor.id}/certifications/${certificationId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
