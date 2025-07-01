@@ -237,7 +237,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary contact person at the subcontractor company" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter contact person name" {...field} />
+                        <Input placeholder="Enter contact person name" {...field} value={field.value || ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -254,7 +254,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary email address for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input type="email" placeholder="Enter email address" {...field} />
+                        <Input type="email" placeholder="Enter email address" {...field} value={field.value || ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -271,7 +271,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary phone number for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter phone number" {...field} />
+                        <Input placeholder="Enter phone number" {...field} value={field.value || ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
