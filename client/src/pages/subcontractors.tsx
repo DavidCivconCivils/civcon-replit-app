@@ -238,7 +238,7 @@ export default function Subcontractors() {
               </TableHeader>
               <TableBody>
                 {filteredSubcontractors.map((subcontractor) => {
-                  const insuranceStatus = getExpiryStatus(subcontractor.insuranceExpiryDate);
+                  const insuranceStatus = getExpiryStatus(subcontractor.insuranceExpiryDate ? subcontractor.insuranceExpiryDate.toString() : null);
                   
                   return (
                     <TableRow key={subcontractor.id}>

@@ -10,7 +10,8 @@ import {
   FileText, 
   ShoppingCart, 
   LogOut, 
-  Users
+  Users,
+  HardHat as SubcontractorIcon
 } from "lucide-react";
 
 interface SidebarProps {
@@ -39,6 +40,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             <NavLink href="/dashboard" icon={<LayoutDashboard size={18} />} text="Dashboard" active={location === "/dashboard"} />
             <NavLink href="/projects" icon={<HardHat size={18} />} text="Projects" active={location === "/projects"} />
             <NavLink href="/suppliers" icon={<Building2 size={18} />} text="Suppliers" active={location === "/suppliers"} />
+            <NavLink href="/subcontractors" icon={<SubcontractorIcon size={18} />} text="Subcontractors" active={location === "/subcontractors"} />
             <NavLink href="/requisitions" icon={<FileText size={18} />} text="Requisitions" active={location === "/requisitions"} />
             <NavLink href="/orders" icon={<ShoppingCart size={18} />} text="Purchase Orders" active={location === "/orders"} />
             {user?.role === "admin" && (

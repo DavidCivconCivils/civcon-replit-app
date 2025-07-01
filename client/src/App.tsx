@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
 import Suppliers from "@/pages/suppliers";
+import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
 import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
@@ -60,6 +61,12 @@ function Router() {
       <Route path="/suppliers">
         <MainLayout>
           <ProtectedRoute component={Suppliers} />
+        </MainLayout>
+      </Route>
+      
+      <Route path="/subcontractors">
+        <MainLayout>
+          <ProtectedRoute component={Subcontractors} />
         </MainLayout>
       </Route>
       
