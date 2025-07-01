@@ -80,12 +80,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   // Populate form with purchase order data
   useEffect(() => {
     if (orderData) {
-      console.log("PurchaseOrderEdit - Raw order data:", orderData);
-      console.log("PurchaseOrderEdit - Items from orderData.items:", orderData.items);
-      
       // Get items from the purchase order response
       const items = orderData.items || [];
-      console.log("PurchaseOrderEdit - Resolved items:", items);
       
       form.reset({
         poNumber: orderData.poNumber || "",

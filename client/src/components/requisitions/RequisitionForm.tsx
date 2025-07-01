@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
 import { BasicDropdown } from "@/components/ui/basic-dropdown";
+import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 
 // Combine the schemas for form validation
 const requisitionItemSchema = insertRequisitionItemSchema.extend({
@@ -413,7 +414,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   name="projectId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Project <span className="text-red-500">*</span></FormLabel>
+                      <div className="flex items-center gap-2">
+                        <FormLabel>Project <span className="text-red-500">*</span></FormLabel>
+                        <HelpTooltip 
+                          content={HELP_CONTENT.fields.contractNumber}
+                          side="right"
+                        />
+                      </div>
                       <Select 
                         onValueChange={(value) => field.onChange(parseInt(value))} 
                         value={field.value?.toString()}
@@ -441,7 +448,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   name="supplierId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Supplier <span className="text-red-500">*</span></FormLabel>
+                      <div className="flex items-center gap-2">
+                        <FormLabel>Supplier <span className="text-red-500">*</span></FormLabel>
+                        <HelpTooltip 
+                          content={HELP_CONTENT.fields.supplierContact}
+                          side="right"
+                        />
+                      </div>
                       <Select 
                         onValueChange={(value) => field.onChange(parseInt(value))} 
                         value={field.value?.toString()}
