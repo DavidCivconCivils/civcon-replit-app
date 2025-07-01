@@ -117,6 +117,20 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- January 2, 2025. Updated email system for subcontractor documentation reminders
+  - Separated insurance and certification issues into distinct sections in email template
+  - Changed company branding from "Civcon Civils Ltd" to "Civcon Civil Engineering Ltd"
+  - Updated minimum public liability insurance coverage requirement to £10,000,000
+  - Enhanced email template to clearly distinguish between insurance and certification issues
+  - Updated both HTML and plain text email versions for consistency
+  - Modified frontend toast notifications to show separate counts for insurance and certification issues
+- January 1, 2025. Fixed subcontractor certification display and management system
+  - Resolved query key structure issues preventing certification data from loading in UI
+  - Added missing DELETE API route for certification deletion with proper cache invalidation
+  - Made "View Certs" button functional with comprehensive certification dialog
+  - Added status badges showing expiry status (VALID, EXPIRING, EXPIRED) for each certification
+  - Fixed API route compatibility between frontend calls and backend endpoints
+  - Enhanced certification management with add, view, and delete functionality
 - January 1, 2025. Implemented comprehensive contextual help tooltip system
   - Created HelpTooltip component with procurement-specific explanations for all form fields
   - Added StatusBadgeWithHelp component combining status indicators with contextual help
