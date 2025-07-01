@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema } from "@shared/schema";
+import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -417,6 +417,251 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting supplier item:", error);
       res.status(500).json({ message: "Failed to delete supplier item" });
+    }
+  });
+
+  // Supplier export/import routes
+  app.get('/api/suppliers/export', isAuthenticated, async (_req, res) => {
+    try {
+      const suppliers = await storage.getSuppliers();
+      const csvData = suppliers.map(supplier => ({
+        name: supplier.name,
+        contactPerson: supplier.contactPerson || '',
+        email: supplier.email || '',
+        phone: supplier.phone || '',
+        address: supplier.address || ''
+      }));
+      
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="suppliers.csv"');
+      
+      // Convert to CSV format
+      const headers = ['Name', 'Contact Person', 'Email', 'Phone', 'Address'];
+      const csvContent = [
+        headers.join(','),
+        ...csvData.map(row => [
+          `"${row.name}"`,
+          `"${row.contactPerson}"`,
+          `"${row.email}"`,
+          `"${row.phone}"`,
+          `"${row.address}"`
+        ].join(','))
+      ].join('\n');
+      
+      res.send(csvContent);
+    } catch (error) {
+      console.error("Error exporting suppliers:", error);
+      res.status(500).json({ message: "Failed to export suppliers" });
+    }
+  });
+
+  app.post('/api/suppliers/import', isAuthenticated, async (req, res) => {
+    try {
+      const { suppliers } = req.body;
+      
+      if (!Array.isArray(suppliers)) {
+        return res.status(400).json({ message: "Invalid import data format" });
+      }
+      
+      const results = {
+        imported: 0,
+        errors: [] as string[]
+      };
+      
+      for (const supplierData of suppliers) {
+        try {
+          const validatedData = insertSupplierSchema.parse(supplierData);
+          await storage.createSupplier(validatedData);
+          results.imported++;
+        } catch (error) {
+          if (error instanceof ZodError) {
+            const validationError = fromZodError(error);
+            results.errors.push(`Supplier "${supplierData.name || 'Unknown'}": ${validationError.message}`);
+          } else {
+            results.errors.push(`Supplier "${supplierData.name || 'Unknown'}": Failed to import`);
+          }
+        }
+      }
+      
+      res.json(results);
+    } catch (error) {
+      console.error("Error importing suppliers:", error);
+      res.status(500).json({ message: "Failed to import suppliers" });
+    }
+  });
+
+  // Subcontractor routes
+  app.get('/api/subcontractors', isAuthenticated, async (_req, res) => {
+    try {
+      const subcontractors = await storage.getSubcontractors();
+      res.json(subcontractors);
+    } catch (error) {
+      console.error("Error fetching subcontractors:", error);
+      res.status(500).json({ message: "Failed to fetch subcontractors" });
+    }
+  });
+
+  app.get('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      
+      const subcontractor = await storage.getSubcontractor(id);
+      if (!subcontractor) {
+        return res.status(404).json({ message: "Subcontractor not found" });
+      }
+      
+      res.json(subcontractor);
+    } catch (error) {
+      console.error("Error fetching subcontractor:", error);
+      res.status(500).json({ message: "Failed to fetch subcontractor" });
+    }
+  });
+
+  app.post('/api/subcontractors', isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertSubcontractorSchema.parse(req.body);
+      const subcontractor = await storage.createSubcontractor(validatedData);
+      res.status(201).json(subcontractor);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating subcontractor:", error);
+      res.status(500).json({ message: "Failed to create subcontractor" });
+    }
+  });
+
+  app.put('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+
+      const validatedData = insertSubcontractorSchema.partial().parse(req.body);
+      const subcontractor = await storage.updateSubcontractor(id, validatedData);
+
+      if (!subcontractor) {
+        return res.status(404).json({ message: "Subcontractor not found" });
+      }
+
+      res.json(subcontractor);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating subcontractor:", error);
+      res.status(500).json({ message: "Failed to update subcontractor" });
+    }
+  });
+
+  app.delete('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      
+      const deleted = await storage.deleteSubcontractor(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Subcontractor not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting subcontractor:", error);
+      res.status(500).json({ message: "Failed to delete subcontractor" });
+    }
+  });
+
+  // Subcontractor Certification routes
+  app.get('/api/subcontractors/:id/certifications', isAuthenticated, async (req, res) => {
+    try {
+      const subcontractorId = parseInt(req.params.id);
+      if (isNaN(subcontractorId)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      
+      const certifications = await storage.getSubcontractorCertifications(subcontractorId);
+      res.json(certifications);
+    } catch (error) {
+      console.error("Error fetching certifications:", error);
+      res.status(500).json({ message: "Failed to fetch certifications" });
+    }
+  });
+
+  app.post('/api/subcontractors/:id/certifications', isAuthenticated, async (req, res) => {
+    try {
+      const subcontractorId = parseInt(req.params.id);
+      if (isNaN(subcontractorId)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      
+      const certificationData = {
+        ...req.body,
+        subcontractorId
+      };
+      
+      const validatedData = insertSubcontractorCertificationSchema.parse(certificationData);
+      const certification = await storage.createSubcontractorCertification(validatedData);
+      res.status(201).json(certification);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating certification:", error);
+      res.status(500).json({ message: "Failed to create certification" });
+    }
+  });
+
+  app.put('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid certification ID" });
+      }
+
+      const validatedData = insertSubcontractorCertificationSchema.partial().parse(req.body);
+      const certification = await storage.updateSubcontractorCertification(id, validatedData);
+
+      if (!certification) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+
+      res.json(certification);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating certification:", error);
+      res.status(500).json({ message: "Failed to update certification" });
+    }
+  });
+
+  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid certification ID" });
+      }
+      
+      const success = await storage.deleteSubcontractorCertification(id);
+      if (!success) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
+      
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting certification:", error);
+      res.status(500).json({ message: "Failed to delete certification" });
     }
   });
 
