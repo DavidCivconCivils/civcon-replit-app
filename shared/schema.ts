@@ -332,6 +332,8 @@ export const insertSubcontractorCertificationSchema = createInsertSchema(subcont
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  expiryDate: z.union([z.string(), z.date()]).transform((val) => new Date(val)),
 });
 
 export type InsertSubcontractorCertification = z.infer<typeof insertSubcontractorCertificationSchema>;
