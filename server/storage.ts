@@ -32,7 +32,9 @@ import type {
   InsertPurchaseOrder,
   InsertSupplierItem,
   InsertEmailLog,
-  InsertNotification
+  InsertNotification,
+  InsertSubcontractor,
+  InsertSubcontractorCertification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, count, sum, gte, lte } from "drizzle-orm";
@@ -614,6 +616,69 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     
+    return result.length > 0;
+  }
+
+  // Subcontractor operations
+  async getSubcontractors(): Promise<Subcontractor[]> {
+    return await db.select().from(subcontractors).orderBy(subcontractors.name);
+  }
+
+  async getSubcontractor(id: number): Promise<Subcontractor | undefined> {
+    const [subcontractor] = await db.select().from(subcontractors).where(eq(subcontractors.id, id));
+    return subcontractor || undefined;
+  }
+
+  async createSubcontractor(subcontractorData: InsertSubcontractor): Promise<Subcontractor> {
+    const [subcontractor] = await db
+      .insert(subcontractors)
+      .values(subcontractorData)
+      .returning();
+    return subcontractor;
+  }
+
+  async updateSubcontractor(id: number, subcontractorData: Partial<InsertSubcontractor>): Promise<Subcontractor | undefined> {
+    const [subcontractor] = await db
+      .update(subcontractors)
+      .set({ ...subcontractorData, updatedAt: new Date() })
+      .where(eq(subcontractors.id, id))
+      .returning();
+    return subcontractor || undefined;
+  }
+
+  async deleteSubcontractor(id: number): Promise<boolean> {
+    const result = await db.delete(subcontractors).where(eq(subcontractors.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Subcontractor Certification operations
+  async getSubcontractorCertifications(subcontractorId: number): Promise<SubcontractorCertification[]> {
+    return await db
+      .select()
+      .from(subcontractorCertifications)
+      .where(eq(subcontractorCertifications.subcontractorId, subcontractorId))
+      .orderBy(subcontractorCertifications.expiryDate);
+  }
+
+  async createSubcontractorCertification(certificationData: InsertSubcontractorCertification): Promise<SubcontractorCertification> {
+    const [certification] = await db
+      .insert(subcontractorCertifications)
+      .values(certificationData)
+      .returning();
+    return certification;
+  }
+
+  async updateSubcontractorCertification(id: number, certificationData: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined> {
+    const [certification] = await db
+      .update(subcontractorCertifications)
+      .set({ ...certificationData, updatedAt: new Date() })
+      .where(eq(subcontractorCertifications.id, id))
+      .returning();
+    return certification || undefined;
+  }
+
+  async deleteSubcontractorCertification(id: number): Promise<boolean> {
+    const result = await db.delete(subcontractorCertifications).where(eq(subcontractorCertifications.id, id)).returning();
     return result.length > 0;
   }
 }
