@@ -207,8 +207,10 @@ export default function Subcontractors() {
                 <p className="text-sm text-gray-600">Expiring Soon</p>
                 <p className="text-xl font-bold">
                   {subcontractors?.filter(s => {
-                    const insuranceStatus = getExpiryStatus(s.insuranceExpiryDate);
-                    return insuranceStatus.status === 'expiring' || insuranceStatus.status === 'expired';
+                    const publicStatus = getExpiryStatus(s.publicLiabilityExpiryDate);
+                    const employerStatus = getExpiryStatus(s.employerLiabilityExpiryDate);
+                    return publicStatus.status === 'expiring' || publicStatus.status === 'expired' || 
+                           employerStatus.status === 'expiring' || employerStatus.status === 'expired';
                   }).length || 0}
                 </p>
               </div>
@@ -238,7 +240,13 @@ export default function Subcontractors() {
               </TableHeader>
               <TableBody>
                 {filteredSubcontractors.map((subcontractor) => {
-                  const insuranceStatus = getExpiryStatus(subcontractor.insuranceExpiryDate ? subcontractor.insuranceExpiryDate.toString() : null);
+                  const publicStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate ? subcontractor.publicLiabilityExpiryDate.toString() : null);
+                  const employerStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate ? subcontractor.employerLiabilityExpiryDate.toString() : null);
+                  // Use the worst status between the two insurances
+                  const insuranceStatus = publicStatus.status === 'expired' || employerStatus.status === 'expired' ? 
+                    (publicStatus.status === 'expired' ? publicStatus : employerStatus) :
+                    publicStatus.status === 'expiring' || employerStatus.status === 'expiring' ? 
+                    (publicStatus.status === 'expiring' ? publicStatus : employerStatus) : publicStatus;
                   
                   return (
                     <TableRow key={subcontractor.id}>
@@ -266,34 +274,30 @@ export default function Subcontractors() {
                             <TooltipTrigger asChild>
                               <div className="flex items-center space-x-2">
                                 {getStatusIcon(insuranceStatus.status)}
-                                {subcontractor.insurancePolicyNumber && (
-                                  <span className="text-sm font-mono">
-                                    {subcontractor.insurancePolicyNumber}
-                                  </span>
-                                )}
+                                <span className="text-sm">
+                                  {publicStatus.status === 'expired' || employerStatus.status === 'expired' ? 'EXPIRED' :
+                                   publicStatus.status === 'expiring' || employerStatus.status === 'expiring' ? 'EXPIRING' : 'VALID'}
+                                </span>
                               </div>
                             </TooltipTrigger>
                             <TooltipContent>
-                              <div className="space-y-1">
-                                {subcontractor.insurancePolicyNumber && (
-                                  <p>Policy: {subcontractor.insurancePolicyNumber}</p>
-                                )}
-                                {subcontractor.insuranceExpiryDate && (
-                                  <p>
-                                    Expires: {formatDate(subcontractor.insuranceExpiryDate)}
-                                    {insuranceStatus.daysUntilExpiry !== null && (
-                                      <span className="ml-2">
-                                        ({insuranceStatus.daysUntilExpiry > 0 
-                                          ? `${insuranceStatus.daysUntilExpiry} days left`
-                                          : `${Math.abs(insuranceStatus.daysUntilExpiry)} days overdue`
-                                        })
-                                      </span>
-                                    )}
-                                  </p>
-                                )}
-                                {!subcontractor.insuranceExpiryDate && (
-                                  <p>No insurance information</p>
-                                )}
+                              <div className="space-y-2">
+                                <div>
+                                  <p className="font-semibold">Public Liability Insurance</p>
+                                  <p>Policy: {subcontractor.publicLiabilityPolicyNumber}</p>
+                                  <p>Expires: {formatDate(subcontractor.publicLiabilityExpiryDate.toString())}</p>
+                                  {subcontractor.publicLiabilityCoverAmount && (
+                                    <p>Cover: {subcontractor.publicLiabilityCoverAmount}</p>
+                                  )}
+                                </div>
+                                <div>
+                                  <p className="font-semibold">Employer Liability Insurance</p>
+                                  <p>Policy: {subcontractor.employerLiabilityPolicyNumber}</p>
+                                  <p>Expires: {formatDate(subcontractor.employerLiabilityExpiryDate.toString())}</p>
+                                  {subcontractor.employerLiabilityCoverAmount && (
+                                    <p>Cover: {subcontractor.employerLiabilityCoverAmount}</p>
+                                  )}
+                                </div>
                               </div>
                             </TooltipContent>
                           </Tooltip>
