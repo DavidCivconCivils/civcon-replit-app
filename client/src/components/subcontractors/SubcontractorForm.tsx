@@ -154,7 +154,9 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
       return apiRequest('POST', `/api/subcontractors/${subcontractor.id}/certifications`, data);
     },
     onSuccess: () => {
+      // Invalidate both the certifications query and the main subcontractors query
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
       toast({
         title: "Success",
         description: "Certification added successfully",
@@ -178,7 +180,9 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
       return apiRequest('DELETE', `/api/subcontractors/${subcontractor.id}/certifications/${certificationId}`);
     },
     onSuccess: () => {
+      // Invalidate both the certifications query and the main subcontractors query
       queryClient.invalidateQueries({ queryKey: ['/api/subcontractors', subcontractor?.id, 'certifications'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/subcontractors'] });
       toast({
         title: "Success",
         description: "Certification deleted successfully",

@@ -705,12 +705,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const publicLiabilityStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate);
       const employerLiabilityStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate);
 
+      // Get subcontractor certifications to check for expired ones
+      const certifications = await storage.getSubcontractorCertifications(subcontractorId);
+      const expiredCertifications = certifications.filter(cert => {
+        if (!cert.expiryDate) return false;
+        const certStatus = getExpiryStatus(new Date(cert.expiryDate));
+        return certStatus.status === 'expired' || certStatus.status === 'expiring';
+      });
+
       // Check if any insurance needs attention
       const hasExpiredInsurance = publicLiabilityStatus.status === 'expired' || employerLiabilityStatus.status === 'expired';
       const hasExpiringInsurance = publicLiabilityStatus.status === 'expiring' || employerLiabilityStatus.status === 'expiring';
 
-      if (!hasExpiredInsurance && !hasExpiringInsurance) {
-        return res.status(400).json({ message: "No insurance issues found - all insurances are valid" });
+      if (!hasExpiredInsurance && !hasExpiringInsurance && expiredCertifications.length === 0) {
+        return res.status(400).json({ message: "No insurance or certification issues found - all are valid" });
       }
 
       // Generate email content based on insurance status
@@ -730,6 +738,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else if (employerLiabilityStatus.status === 'expiring') {
         insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - Expires in ${employerLiabilityStatus.daysUntilExpiry} days`);
       }
+
+      // Add expired/expiring certifications to the issues list
+      expiredCertifications.forEach(cert => {
+        const certStatus = getExpiryStatus(new Date(cert.expiryDate));
+        if (certStatus.status === 'expired') {
+          insuranceIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - EXPIRED ${certStatus.daysUntilExpiry} days ago`);
+        } else if (certStatus.status === 'expiring') {
+          insuranceIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - Expires in ${certStatus.daysUntilExpiry} days`);
+        }
+      });
 
       const formatDate = (date: Date) => {
         return date.toLocaleDateString('en-GB', { 
@@ -858,7 +876,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           emailSent: true,
           recipient: subcontractor.email,
           issuesFound: insuranceIssues.length,
-          urgencyLevel
+          urgencyLevel,
+          expiredCertifications: expiredCertifications.length
         });
       } else {
         console.error("Failed to send insurance reminder email:", emailResult.error);
