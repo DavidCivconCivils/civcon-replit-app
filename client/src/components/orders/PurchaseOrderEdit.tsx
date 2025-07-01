@@ -42,6 +42,15 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   // Fetch purchase order details
   const { data: orderData, isLoading } = useQuery({
     queryKey: ['/api/purchase-orders', purchaseOrderId],
+    queryFn: async () => {
+      const response = await fetch(`/api/purchase-orders/${purchaseOrderId}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch purchase order');
+      }
+      return response.json();
+    },
   });
 
   // Fetch reference data
@@ -71,19 +80,17 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   // Populate form with purchase order data
   useEffect(() => {
     if (orderData) {
-      const data = orderData as any;
-      console.log("PurchaseOrderEdit - Raw order data:", data);
-      console.log("PurchaseOrderEdit - Items from data.items:", data.items);
-      console.log("PurchaseOrderEdit - All keys in data:", Object.keys(data));
+      console.log("PurchaseOrderEdit - Raw order data:", orderData);
+      console.log("PurchaseOrderEdit - Items from orderData.items:", orderData.items);
       
-      // Try to get items from multiple possible locations
-      const items = data.items || data.requisition?.items || [];
+      // Get items from the purchase order response
+      const items = orderData.items || [];
       console.log("PurchaseOrderEdit - Resolved items:", items);
       
       form.reset({
-        poNumber: data.poNumber || "",
-        issueDate: data.issueDate ? data.issueDate.split('T')[0] : "",
-        status: data.status || "draft",
+        poNumber: orderData.poNumber || "",
+        issueDate: orderData.issueDate ? orderData.issueDate.split('T')[0] : "",
+        status: orderData.status || "draft",
         items: items.map((item: any) => ({
           id: item.id,
           description: item.description || "",
@@ -171,10 +178,9 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     );
   }
 
-  const data = orderData as any;
-  const project = data?.project;
-  const supplier = data?.supplier;
-  const requisition = data?.requisition;
+  const project = orderData?.project;
+  const supplier = orderData?.supplier;
+  const requisition = orderData?.requisition;
 
   return (
     <Form {...form}>
@@ -184,7 +190,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           <div>
             <h2 className="text-2xl font-bold">Edit Purchase Order</h2>
             <p className="text-neutral-textLight">
-              Editing PO #{data?.poNumber || 'Unknown'} for Requisition #{requisition?.requisitionNumber || 'Unknown'}
+              Editing PO #{orderData?.poNumber || 'Unknown'} for Requisition #{requisition?.requisitionNumber || 'Unknown'}
             </p>
           </div>
           <Button variant="ghost" size="icon" onClick={onClose}>
