@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Filter, Search, Eye, Edit, Mail, CheckCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -255,7 +256,6 @@ export default function Orders() {
                 </TableHeader>
                 <TableBody>
                   {filteredOrders.map((order) => {
-                    const { bg, text } = getStatusColor(order.status);
                     return (
                       <TableRow key={order.id}>
                         <TableCell className="font-medium font-mono">{order.poNumber}</TableCell>
@@ -263,9 +263,11 @@ export default function Orders() {
                         <TableCell>{formatDate(order.issueDate)}</TableCell>
                         <TableCell>{formatCurrency(parseFloat(order.totalAmount.toString()))}</TableCell>
                         <TableCell>
-                          <span className={`px-2 py-1 text-xs rounded-full ${bg} ${text}`}>
-                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                          </span>
+                          <StatusBadge 
+                            status={order.status} 
+                            type="purchase_order" 
+                            variant="compact" 
+                          />
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex space-x-2 justify-end">

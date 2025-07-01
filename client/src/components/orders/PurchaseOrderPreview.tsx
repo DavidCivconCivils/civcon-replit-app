@@ -1,5 +1,6 @@
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Printer, FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 
@@ -67,11 +68,11 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail }: Pur
         </div>
         <div>
           <p className="text-sm text-neutral-textLight">Status:</p>
-          <p className="font-medium text-status-success">
-            {data.status 
-              ? data.status.charAt(0).toUpperCase() + data.status.slice(1) 
-              : "Not specified"}
-          </p>
+          <StatusBadge 
+            status={data.status || "draft"} 
+            type="purchase_order" 
+            variant="default" 
+          />
         </div>
       </div>
       
