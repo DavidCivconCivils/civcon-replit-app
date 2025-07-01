@@ -306,7 +306,7 @@ export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit
 }).extend({
   contactPerson: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
-  email: z.string().email().optional().or(z.literal("")).nullable(),
+  email: z.union([z.string().email(), z.literal("")]).optional().nullable(),
   address: z.string().optional().nullable(),
   insurancePolicyNumber: z.string().optional().nullable(),
 });

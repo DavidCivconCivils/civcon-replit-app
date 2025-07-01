@@ -522,11 +522,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/subcontractors', isAuthenticated, async (req, res) => {
     try {
+      console.log("Received subcontractor data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertSubcontractorSchema.parse(req.body);
       const subcontractor = await storage.createSubcontractor(validatedData);
       res.status(201).json(subcontractor);
     } catch (error) {
       if (error instanceof ZodError) {
+        console.error("Subcontractor validation error:", error.errors);
         const validationError = fromZodError(error);
         return res.status(400).json({ message: validationError.message });
       }
