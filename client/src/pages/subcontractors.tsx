@@ -88,7 +88,7 @@ export default function Subcontractors() {
   // Email insurance reminder mutation
   const emailReminderMutation = useMutation({
     mutationFn: async (subcontractorId: number) => {
-      return apiRequest(`/api/subcontractors/${subcontractorId}/email-insurance-reminder`, 'POST');
+      return apiRequest('POST', `/api/subcontractors/${subcontractorId}/email-insurance-reminder`);
     },
     onSuccess: (data: any) => {
       toast({
