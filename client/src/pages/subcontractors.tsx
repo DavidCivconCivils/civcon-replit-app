@@ -21,6 +21,7 @@ export default function Subcontractors() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubcontractor, setSelectedSubcontractor] = useState<Subcontractor | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [viewCertificationsFor, setViewCertificationsFor] = useState<Subcontractor | null>(null);
 
   // Check if user has admin/finance privileges
   const isFinanceOrAdmin = user?.role === 'finance' || user?.role === 'admin';
@@ -28,6 +29,12 @@ export default function Subcontractors() {
   // Fetch subcontractors
   const { data: subcontractors, isLoading } = useQuery<Subcontractor[]>({
     queryKey: ['/api/subcontractors'],
+  });
+
+  // Fetch certifications for the selected subcontractor
+  const { data: certifications, isLoading: certificationsLoading } = useQuery<SubcontractorCertification[]>({
+    queryKey: [`/api/subcontractors/${viewCertificationsFor?.id}/certifications`],
+    enabled: !!viewCertificationsFor?.id,
   });
 
   // Delete subcontractor mutation
@@ -157,6 +164,10 @@ export default function Subcontractors() {
 
   const handleExport = () => {
     exportSubcontractorsMutation.mutate();
+  };
+
+  const handleViewCertifications = (subcontractor: Subcontractor) => {
+    setViewCertificationsFor(subcontractor);
   };
 
   return (
@@ -325,9 +336,13 @@ export default function Subcontractors() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center space-x-1">
-                          <Badge variant="outline">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleViewCertifications(subcontractor)}
+                          >
                             View Certs
-                          </Badge>
+                          </Button>
                         </div>
                       </TableCell>
                       {isFinanceOrAdmin && (
