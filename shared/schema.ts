@@ -309,6 +309,7 @@ export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit
   email: z.union([z.string().email(), z.literal("")]).optional().nullable(),
   address: z.string().optional().nullable(),
   insurancePolicyNumber: z.string().optional().nullable(),
+  insuranceExpiryDate: z.union([z.string(), z.date()]).transform((val) => val ? new Date(val) : null).nullable().optional(),
 });
 
 export type InsertSubcontractor = z.infer<typeof insertSubcontractorSchema>;
