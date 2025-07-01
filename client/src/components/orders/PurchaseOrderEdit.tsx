@@ -72,11 +72,19 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   useEffect(() => {
     if (orderData) {
       const data = orderData as any;
+      console.log("PurchaseOrderEdit - Raw order data:", data);
+      console.log("PurchaseOrderEdit - Items from data.items:", data.items);
+      console.log("PurchaseOrderEdit - All keys in data:", Object.keys(data));
+      
+      // Try to get items from multiple possible locations
+      const items = data.items || data.requisition?.items || [];
+      console.log("PurchaseOrderEdit - Resolved items:", items);
+      
       form.reset({
         poNumber: data.poNumber || "",
         issueDate: data.issueDate ? data.issueDate.split('T')[0] : "",
         status: data.status || "draft",
-        items: (data.items || []).map((item: any) => ({
+        items: items.map((item: any) => ({
           id: item.id,
           description: item.description || "",
           quantity: parseFloat(item.quantity?.toString() || "0"),
@@ -84,6 +92,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
         })),
       });
+      
+      console.log("PurchaseOrderEdit - Form values after reset:", form.getValues());
     }
   }, [orderData, form]);
 
