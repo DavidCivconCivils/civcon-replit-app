@@ -251,8 +251,8 @@ export class DatabaseStorage implements IStorage {
   async updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined> {
     // Clean the data to avoid timestamp issues
     const cleanedData = { ...project };
-    delete cleanedData.createdAt;
-    delete cleanedData.updatedAt;
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
     
     const [updatedProject] = await db
       .update(projects)
@@ -285,8 +285,8 @@ export class DatabaseStorage implements IStorage {
   async updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined> {
     // Clean the data to avoid timestamp issues
     const cleanedData = { ...supplier };
-    delete cleanedData.createdAt;
-    delete cleanedData.updatedAt;
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
     
     const [updatedSupplier] = await db
       .update(suppliers)
@@ -321,8 +321,8 @@ export class DatabaseStorage implements IStorage {
     const cleanedData = { ...itemData };
     
     // Remove any timestamp fields that might be causing issues
-    delete cleanedData.createdAt;
-    delete cleanedData.updatedAt;
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
     
     const [updatedItem] = await db
       .update(supplierItems)

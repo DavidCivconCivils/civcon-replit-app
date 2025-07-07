@@ -135,9 +135,12 @@ Changelog:
   - Implemented comprehensive email logging with type, entity ID, and user tracking
   - Set up background email processing with 30-second intervals and automatic retry
   - Added notification service integration for complete email lifecycle tracking
-  - Fixed attachment serialization issues in email queue for PDF attachments
+  - Fixed attachment serialization issues in email queue for PDF attachments  
   - Enhanced error logging for email queue debugging and troubleshooting
   - Updated requisition email routes to use background queue processing
+  - Fixed bulk purchase order email functionality to use proper queue system
+  - Resolved TypeScript errors in database update methods with proper type casting
+  - Fixed CC recipient handling in multi-select email sending functionality
 - January 2, 2025. Updated email system for subcontractor documentation reminders
   - Separated insurance and certification issues into distinct sections in email template
   - Changed company branding from "Civcon Civils Ltd" to "Civcon Civil Engineering Ltd"
