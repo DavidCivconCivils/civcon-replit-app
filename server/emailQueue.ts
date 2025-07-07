@@ -61,7 +61,7 @@ class EmailQueueService {
       // Convert attachments to base64 for JSON storage
       const attachmentsJson = options.attachments?.map(att => ({
         filename: att.filename,
-        content: att.content.toString('base64')
+        content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
       }));
 
       const [queueItem] = await db
@@ -149,13 +149,22 @@ class EmailQueueService {
       let attachments: any[] = [];
       if (emailItem.attachments) {
         try {
-          const attachmentsData = JSON.parse(emailItem.attachments);
+          let attachmentsData;
+          // Handle both string and already parsed object cases
+          if (typeof emailItem.attachments === 'string') {
+            attachmentsData = JSON.parse(emailItem.attachments);
+          } else {
+            attachmentsData = emailItem.attachments;
+          }
+          
           attachments = attachmentsData.map((att: any) => ({
             filename: att.filename,
-            content: Buffer.from(att.content, 'base64')
+            content: Buffer.isBuffer(att.content) ? att.content : Buffer.from(att.content, 'base64')
           }));
         } catch (e) {
           console.error('Failed to parse attachments:', e);
+          console.error('Attachment data type:', typeof emailItem.attachments);
+          console.error('Attachment data:', String(emailItem.attachments).substring(0, 200));
         }
       }
 
