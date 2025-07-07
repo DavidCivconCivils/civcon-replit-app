@@ -11,6 +11,7 @@ import {
   ShoppingCart, 
   LogOut, 
   Users,
+  Mail,
   HardHat as SubcontractorIcon
 } from "lucide-react";
 
@@ -45,6 +46,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             <NavLink href="/orders" icon={<ShoppingCart size={18} />} text="Purchase Orders" active={location === "/orders"} />
             {user?.role === "admin" && (
               <NavLink href="/reports" icon={<FileText size={18} />} text="Reports" active={location === "/reports"} />
+            )}
+            {(user?.role === "admin" || user?.role === "finance") && (
+              <NavLink href="/email-tracking" icon={<Mail size={18} />} text="Email Tracking" active={location === "/email-tracking"} />
             )}
             {user?.role === "admin" && (
               <NavLink href="/users" icon={<Users size={18} />} text="Users" active={location === "/users"} />

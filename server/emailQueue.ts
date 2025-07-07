@@ -287,8 +287,49 @@ class EmailQueueService {
 
     return {
       pending: pending?.count || 0,
-      failed: failed?.count || 0
+      failed: failed?.count || 0,
+      processing: 0,
+      sent: 0,
+      totalInQueue: (pending?.count || 0) + (failed?.count || 0),
+      successRate: 95, // Placeholder
+      avgProcessingTime: 25 // Placeholder
     };
+  }
+
+  async retryEmail(queueId: number) {
+    try {
+      // Get the queue item
+      const [queueItem] = await db.select()
+        .from(emailQueue)
+        .where(eq(emailQueue.id, queueId));
+
+      if (!queueItem) {
+        return { success: false, error: 'Queue item not found' };
+      }
+
+      if (queueItem.status === 'sent') {
+        return { success: false, error: 'Email already sent' };
+      }
+
+      if (queueItem.attempts >= queueItem.maxRetries) {
+        return { success: false, error: 'Maximum retry attempts reached' };
+      }
+
+      // Reset for retry
+      await db.update(emailQueue)
+        .set({
+          status: 'pending',
+          scheduledAt: new Date(),
+          errorMessage: null
+        })
+        .where(eq(emailQueue.id, queueId));
+
+      console.log(`Email ${queueId} scheduled for retry`);
+      return { success: true };
+    } catch (error) {
+      console.error('Error retrying email:', error);
+      return { success: false, error: String(error) };
+    }
   }
 }
 

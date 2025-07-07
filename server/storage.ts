@@ -7,6 +7,7 @@ import {
   purchaseOrders,
   supplierItems,
   emailLogs,
+  emailQueue,
   notifications,
   subcontractors,
   subcontractorCertifications,
@@ -230,28 +231,7 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async getEmailLogsByType(emailType: string, limit: number = 50): Promise<EmailLog[]> {
-    return await db
-      .select()
-      .from(emailLogs)
-      .where(eq(emailLogs.emailType, emailType))
-      .orderBy(desc(emailLogs.sentAt))
-      .limit(limit);
-  }
 
-  async getEmailLogsByEntity(emailType: string, entityId: number): Promise<EmailLog[]> {
-    return await db
-      .select()
-      .from(emailLogs)
-      .where(and(
-        eq(emailLogs.emailType, emailType),
-        or(
-          eq(emailLogs.entityId, entityId),
-          eq(emailLogs.relatedId, entityId) // Backward compatibility
-        )
-      ))
-      .orderBy(desc(emailLogs.sentAt));
-  }
 
   // Project operations
   async getProjects(): Promise<Project[]> {
@@ -707,6 +687,52 @@ export class DatabaseStorage implements IStorage {
   async deleteSubcontractorCertification(id: number): Promise<boolean> {
     const result = await db.delete(subcontractorCertifications).where(eq(subcontractorCertifications.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Enhanced email queue operations
+  async getEmailQueueItems(options: {
+    limit?: number;
+    status?: string;
+    emailType?: string;
+  } = {}): Promise<any[]> {
+    const { limit = 100, status, emailType } = options;
+    
+    const conditions = [];
+    if (status) {
+      conditions.push(eq(emailQueue.status, status as any));
+    }
+    if (emailType) {
+      conditions.push(eq(emailQueue.emailType, emailType));
+    }
+    
+    if (conditions.length > 0) {
+      return await db.select().from(emailQueue)
+        .where(and(...conditions))
+        .orderBy(desc(emailQueue.createdAt))
+        .limit(limit);
+    } else {
+      return await db.select().from(emailQueue)
+        .orderBy(desc(emailQueue.createdAt))
+        .limit(limit);
+    }
+  }
+
+  // Get email logs by type
+  async getEmailLogsByType(emailType: string, limit: number = 50): Promise<EmailLog[]> {
+    return await db.select().from(emailLogs)
+      .where(eq(emailLogs.emailType, emailType))
+      .orderBy(desc(emailLogs.sentAt))
+      .limit(limit);
+  }
+
+  // Get email logs by entity
+  async getEmailLogsByEntity(emailType: string, entityId: number): Promise<EmailLog[]> {
+    return await db.select().from(emailLogs)
+      .where(and(
+        eq(emailLogs.emailType, emailType),
+        eq(emailLogs.entityId, entityId)
+      ))
+      .orderBy(desc(emailLogs.sentAt));
   }
 }
 
