@@ -117,6 +117,24 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 7, 2025. Implemented advanced email tracking and retry mechanism visualization
+  - Created comprehensive email tracking page with real-time queue monitoring
+  - Added queue statistics dashboard showing pending, processing, sent, and failed email counts
+  - Implemented interactive email queue viewer with status tracking and retry progress bars
+  - Built email logs viewer with filtering by type and status
+  - Added one-click retry functionality for failed emails with visual progress tracking
+  - Implemented manual queue processing trigger for immediate email processing
+  - Added advanced filtering by status (pending, processing, sent, failed) and email type
+  - Set up real-time updates with auto-refresh every 5-10 seconds for live monitoring
+  - Restricted access to admin and finance users only for email tracking functionality
+  - Enhanced error logging with detailed error messages and retry attempt tracking
+- July 7, 2025. Enhanced email queue notifications and background processing
+  - Added real-time notifications for all email queue events (queued, sent, failed)
+  - Created bulk email processing notifications with success/failure counts
+  - Updated single purchase order emails to use queue system with notifications
+  - Implemented comprehensive email logging with type, entity ID, and user tracking
+  - Set up background email processing with 30-second intervals and automatic retry
+  - Added notification service integration for complete email lifecycle tracking
 - January 2, 2025. Updated email system for subcontractor documentation reminders
   - Separated insurance and certification issues into distinct sections in email template
   - Changed company branding from "Civcon Civils Ltd" to "Civcon Civil Engineering Ltd"

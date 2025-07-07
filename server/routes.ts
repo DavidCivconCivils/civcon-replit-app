@@ -1075,16 +1075,37 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const user = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
       
-      if (!project || !supplier || !user || !items.length) {
+      if (!project || !supplier || !user) {
+        console.error(`Missing data for requisition ${id}:`, {
+          requisition: {
+            id: requisition.id,
+            projectId: requisition.projectId,
+            supplierId: requisition.supplierId,
+            requestedById: requisition.requestedById
+          },
+          hasProject: !!project,
+          hasSupplier: !!supplier,
+          hasUser: !!user,
+          itemCount: items?.length || 0
+        });
+        
         return res.status(400).json({ 
           message: "Missing required data to email requisition",
           details: {
             hasProject: !!project,
             hasSupplier: !!supplier,
             hasUser: !!user,
-            itemCount: items.length
+            itemCount: items?.length || 0,
+            projectId: requisition.projectId,
+            supplierId: requisition.supplierId,
+            requestedById: requisition.requestedById
           }
         });
+      }
+
+      // Handle case where items might be empty (allow emails for requisitions without items)
+      if (!items || items.length === 0) {
+        console.log(`Warning: Requisition ${requisition.requisitionNumber} has no items, but proceeding with email`);
       }
       
       // Generate PDF
@@ -1102,7 +1123,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       console.log(`Sending requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
       
-      const emailResult = await sendEmail({
+      // Queue email using the new email queue service
+      const { emailQueueService } = await import('./emailQueue');
+      const emailResult = await emailQueueService.queueEmail({
         to: procurementEmail,
         cc: requesterEmail,
         subject: `New Purchase Requisition: ${requisition.requisitionNumber}`,
@@ -1118,7 +1141,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
           </ul>
           <p>Please review this requisition for procurement processing.</p>
-          <p>For any questions, please contact Civcon Office.</p>
+          <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
         `,
         attachments: [
           {
@@ -1126,21 +1149,22 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             content: pdfBuffer
           }
         ],
-        userId: req.user.id,
         emailType: 'requisition',
-        relatedId: requisition.id
+        entityId: requisition.id,
+        createdBy: req.user.id
       });
       
       if (emailResult.success) {
         res.json({ 
           success: true, 
-          message: "Requisition emailed successfully to procurement and requester",
-          recipients: [procurementEmail, requesterEmail].filter(Boolean)
+          message: "Requisition email queued successfully",
+          recipients: [procurementEmail, requesterEmail].filter(Boolean),
+          queueId: emailResult.queueId
         });
       } else {
         res.status(500).json({ 
           success: false, 
-          message: "Failed to send requisition email", 
+          message: "Failed to queue requisition email", 
           error: emailResult.error 
         });
       }
