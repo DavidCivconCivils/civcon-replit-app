@@ -130,18 +130,23 @@ export const supplierItems = pgTable("supplier_items", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Email logs table
+// Email logs table (enhanced for comprehensive logging)
 export const emailLogs = pgTable("email_logs", {
   id: serial("id").primaryKey(),
-  userId: varchar("user_id").references(() => users.id).notNull(),
+  userId: varchar("user_id").references(() => users.id), // Made optional for backward compatibility
   to: varchar("to", { length: 255 }).notNull(),
   cc: varchar("cc", { length: 500 }),
+  bcc: varchar("bcc", { length: 500 }),
   subject: varchar("subject", { length: 500 }).notNull(),
-  emailType: varchar("email_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order', 'notification'
-  relatedId: integer("related_id"), // ID of requisition, PO, etc.
+  emailType: varchar("email_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order', 'subcontractor', etc.
+  relatedId: integer("related_id"), // ID of requisition, PO, etc. (legacy field)
+  entityId: integer("entity_id"), // New field for entity ID (replaces relatedId)
   status: varchar("status", { length: 20 }).notNull().default("sent"), // 'sent', 'failed'
+  messageId: varchar("message_id", { length: 255 }), // Email provider message ID
   errorMessage: text("error_message"),
   sentAt: timestamp("sent_at").defaultNow(),
+  sentBy: varchar("sent_by").references(() => users.id), // Who sent the email
+  queueId: integer("queue_id").references(() => emailQueue.id), // Link to queue record if applicable
 });
 
 // QuickBooks integration tables
@@ -338,5 +343,38 @@ export const insertSubcontractorCertificationSchema = createInsertSchema(subcont
 
 export type InsertSubcontractorCertification = z.infer<typeof insertSubcontractorCertificationSchema>;
 export type SubcontractorCertification = typeof subcontractorCertifications.$inferSelect;
+
+// Email Queue table for background email processing
+export const emailQueue = pgTable("email_queue", {
+  id: serial("id").primaryKey(),
+  to: varchar("to", { length: 255 }).notNull(),
+  cc: varchar("cc", { length: 255 }),
+  bcc: varchar("bcc", { length: 255 }),
+  subject: varchar("subject", { length: 500 }).notNull(),
+  text: text("text").notNull(),
+  html: text("html").notNull(),
+  attachments: jsonb("attachments"), // Array of {filename: string, content: string (base64)}
+  status: varchar("status", { length: 50 }).default("pending").notNull(), // pending, sent, failed
+  retryCount: integer("retry_count").default(0).notNull(),
+  maxRetries: integer("max_retries").default(3).notNull(),
+  lastError: text("last_error"),
+  scheduledAt: timestamp("scheduled_at").defaultNow().notNull(),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdBy: varchar("created_by").references(() => users.id),
+  emailType: varchar("email_type", { length: 100 }), // requisition, purchase_order, subcontractor, etc.
+  entityId: integer("entity_id"), // ID of the related entity
+});
+
+// Email Queue schema
+export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertEmailQueue = z.infer<typeof insertEmailQueueSchema>;
+export type EmailQueue = typeof emailQueue.$inferSelect;
 
 

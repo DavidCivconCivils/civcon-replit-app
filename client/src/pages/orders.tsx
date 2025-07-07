@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -34,6 +34,8 @@ export default function Orders() {
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [editPurchaseOrderId, setEditPurchaseOrderId] = useState<number | null>(null);
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
+  const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
+  const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
 
   // Check if user is finance or admin
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
@@ -113,7 +115,7 @@ export default function Orders() {
     }
   });
 
-  // Email PO mutation
+  // Email PO mutation (single)
   const emailPurchaseOrderMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
@@ -121,14 +123,40 @@ export default function Orders() {
     },
     onSuccess: () => {
       toast({
-        title: "Email sent",
-        description: "Purchase order has been emailed to the supplier.",
+        title: "Email queued",
+        description: "Purchase order has been queued for sending to the supplier.",
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Email failed",
-        description: error.message || "Failed to email purchase order to supplier.",
+        description: error.message || "Failed to queue purchase order email.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Bulk email PO mutation (multiple)
+  const bulkEmailMutation = useMutation({
+    mutationFn: async (orderIds: number[]) => {
+      const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, {
+        body: JSON.stringify({ orderIds }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+      return res.json();
+    },
+    onSuccess: (data: any) => {
+      toast({
+        title: "Emails queued",
+        description: `${data.queued} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
+      });
+      setSelectedOrders([]);
+      setIsMultiSelectMode(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Bulk email failed",
+        description: error.message || "Failed to queue bulk emails.",
         variant: "destructive",
       });
     },
@@ -176,6 +204,29 @@ export default function Orders() {
   const handleClosePurchaseOrderEdit = () => {
     setIsPurchaseOrderEditOpen(false);
     setEditPurchaseOrderId(null);
+  };
+
+  // Multi-select handlers
+  const handleSelectOrder = (orderId: number) => {
+    setSelectedOrders(prev => 
+      prev.includes(orderId) 
+        ? prev.filter(id => id !== orderId)
+        : [...prev, orderId]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedOrders(filteredOrders.map(order => order.id));
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedOrders([]);
+  };
+
+  const handleBulkEmail = () => {
+    if (selectedOrders.length > 0) {
+      bulkEmailMutation.mutate(selectedOrders);
+    }
   };
 
   return (
@@ -241,10 +292,56 @@ export default function Orders() {
           {/* Purchase Orders Filters */}
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex flex-wrap justify-between items-center gap-4">
-              <Button variant="outline" className="flex items-center gap-2">
-                <Filter className="h-4 w-4" />
-                Filter
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" className="flex items-center gap-2">
+                  <Filter className="h-4 w-4" />
+                  Filter
+                </Button>
+                
+                {isFinanceOrAdmin && (
+                  <Button 
+                    variant={isMultiSelectMode ? "default" : "outline"} 
+                    className="flex items-center gap-2"
+                    onClick={() => {
+                      setIsMultiSelectMode(!isMultiSelectMode);
+                      if (!isMultiSelectMode) {
+                        setSelectedOrders([]);
+                      }
+                    }}
+                  >
+                    {isMultiSelectMode ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
+                    Multi-Select
+                  </Button>
+                )}
+                
+                {isMultiSelectMode && selectedOrders.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-neutral-textLight">
+                      {selectedOrders.length} selected
+                    </span>
+                    <Button 
+                      size="sm" 
+                      className="flex items-center gap-2"
+                      onClick={handleBulkEmail}
+                      disabled={bulkEmailMutation.isPending}
+                    >
+                      {bulkEmailMutation.isPending ? (
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                      Email Selected
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={handleDeselectAll}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+              </div>
               
               <div className="relative w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
@@ -272,6 +369,19 @@ export default function Orders() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    {isMultiSelectMode && (
+                      <TableHead className="w-12">
+                        <button
+                          onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
+                          className="p-1"
+                        >
+                          {selectedOrders.length === filteredOrders.length ? 
+                            <CheckSquare className="h-4 w-4" /> : 
+                            <Square className="h-4 w-4" />
+                          }
+                        </button>
+                      </TableHead>
+                    )}
                     <TableHead>PO #</TableHead>
                     <TableHead>Requisition #</TableHead>
                     <TableHead>Issue Date</TableHead>
@@ -284,6 +394,19 @@ export default function Orders() {
                   {filteredOrders.map((order) => {
                     return (
                       <TableRow key={order.id}>
+                        {isMultiSelectMode && (
+                          <TableCell>
+                            <button
+                              onClick={() => handleSelectOrder(order.id)}
+                              className="p-1"
+                            >
+                              {selectedOrders.includes(order.id) ? 
+                                <CheckSquare className="h-4 w-4 text-primary" /> : 
+                                <Square className="h-4 w-4" />
+                              }
+                            </button>
+                          </TableCell>
+                        )}
                         <TableCell className="font-medium font-mono">{order.poNumber}</TableCell>
                         <TableCell className="font-mono">{order.requisitionId}</TableCell>
                         <TableCell>{formatDate(order.issueDate)}</TableCell>

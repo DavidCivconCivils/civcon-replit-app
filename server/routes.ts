@@ -902,13 +902,16 @@ Email: procurement@civconcivils.co.uk
 Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
       `;
 
-      // Send the email
+      // Send the email with logging information
       const emailResult = await sendEmail({
         to: subcontractor.email,
         cc: req.user.email, // CC the person sending the email
         subject: subject,
         text: emailText,
-        html: emailHtml
+        html: emailHtml,
+        emailType: 'subcontractor',
+        entityId: subcontractorId,
+        createdBy: req.user.id
       });
 
       if (emailResult.success) {
@@ -1805,6 +1808,142 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     } catch (error) {
       console.error("Error emailing purchase order:", error);
       res.status(500).json({ message: "Failed to email purchase order" });
+    }
+  });
+
+  // Bulk email multiple purchase orders
+  app.post('/api/purchase-orders/bulk-email', isAuthenticated, async (req: any, res) => {
+    try {
+      const { orderIds } = req.body;
+      
+      if (!Array.isArray(orderIds) || orderIds.length === 0) {
+        return res.status(400).json({ message: "Invalid order IDs array" });
+      }
+
+      console.log(`Processing bulk email for ${orderIds.length} purchase orders`);
+      
+      let queued = 0;
+      let failed = 0;
+      const results = [];
+      
+      for (const orderId of orderIds) {
+        try {
+          const id = parseInt(orderId);
+          if (isNaN(id)) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Invalid order ID' });
+            continue;
+          }
+          
+          const purchaseOrder = await storage.getPurchaseOrder(id);
+          if (!purchaseOrder) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Purchase order not found' });
+            continue;
+          }
+          
+          // Get all required data
+          const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+          if (!requisition) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Related requisition not found' });
+            continue;
+          }
+          
+          const project = await storage.getProject(requisition.projectId);
+          const supplier = await storage.getSupplier(requisition.supplierId);
+          const user = await storage.getUser(req.user.id || req.user.claims?.sub);
+          const items = await storage.getRequisitionItems(requisition.id);
+          
+          if (!project || !supplier || !user || !items.length) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Missing required data' });
+            continue;
+          }
+          
+          // Generate PDF for this purchase order
+          const pdfBuffer = await generatePDF('purchaseOrder', {
+            purchaseOrder,
+            requisition,
+            items,
+            project,
+            supplier,
+            approver: user
+          });
+          
+          // Get the requester
+          const requester = await storage.getUser(requisition.requestedById);
+          if (!requester) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Requester not found' });
+            continue;
+          }
+          
+          // Define recipients
+          const procurementEmail = 'procurement@civconcivils.co.uk';
+          const requesterEmail = requester.email;
+          
+          console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
+          
+          // Queue email (background processing)
+          const emailResult = await sendEmail({
+            to: supplier.email,
+            cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
+            subject: `Purchase Order: ${purchaseOrder.poNumber}`,
+            text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
+            html: `
+              <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
+              <p>Dear ${supplier.name},</p>
+              <p>We are pleased to issue the attached purchase order for the following:</p>
+              <ul>
+                <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
+                <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate))}</li>
+                <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+              </ul>
+              <p>Please review the attached purchase order for complete details.</p>
+              <p>For any questions, please contact us at ${procurementEmail}.</p>
+              <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+            `,
+            attachments: [
+              {
+                filename: `${purchaseOrder.poNumber}.pdf`,
+                content: pdfBuffer
+              }
+            ],
+            emailType: 'purchase_order',
+            entityId: id,
+            createdBy: req.user.id
+          });
+          
+          if (emailResult.success) {
+            queued++;
+            results.push({ orderId, status: 'queued', queueId: emailResult.queueId });
+          } else {
+            failed++;
+            results.push({ orderId, status: 'failed', error: emailResult.error });
+          }
+          
+        } catch (error) {
+          console.error(`Error processing order ${orderId}:`, error);
+          failed++;
+          results.push({ orderId, status: 'failed', error: String(error) });
+        }
+      }
+      
+      console.log(`Bulk email processing complete: ${queued} queued, ${failed} failed`);
+      
+      res.json({
+        message: `Bulk email processing complete`,
+        queued,
+        failed,
+        total: orderIds.length,
+        results
+      });
+      
+    } catch (error) {
+      console.error("Error in bulk email:", error);
+      res.status(500).json({ message: "Failed to process bulk email" });
     }
   });
 

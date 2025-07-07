@@ -1,0 +1,273 @@
+import { db } from "./db";
+import { emailQueue, emailLogs, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
+import { eq, and, lte } from "drizzle-orm";
+import nodemailer from 'nodemailer';
+import { storage } from "./storage";
+
+interface EmailOptions {
+  to: string;
+  cc?: string;
+  bcc?: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: {
+    filename: string;
+    content: Buffer;
+  }[];
+}
+
+// Background email processing service
+class EmailQueueService {
+  private isProcessing = false;
+  private transporter: nodemailer.Transporter;
+
+  constructor() {
+    this.initializeTransporter();
+    this.startQueueProcessor();
+  }
+
+  private initializeTransporter() {
+    const emailUser = process.env.EMAIL_USER || 'procurement@civconcivils.co.uk';
+    const emailPass = process.env.EMAIL_PASS || 'civcon.2134';
+    const smtpHost = process.env.SMTP_HOST || 'smtp.office365.com';
+    const smtpPort = parseInt(process.env.SMTP_PORT || '587');
+
+    this.transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: false,
+      auth: {
+        user: emailUser,
+        pass: emailPass
+      },
+      tls: {
+        ciphers: 'SSLv3',
+        rejectUnauthorized: false
+      }
+    });
+  }
+
+  // Add email to queue for background processing
+  async queueEmail(options: EmailOptions & {
+    emailType: string;
+    entityId?: number;
+    createdBy?: string;
+  }): Promise<number> {
+    try {
+      console.log(`Queueing email: ${options.subject} to ${options.to}`);
+      
+      // Convert attachments to base64 for JSON storage
+      const attachmentsJson = options.attachments?.map(att => ({
+        filename: att.filename,
+        content: att.content.toString('base64')
+      }));
+
+      const [queueItem] = await db
+        .insert(emailQueue)
+        .values({
+          to: options.to,
+          cc: options.cc,
+          bcc: options.bcc,
+          subject: options.subject,
+          text: options.text,
+          html: options.html,
+          attachments: attachmentsJson ? JSON.stringify(attachmentsJson) : null,
+          emailType: options.emailType,
+          entityId: options.entityId,
+          createdBy: options.createdBy,
+          status: 'pending'
+        })
+        .returning();
+
+      console.log(`Email queued with ID: ${queueItem.id}`);
+      
+      // Trigger queue processing (non-blocking)
+      setImmediate(() => this.processQueue());
+      
+      return queueItem.id;
+    } catch (error) {
+      console.error('Failed to queue email:', error);
+      throw error;
+    }
+  }
+
+  // Process pending emails in the queue
+  private async processQueue() {
+    if (this.isProcessing) {
+      return; // Already processing
+    }
+
+    this.isProcessing = true;
+    console.log('Starting email queue processing...');
+
+    try {
+      // Get pending emails (up to 10 at a time)
+      const pendingEmails = await db
+        .select()
+        .from(emailQueue)
+        .where(
+          and(
+            eq(emailQueue.status, 'pending'),
+            lte(emailQueue.scheduledAt, new Date())
+          )
+        )
+        .limit(10);
+
+      console.log(`Found ${pendingEmails.length} pending emails to process`);
+
+      for (const emailItem of pendingEmails) {
+        await this.processEmailItem(emailItem);
+      }
+    } catch (error) {
+      console.error('Error processing email queue:', error);
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
+  private async processEmailItem(emailItem: any) {
+    try {
+      console.log(`Processing email ID ${emailItem.id}: ${emailItem.subject}`);
+
+      // Prepare attachments if any
+      let attachments: any[] = [];
+      if (emailItem.attachments) {
+        try {
+          const attachmentsData = JSON.parse(emailItem.attachments);
+          attachments = attachmentsData.map((att: any) => ({
+            filename: att.filename,
+            content: Buffer.from(att.content, 'base64')
+          }));
+        } catch (e) {
+          console.error('Failed to parse attachments:', e);
+        }
+      }
+
+      // Send the email
+      const result = await this.transporter.sendMail({
+        from: process.env.EMAIL_USER || 'procurement@civconcivils.co.uk',
+        to: emailItem.to,
+        cc: emailItem.cc,
+        bcc: emailItem.bcc,
+        subject: emailItem.subject,
+        text: emailItem.text,
+        html: emailItem.html,
+        attachments: attachments
+      });
+
+      console.log(`Email sent successfully - Message ID: ${result.messageId}`);
+
+      // Update queue item status
+      await db
+        .update(emailQueue)
+        .set({
+          status: 'sent',
+          sentAt: new Date(),
+          updatedAt: new Date()
+        })
+        .where(eq(emailQueue.id, emailItem.id));
+
+      // Log the successful email
+      await storage.createEmailLog({
+        to: emailItem.to,
+        cc: emailItem.cc,
+        bcc: emailItem.bcc,
+        subject: emailItem.subject,
+        emailType: emailItem.emailType,
+        entityId: emailItem.entityId,
+        status: 'sent',
+        messageId: result.messageId,
+        sentBy: emailItem.createdBy,
+        queueId: emailItem.id
+      });
+
+      console.log(`Email ID ${emailItem.id} processed successfully`);
+
+    } catch (error) {
+      console.error(`Failed to send email ID ${emailItem.id}:`, error);
+
+      // Update retry count and status
+      const newRetryCount = emailItem.retryCount + 1;
+      const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
+
+      await db
+        .update(emailQueue)
+        .set({
+          status,
+          retryCount: newRetryCount,
+          lastError: error instanceof Error ? error.message : String(error),
+          updatedAt: new Date(),
+          // Schedule retry in 5 minutes if not max retries reached
+          scheduledAt: status === 'pending' ? new Date(Date.now() + 5 * 60 * 1000) : emailItem.scheduledAt
+        })
+        .where(eq(emailQueue.id, emailItem.id));
+
+      // Log the failed email attempt
+      await storage.createEmailLog({
+        to: emailItem.to,
+        cc: emailItem.cc,
+        bcc: emailItem.bcc,
+        subject: emailItem.subject,
+        emailType: emailItem.emailType,
+        entityId: emailItem.entityId,
+        status: 'failed',
+        errorMessage: error instanceof Error ? error.message : String(error),
+        sentBy: emailItem.createdBy,
+        queueId: emailItem.id
+      });
+    }
+  }
+
+  // Start the queue processor with regular intervals
+  private startQueueProcessor() {
+    // Process queue every 30 seconds
+    setInterval(() => {
+      this.processQueue();
+    }, 30000);
+
+    console.log('Email queue processor started (30-second intervals)');
+  }
+
+  // Get queue statistics
+  async getQueueStats() {
+    const [pending] = await db
+      .select({ count: emailQueue.id })
+      .from(emailQueue)
+      .where(eq(emailQueue.status, 'pending'));
+
+    const [failed] = await db
+      .select({ count: emailQueue.id })
+      .from(emailQueue)
+      .where(eq(emailQueue.status, 'failed'));
+
+    return {
+      pending: pending?.count || 0,
+      failed: failed?.count || 0
+    };
+  }
+}
+
+// Create singleton instance
+export const emailQueueService = new EmailQueueService();
+
+// Legacy send email function that now uses the queue
+export async function sendEmail(options: EmailOptions & {
+  emailType?: string;
+  entityId?: number;
+  createdBy?: string;
+}): Promise<{success: boolean, error?: any, queueId?: number}> {
+  try {
+    const queueId = await emailQueueService.queueEmail({
+      ...options,
+      emailType: options.emailType || 'general',
+      entityId: options.entityId,
+      createdBy: options.createdBy
+    });
+
+    return { success: true, queueId };
+  } catch (error) {
+    console.error("Failed to queue email:", error);
+    return { success: false, error };
+  }
+}
