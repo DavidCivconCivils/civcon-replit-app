@@ -100,6 +100,112 @@ export class NotificationService {
   }
 
   /**
+   * Create notification for email queued
+   */
+  async notifyEmailQueued(userId: string, emailType: string, entityId: number, recipient: string) {
+    const notification: InsertNotification = {
+      userId: userId,
+      title: "Email Queued",
+      message: `Your ${emailType} email to ${recipient} has been queued for sending`,
+      type: "info",
+      priority: "low",
+      relatedType: emailType,
+      relatedId: entityId,
+    };
+
+    try {
+      await storage.createNotification(notification);
+      console.log(`Email queued notification created for user ${userId}`);
+    } catch (error) {
+      console.error("Failed to create email queued notification:", error);
+    }
+  }
+
+  /**
+   * Create notification for email sent successfully
+   */
+  async notifyEmailSent(userId: string, emailType: string, entityId: number, recipient: string) {
+    const notification: InsertNotification = {
+      userId: userId,
+      title: "Email Sent Successfully",
+      message: `Your ${emailType} email to ${recipient} has been sent successfully`,
+      type: "success",
+      priority: "low",
+      relatedType: emailType,
+      relatedId: entityId,
+    };
+
+    try {
+      await storage.createNotification(notification);
+      console.log(`Email sent notification created for user ${userId}`);
+    } catch (error) {
+      console.error("Failed to create email sent notification:", error);
+    }
+  }
+
+  /**
+   * Create notification for email failed
+   */
+  async notifyEmailFailed(userId: string, emailType: string, entityId: number, recipient: string, errorMessage: string) {
+    const notification: InsertNotification = {
+      userId: userId,
+      title: "Email Failed",
+      message: `Your ${emailType} email to ${recipient} failed to send: ${errorMessage}`,
+      type: "error",
+      priority: "medium",
+      relatedType: emailType,
+      relatedId: entityId,
+    };
+
+    try {
+      await storage.createNotification(notification);
+      console.log(`Email failed notification created for user ${userId}`);
+    } catch (error) {
+      console.error("Failed to create email failed notification:", error);
+    }
+  }
+
+  /**
+   * Create notification for bulk email processing
+   */
+  async notifyBulkEmailProcessed(userId: string, queued: number, failed: number, total: number) {
+    let message = '';
+    let type: 'info' | 'success' | 'warning' | 'error' = 'info';
+    let priority: 'low' | 'medium' | 'high' = 'medium';
+    
+    if (failed === 0) {
+      message = `Successfully queued ${queued} purchase order emails for sending`;
+      type = 'success';
+      priority = 'low';
+    } else if (queued === 0) {
+      message = `Failed to queue ${failed} purchase order emails`;
+      type = 'error';
+      priority = 'high';
+    } else {
+      message = `Bulk email processing: ${queued} queued, ${failed} failed out of ${total} total`;
+      type = 'warning';
+      priority = 'medium';
+    }
+
+    const notification: InsertNotification = {
+      userId: userId,
+      title: "Bulk Email Processing Complete",
+      message,
+      type,
+      priority,
+      relatedType: "bulk_email",
+      relatedId: total,
+    };
+
+    try {
+      await storage.createNotification(notification);
+      console.log(`Bulk email notification created for user ${userId}: ${queued} queued, ${failed} failed`);
+    } catch (error) {
+      console.error("Failed to create bulk email notification:", error);
+    }
+  }
+
+  /**
    * Create sample notifications for testing
    */
   async createSampleNotifications(userId: string) {

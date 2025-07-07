@@ -1764,12 +1764,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = requester.email;
       
-      console.log(`Sending purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
+      console.log(`Queueing purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
       
-      // Send email to supplier, procurement team, and requester
-      const emailResult = await sendEmail({
+      // Queue email using the new email queue service
+      const { emailQueueService } = await import('./emailQueue');
+      const emailResult = await emailQueueService.queueEmail({
         to: supplier.email,
-        // Add CC for procurement team and requester
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
         text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
@@ -1784,24 +1784,28 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           </ul>
           <p>Please review the attached purchase order for complete details.</p>
           <p>For any questions, please contact us at ${procurementEmail}.</p>
-          <p>Regards,<br>Civcon Office</p>
+          <p>Regards,<br>Civcon Civil Engineering Ltd</p>
         `,
         attachments: [
           {
             filename: `${purchaseOrder.poNumber}.pdf`,
             content: pdfBuffer
           }
-        ]
+        ],
+        emailType: 'purchase_order',
+        entityId: id,
+        createdBy: req.user.id
       });
       
       if (emailResult.success) {
         res.json({ 
-          message: "Purchase order emailed successfully to supplier, procurement team, and requester",
-          recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean)
+          message: "Purchase order email queued successfully",
+          recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
+          queueId: emailResult.queueId
         });
       } else {
         res.status(500).json({ 
-          message: "Failed to email purchase order", 
+          message: "Failed to queue purchase order email", 
           error: emailResult.error
         });
       }
@@ -1932,6 +1936,35 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       console.log(`Bulk email processing complete: ${queued} queued, ${failed} failed`);
+      
+      // Create summary notification for bulk email operation
+      if (queued > 0 || failed > 0) {
+        try {
+          const userId = req.user.id;
+          let notificationMessage = '';
+          let notificationType = 'info';
+          
+          if (failed === 0) {
+            notificationMessage = `Successfully queued ${queued} purchase order emails for sending`;
+            notificationType = 'success';
+          } else if (queued === 0) {
+            notificationMessage = `Failed to queue ${failed} purchase order emails`;
+            notificationType = 'error';
+          } else {
+            notificationMessage = `Queued ${queued} emails successfully, ${failed} failed`;
+            notificationType = 'warning';
+          }
+          
+          await notificationService.notifyBulkEmailProcessed(
+            userId,
+            queued,
+            failed,
+            orderIds.length
+          );
+        } catch (error) {
+          console.error('Failed to create bulk email notification:', error);
+        }
+      }
       
       res.json({
         message: `Bulk email processing complete`,
