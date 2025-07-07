@@ -113,10 +113,36 @@ This is a full-stack procurement management application built for construction c
 - **Build Process**: npm run build for production assets
 - **Start Command**: npm run start for production server
 
+## Real-Time Updates
+
+### WebSocket Implementation
+- **Server-side WebSocket support** with real-time broadcasting for all data changes
+- **Client-side WebSocket hooks** for automatic cache invalidation and live updates
+- **Auto-refresh functionality** with configurable intervals for different data types
+- **Real-time email tracking** with instant status updates for queue, sent, and failed emails
+- **Live notification updates** without page refreshes across all components
+
+### Broadcasting Events
+- Email queue operations (queued, sent, failed)
+- Notification creation and updates
+- Requisition and purchase order status changes
+- General data updates for comprehensive real-time synchronization
+
 ## Changelog
 
 ```
 Changelog:
+- July 7, 2025. Implemented comprehensive real-time live updating system with WebSocket infrastructure
+  - Added WebSocket server with client connection management and real-time broadcasting
+  - Created useWebSocket hook for automatic cache invalidation based on message types
+  - Built useAutoRefresh hook for periodic data refresh with configurable intervals
+  - Integrated real-time broadcasting throughout email queue system for instant status updates
+  - Added live notifications for all email operations (queued, sent, failed) 
+  - Enhanced email tracking page with 5-10 second auto-refresh for live monitoring
+  - Updated orders and requisitions pages with auto-refresh for real-time data synchronization
+  - Implemented real-time notification broadcasting for instant updates across all users
+  - All data updates now trigger immediate UI refresh without requiring page reloads
+  - WebSocket connections auto-reconnect on disconnect for continuous real-time functionality
 - July 7, 2025. Implemented advanced email tracking and retry mechanism visualization
   - Created comprehensive email tracking page with real-time queue monitoring
   - Added queue statistics dashboard showing pending, processing, sent, and failed email counts

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
 import PurchaseOrderForm from "@/components/orders/PurchaseOrderForm";
 import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
@@ -36,6 +37,16 @@ export default function Orders() {
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  
+  // Add auto-refresh for real-time updates
+  useAutoRefresh({ 
+    queryKey: '/api/purchase-orders', 
+    interval: 15000 
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/requisitions', 
+    interval: 20000 
+  });
 
   // Check if user is finance or admin
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
