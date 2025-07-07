@@ -37,7 +37,7 @@ import type {
   InsertSubcontractorCertification
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql, count, sum, gte, lte } from "drizzle-orm";
+import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 
@@ -200,11 +200,15 @@ export class DatabaseStorage implements IStorage {
     return updatedUser;
   }
 
-  // Email logs methods
+  // Email logs methods (enhanced for comprehensive logging)
   async createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog> {
     const [emailLog] = await db
       .insert(emailLogs)
-      .values(emailLogData)
+      .values({
+        ...emailLogData,
+        // Support both legacy and new field names
+        entityId: emailLogData.entityId || emailLogData.relatedId,
+      })
       .returning();
     return emailLog;
   }
@@ -224,6 +228,29 @@ export class DatabaseStorage implements IStorage {
       .from(emailLogs)
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
+  }
+
+  async getEmailLogsByType(emailType: string, limit: number = 50): Promise<EmailLog[]> {
+    return await db
+      .select()
+      .from(emailLogs)
+      .where(eq(emailLogs.emailType, emailType))
+      .orderBy(desc(emailLogs.sentAt))
+      .limit(limit);
+  }
+
+  async getEmailLogsByEntity(emailType: string, entityId: number): Promise<EmailLog[]> {
+    return await db
+      .select()
+      .from(emailLogs)
+      .where(and(
+        eq(emailLogs.emailType, emailType),
+        or(
+          eq(emailLogs.entityId, entityId),
+          eq(emailLogs.relatedId, entityId) // Backward compatibility
+        )
+      ))
+      .orderBy(desc(emailLogs.sentAt));
   }
 
   // Project operations
