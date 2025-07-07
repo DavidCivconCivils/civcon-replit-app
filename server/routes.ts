@@ -2240,7 +2240,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/email-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin can view all email logs
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -2249,6 +2249,126 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     } catch (error) {
       console.error("Error fetching all email logs:", error);
       res.status(500).json({ message: "Failed to fetch email logs" });
+    }
+  });
+
+  // Email queue management endpoints
+  
+  // Get queue statistics
+  app.get('/api/email-queue/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { emailQueueService } = await import('./emailQueue');
+      const stats = await emailQueueService.getQueueStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error getting queue stats:", error);
+      res.status(500).json({ message: "Failed to get queue stats" });
+    }
+  });
+
+  // Get email queue items
+  app.get('/api/email-queue', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const limit = parseInt(req.query.limit as string) || 100;
+      const status = req.query.status as string;
+      const emailType = req.query.emailType as string;
+      
+      const queueItems = await storage.getEmailQueueItems({ limit, status, emailType });
+      res.json(queueItems);
+    } catch (error) {
+      console.error("Error getting email queue:", error);
+      res.status(500).json({ message: "Failed to get email queue" });
+    }
+  });
+
+  // Retry a failed email
+  app.post('/api/email-queue/:id/retry', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid queue ID" });
+      }
+      
+      const { emailQueueService } = await import('./emailQueue');
+      const result = await emailQueueService.retryEmail(id);
+      
+      if (result.success) {
+        res.json({ message: "Email scheduled for retry", queueId: id });
+      } else {
+        res.status(400).json({ message: result.error });
+      }
+    } catch (error) {
+      console.error("Error retrying email:", error);
+      res.status(500).json({ message: "Failed to retry email" });
+    }
+  });
+
+  // Manual queue processing trigger
+  app.post('/api/email-queue/process', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { emailQueueService } = await import('./emailQueue');
+      // Trigger immediate processing
+      setImmediate(() => emailQueueService.processQueue());
+      
+      res.json({ message: "Manual queue processing triggered" });
+    } catch (error) {
+      console.error("Error triggering queue processing:", error);
+      res.status(500).json({ message: "Failed to trigger queue processing" });
+    }
+  });
+
+  // Get email logs by type
+  app.get('/api/email-logs/type/:type', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { type } = req.params;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const logs = await storage.getEmailLogsByType(type, limit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error getting email logs by type:", error);
+      res.status(500).json({ message: "Failed to get email logs" });
+    }
+  });
+
+  // Get email logs for a specific entity
+  app.get('/api/email-logs/:type/:entityId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { type, entityId } = req.params;
+      const entityIdNum = parseInt(entityId);
+      if (isNaN(entityIdNum)) {
+        return res.status(400).json({ message: "Invalid entity ID" });
+      }
+      
+      const logs = await storage.getEmailLogsByEntity(type, entityIdNum);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error getting email logs for entity:", error);
+      res.status(500).json({ message: "Failed to get email logs" });
     }
   });
 
@@ -2370,59 +2490,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Test endpoint to create sample notifications
-  app.post('/api/notifications/create-samples', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.id;
-      
-      // Create sample notifications for testing
-      const sampleNotifications = [
-        {
-          userId: userId,
-          type: 'requisition_approval',
-          title: 'New Requisition Requires Approval',
-          message: 'David Miguel has submitted requisition REQ-2025-0029 for £2,450.00 requiring your approval.',
-          entityType: 'requisition',
-          entityId: 29,
-          actionUrl: '/requisitions',
-          priority: 'high'
-        },
-        {
-          userId: userId,
-          type: 'purchase_order_assigned',
-          title: 'Purchase Order Assigned',
-          message: 'Purchase order PO-CCE9142 (£1,750.50) has been assigned to you for processing.',
-          entityType: 'purchase_order',
-          entityId: 12,
-          actionUrl: '/orders',
-          priority: 'normal'
-        },
-        {
-          userId: userId,
-          type: 'status_change',
-          title: 'Requisition Status Updated',
-          message: 'REQ-2025-0028 status changed from "pending" to "approved".',
-          entityType: 'requisition',
-          entityId: 28,
-          actionUrl: '/requisitions',
-          priority: 'normal'
-        }
-      ];
 
-      for (const notification of sampleNotifications) {
-        await storage.createNotification(notification);
-      }
-
-      res.json({ 
-        success: true, 
-        message: `Created ${sampleNotifications.length} sample notifications`,
-        count: sampleNotifications.length
-      });
-    } catch (error) {
-      console.error("Error creating sample notifications:", error);
-      res.status(500).json({ message: "Failed to create sample notifications" });
-    }
-  });
 
   const httpServer = createServer(app);
   return httpServer;

@@ -12,6 +12,7 @@ import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
 import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
+import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
 import MainLayout from "./components/layout/MainLayout";
@@ -85,6 +86,12 @@ function Router() {
       <Route path="/reports">
         <MainLayout>
           <ProtectedRoute component={Reports} />
+        </MainLayout>
+      </Route>
+      
+      <Route path="/email-tracking">
+        <MainLayout>
+          <ProtectedRoute component={EmailTracking} />
         </MainLayout>
       </Route>
       
