@@ -192,15 +192,15 @@ export default function Requisitions() {
     },
     onSuccess: () => {
       toast({
-        title: "Email sent",
-        description: "The requisition has been emailed to finance successfully.",
+        title: "Email queued",
+        description: "The requisition has been queued for sending to finance.",
         variant: "default"
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to send email",
-        description: error.message || "There was an error sending the email. Please try again.",
+        title: "Failed to queue email",
+        description: error.message || "There was an error queuing the email. Please try again.",
         variant: "destructive"
       });
     }
