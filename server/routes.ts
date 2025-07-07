@@ -1792,7 +1792,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Queue email using the new email queue service
       const { emailQueueService } = await import('./emailQueue');
-      const emailResult = await emailQueueService.queueEmail({
+      console.log('Attempting to queue email with data:', {
+        to: supplier.email,
+        cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
+        subject: `Purchase Order: ${purchaseOrder.poNumber}`,
+        emailType: 'purchase_order',
+        entityId: id,
+        createdBy: req.user.id,
+        hasAttachments: !!pdfBuffer
+      });
+      
+      const queueId = await emailQueueService.queueEmail({
         to: supplier.email,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -1821,21 +1831,20 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         createdBy: req.user.id
       });
       
-      if (emailResult.success) {
-        res.json({ 
-          message: "Purchase order email queued successfully",
-          recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
-          queueId: emailResult.queueId
-        });
-      } else {
-        res.status(500).json({ 
-          message: "Failed to queue purchase order email", 
-          error: emailResult.error
-        });
-      }
+      console.log(`Email queued successfully with ID: ${queueId}`);
+      res.json({ 
+        message: "Purchase order email queued successfully",
+        recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
+        queueId: queueId
+      });
     } catch (error) {
       console.error("Error emailing purchase order:", error);
-      res.status(500).json({ message: "Failed to email purchase order" });
+      console.error("Error details:", error.message);
+      console.error("Error stack:", error.stack);
+      res.status(500).json({ 
+        message: "Failed to email purchase order", 
+        error: error.message 
+      });
     }
   });
 
@@ -1914,8 +1923,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
           
           // Queue email using the new email queue service
+          console.log(`Bulk email - queueing for order ID ${orderId}`);
           const { emailQueueService } = await import('./emailQueue');
-          const emailResult = await emailQueueService.queueEmail({
+          const queueId = await emailQueueService.queueEmail({
             to: supplier.email,
             cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -1945,13 +1955,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             createdBy: req.user.id
           });
           
-          if (emailResult.success) {
-            queued++;
-            results.push({ orderId, status: 'queued', queueId: emailResult.queueId });
-          } else {
-            failed++;
-            results.push({ orderId, status: 'failed', error: emailResult.error });
-          }
+          console.log(`Bulk email - queued with ID: ${queueId}`);
+          queued++;
+          results.push({ orderId, status: 'queued', queueId: queueId });
           
         } catch (error) {
           console.error(`Error processing order ${orderId}:`, error);
