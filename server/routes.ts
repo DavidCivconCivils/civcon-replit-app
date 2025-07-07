@@ -1913,8 +1913,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
           
-          // Queue email (background processing)
-          const emailResult = await sendEmail({
+          // Queue email using the new email queue service
+          const { emailQueueService } = await import('./emailQueue');
+          const emailResult = await emailQueueService.queueEmail({
             to: supplier.email,
             cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
