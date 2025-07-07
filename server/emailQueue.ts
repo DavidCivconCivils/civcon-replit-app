@@ -3,6 +3,7 @@ import { emailQueue, emailLogs, InsertEmailQueue, InsertEmailLog } from "@shared
 import { eq, and, lte } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
+import { notificationService } from "./notificationService";
 
 interface EmailOptions {
   to: string;
@@ -81,6 +82,20 @@ class EmailQueueService {
         .returning();
 
       console.log(`Email queued with ID: ${queueItem.id}`);
+      
+      // Create notification for email queued
+      if (options.createdBy) {
+        try {
+          await notificationService.notifyEmailQueued(
+            options.createdBy,
+            options.emailType,
+            options.entityId || 0,
+            options.to
+          );
+        } catch (error) {
+          console.error('Failed to create email queued notification:', error);
+        }
+      }
       
       // Trigger queue processing (non-blocking)
       setImmediate(() => this.processQueue());
@@ -184,6 +199,20 @@ class EmailQueueService {
 
       console.log(`Email ID ${emailItem.id} processed successfully`);
 
+      // Create notification for email sent successfully
+      if (emailItem.createdBy) {
+        try {
+          await notificationService.notifyEmailSent(
+            emailItem.createdBy,
+            emailItem.emailType,
+            emailItem.entityId || 0,
+            emailItem.to
+          );
+        } catch (error) {
+          console.error('Failed to create email sent notification:', error);
+        }
+      }
+
     } catch (error) {
       console.error(`Failed to send email ID ${emailItem.id}:`, error);
 
@@ -216,6 +245,21 @@ class EmailQueueService {
         sentBy: emailItem.createdBy,
         queueId: emailItem.id
       });
+
+      // Create notification for email failed (only on final failure)
+      if (status === 'failed' && emailItem.createdBy) {
+        try {
+          await notificationService.notifyEmailFailed(
+            emailItem.createdBy,
+            emailItem.emailType,
+            emailItem.entityId || 0,
+            emailItem.to,
+            error instanceof Error ? error.message : String(error)
+          );
+        } catch (notifError) {
+          console.error('Failed to create email failed notification:', notifError);
+        }
+      }
     }
   }
 
