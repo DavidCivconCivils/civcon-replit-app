@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+
+interface WebSocketMessage {
+  type: string;
+  data: any;
+}
+
+export function useWebSocket() {
+  const [isConnected, setIsConnected] = useState(false);
+  const ws = useRef<WebSocket | null>(null);
+  const queryClient = useQueryClient();
+  const reconnectTimeout = useRef<NodeJS.Timeout>();
+
+  const connect = () => {
+    try {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      
+      ws.current = new WebSocket(wsUrl);
+      
+      ws.current.onopen = () => {
+        console.log('WebSocket connected');
+        setIsConnected(true);
+        // Clear any reconnect timeout
+        if (reconnectTimeout.current) {
+          clearTimeout(reconnectTimeout.current);
+        }
+      };
+      
+      ws.current.onmessage = (event) => {
+        try {
+          const message: WebSocketMessage = JSON.parse(event.data);
+          handleMessage(message);
+        } catch (error) {
+          console.error('Failed to parse WebSocket message:', error);
+        }
+      };
+      
+      ws.current.onclose = () => {
+        console.log('WebSocket disconnected');
+        setIsConnected(false);
+        // Attempt to reconnect after 3 seconds
+        reconnectTimeout.current = setTimeout(() => {
+          connect();
+        }, 3000);
+      };
+      
+      ws.current.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+    } catch (error) {
+      console.error('Failed to connect WebSocket:', error);
+    }
+  };
+
+  const handleMessage = (message: WebSocketMessage) => {
+    switch (message.type) {
+      case 'email_queued':
+      case 'email_sent':
+      case 'email_failed':
+        // Invalidate email-related queries to trigger refetch
+        queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/email-logs'] });
+        break;
+      
+      case 'notification_created':
+        // Invalidate notification queries
+        queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/notifications/unread-count'] });
+        break;
+      
+      case 'requisition_updated':
+      case 'requisition_created':
+        // Invalidate requisition queries
+        queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+        break;
+      
+      case 'purchase_order_updated':
+      case 'purchase_order_created':
+        // Invalidate purchase order queries
+        queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
+        break;
+      
+      case 'data_updated':
+        // General data update - invalidate all queries
+        queryClient.invalidateQueries();
+        break;
+      
+      default:
+        console.log('Unknown WebSocket message type:', message.type);
+    }
+  };
+
+  useEffect(() => {
+    connect();
+    
+    return () => {
+      if (reconnectTimeout.current) {
+        clearTimeout(reconnectTimeout.current);
+      }
+      if (ws.current) {
+        ws.current.close();
+      }
+    };
+  }, []);
+
+  return { isConnected };
+}

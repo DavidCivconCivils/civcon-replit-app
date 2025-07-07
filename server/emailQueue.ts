@@ -83,6 +83,21 @@ class EmailQueueService {
 
       console.log(`Email queued with ID: ${queueItem.id}`);
       
+      // Broadcast real-time update for email queued
+      const broadcast = (global as any).broadcast;
+      if (broadcast) {
+        broadcast({
+          type: 'email_queued',
+          data: {
+            id: queueItem.id,
+            to: options.to,
+            subject: options.subject,
+            emailType: options.emailType,
+            status: 'pending'
+          }
+        });
+      }
+      
       // Create notification for email queued
       if (options.createdBy) {
         try {
@@ -181,6 +196,20 @@ class EmailQueueService {
       });
 
       console.log(`Email sent successfully - Message ID: ${result.messageId}`);
+      
+      // Broadcast real-time update for email sent
+      const broadcast = (global as any).broadcast;
+      if (broadcast) {
+        broadcast({
+          type: 'email_sent',
+          data: {
+            id: emailItem.id,
+            to: emailItem.to,
+            subject: emailItem.subject,
+            status: 'sent'
+          }
+        });
+      }
 
       // Update queue item status
       await db
@@ -228,6 +257,23 @@ class EmailQueueService {
       // Update retry count and status
       const newRetryCount = emailItem.retryCount + 1;
       const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
+      
+      // Broadcast real-time update for email failed (only on final failure)
+      if (status === 'failed') {
+        const broadcast = (global as any).broadcast;
+        if (broadcast) {
+          broadcast({
+            type: 'email_failed',
+            data: {
+              id: emailItem.id,
+              to: emailItem.to,
+              subject: emailItem.subject,
+              status: 'failed',
+              error: error instanceof Error ? error.message : String(error)
+            }
+          });
+        }
+      }
 
       await db
         .update(emailQueue)

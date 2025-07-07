@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Requisition, Project, Supplier } from "@shared/schema";
 import RequisitionForm from "@/components/requisitions/RequisitionForm";
 import RequisitionPreview from "@/components/requisitions/RequisitionPreview";
@@ -24,6 +25,20 @@ export default function Requisitions() {
   const [showForm, setShowForm] = useState(false);
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
+  
+  // Add auto-refresh for real-time updates
+  useAutoRefresh({ 
+    queryKey: '/api/requisitions', 
+    interval: 10000 
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/projects', 
+    interval: 30000 
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/suppliers', 
+    interval: 30000 
+  });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);

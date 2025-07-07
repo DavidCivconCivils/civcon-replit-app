@@ -596,6 +596,19 @@ export class DatabaseStorage implements IStorage {
       .values(notificationData)
       .returning();
     
+    // Broadcast real-time update for notification creation
+    const broadcast = (global as any).broadcast;
+    if (broadcast) {
+      broadcast({
+        type: 'notification_created',
+        data: {
+          userId: notification.userId,
+          type: notification.type,
+          message: notification.message
+        }
+      });
+    }
+    
     return notification;
   }
 

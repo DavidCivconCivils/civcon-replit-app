@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,20 @@ interface QueueStats {
 export default function EmailTracking() {
   const { toast } = useToast();
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
+  
+  // Add auto-refresh for real-time updates
+  useAutoRefresh({ 
+    queryKey: '/api/email-queue/stats', 
+    interval: 5000 
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/email-queue', 
+    interval: 10000 
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/email-logs', 
+    interval: 15000 
+  });
   const [selectedEmailType, setSelectedEmailType] = useState<string>('all');
 
   // Fetch queue statistics
