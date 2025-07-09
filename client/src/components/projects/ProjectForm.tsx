@@ -44,10 +44,16 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
 
   const createMutation = useMutation({
     mutationFn: async (data: FormValues) => {
+      console.log('Creating project with data:', data);
       const res = await apiRequest("POST", "/api/projects", data);
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to create project');
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log('Project created successfully:', data);
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -57,6 +63,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       onClose();
     },
     onError: (error) => {
+      console.error('Error creating project:', error);
       toast({
         title: "Error",
         description: error.message || "Failed to create project",
@@ -67,10 +74,16 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
 
   const updateMutation = useMutation({
     mutationFn: async (data: FormValues) => {
+      console.log('Updating project with data:', data);
       const res = await apiRequest("PUT", `/api/projects/${project?.id}`, data);
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to update project');
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log('Project updated successfully:', data);
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -79,6 +92,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       onClose();
     },
     onError: (error) => {
+      console.error('Error updating project:', error);
       toast({
         title: "Error",
         description: error.message || "Failed to update project",
@@ -88,6 +102,9 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
   });
 
   const onSubmit = (data: FormValues) => {
+    console.log('Form submit called with data:', data);
+    console.log('Form validation errors:', form.formState.errors);
+    
     if (isEditing) {
       updateMutation.mutate(data);
     } else {
