@@ -198,17 +198,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/projects', isAuthenticated, async (req: any, res) => {
     try {
+      console.log('POST /api/projects - Request body:', req.body);
+      console.log('User ID:', req.user?.id);
+      
       // Projects should not be tied to users, just create them in the system
       const projectData = insertProjectSchema.parse(req.body);
+      console.log('Parsed project data:', projectData);
       
       const project = await storage.createProject(projectData);
+      console.log('Created project:', project);
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof ZodError) {
+        console.error('Validation error:', fromZodError(error).message);
         return res.status(400).json({ message: fromZodError(error).message });
       }
       console.error("Error creating project:", error);
-      res.status(500).json({ message: "Failed to create project" });
+      console.error("Error details:", error.message);
+      console.error("Error stack:", error.stack);
+      res.status(500).json({ message: "Failed to create project", error: error.message });
     }
   });
 
@@ -253,6 +261,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting project:", error);
       res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Update project
+  app.put('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid project ID" });
+      }
+
+      console.log('PUT /api/projects/:id - Request body:', req.body);
+      console.log('Project ID:', id);
+      console.log('User ID:', req.user?.id);
+
+      const projectData = insertProjectSchema.parse(req.body);
+      console.log('Parsed project data:', projectData);
+
+      const updatedProject = await storage.updateProject(id, projectData);
+      if (!updatedProject) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+
+      console.log('Updated project:', updatedProject);
+      res.json(updatedProject);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        console.error('Validation error:', fromZodError(error).message);
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating project:", error);
+      console.error("Error details:", error.message);
+      console.error("Error stack:", error.stack);
+      res.status(500).json({ message: "Failed to update project", error: error.message });
     }
   });
 
