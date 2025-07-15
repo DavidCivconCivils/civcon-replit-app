@@ -35,9 +35,7 @@ export default function Reports() {
     queryKey: ['/api/reports/project-expenditures'],
   });
   
-  const { data: requisitionStatus, isLoading: isLoadingRequisitionData } = useQuery({
-    queryKey: ['/api/reports/requisition-status'],
-  });
+
   
   const { data: topSuppliers, isLoading: isLoadingSupplierData } = useQuery({
     queryKey: ['/api/reports/top-suppliers'],
@@ -53,22 +51,9 @@ export default function Reports() {
   
   // Colors for charts
   const COLORS = ['#1a5276', '#2980b9', '#3498db', '#5dade2', '#85c1e9'];
-  const STATUS_COLORS = {
-    pending: '#f39c12',
-    approved: '#2ecc71',
-    rejected: '#dc3545'
-  };
+
   
-  // Format the requisition status data for pie chart
-  const formatRequisitionStatusData = () => {
-    if (!requisitionStatus) return [];
-    
-    return requisitionStatus.map((item: any) => ({
-      name: item.status.charAt(0).toUpperCase() + item.status.slice(1),
-      value: item.count,
-      color: STATUS_COLORS[item.status as keyof typeof STATUS_COLORS] || '#6c757d'
-    }));
-  };
+
   
   const handleGenerateReport = () => {
     alert(`Generating ${reportType} report for ${dateRange} in ${reportFormat} format.`);
@@ -140,7 +125,7 @@ export default function Reports() {
       </div>
       
       {/* Sample Reports */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {/* User Expenditures Chart */}
         <Card>
           <CardHeader className="pb-2">
@@ -164,7 +149,7 @@ export default function Reports() {
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="userName" tick={{ fontSize: 10 }} />
-                      <YAxis />
+                      <YAxis domain={[0, 'dataMax + 1000']} />
                       <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
                       <Bar dataKey="totalAmount" fill="#2980b9" name="Total Spent" />
                     </RechartsBarChart>
@@ -212,7 +197,7 @@ export default function Reports() {
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="projectName" tick={{ fontSize: 10 }} />
-                      <YAxis />
+                      <YAxis domain={[0, 'dataMax + 1000']} />
                       <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
                       <Bar dataKey="totalAmount" fill="#1a5276" name="Total Spent" />
                     </RechartsBarChart>
@@ -235,61 +220,7 @@ export default function Reports() {
           </CardContent>
         </Card>
         
-        {/* Requisition Status Chart */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-lg font-medium flex items-center">
-              <PieChart className="mr-2 h-5 w-5" />
-              Requisition Status
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoadingRequisitionData ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              </div>
-            ) : requisitionStatus && requisitionStatus.length > 0 ? (
-              <>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsPieChart>
-                      <Pie
-                        data={formatRequisitionStatusData()}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                        nameKey="name"
-                        label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                      >
-                        {formatRequisitionStatusData().map((entry: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={(value) => `${value} requisitions`} />
-                      <Legend />
-                    </RechartsPieChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-4 space-y-2">
-                  {formatRequisitionStatusData().map((status: any, index: number) => (
-                    <div key={index} className="flex items-center">
-                      <span className={`h-3 w-3 rounded-full mr-2`} style={{ backgroundColor: status.color }}></span>
-                      <span className="text-sm text-neutral-textLight">{status.name}:</span>
-                      <span className="text-sm font-medium ml-auto">{((status.value / formatRequisitionStatusData().reduce((acc: number, curr: any) => acc + curr.value, 0)) * 100).toFixed(0)}%</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="h-64 flex items-center justify-center">
-                <p className="text-neutral-textLight">No requisition status data available</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+
         
         {/* Top Suppliers */}
         <Card>

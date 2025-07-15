@@ -224,27 +224,39 @@ export async function generatePDF(
 
   let supplierY = currentY + 12;
 
-  // Supplier name with auto-scaling and padding
+  // Supplier name with auto-scaling and text wrapping
   doc.setFont('helvetica', 'bold');
   const supplierNameSize = autoScaleText(data.supplier.name, boxWidth - 8, 9);
-  doc.text(data.supplier.name, leftBoxX + 4, supplierY);
+  doc.setFontSize(supplierNameSize);
+  const supplierNameLines = doc.splitTextToSize(data.supplier.name, boxWidth - 8);
+  supplierNameLines.forEach((line, index) => {
+    doc.text(line, leftBoxX + 4, supplierY + (index * 4));
+  });
+  supplierY += supplierNameLines.length * 4 + 2;
   doc.setFont('helvetica', 'normal');
-  supplierY += 5;
 
-  // Multi-line address with auto-scaling and padding
+  // Multi-line address with auto-scaling and text wrapping
   doc.setFontSize(8);
   supplierAddressLines.forEach((line, index) => {
     if (line.trim()) {
-      autoScaleText(line.trim(), boxWidth - 8, 8);
-      doc.text(line.trim(), leftBoxX + 4, supplierY + (index * 4));
+      const addressSize = autoScaleText(line.trim(), boxWidth - 8, 8);
+      doc.setFontSize(addressSize);
+      const wrappedLines = doc.splitTextToSize(line.trim(), boxWidth - 8);
+      wrappedLines.forEach((wrappedLine, wrapIndex) => {
+        doc.text(wrappedLine, leftBoxX + 4, supplierY + (index * 4) + (wrapIndex * 3));
+      });
     }
   });
   supplierY += supplierAddressLines.length * 4 + 3;
 
-  // Contact information with auto-scaling and padding
+  // Contact information with auto-scaling and text wrapping
   supplierContactLines.forEach((line, index) => {
-    autoScaleText(line, boxWidth - 8, 8);
-    doc.text(line, leftBoxX + 4, supplierY + (index * 4));
+    const contactSize = autoScaleText(line, boxWidth - 8, 8);
+    doc.setFontSize(contactSize);
+    const wrappedContactLines = doc.splitTextToSize(line, boxWidth - 8);
+    wrappedContactLines.forEach((wrappedLine, wrapIndex) => {
+      doc.text(wrappedLine, leftBoxX + 4, supplierY + (index * 4) + (wrapIndex * 3));
+    });
   });
 
   // Delivery Information Box (Right) - Light gray with Civcon accent

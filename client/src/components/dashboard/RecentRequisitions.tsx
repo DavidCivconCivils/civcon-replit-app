@@ -61,10 +61,8 @@ export default function RecentRequisitions() {
                 </div>
                 <div className="flex items-center">
                   <StatusBadge status={req.status} variant="compact" className="mr-2" />
-                  <Link href={`/requisitions/${req.id}`}>
-                    <a>
-                      <ChevronRight className="text-neutral-textLight" size={18} />
-                    </a>
+                  <Link href={`/requisitions`}>
+                    <ChevronRight className="text-neutral-textLight" size={18} />
                   </Link>
                 </div>
               </li>

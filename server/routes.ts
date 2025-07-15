@@ -1895,17 +1895,33 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     try {
       const { orderIds } = req.body;
       
-      if (!Array.isArray(orderIds) || orderIds.length === 0) {
-        return res.status(400).json({ message: "Invalid order IDs array" });
+      console.log('Bulk email request body:', req.body);
+      console.log('Order IDs received:', orderIds);
+      console.log('Order IDs type:', typeof orderIds);
+      console.log('Is array:', Array.isArray(orderIds));
+      
+      // Ensure orderIds is an array
+      let processedOrderIds = orderIds;
+      if (!Array.isArray(orderIds)) {
+        if (typeof orderIds === 'string') {
+          processedOrderIds = [orderIds];
+        } else {
+          console.log('Invalid order IDs format:', orderIds);
+          return res.status(400).json({ message: "Invalid order IDs format - expected array" });
+        }
+      }
+      
+      if (processedOrderIds.length === 0) {
+        return res.status(400).json({ message: "No order IDs provided" });
       }
 
-      console.log(`Processing bulk email for ${orderIds.length} purchase orders`);
+      console.log(`Processing bulk email for ${processedOrderIds.length} purchase orders`);
       
       let queued = 0;
       let failed = 0;
       const results = [];
       
-      for (const orderId of orderIds) {
+      for (const orderId of processedOrderIds) {
         try {
           const id = parseInt(orderId);
           if (isNaN(id)) {
