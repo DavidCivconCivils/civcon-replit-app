@@ -132,6 +132,15 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 15, 2025. Fixed multiple system issues and improved user experience
+  - Fixed dashboard navigation arrow to redirect to requisitions page instead of 404 error
+  - Enhanced PDF generation with improved text wrapping and auto-scaling for supplier information
+  - Fixed bulk email validation errors by improving order ID array processing
+  - Removed requisition status report from reports tab as requested
+  - Enhanced project expenditure graphs with auto-expanding Y-axis based on data values
+  - Improved error handling and debugging logs for bulk email functionality
+  - Fixed purchase order creation form validation and error handling
+  - Updated reports page layout to accommodate removal of requisition status chart
 - July 7, 2025. Implemented comprehensive real-time live updating system with WebSocket infrastructure
   - Added WebSocket server with client connection management and real-time broadcasting
   - Created useWebSocket hook for automatic cache invalidation based on message types
