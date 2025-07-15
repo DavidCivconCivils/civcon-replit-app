@@ -22,12 +22,14 @@ interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
   isOpen: boolean;
   onClose: () => void;
+  shouldSendEmail?: boolean;
 }
 
 export default function RequisitionApprovalDialog({
   requisitionId,
   isOpen,
-  onClose
+  onClose,
+  shouldSendEmail = false
 }: RequisitionApprovalDialogProps) {
   const [poNumber, setPoNumber] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
@@ -72,12 +74,38 @@ export default function RequisitionApprovalDialog({
       );
       return await response.json();
     },
-    onSuccess: () => {
+    onSuccess: async (data) => {
       toast({
         title: "Requisition approved",
         description: "Purchase order has been created successfully.",
         variant: "default",
       });
+      
+      // Send email if requested
+      if (shouldSendEmail && data.purchaseOrder) {
+        try {
+          const emailResponse = await apiRequest(
+            "POST", 
+            `/api/purchase-orders/${data.purchaseOrder.id}/email`
+          );
+          
+          if (emailResponse.ok) {
+            toast({
+              title: "Email queued",
+              description: "Purchase order has been queued for sending to the supplier.",
+              variant: "default",
+            });
+          }
+        } catch (error) {
+          console.error('Email sending failed:', error);
+          toast({
+            title: "Email failed",
+            description: "Purchase order was created but email sending failed.",
+            variant: "destructive",
+          });
+        }
+      }
+      
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();

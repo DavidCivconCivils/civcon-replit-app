@@ -33,6 +33,7 @@ export default function Orders() {
   const [isRequisitionPreviewOpen, setIsRequisitionPreviewOpen] = useState(false);
   const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
+  const [shouldSendEmailAfterApproval, setShouldSendEmailAfterApproval] = useState(false);
   const [editPurchaseOrderId, setEditPurchaseOrderId] = useState<number | null>(null);
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
@@ -198,12 +199,21 @@ export default function Orders() {
   // Handle approve requisition
   const handleApproveRequisition = (requisitionId: number) => {
     setRequisitionToApprove(requisitionId);
+    setShouldSendEmailAfterApproval(false);
+    setShowApprovalDialog(true);
+  };
+
+  // Handle approve requisition with email
+  const handleApproveRequisitionWithEmail = (requisitionId: number) => {
+    setRequisitionToApprove(requisitionId);
+    setShouldSendEmailAfterApproval(true);
     setShowApprovalDialog(true);
   };
 
   const handleCloseApprovalDialog = () => {
     setShowApprovalDialog(false);
     setRequisitionToApprove(null);
+    setShouldSendEmailAfterApproval(false);
   };
 
   // Handle edit purchase order
@@ -532,13 +542,22 @@ export default function Orders() {
                               View
                             </Button>
                             <Button
-                              variant="default"
+                              variant="secondary"
                               size="sm"
                               onClick={() => handleApproveRequisition(req.id)}
                               className="flex items-center"
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />
                               Process
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => handleApproveRequisitionWithEmail(req.id)}
+                              className="flex items-center"
+                            >
+                              <Send className="h-4 w-4 mr-1" />
+                              Process & Email
                             </Button>
                           </div>
                         </TableCell>
@@ -654,6 +673,7 @@ export default function Orders() {
         isOpen={showApprovalDialog} 
         onClose={handleCloseApprovalDialog} 
         requisitionId={requisitionToApprove} 
+        shouldSendEmail={shouldSendEmailAfterApproval}
       />
 
       {/* Requisition Preview Dialog */}

@@ -141,6 +141,9 @@ Changelog:
   - Improved error handling and debugging logs for bulk email functionality
   - Fixed purchase order creation form validation and error handling
   - Updated reports page layout to accommodate removal of requisition status chart
+  - Added "Process & Email" button next to "Process" button in Purchase Order Processing
+  - Integrated email sending functionality into requisition approval workflow
+  - Updated button styling: "Process & Email" is primary color, "Process" is secondary color
 - July 7, 2025. Implemented comprehensive real-time live updating system with WebSocket infrastructure
   - Added WebSocket server with client connection management and real-time broadcasting
   - Created useWebSocket hook for automatic cache invalidation based on message types
