@@ -144,7 +144,10 @@ export default function Reports() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <RechartsBarChart
-                      data={userExpenditures}
+                      data={userExpenditures.map((item: any) => ({
+                        ...item,
+                        totalAmount: parseFloat(item.totalAmount)
+                      }))}
                       margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" />
@@ -192,7 +195,10 @@ export default function Reports() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <RechartsBarChart
-                      data={projectExpenditures}
+                      data={projectExpenditures.map((item: any) => ({
+                        ...item,
+                        totalAmount: parseFloat(item.totalAmount)
+                      }))}
                       margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" />
@@ -273,7 +279,10 @@ export default function Reports() {
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart
-                      data={monthlyTrend}
+                      data={monthlyTrend.map((item: any) => ({
+                        ...item,
+                        totalAmount: parseFloat(item.totalAmount)
+                      }))}
                       margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" />
