@@ -149,7 +149,7 @@ export default function Reports() {
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="userName" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, 'dataMax + 1000']} />
+                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
                       <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
                       <Bar dataKey="totalAmount" fill="#2980b9" name="Total Spent" />
                     </RechartsBarChart>
@@ -197,7 +197,7 @@ export default function Reports() {
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="projectName" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, 'dataMax + 1000']} />
+                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
                       <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
                       <Bar dataKey="totalAmount" fill="#1a5276" name="Total Spent" />
                     </RechartsBarChart>
@@ -278,7 +278,7 @@ export default function Reports() {
                     >
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="month" />
-                      <YAxis />
+                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
                       <Tooltip formatter={(value, name) => {
                         if (name === "totalAmount") return formatCurrency(parseFloat(value as string));
                         return value;
