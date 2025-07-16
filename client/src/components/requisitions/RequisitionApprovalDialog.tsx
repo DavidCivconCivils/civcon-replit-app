@@ -74,7 +74,7 @@ export default function RequisitionApprovalDialog({
       );
       return await response.json();
     },
-    onSuccess: async (data) => {
+    onSuccess: (data) => {
       toast({
         title: "Requisition approved",
         description: "Purchase order has been created successfully.",
@@ -86,29 +86,32 @@ export default function RequisitionApprovalDialog({
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();
       
-      // Queue email in background if requested
+      // Queue email in background if requested (completely asynchronous)
       if (shouldSendEmail && data.purchaseOrder) {
-        try {
-          const emailResponse = await apiRequest(
-            "POST", 
-            `/api/purchase-orders/${data.purchaseOrder.id}/email`
-          );
-          
-          if (emailResponse.ok) {
+        // Use setTimeout to make it truly async and non-blocking
+        setTimeout(async () => {
+          try {
+            const emailResponse = await apiRequest(
+              "POST", 
+              `/api/purchase-orders/${data.purchaseOrder.id}/email`
+            );
+            
+            if (emailResponse.ok) {
+              toast({
+                title: "Email queued",
+                description: "Purchase order has been queued for sending to the supplier.",
+                variant: "default",
+              });
+            }
+          } catch (error) {
+            console.error('Email sending failed:', error);
             toast({
-              title: "Email queued",
-              description: "Purchase order has been queued for sending to the supplier.",
-              variant: "default",
+              title: "Email failed",
+              description: "Purchase order was created but email sending failed.",
+              variant: "destructive",
             });
           }
-        } catch (error) {
-          console.error('Email sending failed:', error);
-          toast({
-            title: "Email failed",
-            description: "Purchase order was created but email sending failed.",
-            variant: "destructive",
-          });
-        }
+        }, 0);
       }
     },
     onError: (error: Error) => {
