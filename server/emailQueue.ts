@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { emailQueue, emailLogs, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
-import { eq, and, lte } from "drizzle-orm";
+import { eq, and, lte, sql, inArray } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
 import { notificationService } from "./notificationService";
@@ -217,6 +217,7 @@ class EmailQueueService {
         .set({
           status: 'sent',
           sentAt: new Date(),
+          processedAt: new Date(),
           updatedAt: new Date()
         })
         .where(eq(emailQueue.id, emailItem.id));
@@ -255,7 +256,7 @@ class EmailQueueService {
       console.error(`Failed to send email ID ${emailItem.id}:`, error);
 
       // Update retry count and status
-      const newRetryCount = emailItem.retryCount + 1;
+      const newRetryCount = emailItem.attempts + 1;
       const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
       
       // Broadcast real-time update for email failed (only on final failure)
@@ -279,8 +280,9 @@ class EmailQueueService {
         .update(emailQueue)
         .set({
           status,
-          retryCount: newRetryCount,
-          lastError: error instanceof Error ? error.message : String(error),
+          attempts: newRetryCount,
+          errorMessage: error instanceof Error ? error.message : String(error),
+          processedAt: status === 'failed' ? new Date() : null,
           updatedAt: new Date(),
           // Schedule retry in 5 minutes if not max retries reached
           scheduledAt: status === 'pending' ? new Date(Date.now() + 5 * 60 * 1000) : emailItem.scheduledAt
@@ -330,25 +332,83 @@ class EmailQueueService {
 
   // Get queue statistics
   async getQueueStats() {
-    const [pending] = await db
-      .select({ count: emailQueue.id })
-      .from(emailQueue)
-      .where(eq(emailQueue.status, 'pending'));
+    try {
+      // Get counts by status
+      const pendingResult = await db
+        .select({ count: emailQueue.id })
+        .from(emailQueue)
+        .where(eq(emailQueue.status, 'pending'));
 
-    const [failed] = await db
-      .select({ count: emailQueue.id })
-      .from(emailQueue)
-      .where(eq(emailQueue.status, 'failed'));
+      const processingResult = await db
+        .select({ count: emailQueue.id })
+        .from(emailQueue)
+        .where(eq(emailQueue.status, 'processing'));
 
-    return {
-      pending: pending?.count || 0,
-      failed: failed?.count || 0,
-      processing: 0,
-      sent: 0,
-      totalInQueue: (pending?.count || 0) + (failed?.count || 0),
-      successRate: 95, // Placeholder
-      avgProcessingTime: 25 // Placeholder
-    };
+      const sentResult = await db
+        .select({ count: emailQueue.id })
+        .from(emailQueue)
+        .where(eq(emailQueue.status, 'sent'));
+
+      const failedResult = await db
+        .select({ count: emailQueue.id })
+        .from(emailQueue)
+        .where(eq(emailQueue.status, 'failed'));
+
+      // Get total processed emails for success rate calculation
+      const totalProcessedResult = await db
+        .select({ count: emailQueue.id })
+        .from(emailQueue)
+        .where(
+          and(
+            inArray(emailQueue.status, ['sent', 'failed']),
+            sql`${emailQueue.processedAt} IS NOT NULL`
+          )
+        );
+
+      // Calculate average processing time for sent emails
+      const avgProcessingResult = await db
+        .select({
+          avgTime: sql<number>`AVG(EXTRACT(EPOCH FROM (processed_at - created_at)))`
+        })
+        .from(emailQueue)
+        .where(
+          and(
+            eq(emailQueue.status, 'sent'),
+            sql`${emailQueue.processedAt} IS NOT NULL`
+          )
+        );
+
+      const pending = pendingResult[0]?.count || 0;
+      const processing = processingResult[0]?.count || 0;
+      const sent = sentResult[0]?.count || 0;
+      const failed = failedResult[0]?.count || 0;
+      const totalProcessed = totalProcessedResult[0]?.count || 0;
+      const avgProcessingSeconds = avgProcessingResult[0]?.avgTime || 0;
+
+      // Calculate success rate as percentage
+      const successRate = totalProcessed > 0 ? Math.round((sent / totalProcessed) * 100) : 100;
+
+      return {
+        pending,
+        processing,
+        sent,
+        failed,
+        totalInQueue: pending + processing,
+        successRate,
+        avgProcessingTime: Math.round(avgProcessingSeconds)
+      };
+    } catch (error) {
+      console.error('Error calculating queue stats:', error);
+      return {
+        pending: 0,
+        processing: 0,
+        sent: 0,
+        failed: 0,
+        totalInQueue: 0,
+        successRate: 0,
+        avgProcessingTime: 0
+      };
+    }
   }
 
   async retryEmail(queueId: number) {

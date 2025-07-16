@@ -344,12 +344,12 @@ export const insertSubcontractorCertificationSchema = createInsertSchema(subcont
 export type InsertSubcontractorCertification = z.infer<typeof insertSubcontractorCertificationSchema>;
 export type SubcontractorCertification = typeof subcontractorCertifications.$inferSelect;
 
-// Email Queue table for background email processing
+// Email queue table for background processing
 export const emailQueue = pgTable("email_queue", {
   id: serial("id").primaryKey(),
   to: varchar("to", { length: 255 }).notNull(),
-  cc: varchar("cc", { length: 255 }),
-  bcc: varchar("bcc", { length: 255 }),
+  cc: varchar("cc", { length: 500 }),
+  bcc: varchar("bcc", { length: 500 }),
   subject: varchar("subject", { length: 500 }).notNull(),
   text: text("text").notNull(),
   html: text("html").notNull(),
@@ -360,6 +360,7 @@ export const emailQueue = pgTable("email_queue", {
   lastError: text("last_error"),
   scheduledAt: timestamp("scheduled_at").defaultNow().notNull(),
   sentAt: timestamp("sent_at"),
+  processedAt: timestamp("processed_at"), // When the email was actually processed (sent or failed)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   createdBy: varchar("created_by").references(() => users.id),
@@ -376,5 +377,3 @@ export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
 
 export type InsertEmailQueue = z.infer<typeof insertEmailQueueSchema>;
 export type EmailQueue = typeof emailQueue.$inferSelect;
-
-
