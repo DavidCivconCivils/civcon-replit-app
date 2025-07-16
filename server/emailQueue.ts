@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { emailQueue, emailLogs, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
-import { eq, and, lte, sql } from "drizzle-orm";
+import { eq, and, lte, sql, inArray } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
 import { notificationService } from "./notificationService";
@@ -360,8 +360,8 @@ class EmailQueueService {
         .from(emailQueue)
         .where(
           and(
-            emailQueue.status.in(['sent', 'failed']),
-            emailQueue.processedAt.isNotNull()
+            inArray(emailQueue.status, ['sent', 'failed']),
+            sql`${emailQueue.processedAt} IS NOT NULL`
           )
         );
 
@@ -374,7 +374,7 @@ class EmailQueueService {
         .where(
           and(
             eq(emailQueue.status, 'sent'),
-            emailQueue.processedAt.isNotNull()
+            sql`${emailQueue.processedAt} IS NOT NULL`
           )
         );
 
