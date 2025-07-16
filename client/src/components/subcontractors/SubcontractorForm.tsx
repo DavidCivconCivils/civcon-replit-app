@@ -53,9 +53,9 @@ const getExpiryStatus = (expiryDate: string | null) => {
   if (daysUntilExpiry < 0) {
     return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
   } else if (daysUntilExpiry <= 30) {
-    return { status: "expiring", daysUntilExpiry, variant: "warning" as const };
+    return { status: "expiring", daysUntilExpiry, variant: "outline" as const };
   } else {
-    return { status: "valid", daysUntilExpiry, variant: "success" as const };
+    return { status: "valid", daysUntilExpiry, variant: "default" as const };
   }
 };
 
@@ -578,7 +578,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                 </TableHeader>
                 <TableBody>
                   {certifications.map((cert) => {
-                    const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'default' as const };
+                    const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'secondary' as const };
 
                     return (
                       <TableRow key={cert.id}>
