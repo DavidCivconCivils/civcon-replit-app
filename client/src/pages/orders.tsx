@@ -127,17 +127,39 @@ export default function Orders() {
     }
   });
 
-  // Email PO mutation (single)
+  // Email PO mutation (single) - with immediate feedback
   const emailPurchaseOrderMutation = useMutation({
     mutationFn: async (id: number) => {
-      const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
-      return res.json();
+      // Show immediate feedback
+      toast({
+        title: "Email queuing...",
+        description: "Purchase order is being queued for sending.",
+        variant: "default",
+      });
+      
+      // Queue the email in background
+      setTimeout(async () => {
+        try {
+          const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
+          const data = await res.json();
+          
+          toast({
+            title: "Email queued",
+            description: "Purchase order has been queued for sending to the supplier.",
+          });
+        } catch (error) {
+          toast({
+            title: "Email failed",
+            description: error instanceof Error ? error.message : "Failed to queue purchase order email.",
+            variant: "destructive",
+          });
+        }
+      }, 100);
+      
+      return { success: true };
     },
     onSuccess: () => {
-      toast({
-        title: "Email queued",
-        description: "Purchase order has been queued for sending to the supplier.",
-      });
+      // This will execute immediately since we return right away
     },
     onError: (error: Error) => {
       toast({
@@ -148,22 +170,46 @@ export default function Orders() {
     },
   });
 
-  // Bulk email PO mutation (multiple)
+  // Bulk email PO mutation (multiple) - with immediate feedback
   const bulkEmailMutation = useMutation({
     mutationFn: async (orderIds: number[]) => {
-      const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, {
-        body: JSON.stringify({ orderIds }),
-        headers: { 'Content-Type': 'application/json' }
-      });
-      return res.json();
-    },
-    onSuccess: (data: any) => {
+      // Show immediate feedback
       toast({
-        title: "Emails queued",
-        description: `${data.queued} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
+        title: "Emails queuing...",
+        description: `${orderIds.length} purchase orders are being queued for sending.`,
+        variant: "default",
       });
+      
+      // Clear selection immediately
       setSelectedOrders([]);
       setIsMultiSelectMode(false);
+      
+      // Queue emails in background
+      setTimeout(async () => {
+        try {
+          const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, {
+            body: JSON.stringify({ orderIds }),
+            headers: { 'Content-Type': 'application/json' }
+          });
+          const data = await res.json();
+          
+          toast({
+            title: "Emails queued",
+            description: `${data.queued} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
+          });
+        } catch (error) {
+          toast({
+            title: "Bulk email failed",
+            description: error instanceof Error ? error.message : "Failed to queue bulk emails.",
+            variant: "destructive",
+          });
+        }
+      }, 100);
+      
+      return { success: true };
+    },
+    onSuccess: () => {
+      // This executes immediately
     },
     onError: (error: Error) => {
       toast({
@@ -344,13 +390,9 @@ export default function Orders() {
                       size="sm" 
                       className="flex items-center gap-2"
                       onClick={handleBulkEmail}
-                      disabled={bulkEmailMutation.isPending}
+                      disabled={false}
                     >
-                      {bulkEmailMutation.isPending ? (
-                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                      ) : (
-                        <Send className="h-4 w-4" />
-                      )}
+                      <Send className="h-4 w-4" />
                       Email Selected
                     </Button>
                     <Button 
@@ -464,13 +506,9 @@ export default function Orders() {
                                 size="icon" 
                                 className="h-8 w-8 text-primary hover:text-primary-dark"
                                 onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
-                                disabled={emailPurchaseOrderMutation.isPending}
+                                disabled={false}
                               >
-                                {emailPurchaseOrderMutation.isPending && selectedOrder === order.id ? (
-                                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-r-transparent" />
-                                ) : (
-                                  <Mail size={16} />
-                                )}
+                                <Mail size={16} />
                               </Button>
                             )}
                           </div>

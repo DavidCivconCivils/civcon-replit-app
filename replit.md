@@ -149,6 +149,10 @@ Changelog:
   - Modified both requisition and purchase order email processing to close dialogs immediately
   - Email queuing now happens in background allowing users to continue with next tasks
   - Both "Process & Email" functions now provide instant feedback and queue emails asynchronously
+  - Improved purchase order email functionality with immediate feedback and background processing
+  - Removed loading states and spinners from email buttons to eliminate perceived blocking
+  - Enhanced bulk email functionality with instant selection clearing and background queuing
+  - All email operations now use setTimeout for truly asynchronous background processing
 - July 7, 2025. Implemented comprehensive real-time live updating system with WebSocket infrastructure
   - Added WebSocket server with client connection management and real-time broadcasting
   - Created useWebSocket hook for automatic cache invalidation based on message types
