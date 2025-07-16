@@ -81,7 +81,12 @@ export default function RequisitionApprovalDialog({
         variant: "default",
       });
       
-      // Send email if requested
+      // Close dialog immediately
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
+      handleClose();
+      
+      // Queue email in background if requested
       if (shouldSendEmail && data.purchaseOrder) {
         try {
           const emailResponse = await apiRequest(
@@ -105,10 +110,6 @@ export default function RequisitionApprovalDialog({
           });
         }
       }
-      
-      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
-      handleClose();
     },
     onError: (error: Error) => {
       toast({

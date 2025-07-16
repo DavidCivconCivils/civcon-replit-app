@@ -144,6 +144,11 @@ Changelog:
   - Added "Process & Email" button next to "Process" button in Purchase Order Processing
   - Integrated email sending functionality into requisition approval workflow
   - Updated button styling: "Process & Email" is primary color, "Process" is secondary color
+  - Fixed database schema by adding missing processed_at column to email queue table
+  - Fixed email queue statistics function and import issues for proper queue display
+  - Modified both requisition and purchase order email processing to close dialogs immediately
+  - Email queuing now happens in background allowing users to continue with next tasks
+  - Both "Process & Email" functions now provide instant feedback and queue emails asynchronously
 - July 7, 2025. Implemented comprehensive real-time live updating system with WebSocket infrastructure
   - Added WebSocket server with client connection management and real-time broadcasting
   - Created useWebSocket hook for automatic cache invalidation based on message types
