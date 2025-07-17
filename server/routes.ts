@@ -1644,27 +1644,31 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     try {
       const purchaseOrders = await storage.getPurchaseOrders();
       
-      // Enhance each purchase order with supplier information
+      // Enhance each purchase order with supplier and project information
       const enhancedOrders = await Promise.all(
         purchaseOrders.map(async (order) => {
           try {
             const requisition = await storage.getRequisition(order.requisitionId);
             if (requisition) {
               const supplier = await storage.getSupplier(requisition.supplierId);
+              const project = await storage.getProject(requisition.projectId);
               return {
                 ...order,
-                supplier: supplier || null
+                supplier: supplier || null,
+                project: project || null
               };
             }
             return {
               ...order,
-              supplier: null
+              supplier: null,
+              project: null
             };
           } catch (error) {
-            console.error(`Error fetching supplier for order ${order.id}:`, error);
+            console.error(`Error fetching related data for order ${order.id}:`, error);
             return {
               ...order,
-              supplier: null
+              supplier: null,
+              project: null
             };
           }
         })
