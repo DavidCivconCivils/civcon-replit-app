@@ -448,6 +448,7 @@ export default function Orders() {
                     <TableHead>PO #</TableHead>
                     <TableHead>Requisition #</TableHead>
                     <TableHead>Supplier</TableHead>
+                    <TableHead>Project Contract</TableHead>
                     <TableHead>Issue Date</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
@@ -474,6 +475,7 @@ export default function Orders() {
                         <TableCell className="font-medium font-mono">{order.poNumber}</TableCell>
                         <TableCell className="font-mono">{order.requisitionId}</TableCell>
                         <TableCell className="font-medium">{order.supplier?.name || 'Unknown'}</TableCell>
+                        <TableCell className="font-mono">{order.project?.contractNumber || 'N/A'}</TableCell>
                         <TableCell>{formatDate(order.issueDate)}</TableCell>
                         <TableCell>{formatCurrency(parseFloat(order.totalAmount.toString()))}</TableCell>
                         <TableCell>
