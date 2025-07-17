@@ -453,7 +453,7 @@ export default function Subcontractors() {
               <TableBody>
                 {certifications.map((cert) => {
                   const getExpiryStatus = (expiryDate: string | null) => {
-                    if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
+                    if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "secondary" as const };
                     
                     const expiry = new Date(expiryDate);
                     const today = new Date();
@@ -463,7 +463,7 @@ export default function Subcontractors() {
                     if (daysUntilExpiry < 0) {
                       return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
                     } else if (daysUntilExpiry <= 30) {
-                      return { status: "expiring", daysUntilExpiry, variant: "default" as const };
+                      return { status: "expiring", daysUntilExpiry, variant: "outline" as const };
                     } else {
                       return { status: "valid", daysUntilExpiry, variant: "default" as const };
                     }
