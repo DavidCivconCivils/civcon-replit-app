@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
@@ -27,6 +28,9 @@ export default function Orders() {
   const [activeTab, setActiveTab] = useState("pending");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [supplierFilter, setSupplierFilter] = useState<string>("all");
+  const [showFilters, setShowFilters] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
@@ -95,11 +99,30 @@ export default function Orders() {
 
   // Filter purchase orders
   const filteredOrders = purchaseOrders.filter(order => {
-    if (!searchTerm) return true;
+    // Search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch = (
+        order.poNumber.toLowerCase().includes(searchLower) ||
+        order.requisitionId.toString().includes(searchLower) ||
+        (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
+        (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
+        (order.project?.name || '').toLowerCase().includes(searchLower)
+      );
+      if (!matchesSearch) return false;
+    }
     
-    return (
-      order.poNumber.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // Status filter
+    if (statusFilter !== "all" && order.status !== statusFilter) {
+      return false;
+    }
+    
+    // Supplier filter
+    if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
+      return false;
+    }
+    
+    return true;
   }).sort((a, b) => {
     // Sort by date (newest first)
     return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
@@ -360,7 +383,11 @@ export default function Orders() {
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex flex-wrap justify-between items-center gap-4">
               <div className="flex items-center gap-2">
-                <Button variant="outline" className="flex items-center gap-2">
+                <Button 
+                  variant={showFilters ? "default" : "outline"} 
+                  className="flex items-center gap-2"
+                  onClick={() => setShowFilters(!showFilters)}
+                >
                   <Filter className="h-4 w-4" />
                   Filter
                 </Button>
@@ -416,12 +443,79 @@ export default function Orders() {
                 />
               </div>
             </div>
+            
+            {/* Filter Controls */}
+            {showFilters && (
+              <div className="border-t pt-4 mt-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Status
+                    </label>
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All statuses" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="issued">Issued</SelectItem>
+                        <SelectItem value="received">Received</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Supplier
+                    </label>
+                    <Select value={supplierFilter} onValueChange={setSupplierFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All suppliers" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Suppliers</SelectItem>
+                        {suppliers.map((supplier) => (
+                          <SelectItem key={supplier.id} value={supplier.id.toString()}>
+                            {supplier.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="flex items-end">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setStatusFilter("all");
+                        setSupplierFilter("all");
+                        setSearchTerm("");
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           
           {/* Purchase Orders Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
             <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
-              <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
+                <div className="flex items-center gap-2 text-sm text-neutral-textLight">
+                  <span>Showing {filteredOrders.length} of {purchaseOrders.length} orders</span>
+                  {(statusFilter !== "all" || supplierFilter !== "all" || searchTerm) && (
+                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
+                      Filtered
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
             {isLoading ? (
               <div className="p-8 text-center">

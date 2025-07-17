@@ -132,6 +132,15 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 17, 2025. Enhanced purchase orders table with comprehensive filtering and improved data visibility
+  - Added supplier column to show which supplier each purchase order is for
+  - Added project contract number column for better project tracking
+  - Implemented comprehensive filter functionality with status and supplier filters
+  - Enhanced search to work across PO number, requisition ID, supplier name, project contract number, and project name
+  - Added filter controls with dropdowns for status and supplier selection
+  - Included filter indicators showing active filters and result counts
+  - Updated backend API to include supplier and project information in purchase orders list
+  - Improved table layout with proper formatting for contract numbers using monospace font
 - July 15, 2025. Fixed multiple system issues and improved user experience
   - Fixed dashboard navigation arrow to redirect to requisitions page instead of 404 error
   - Enhanced PDF generation with improved text wrapping and auto-scaling for supplier information
