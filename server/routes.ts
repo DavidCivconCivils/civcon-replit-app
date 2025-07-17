@@ -1643,7 +1643,34 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders', isAuthenticated, async (_req, res) => {
     try {
       const purchaseOrders = await storage.getPurchaseOrders();
-      res.json(purchaseOrders);
+      
+      // Enhance each purchase order with supplier information
+      const enhancedOrders = await Promise.all(
+        purchaseOrders.map(async (order) => {
+          try {
+            const requisition = await storage.getRequisition(order.requisitionId);
+            if (requisition) {
+              const supplier = await storage.getSupplier(requisition.supplierId);
+              return {
+                ...order,
+                supplier: supplier || null
+              };
+            }
+            return {
+              ...order,
+              supplier: null
+            };
+          } catch (error) {
+            console.error(`Error fetching supplier for order ${order.id}:`, error);
+            return {
+              ...order,
+              supplier: null
+            };
+          }
+        })
+      );
+      
+      res.json(enhancedOrders);
     } catch (error) {
       console.error("Error fetching purchase orders:", error);
       res.status(500).json({ message: "Failed to fetch purchase orders" });
