@@ -50,12 +50,12 @@ export default function Orders() {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const projectId = urlParams.get('projectId');
-    if (projectId) {
+    if (projectId && isFinanceOrAdmin) {
       setProjectFilter(projectId);
       setActiveTab("orders"); // Switch to purchase orders tab
       setShowFilters(true); // Show filters to make project filter visible
     }
-  }, [location]);
+  }, [location, isFinanceOrAdmin]);
   
   // Add auto-refresh for real-time updates
   useAutoRefresh({ 
@@ -371,9 +371,12 @@ export default function Orders() {
         </div>
       </div>
       
-      <Tabs defaultValue="orders" value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs defaultValue={isFinanceOrAdmin ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-4">
-          <TabsTrigger value="orders">Purchase Orders</TabsTrigger>
+          {/* Finance/Admin can see purchase orders */}
+          {isFinanceOrAdmin && (
+            <TabsTrigger value="orders">Purchase Orders</TabsTrigger>
+          )}
           
           {/* Finance/Admin can see all pending requisitions */}
           {isFinanceOrAdmin && (
@@ -396,8 +399,9 @@ export default function Orders() {
           )}
         </TabsList>
 
-        {/* Purchase Orders Tab */}
-        <TabsContent value="orders" className="space-y-4">
+        {/* Purchase Orders Tab - Only for Finance/Admin */}
+        {isFinanceOrAdmin && (
+          <TabsContent value="orders" className="space-y-4">
           {/* Purchase Orders Filters */}
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex flex-wrap justify-between items-center gap-4">
@@ -667,6 +671,7 @@ export default function Orders() {
             )}
           </div>
         </TabsContent>
+        )}
 
         {/* Finance/Admin Tab for pending requisitions */}
         {isFinanceOrAdmin && (
