@@ -28,10 +28,10 @@ export default function ProjectsTable() {
             <TableBody>
               {Array(4).fill(0).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-24 sm:w-32" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-16 sm:w-24" /></TableCell>
-                  <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-6 w-12 sm:w-16 rounded-full" /></TableCell>
+                  <TableCell className="min-w-[120px]"><Skeleton className="h-4 w-24 sm:w-32" /></TableCell>
+                  <TableCell className="min-w-[100px]"><Skeleton className="h-4 w-16 sm:w-24" /></TableCell>
+                  <TableCell className="hidden sm:table-cell min-w-[100px]"><Skeleton className="h-4 w-20" /></TableCell>
+                  <TableCell className="min-w-[80px]"><Skeleton className="h-6 w-12 sm:w-16 rounded-full" /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -50,10 +50,10 @@ export default function ProjectsTable() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="text-xs sm:text-sm">Project Name</TableHead>
-              <TableHead className="text-xs sm:text-sm">Contract #</TableHead>
-              <TableHead className="text-xs sm:text-sm hidden sm:table-cell">Start Date</TableHead>
-              <TableHead className="text-xs sm:text-sm">Status</TableHead>
+              <TableHead className="text-xs sm:text-sm min-w-[120px]">Project Name</TableHead>
+              <TableHead className="text-xs sm:text-sm min-w-[100px]">Contract #</TableHead>
+              <TableHead className="text-xs sm:text-sm hidden sm:table-cell min-w-[100px]">Start Date</TableHead>
+              <TableHead className="text-xs sm:text-sm min-w-[80px]">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -62,10 +62,10 @@ export default function ProjectsTable() {
                 const { bg, text } = getStatusColor(project.status);
                 return (
                   <TableRow key={project.id}>
-                    <TableCell className="font-medium text-xs sm:text-sm truncate max-w-32 sm:max-w-none">{project.name}</TableCell>
-                    <TableCell className="font-mono text-neutral-textLight text-xs sm:text-sm">{project.contractNumber}</TableCell>
-                    <TableCell className="text-neutral-textLight text-xs sm:text-sm hidden sm:table-cell">{formatDate(project.startDate)}</TableCell>
-                    <TableCell>
+                    <TableCell className="font-medium text-xs sm:text-sm truncate max-w-32 sm:max-w-none min-w-[120px]">{project.name}</TableCell>
+                    <TableCell className="font-mono text-neutral-textLight text-xs sm:text-sm min-w-[100px]">{project.contractNumber}</TableCell>
+                    <TableCell className="text-neutral-textLight text-xs sm:text-sm hidden sm:table-cell min-w-[100px]">{formatDate(project.startDate)}</TableCell>
+                    <TableCell className="min-w-[80px]">
                       <span className={`px-1.5 sm:px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${bg} ${text}`}>
                         {project.status.charAt(0).toUpperCase() + project.status.slice(1)}
                       </span>
