@@ -299,18 +299,36 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               {preferredSuppliers.map((ps) => (
                 <div 
                   key={ps.id} 
-                  className="flex items-center justify-between p-2 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
+                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-200 ${
+                    ps.isEnabled 
+                      ? 'border-2 border-green-200 bg-green-50 hover:bg-green-100 shadow-sm' 
+                      : 'border-2 border-gray-200 bg-gray-50 hover:bg-gray-100 opacity-60'
+                  }`}
                   onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm truncate">{ps.supplier.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{ps.supplier.email}</p>
+                    <p className={`font-medium text-sm truncate ${
+                      ps.isEnabled ? 'text-green-900' : 'text-gray-600'
+                    }`}>
+                      {ps.supplier.name}
+                    </p>
+                    <p className={`text-xs truncate ${
+                      ps.isEnabled ? 'text-green-700' : 'text-gray-500'
+                    }`}>
+                      {ps.supplier.email}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-1 ml-2">
+                  <div className="flex items-center gap-2 ml-2">
                     {ps.isEnabled ? (
-                      <Check className="h-4 w-4 text-green-600" />
+                      <div className="flex items-center gap-1">
+                        <Check className="h-4 w-4 text-green-600" />
+                        <span className="text-xs font-medium text-green-600">Enabled</span>
+                      </div>
                     ) : (
-                      <X className="h-4 w-4 text-gray-400" />
+                      <div className="flex items-center gap-1">
+                        <X className="h-4 w-4 text-gray-400" />
+                        <span className="text-xs font-medium text-gray-400">Disabled</span>
+                      </div>
                     )}
                   </div>
                 </div>
