@@ -101,20 +101,20 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Suppliers</h1>
-        <Button className="flex items-center" onClick={handleOpenForm}>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Suppliers</h1>
+        <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
           <Plus className="mr-2 h-4 w-4" />
           Add Supplier
         </Button>
       </div>
       
       {/* Supplier Filters */}
-      <div className="bg-white rounded-lg shadow p-4">
+      <div className="bg-white rounded-lg shadow p-3 sm:p-4">
         <div className="flex flex-wrap gap-4">
           <div className="w-full flex-grow">
-            <Label htmlFor="search-suppliers" className="block text-sm font-medium text-neutral-textLight mb-1">Search</Label>
+            <Label htmlFor="search-suppliers" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Search</Label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
               <Input 
@@ -132,48 +132,51 @@ export default function Suppliers() {
       {/* Suppliers List */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         {isLoading ? (
-          <div className="p-8 text-center">
+          <div className="p-6 sm:p-8 text-center">
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-            <p className="mt-2 text-neutral-textLight">Loading suppliers...</p>
+            <p className="mt-2 text-sm sm:text-base text-neutral-textLight">Loading suppliers...</p>
           </div>
         ) : filteredSuppliers && filteredSuppliers.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Supplier Name</TableHead>
-                <TableHead>Address</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Contact Person</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredSuppliers.map((supplier) => (
-                <TableRow key={supplier.id}>
-                  <TableCell className="font-medium">{supplier.name}</TableCell>
-                  <TableCell className="max-w-xs truncate">{supplier.address}</TableCell>
-                  <TableCell>{supplier.email}</TableCell>
-                  <TableCell>{supplier.contactPerson || "-"}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex space-x-2 justify-end">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-primary hover:text-primary-dark"
-                        onClick={() => setViewingItemsSupplier(supplier)}
-                        title="Manage Items"
-                      >
-                        <Package size={16} />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-primary hover:text-primary-dark"
-                        onClick={() => handleEditSupplier(supplier)}
-                        title="Edit Supplier"
-                      >
-                        <Edit size={16} />
-                      </Button>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-xs sm:text-sm">Supplier Name</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden md:table-cell">Address</TableHead>
+                  <TableHead className="text-xs sm:text-sm">Email</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell">Contact Person</TableHead>
+                  <TableHead className="text-xs sm:text-sm text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredSuppliers.map((supplier) => (
+                  <TableRow key={supplier.id}>
+                    <TableCell className="font-medium text-xs sm:text-sm">{supplier.name}</TableCell>
+                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell">{supplier.address}</TableCell>
+                    <TableCell className="text-xs sm:text-sm">{supplier.email}</TableCell>
+                    <TableCell className="text-xs sm:text-sm hidden lg:table-cell">{supplier.contactPerson || "-"}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex space-x-1 sm:space-x-2 justify-end">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark"
+                          onClick={() => setViewingItemsSupplier(supplier)}
+                          title="Manage Items"
+                        >
+                          <Package size={14} className="sm:hidden" />
+                          <Package size={16} className="hidden sm:block" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark"
+                          onClick={() => handleEditSupplier(supplier)}
+                          title="Edit Supplier"
+                        >
+                          <Edit size={14} className="sm:hidden" />
+                          <Edit size={16} className="hidden sm:block" />
+                        </Button>
                       <Button 
                         variant="ghost" 
                         size="icon" 
@@ -189,10 +192,11 @@ export default function Suppliers() {
               ))}
             </TableBody>
           </Table>
+          </div>
         ) : (
-          <div className="p-8 text-center">
-            <h3 className="text-lg font-medium mb-2">No Suppliers Found</h3>
-            <p className="text-neutral-textLight mb-4">
+          <div className="p-6 sm:p-8 text-center">
+            <h3 className="text-base sm:text-lg font-medium mb-2">No Suppliers Found</h3>
+            <p className="text-sm sm:text-base text-neutral-textLight mb-4">
               {searchTerm
                 ? "Try adjusting your search terms."
                 : "Get started by adding your first supplier."}

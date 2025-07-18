@@ -85,20 +85,20 @@ export default function Projects() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Projects</h1>
-        <Button className="flex items-center" onClick={handleOpenForm}>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Projects</h1>
+        <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
           <Plus className="mr-2 h-4 w-4" />
           Add Project
         </Button>
       </div>
       
       {/* Project Filters */}
-      <div className="bg-white rounded-lg shadow p-4">
-        <div className="flex flex-wrap gap-4">
+      <div className="bg-white rounded-lg shadow p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
           <div className="w-full sm:w-auto">
-            <Label htmlFor="status-filter" className="block text-sm font-medium text-neutral-textLight mb-1">Status</Label>
+            <Label htmlFor="status-filter" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Status</Label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger id="status-filter" className="w-full sm:w-[180px]">
                 <SelectValue placeholder="All Statuses" />
@@ -113,8 +113,8 @@ export default function Projects() {
             </Select>
           </div>
           
-          <div className="w-full sm:w-auto flex-grow">
-            <Label htmlFor="search-projects" className="block text-sm font-medium text-neutral-textLight mb-1">Search</Label>
+          <div className="w-full sm:flex-grow">
+            <Label htmlFor="search-projects" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Search</Label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
               <Input 
@@ -131,7 +131,7 @@ export default function Projects() {
       
       {/* Projects Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="bg-white rounded-lg shadow overflow-hidden flex flex-col h-[350px] animate-pulse">
               <div className="h-48 bg-neutral-secondary"></div>
@@ -157,7 +157,7 @@ export default function Projects() {
           ))}
         </div>
       ) : filteredProjects && filteredProjects.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {filteredProjects.map((project) => (
             <ProjectCard
               key={project.id}
@@ -168,9 +168,9 @@ export default function Projects() {
           ))}
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow p-8 text-center">
-          <h3 className="text-lg font-medium mb-2">No Projects Found</h3>
-          <p className="text-neutral-textLight mb-4">
+        <div className="bg-white rounded-lg shadow p-6 sm:p-8 text-center">
+          <h3 className="text-base sm:text-lg font-medium mb-2">No Projects Found</h3>
+          <p className="text-sm sm:text-base text-neutral-textLight mb-4">
             {searchTerm || statusFilter !== "all"
               ? "Try adjusting your filters or search terms."
               : "Get started by adding your first project."}

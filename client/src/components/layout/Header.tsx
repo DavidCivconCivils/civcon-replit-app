@@ -24,17 +24,21 @@ export default function Header() {
 
   return (
     <header className="bg-white shadow-sm z-10">
-      <div className="px-4 sm:px-6 lg:px-8 py-4">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-neutral-text">Civcon Office Management</h2>
-          <div className="flex items-center space-x-4">
+          <h2 className="text-base sm:text-lg font-semibold text-neutral-text truncate">
+            <span className="hidden sm:inline">Civcon Office Management</span>
+            <span className="sm:hidden">Civcon Office</span>
+          </h2>
+          <div className="flex items-center space-x-2 sm:space-x-4">
             <NotificationCenter />
             
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight">
-                    <HelpCircle size={20} />
+                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight h-8 w-8 sm:h-10 sm:w-10">
+                    <HelpCircle size={16} className="sm:hidden" />
+                    <HelpCircle size={20} className="hidden sm:block" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -46,13 +50,13 @@ export default function Header() {
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2">
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback className="bg-primary text-primary-foreground">
+                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-1 sm:gap-2 p-1 sm:p-2">
+                    <Avatar className="h-6 w-6 sm:h-8 sm:w-8">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-xs sm:text-sm">
                         {getInitials(user.firstName || "", user.lastName || "")}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden md:inline-block font-medium">
+                    <span className="hidden md:inline-block font-medium text-sm">
                       {user.firstName || user.email}
                     </span>
                   </Button>

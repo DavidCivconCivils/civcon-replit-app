@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useAuth } from "@/hooks/useAuth";
+import { Menu, X } from "lucide-react";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -31,13 +32,13 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-neutral">
-        <div className="bg-white p-8 rounded-lg shadow-md">
-          <h2 className="text-2xl font-bold mb-4">Authentication Required</h2>
-          <p className="mb-4">You need to be logged in to access this page.</p>
+      <div className="min-h-screen w-full flex items-center justify-center bg-neutral px-4">
+        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-md max-w-md w-full">
+          <h2 className="text-xl sm:text-2xl font-bold mb-4">Authentication Required</h2>
+          <p className="mb-4 text-sm sm:text-base">You need to be logged in to access this page.</p>
           <a 
             href="/api/login"
-            className="inline-flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-md"
+            className="inline-flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-md w-full sm:w-auto"
           >
             Log In
           </a>
@@ -51,10 +52,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Mobile menu button */}
       <button 
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="fixed top-4 left-4 z-50 block md:hidden p-2 rounded-md text-white bg-primary"
+        className="fixed top-4 left-4 z-50 block md:hidden p-2 rounded-md text-white bg-primary shadow-lg"
       >
-        <span className="material-icons">{isSidebarOpen ? 'close' : 'menu'}</span>
+        {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
       </button>
+      
+      {/* Mobile overlay */}
+      {isSidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black bg-opacity-50 z-30 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
       
       {/* Sidebar */}
       <Sidebar isOpen={isSidebarOpen} />
@@ -64,7 +73,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <Header />
         
         {/* Main content container */}
-        <main className="flex-1 overflow-y-auto bg-neutral p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto bg-neutral p-3 sm:p-4 md:p-6 lg:p-8">
           {children}
         </main>
       </div>
