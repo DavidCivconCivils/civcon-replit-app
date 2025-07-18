@@ -8,9 +8,10 @@ import { Eye, Edit, FileText } from "lucide-react";
 interface ProjectCardProps {
   project: Project;
   onEdit: (project: Project) => void;
+  onClick?: (project: Project) => void;
 }
 
-export default function ProjectCard({ project, onEdit }: ProjectCardProps) {
+export default function ProjectCard({ project, onEdit, onClick }: ProjectCardProps) {
   const { bg, text } = getStatusColor(project.status);
 
   // Fetch requisitions to calculate outstanding count for this project
@@ -24,15 +25,21 @@ export default function ProjectCard({ project, onEdit }: ProjectCardProps) {
   ).length || 0;
 
   return (
-    <Card className="overflow-hidden flex flex-col">
-      <div className="h-48 overflow-hidden">
+    <Card className="overflow-hidden flex flex-col hover:shadow-lg transition-shadow cursor-pointer">
+      <div 
+        className="h-48 overflow-hidden"
+        onClick={() => onClick?.(project)}
+      >
         <img 
           src={getProjectImage(project.id)} 
           alt={project.name}
           className="w-full h-full object-cover"
         />
       </div>
-      <CardContent className="p-4 flex-grow">
+      <CardContent 
+        className="p-4 flex-grow"
+        onClick={() => onClick?.(project)}
+      >
         <div className="flex justify-between items-start">
           <h3 className="text-lg font-semibold text-neutral-text">{project.name}</h3>
           <span className={`px-2 py-1 text-xs rounded-full ${bg} ${text}`}>
@@ -49,23 +56,41 @@ export default function ProjectCard({ project, onEdit }: ProjectCardProps) {
       </CardContent>
       <CardFooter className="border-t border-neutral-secondary p-4 bg-neutral flex justify-between">
         <button
-          onClick={() => onEdit(project)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit(project);
+          }}
           className="text-primary text-sm hover:underline flex items-center"
         >
           <Edit size={16} className="mr-1" />
           Edit
         </button>
-        <Link href={`/requisitions?projectId=${project.id}&status=pending`}>
-          <div className="text-primary text-sm hover:underline flex items-center cursor-pointer">
-            <FileText size={16} className="mr-1" />
-            Requisitions
-            {outstandingCount > 0 && (
-              <span className="ml-2 px-2 py-1 text-xs bg-red-100 text-red-800 rounded-full">
-                {outstandingCount}
-              </span>
-            )}
-          </div>
-        </Link>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onClick?.(project);
+            }}
+            className="text-primary text-sm hover:underline flex items-center"
+          >
+            <Eye size={16} className="mr-1" />
+            View Details
+          </button>
+          <Link href={`/requisitions?projectId=${project.id}&status=pending`}>
+            <div 
+              onClick={(e) => e.stopPropagation()}
+              className="text-primary text-sm hover:underline flex items-center cursor-pointer"
+            >
+              <FileText size={16} className="mr-1" />
+              Requisitions
+              {outstandingCount > 0 && (
+                <span className="ml-2 px-2 py-1 text-xs bg-red-100 text-red-800 rounded-full">
+                  {outstandingCount}
+                </span>
+              )}
+            </div>
+          </Link>
+        </div>
       </CardFooter>
     </Card>
   );

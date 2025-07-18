@@ -219,6 +219,16 @@ export const subcontractorCertifications = pgTable("subcontractor_certifications
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Project preferred suppliers table
+export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  supplierId: integer("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  isEnabled: boolean("is_enabled").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -251,6 +261,14 @@ export const insertSupplierSchema = createInsertSchema(suppliers).omit({
 });
 export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
 export type Supplier = typeof suppliers.$inferSelect;
+
+export const insertProjectPreferredSuppliersSchema = createInsertSchema(projectPreferredSuppliers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertProjectPreferredSuppliers = z.infer<typeof insertProjectPreferredSuppliersSchema>;
+export type ProjectPreferredSuppliers = typeof projectPreferredSuppliers.$inferSelect;
 
 export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).omit({
   id: true,

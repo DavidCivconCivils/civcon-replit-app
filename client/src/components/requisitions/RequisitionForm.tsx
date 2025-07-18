@@ -16,7 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/utils";
-import { Plus, Trash2, ArrowLeft, ArrowRight, Send, PlusCircle } from "lucide-react";
+import { Plus, Trash2, ArrowLeft, ArrowRight, Send, PlusCircle, Star } from "lucide-react";
+import React from "react";
 import RequisitionPreview from "./RequisitionPreview";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -83,6 +84,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     queryKey: ['/api/suppliers'],
   });
 
+  // Fetch preferred suppliers for the selected project
+  const { data: preferredSuppliers = [] } = useQuery({
+    queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
+    enabled: !!watchedProjectId,
+  });
+
   // Initialize form with user ID already set
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -142,6 +149,27 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedItems = form.watch("items");
   const watchedAllFields = form.watch(); // Watch all fields for live preview updates
   const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
+
+  // Create sorted suppliers list with preferred suppliers first
+  const sortedSuppliers = React.useMemo(() => {
+    if (!watchedProjectId || preferredSuppliers.length === 0) {
+      return suppliers;
+    }
+
+    const enabledPreferredSupplierIds = preferredSuppliers
+      .filter(ps => ps.isEnabled)
+      .map(ps => ps.supplier.id);
+
+    const preferred = suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
+    const nonPreferred = suppliers.filter(s => !enabledPreferredSupplierIds.includes(s.id));
+
+    return [...preferred, ...nonPreferred];
+  }, [suppliers, preferredSuppliers, watchedProjectId]);
+
+  // Helper function to check if a supplier is preferred
+  const isPreferredSupplier = (supplierId: number) => {
+    return preferredSuppliers.some(ps => ps.supplier.id === supplierId && ps.isEnabled);
+  };
   
   // This function will be called directly when quantity or price changes
   const calculateTotals = () => {
@@ -465,9 +493,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {suppliers.map((supplier) => (
+                          {sortedSuppliers.map((supplier) => (
                             <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                              {supplier.name}
+                              <div className="flex items-center justify-between w-full">
+                                <span>{supplier.name}</span>
+                                {isPreferredSupplier(supplier.id) && (
+                                  <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full ml-2">
+                                    Preferred
+                                  </span>
+                                )}
+                              </div>
                             </SelectItem>
                           ))}
                         </SelectContent>
