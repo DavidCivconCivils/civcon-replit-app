@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
 import { 
   ArrowLeft, 
@@ -36,7 +37,11 @@ interface ProjectDetailViewProps {
 export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDetailViewProps) {
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
+  
+  // Check if user is finance or admin
+  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
 
   // Get project preferred suppliers
   const { data: preferredSuppliers = [] } = useQuery<(ProjectPreferredSuppliers & { supplier: Supplier })[]>({
@@ -361,9 +366,11 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Recent Purchase Orders</CardTitle>
-            <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
-              View All Orders
-            </Button>
+            {isFinanceOrAdmin && (
+              <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
+                View All Orders
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -385,7 +392,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                   </div>
                 </div>
               ))}
-              {purchaseOrders.length > 5 && (
+              {purchaseOrders.length > 5 && isFinanceOrAdmin && (
                 <Button variant="outline" className="w-full" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
                   View {purchaseOrders.length - 5} more orders
                 </Button>
