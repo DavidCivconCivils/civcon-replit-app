@@ -46,17 +46,6 @@ export default function Orders() {
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   
-  // Check URL for project filter parameter
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const projectId = urlParams.get('projectId');
-    if (projectId && isFinanceOrAdmin) {
-      setProjectFilter(projectId);
-      setActiveTab("orders"); // Switch to purchase orders tab
-      setShowFilters(true); // Show filters to make project filter visible
-    }
-  }, [location, isFinanceOrAdmin]);
-  
   // Add auto-refresh for real-time updates
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
@@ -69,6 +58,17 @@ export default function Orders() {
 
   // Check if user is finance or admin
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+
+  // Check URL for project filter parameter
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const projectId = urlParams.get('projectId');
+    if (projectId && isFinanceOrAdmin) {
+      setProjectFilter(projectId);
+      setActiveTab("orders"); // Switch to purchase orders tab
+      setShowFilters(true); // Show filters to make project filter visible
+    }
+  }, [location, isFinanceOrAdmin]);
 
   // Fetch purchase orders
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
