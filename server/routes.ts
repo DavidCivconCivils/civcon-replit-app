@@ -207,6 +207,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const project = await storage.createProject(projectData);
       console.log('Created project:', project);
+      
+      // Automatically add all existing suppliers to this new project as preferred (enabled by default)
+      const allSuppliers = await storage.getSuppliers();
+      const preferredSupplierPromises = allSuppliers.map(supplier => 
+        storage.addProjectPreferredSupplier({
+          projectId: project.id,
+          supplierId: supplier.id,
+          isEnabled: true
+        })
+      );
+      
+      await Promise.all(preferredSupplierPromises);
+      
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -272,8 +285,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid project ID" });
       }
       
-      const preferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
-      res.json(preferredSuppliers);
+      // Get existing preferred suppliers for this project
+      const existingPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
+      
+      // If no preferred suppliers exist, automatically create them for all suppliers (enabled by default)
+      if (existingPreferredSuppliers.length === 0) {
+        const allSuppliers = await storage.getSuppliers();
+        
+        // Create preferred supplier entries for all suppliers (enabled by default)
+        const preferredSupplierPromises = allSuppliers.map(supplier => 
+          storage.addProjectPreferredSupplier({
+            projectId,
+            supplierId: supplier.id,
+            isEnabled: true
+          })
+        );
+        
+        await Promise.all(preferredSupplierPromises);
+        
+        // Return the newly created preferred suppliers
+        const newPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
+        res.json(newPreferredSuppliers);
+      } else {
+        // Check if any new suppliers have been added since the last time
+        const allSuppliers = await storage.getSuppliers();
+        const existingSupplierIds = existingPreferredSuppliers.map(ps => ps.supplier.id);
+        const newSuppliers = allSuppliers.filter(supplier => !existingSupplierIds.includes(supplier.id));
+        
+        // Add any new suppliers as preferred (enabled by default)
+        if (newSuppliers.length > 0) {
+          const newPreferredSupplierPromises = newSuppliers.map(supplier => 
+            storage.addProjectPreferredSupplier({
+              projectId,
+              supplierId: supplier.id,
+              isEnabled: true
+            })
+          );
+          
+          await Promise.all(newPreferredSupplierPromises);
+          
+          // Return updated preferred suppliers
+          const updatedPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
+          res.json(updatedPreferredSuppliers);
+        } else {
+          // Return existing preferred suppliers
+          res.json(existingPreferredSuppliers);
+        }
+      }
     } catch (error) {
       console.error("Error fetching project preferred suppliers:", error);
       res.status(500).json({ message: "Failed to fetch project preferred suppliers" });
@@ -383,6 +441,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const supplierData = insertSupplierSchema.parse(req.body);
       
       const supplier = await storage.createSupplier(supplierData);
+      
+      // Automatically add this new supplier to all existing projects as preferred (enabled by default)
+      const allProjects = await storage.getProjects();
+      const preferredSupplierPromises = allProjects.map(project => 
+        storage.addProjectPreferredSupplier({
+          projectId: project.id,
+          supplierId: supplier.id,
+          isEnabled: true
+        })
+      );
+      
+      await Promise.all(preferredSupplierPromises);
+      
       res.status(201).json(supplier);
     } catch (error) {
       if (error instanceof ZodError) {
