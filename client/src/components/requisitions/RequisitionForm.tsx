@@ -84,12 +84,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     queryKey: ['/api/suppliers'],
   });
 
-  // Fetch preferred suppliers for the selected project
-  const { data: preferredSuppliers = [] } = useQuery({
-    queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
-    enabled: !!watchedProjectId,
-  });
-
   // Initialize form with user ID already set
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -122,6 +116,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Get the watched supplier ID and delivery method
   const watchedSupplierId = form.watch("supplierId");
   const watchedDeliveryMethod = form.watch("deliveryMethod");
+  const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
+
+  // Fetch preferred suppliers for the selected project
+  const { data: preferredSuppliers = [] } = useQuery({
+    queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
+    enabled: !!watchedProjectId,
+  });
   
   // Fetch supplier items for the selected supplier
   const { data: fetchedSupplierItems = [] } = useQuery({
@@ -148,7 +149,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Watch form fields to update in real-time
   const watchedItems = form.watch("items");
   const watchedAllFields = form.watch(); // Watch all fields for live preview updates
-  const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
 
   // Create sorted suppliers list with preferred suppliers first
   const sortedSuppliers = React.useMemo(() => {
