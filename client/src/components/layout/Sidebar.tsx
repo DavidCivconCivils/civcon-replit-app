@@ -5,14 +5,16 @@ import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { 
   LayoutDashboard, 
-  HardHat, 
+  Building, 
   Building2, 
   FileText, 
   ShoppingCart, 
   LogOut, 
   Users,
   Mail,
-  HardHat as SubcontractorIcon
+  UserCheck,
+  BarChart3,
+  ScrollText
 } from "lucide-react";
 
 interface SidebarProps {
@@ -39,13 +41,13 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         <nav className="flex-1 overflow-y-auto py-4">
           <div className="px-2 space-y-1">
             <NavLink href="/dashboard" icon={<LayoutDashboard size={18} />} text="Dashboard" active={location === "/dashboard"} />
-            <NavLink href="/projects" icon={<HardHat size={18} />} text="Projects" active={location === "/projects"} />
+            <NavLink href="/projects" icon={<Building size={18} />} text="Projects" active={location === "/projects"} />
             <NavLink href="/suppliers" icon={<Building2 size={18} />} text="Suppliers" active={location === "/suppliers"} />
-            <NavLink href="/subcontractors" icon={<SubcontractorIcon size={18} />} text="Subcontractors" active={location === "/subcontractors"} />
-            <NavLink href="/requisitions" icon={<FileText size={18} />} text="Requisitions" active={location === "/requisitions"} />
+            <NavLink href="/subcontractors" icon={<UserCheck size={18} />} text="Subcontractors" active={location === "/subcontractors"} />
+            <NavLink href="/requisitions" icon={<ScrollText size={18} />} text="Requisitions" active={location === "/requisitions"} />
             <NavLink href="/orders" icon={<ShoppingCart size={18} />} text="Purchase Orders" active={location === "/orders"} />
             {user?.role === "admin" && (
-              <NavLink href="/reports" icon={<FileText size={18} />} text="Reports" active={location === "/reports"} />
+              <NavLink href="/reports" icon={<BarChart3 size={18} />} text="Reports" active={location === "/reports"} />
             )}
             {(user?.role === "admin" || user?.role === "finance") && (
               <NavLink href="/email-tracking" icon={<Mail size={18} />} text="Email Tracking" active={location === "/email-tracking"} />
