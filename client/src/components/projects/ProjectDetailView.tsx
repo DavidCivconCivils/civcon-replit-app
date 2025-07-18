@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -16,9 +15,6 @@ import { apiRequest } from "@/lib/queryClient";
 import { 
   ArrowLeft, 
   Edit, 
-  Plus, 
-  Trash2, 
-  Settings, 
   Building, 
   Calendar,
   MapPin,
@@ -26,8 +22,6 @@ import {
   FileText,
   UserCheck,
   Star,
-  ToggleLeft,
-  ToggleRight,
   Check,
   X
 } from "lucide-react";
@@ -41,9 +35,6 @@ interface ProjectDetailViewProps {
 
 export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDetailViewProps) {
   const [location, setLocation] = useLocation();
-  const [isPreferredSuppliersOpen, setIsPreferredSuppliersOpen] = useState(false);
-  const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
-  const [selectedSupplierId, setSelectedSupplierId] = useState<string>("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -70,27 +61,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
   });
 
   // Mutations
-  const addPreferredSupplierMutation = useMutation({
-    mutationFn: async (data: { supplierId: number }) => {
-      return await apiRequest("POST", `/api/projects/${project.id}/preferred-suppliers`, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
-      toast({
-        title: "Success",
-        description: "Preferred supplier added successfully",
-      });
-      setIsAddSupplierOpen(false);
-      setSelectedSupplierId("");
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to add preferred supplier",
-        variant: "destructive",
-      });
-    },
-  });
+
 
   const updatePreferredSupplierMutation = useMutation({
     mutationFn: async (data: { id: number; isEnabled: boolean }) => {
@@ -112,33 +83,9 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     },
   });
 
-  const removePreferredSupplierMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return await apiRequest("DELETE", `/api/projects/preferred-suppliers/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
-      toast({
-        title: "Success",
-        description: "Preferred supplier removed successfully",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to remove preferred supplier",
-        variant: "destructive",
-      });
-    },
-  });
 
-  const handleAddSupplier = () => {
-    if (!selectedSupplierId) return;
-    
-    addPreferredSupplierMutation.mutate({
-      supplierId: parseInt(selectedSupplierId),
-    });
-  };
+
+
 
   const handleToggleSupplier = (id: number, isEnabled: boolean) => {
     updatePreferredSupplierMutation.mutate({
@@ -147,8 +94,28 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     });
   };
 
-  const handleRemoveSupplier = (id: number) => {
-    removePreferredSupplierMutation.mutate(id);
+
+
+  const handleEnableAll = () => {
+    preferredSuppliers.forEach(ps => {
+      if (!ps.isEnabled) {
+        updatePreferredSupplierMutation.mutate({
+          id: ps.id,
+          isEnabled: true,
+        });
+      }
+    });
+  };
+
+  const handleDisableAll = () => {
+    preferredSuppliers.forEach(ps => {
+      if (ps.isEnabled) {
+        updatePreferredSupplierMutation.mutate({
+          id: ps.id,
+          isEnabled: false,
+        });
+      }
+    });
   };
 
   const getStatusColor = (status: string) => {
@@ -304,53 +271,24 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               <Star className="h-5 w-5" />
               Preferred Suppliers
             </CardTitle>
-            <Dialog open={isPreferredSuppliersOpen} onOpenChange={setIsPreferredSuppliersOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Settings className="h-4 w-4 mr-2" />
-                  Manage
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>Manage Preferred Suppliers</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-3">
-                  {/* Current Preferred Suppliers */}
-                  <div className="space-y-2">
-                    {preferredSuppliers.length === 0 ? (
-                      <p className="text-sm text-muted-foreground text-center py-4">No preferred suppliers set</p>
-                    ) : (
-                      <div className="space-y-2">
-                        {preferredSuppliers.map((ps) => (
-                          <div key={ps.id} className="flex items-center justify-between p-2 border rounded-lg">
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm truncate">{ps.supplier.name}</p>
-                              <p className="text-xs text-muted-foreground truncate">{ps.supplier.email}</p>
-                            </div>
-                            <div className="flex items-center gap-1 ml-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
-                                disabled={updatePreferredSupplierMutation.isPending}
-                                className="h-8 w-8 p-0"
-                              >
-                                {ps.isEnabled ? (
-                                  <Check className="h-4 w-4 text-green-600" />
-                                ) : (
-                                  <X className="h-4 w-4 text-gray-400" />
-                                )}
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={handleEnableAll}
+                disabled={updatePreferredSupplierMutation.isPending}
+              >
+                Enable All
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={handleDisableAll}
+                disabled={updatePreferredSupplierMutation.isPending}
+              >
+                Disable All
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -359,14 +297,22 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {preferredSuppliers.map((ps) => (
-                <div key={ps.id} className="flex items-center justify-between p-2 border rounded-lg">
+                <div 
+                  key={ps.id} 
+                  className="flex items-center justify-between p-2 border rounded-lg cursor-pointer hover:bg-gray-50 transition-colors"
+                  onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
+                >
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-sm truncate">{ps.supplier.name}</p>
                     <p className="text-xs text-muted-foreground truncate">{ps.supplier.email}</p>
                   </div>
-                  <Badge variant={ps.isEnabled ? "default" : "secondary"} className="text-xs">
-                    {ps.isEnabled ? "✓" : "✗"}
-                  </Badge>
+                  <div className="flex items-center gap-1 ml-2">
+                    {ps.isEnabled ? (
+                      <Check className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <X className="h-4 w-4 text-gray-400" />
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
