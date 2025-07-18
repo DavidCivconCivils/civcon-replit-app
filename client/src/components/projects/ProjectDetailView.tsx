@@ -361,7 +361,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Recent Purchase Orders</CardTitle>
-            <Button variant="outline" onClick={() => setLocation("/orders")}>
+            <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
               View All Orders
             </Button>
           </div>
@@ -386,7 +386,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                 </div>
               ))}
               {purchaseOrders.length > 5 && (
-                <Button variant="outline" className="w-full" onClick={() => setLocation("/orders")}>
+                <Button variant="outline" className="w-full" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
                   View {purchaseOrders.length - 5} more orders
                 </Button>
               )}
