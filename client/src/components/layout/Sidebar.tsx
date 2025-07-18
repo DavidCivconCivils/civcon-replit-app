@@ -33,8 +33,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       <div className="flex flex-col h-full">
         {/* Logo */}
         <div className="p-4 flex items-center justify-center border-b border-primary-light">
-          <img src={CivconLogo} alt="Civcon Office" className="h-8" />
-          <h1 className="text-xl font-bold ml-2">Civcon Office</h1>
+          <img src={CivconLogo} alt="Civcon Office" className="h-6 sm:h-8" />
+          <h1 className="text-lg sm:text-xl font-bold ml-2 hidden sm:block">Civcon Office</h1>
         </div>
         
         {/* Navigation */}
@@ -59,18 +59,18 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         </nav>
         
         {/* User Profile */}
-        <div className="p-4 border-t border-primary-light">
+        <div className="p-3 sm:p-4 border-t border-primary-light">
           <div className="flex items-center">
-            <Avatar className="h-10 w-10 rounded-full bg-primary-light overflow-hidden">
+            <Avatar className="h-8 w-8 sm:h-10 sm:w-10 rounded-full bg-primary-light overflow-hidden">
               {user?.profileImageUrl ? (
                 <AvatarImage src={user.profileImageUrl} alt="User avatar" />
               ) : null}
-              <AvatarFallback className="bg-primary-light">
+              <AvatarFallback className="bg-primary-light text-xs sm:text-sm">
                 {user?.firstName?.charAt(0) || ''}{user?.lastName?.charAt(0) || ''}
               </AvatarFallback>
             </Avatar>
-            <div className="ml-3 overflow-hidden">
-              <p className="text-sm font-medium truncate">
+            <div className="ml-2 sm:ml-3 overflow-hidden flex-1">
+              <p className="text-xs sm:text-sm font-medium truncate">
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-xs text-neutral-tertiary truncate">
@@ -86,7 +86,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 className="p-1 rounded-full hover:bg-primary-light"
                 title="Logout"
               >
-                <LogOut size={16} />
+                <LogOut size={14} className="sm:hidden" />
+                <LogOut size={16} className="hidden sm:block" />
               </button>
             </div>
           </div>
@@ -107,13 +108,13 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
   return (
     <Link href={href}>
       <div className={cn(
-        "flex items-center w-full px-4 py-2 text-sm rounded-md transition-colors duration-200 cursor-pointer",
+        "flex items-center w-full px-3 sm:px-4 py-2 text-xs sm:text-sm rounded-md transition-colors duration-200 cursor-pointer",
         active 
           ? "bg-primary-light" 
           : "hover:bg-primary-light"
       )}>
-        <span className="mr-3">{icon}</span>
-        {text}
+        <span className="mr-2 sm:mr-3 flex-shrink-0">{icon}</span>
+        <span className="truncate">{text}</span>
       </div>
     </Link>
   );

@@ -12,28 +12,26 @@ export default function ProjectsTable() {
   if (isLoading) {
     return (
       <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
-          <h3 className="text-lg font-medium text-neutral-text">Recent Projects</h3>
+        <div className="px-3 py-4 sm:px-4 sm:py-5 md:px-6 border-b border-neutral-secondary">
+          <h3 className="text-base sm:text-lg font-medium text-neutral-text">Recent Projects</h3>
         </div>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Project Name</TableHead>
-                <TableHead>Contract #</TableHead>
-                <TableHead>Purchase Orders</TableHead>
-                <TableHead>Total Value</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead className="text-xs sm:text-sm">Project Name</TableHead>
+                <TableHead className="text-xs sm:text-sm">Contract #</TableHead>
+                <TableHead className="text-xs sm:text-sm hidden sm:table-cell">Start Date</TableHead>
+                <TableHead className="text-xs sm:text-sm">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {Array(4).fill(0).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-6 w-16 rounded-full" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-24 sm:w-32" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-16 sm:w-24" /></TableCell>
+                  <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                  <TableCell><Skeleton className="h-6 w-12 sm:w-16 rounded-full" /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -45,17 +43,17 @@ export default function ProjectsTable() {
 
   return (
     <div className="bg-white rounded-lg shadow overflow-hidden">
-      <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
-        <h3 className="text-lg font-medium text-neutral-text">Recent Projects</h3>
+      <div className="px-3 py-4 sm:px-4 sm:py-5 md:px-6 border-b border-neutral-secondary">
+        <h3 className="text-base sm:text-lg font-medium text-neutral-text">Recent Projects</h3>
       </div>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Project Name</TableHead>
-              <TableHead>Contract #</TableHead>
-              <TableHead>Start Date</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead className="text-xs sm:text-sm">Project Name</TableHead>
+              <TableHead className="text-xs sm:text-sm">Contract #</TableHead>
+              <TableHead className="text-xs sm:text-sm hidden sm:table-cell">Start Date</TableHead>
+              <TableHead className="text-xs sm:text-sm">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -64,11 +62,11 @@ export default function ProjectsTable() {
                 const { bg, text } = getStatusColor(project.status);
                 return (
                   <TableRow key={project.id}>
-                    <TableCell className="font-medium">{project.name}</TableCell>
-                    <TableCell className="font-mono text-neutral-textLight">{project.contractNumber}</TableCell>
-                    <TableCell className="text-neutral-textLight">{formatDate(project.startDate)}</TableCell>
+                    <TableCell className="font-medium text-xs sm:text-sm truncate max-w-32 sm:max-w-none">{project.name}</TableCell>
+                    <TableCell className="font-mono text-neutral-textLight text-xs sm:text-sm">{project.contractNumber}</TableCell>
+                    <TableCell className="text-neutral-textLight text-xs sm:text-sm hidden sm:table-cell">{formatDate(project.startDate)}</TableCell>
                     <TableCell>
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${bg} ${text}`}>
+                      <span className={`px-1.5 sm:px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${bg} ${text}`}>
                         {project.status.charAt(0).toUpperCase() + project.status.slice(1)}
                       </span>
                     </TableCell>

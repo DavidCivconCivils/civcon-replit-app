@@ -339,22 +339,25 @@ export default function Orders() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
           <HelpTooltip 
             content={HELP_CONTENT.processes.purchaseOrderFlow}
             side="right"
           />
         </div>
         {isFinanceOrAdmin && (
-          <Button onClick={() => setIsFormOpen(true)}>Create Purchase Order</Button>
+          <Button onClick={() => setIsFormOpen(true)} className="w-full sm:w-auto">
+            <Plus className="mr-2 h-4 w-4" />
+            Create Purchase Order
+          </Button>
         )}
       </div>
       
       {/* Procurement Process Overview */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
         <div className="flex items-start gap-2">
           <div className="flex-shrink-0">
             <HelpTooltip 
@@ -363,8 +366,8 @@ export default function Orders() {
             />
           </div>
           <div>
-            <h3 className="text-sm font-medium text-blue-900 mb-1">Procurement Process Overview</h3>
-            <p className="text-sm text-blue-800">
+            <h3 className="text-xs sm:text-sm font-medium text-blue-900 mb-1">Procurement Process Overview</h3>
+            <p className="text-xs sm:text-sm text-blue-800">
               {HELP_CONTENT.processes.requisitionFlow}
             </p>
           </div>
@@ -372,17 +375,18 @@ export default function Orders() {
       </div>
       
       <Tabs defaultValue={isFinanceOrAdmin ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
           {/* Finance/Admin can see purchase orders */}
           {isFinanceOrAdmin && (
-            <TabsTrigger value="orders">Purchase Orders</TabsTrigger>
+            <TabsTrigger value="orders" className="text-xs sm:text-sm py-2 sm:py-1.5">Purchase Orders</TabsTrigger>
           )}
           
           {/* Finance/Admin can see all pending requisitions */}
           {isFinanceOrAdmin && (
-            <TabsTrigger value="pending">
-              Requisitions to Process
-              <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+            <TabsTrigger value="pending" className="text-xs sm:text-sm py-2 sm:py-1.5">
+              <span className="hidden sm:inline">Requisitions to Process</span>
+              <span className="sm:hidden">Requisitions</span>
+              <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
                 {pendingRequisitions.length}
               </span>
             </TabsTrigger>
@@ -390,9 +394,10 @@ export default function Orders() {
           
           {/* All users can see their own pending requisitions */}
           {userCreatedRequisitions.length > 0 && (
-            <TabsTrigger value="my-requisitions">
-              My Pending Requisitions
-              <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+            <TabsTrigger value="my-requisitions" className="text-xs sm:text-sm py-2 sm:py-1.5">
+              <span className="hidden sm:inline">My Pending Requisitions</span>
+              <span className="sm:hidden">My Requisitions</span>
+              <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
                 {userCreatedRequisitions.length}
               </span>
             </TabsTrigger>
@@ -401,24 +406,24 @@ export default function Orders() {
 
         {/* Purchase Orders Tab - Only for Finance/Admin */}
         {isFinanceOrAdmin && (
-          <TabsContent value="orders" className="space-y-4">
+          <TabsContent value="orders" className="space-y-3 sm:space-y-4">
           {/* Purchase Orders Filters */}
-          <div className="bg-white rounded-lg shadow p-4">
-            <div className="flex flex-wrap justify-between items-center gap-4">
-              <div className="flex items-center gap-2">
+          <div className="bg-white rounded-lg shadow p-3 sm:p-4">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button 
                   variant={showFilters ? "default" : "outline"} 
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-2 text-xs sm:text-sm"
                   onClick={() => setShowFilters(!showFilters)}
                 >
-                  <Filter className="h-4 w-4" />
+                  <Filter className="h-3 w-3 sm:h-4 sm:w-4" />
                   Filter
                 </Button>
                 
                 {isFinanceOrAdmin && (
                   <Button 
                     variant={isMultiSelectMode ? "default" : "outline"} 
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 text-xs sm:text-sm"
                     onClick={() => {
                       setIsMultiSelectMode(!isMultiSelectMode);
                       if (!isMultiSelectMode) {
@@ -426,29 +431,32 @@ export default function Orders() {
                       }
                     }}
                   >
-                    {isMultiSelectMode ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-                    Multi-Select
+                    {isMultiSelectMode ? <CheckSquare className="h-3 w-3 sm:h-4 sm:w-4" /> : <Square className="h-3 w-3 sm:h-4 sm:w-4" />}
+                    <span className="hidden sm:inline">Multi-Select</span>
+                    <span className="sm:hidden">Multi</span>
                   </Button>
                 )}
                 
                 {isMultiSelectMode && selectedOrders.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-neutral-textLight">
+                    <span className="text-xs sm:text-sm text-neutral-textLight">
                       {selectedOrders.length} selected
                     </span>
                     <Button 
                       size="sm" 
-                      className="flex items-center gap-2"
+                      className="flex items-center gap-2 text-xs sm:text-sm"
                       onClick={handleBulkEmail}
                       disabled={false}
                     >
-                      <Send className="h-4 w-4" />
-                      Email Selected
+                      <Send className="h-3 w-3 sm:h-4 sm:w-4" />
+                      <span className="hidden sm:inline">Email Selected</span>
+                      <span className="sm:hidden">Email</span>
                     </Button>
                     <Button 
                       size="sm" 
                       variant="outline"
                       onClick={handleDeselectAll}
+                      className="text-xs sm:text-sm"
                     >
                       Clear
                     </Button>
@@ -456,7 +464,7 @@ export default function Orders() {
                 )}
               </div>
               
-              <div className="relative w-64">
+              <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
                 <Input 
                   placeholder="Search orders..." 
@@ -470,7 +478,7 @@ export default function Orders() {
             {/* Filter Controls */}
             {showFilters && (
               <div className="border-t pt-4 mt-4">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Status
