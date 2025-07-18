@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
 import PurchaseOrderForm from "@/components/orders/PurchaseOrderForm";
@@ -25,11 +26,13 @@ import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 export default function Orders() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [location, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState("pending");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState<string>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -42,6 +45,17 @@ export default function Orders() {
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  
+  // Check URL for project filter parameter
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const projectId = urlParams.get('projectId');
+    if (projectId) {
+      setProjectFilter(projectId);
+      setActiveTab("purchase-orders"); // Switch to purchase orders tab
+      setShowFilters(true); // Show filters to make project filter visible
+    }
+  }, [location]);
   
   // Add auto-refresh for real-time updates
   useAutoRefresh({ 
@@ -119,6 +133,11 @@ export default function Orders() {
     
     // Supplier filter
     if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
+      return false;
+    }
+    
+    // Project filter
+    if (projectFilter !== "all" && order.project?.id.toString() !== projectFilter) {
       return false;
     }
     
@@ -447,7 +466,7 @@ export default function Orders() {
             {/* Filter Controls */}
             {showFilters && (
               <div className="border-t pt-4 mt-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Status
@@ -485,12 +504,32 @@ export default function Orders() {
                     </Select>
                   </div>
                   
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Project
+                    </label>
+                    <Select value={projectFilter} onValueChange={setProjectFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All projects" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Projects</SelectItem>
+                        {projects.map((project) => (
+                          <SelectItem key={project.id} value={project.id.toString()}>
+                            {project.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
                   <div className="flex items-end">
                     <Button 
                       variant="outline" 
                       onClick={() => {
                         setStatusFilter("all");
                         setSupplierFilter("all");
+                        setProjectFilter("all");
                         setSearchTerm("");
                       }}
                     >
@@ -509,7 +548,7 @@ export default function Orders() {
                 <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
                 <div className="flex items-center gap-2 text-sm text-neutral-textLight">
                   <span>Showing {filteredOrders.length} of {purchaseOrders.length} orders</span>
-                  {(statusFilter !== "all" || supplierFilter !== "all" || searchTerm) && (
+                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
                       Filtered
                     </span>
