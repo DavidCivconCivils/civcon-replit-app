@@ -150,20 +150,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedItems = form.watch("items");
   const watchedAllFields = form.watch(); // Watch all fields for live preview updates
 
-  // Create sorted suppliers list with preferred suppliers first
-  const sortedSuppliers = React.useMemo(() => {
+  // Create filtered suppliers list - only show preferred suppliers for selected project
+  const filteredSuppliers = React.useMemo(() => {
     if (!watchedProjectId || preferredSuppliers.length === 0) {
-      return suppliers;
+      return suppliers; // If no project selected or no preferred suppliers, show all
     }
 
     const enabledPreferredSupplierIds = preferredSuppliers
       .filter(ps => ps.isEnabled)
       .map(ps => ps.supplier.id);
 
-    const preferred = suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
-    const nonPreferred = suppliers.filter(s => !enabledPreferredSupplierIds.includes(s.id));
-
-    return [...preferred, ...nonPreferred];
+    // Only return suppliers that are preferred and enabled for this project
+    return suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
   }, [suppliers, preferredSuppliers, watchedProjectId]);
 
   // Helper function to check if a supplier is preferred
@@ -334,6 +332,19 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     }
   }, [watchedProjectId, watchedDeliveryMethod, projects, form]);
 
+  // Clear supplier selection if current supplier is not in preferred list when project changes
+  useEffect(() => {
+    const currentSupplierId = form.getValues("supplierId");
+    if (currentSupplierId && watchedProjectId && preferredSuppliers.length > 0) {
+      const isCurrentSupplierPreferred = preferredSuppliers.some(
+        ps => ps.supplier.id === currentSupplierId && ps.isEnabled
+      );
+      if (!isCurrentSupplierPreferred) {
+        form.setValue("supplierId", undefined);
+      }
+    }
+  }, [watchedProjectId, preferredSuppliers, form]);
+
   // Prefill delivery address when project changes (even if delivery method is not yet set)
   useEffect(() => {
     if (watchedProjectId && watchedDeliveryMethod !== "collected") {
@@ -493,16 +504,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {sortedSuppliers.map((supplier) => (
+                          {filteredSuppliers.map((supplier) => (
                             <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                              <div className="flex items-center justify-between w-full">
-                                <span>{supplier.name}</span>
-                                {isPreferredSupplier(supplier.id) && (
-                                  <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full ml-2">
-                                    Preferred
-                                  </span>
-                                )}
-                              </div>
+                              <span>{supplier.name}</span>
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -919,7 +923,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     <div>
                       <h5 className="text-sm font-medium mb-1">Supplier</h5>
                       <p className="text-sm">
-                        {suppliers.find(s => s.id === form.getValues("supplierId"))?.name || "Not selected"}
+                        {filteredSuppliers.find(s => s.id === form.getValues("supplierId"))?.name || "Not selected"}
                       </p>
                     </div>
                     <div>
