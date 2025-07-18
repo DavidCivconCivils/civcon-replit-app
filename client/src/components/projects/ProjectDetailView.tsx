@@ -69,10 +69,6 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
-      toast({
-        title: "Success",
-        description: "Preferred supplier updated successfully",
-      });
     },
     onError: (error: any) => {
       toast({
@@ -96,26 +92,48 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
 
 
+  const bulkUpdateMutation = useMutation({
+    mutationFn: async (data: { updates: { id: number; isEnabled: boolean }[] }) => {
+      // Process all updates in parallel
+      const promises = data.updates.map(update => 
+        apiRequest("PUT", `/api/projects/preferred-suppliers/${update.id}`, { isEnabled: update.isEnabled })
+      );
+      return await Promise.all(promises);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
+      toast({
+        title: "Success",
+        description: "All suppliers updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update suppliers",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleEnableAll = () => {
-    preferredSuppliers.forEach(ps => {
-      if (!ps.isEnabled) {
-        updatePreferredSupplierMutation.mutate({
-          id: ps.id,
-          isEnabled: true,
-        });
-      }
-    });
+    const updates = preferredSuppliers
+      .filter(ps => !ps.isEnabled)
+      .map(ps => ({ id: ps.id, isEnabled: true }));
+    
+    if (updates.length > 0) {
+      bulkUpdateMutation.mutate({ updates });
+    }
   };
 
   const handleDisableAll = () => {
-    preferredSuppliers.forEach(ps => {
-      if (ps.isEnabled) {
-        updatePreferredSupplierMutation.mutate({
-          id: ps.id,
-          isEnabled: false,
-        });
-      }
-    });
+    const updates = preferredSuppliers
+      .filter(ps => ps.isEnabled)
+      .map(ps => ({ id: ps.id, isEnabled: false }));
+    
+    if (updates.length > 0) {
+      bulkUpdateMutation.mutate({ updates });
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -276,7 +294,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                 variant="outline" 
                 size="sm"
                 onClick={handleEnableAll}
-                disabled={updatePreferredSupplierMutation.isPending}
+                disabled={bulkUpdateMutation.isPending || updatePreferredSupplierMutation.isPending}
               >
                 Enable All
               </Button>
@@ -284,7 +302,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                 variant="outline" 
                 size="sm"
                 onClick={handleDisableAll}
-                disabled={updatePreferredSupplierMutation.isPending}
+                disabled={bulkUpdateMutation.isPending || updatePreferredSupplierMutation.isPending}
               >
                 Disable All
               </Button>
@@ -299,12 +317,12 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               {preferredSuppliers.map((ps) => (
                 <div 
                   key={ps.id} 
-                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-200 ${
+                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-150 ${
                     ps.isEnabled 
                       ? 'border-2 border-green-200 bg-green-50 hover:bg-green-100 shadow-sm' 
                       : 'border-2 border-gray-200 bg-gray-50 hover:bg-gray-100 opacity-60'
-                  }`}
-                  onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
+                  } ${updatePreferredSupplierMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
+                  onClick={() => !updatePreferredSupplierMutation.isPending && handleToggleSupplier(ps.id, ps.isEnabled)}
                 >
                   <div className="flex-1 min-w-0">
                     <p className={`font-medium text-sm truncate ${
