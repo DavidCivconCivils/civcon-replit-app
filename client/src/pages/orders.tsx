@@ -52,7 +52,7 @@ export default function Orders() {
     const projectId = urlParams.get('projectId');
     if (projectId) {
       setProjectFilter(projectId);
-      setActiveTab("purchase-orders"); // Switch to purchase orders tab
+      setActiveTab("orders"); // Switch to purchase orders tab
       setShowFilters(true); // Show filters to make project filter visible
     }
   }, [location]);
