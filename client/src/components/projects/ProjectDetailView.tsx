@@ -27,7 +27,9 @@ import {
   UserCheck,
   Star,
   ToggleLeft,
-  ToggleRight
+  ToggleRight,
+  Check,
+  X
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -70,10 +72,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
   // Mutations
   const addPreferredSupplierMutation = useMutation({
     mutationFn: async (data: { supplierId: number }) => {
-      return await apiRequest(`/api/projects/${project.id}/preferred-suppliers`, {
-        method: 'POST',
-        body: data,
-      });
+      return await apiRequest("POST", `/api/projects/${project.id}/preferred-suppliers`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
@@ -95,10 +94,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
   const updatePreferredSupplierMutation = useMutation({
     mutationFn: async (data: { id: number; isEnabled: boolean }) => {
-      return await apiRequest(`/api/projects/preferred-suppliers/${data.id}`, {
-        method: 'PUT',
-        body: { isEnabled: data.isEnabled },
-      });
+      return await apiRequest("PUT", `/api/projects/preferred-suppliers/${data.id}`, { isEnabled: data.isEnabled });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
@@ -118,9 +114,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
   const removePreferredSupplierMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/projects/preferred-suppliers/${id}`, {
-        method: 'DELETE',
-      });
+      return await apiRequest("DELETE", `/api/projects/preferred-suppliers/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${project.id}/preferred-suppliers`] });
@@ -317,77 +311,41 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                   Manage
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-2xl">
+              <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Manage Preferred Suppliers</DialogTitle>
                 </DialogHeader>
-                <div className="space-y-4">
-                  {/* Add New Supplier */}
-                  <div className="border rounded-lg p-4">
-                    <h3 className="font-medium mb-3">Add Preferred Supplier</h3>
-                    <div className="flex items-center gap-2">
-                      <Select value={selectedSupplierId} onValueChange={setSelectedSupplierId}>
-                        <SelectTrigger className="flex-1">
-                          <SelectValue placeholder="Select a supplier" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {suppliers
-                            .filter(s => !preferredSuppliers.some(ps => ps.supplier.id === s.id))
-                            .map((supplier) => (
-                              <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                                {supplier.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <Button 
-                        onClick={handleAddSupplier}
-                        disabled={!selectedSupplierId || addPreferredSupplierMutation.isPending}
-                      >
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add
-                      </Button>
-                    </div>
-                  </div>
-
+                <div className="space-y-3">
                   {/* Current Preferred Suppliers */}
                   <div className="space-y-2">
-                    <h3 className="font-medium">Current Preferred Suppliers</h3>
                     {preferredSuppliers.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No preferred suppliers set</p>
+                      <p className="text-sm text-muted-foreground text-center py-4">No preferred suppliers set</p>
                     ) : (
-                      preferredSuppliers.map((ps) => (
-                        <div key={ps.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div className="flex items-center gap-3">
-                            <div>
-                              <p className="font-medium">{ps.supplier.name}</p>
-                              <p className="text-sm text-muted-foreground">{ps.supplier.email}</p>
+                      <div className="space-y-2">
+                        {preferredSuppliers.map((ps) => (
+                          <div key={ps.id} className="flex items-center justify-between p-2 border rounded-lg">
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">{ps.supplier.name}</p>
+                              <p className="text-xs text-muted-foreground truncate">{ps.supplier.email}</p>
+                            </div>
+                            <div className="flex items-center gap-1 ml-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
+                                disabled={updatePreferredSupplierMutation.isPending}
+                                className="h-8 w-8 p-0"
+                              >
+                                {ps.isEnabled ? (
+                                  <Check className="h-4 w-4 text-green-600" />
+                                ) : (
+                                  <X className="h-4 w-4 text-gray-400" />
+                                )}
+                              </Button>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
-                              disabled={updatePreferredSupplierMutation.isPending}
-                            >
-                              {ps.isEnabled ? (
-                                <ToggleRight className="h-4 w-4 text-green-600" />
-                              ) : (
-                                <ToggleLeft className="h-4 w-4 text-gray-400" />
-                              )}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemoveSupplier(ps.id)}
-                              disabled={removePreferredSupplierMutation.isPending}
-                            >
-                              <Trash2 className="h-4 w-4 text-red-600" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -399,15 +357,15 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
           {preferredSuppliers.length === 0 ? (
             <p className="text-sm text-muted-foreground">No preferred suppliers configured</p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {preferredSuppliers.map((ps) => (
-                <div key={ps.id} className="flex items-center justify-between p-3 border rounded-lg">
-                  <div>
-                    <p className="font-medium">{ps.supplier.name}</p>
-                    <p className="text-sm text-muted-foreground">{ps.supplier.email}</p>
+                <div key={ps.id} className="flex items-center justify-between p-2 border rounded-lg">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm truncate">{ps.supplier.name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{ps.supplier.email}</p>
                   </div>
-                  <Badge variant={ps.isEnabled ? "default" : "secondary"}>
-                    {ps.isEnabled ? "Enabled" : "Disabled"}
+                  <Badge variant={ps.isEnabled ? "default" : "secondary"} className="text-xs">
+                    {ps.isEnabled ? "✓" : "✗"}
                   </Badge>
                 </div>
               ))}
