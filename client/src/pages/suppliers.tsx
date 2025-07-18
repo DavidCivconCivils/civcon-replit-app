@@ -141,26 +141,26 @@ export default function Suppliers() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs sm:text-sm">Supplier Name</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden md:table-cell">Address</TableHead>
-                  <TableHead className="text-xs sm:text-sm">Email</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell">Contact Person</TableHead>
-                  <TableHead className="text-xs sm:text-sm text-right">Actions</TableHead>
+                  <TableHead className="text-xs sm:text-sm min-w-[120px]">Supplier Name</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">Address</TableHead>
+                  <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">Contact Person</TableHead>
+                  <TableHead className="text-xs sm:text-sm text-right min-w-[120px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredSuppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
-                    <TableCell className="font-medium text-xs sm:text-sm">{supplier.name}</TableCell>
-                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell">{supplier.address}</TableCell>
-                    <TableCell className="text-xs sm:text-sm">{supplier.email}</TableCell>
-                    <TableCell className="text-xs sm:text-sm hidden lg:table-cell">{supplier.contactPerson || "-"}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="font-medium text-xs sm:text-sm min-w-[120px]">{supplier.name}</TableCell>
+                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell min-w-[200px]">{supplier.address}</TableCell>
+                    <TableCell className="text-xs sm:text-sm min-w-[150px]">{supplier.email}</TableCell>
+                    <TableCell className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
+                    <TableCell className="text-right min-w-[120px]">
                       <div className="flex space-x-1 sm:space-x-2 justify-end">
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0"
                           onClick={() => setViewingItemsSupplier(supplier)}
                           title="Manage Items"
                         >
@@ -170,22 +170,23 @@ export default function Suppliers() {
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0"
                           onClick={() => handleEditSupplier(supplier)}
                           title="Edit Supplier"
                         >
                           <Edit size={14} className="sm:hidden" />
                           <Edit size={16} className="hidden sm:block" />
                         </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-status-error hover:text-status-error/80"
-                        onClick={() => setDeleteSupplier(supplier)}
-                        title="Delete Supplier"
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0"
+                          onClick={() => setDeleteSupplier(supplier)}
+                          title="Delete Supplier"
+                        >
+                          <Trash2 size={14} className="sm:hidden" />
+                          <Trash2 size={16} className="hidden sm:block" />
+                        </Button>
                     </div>
                   </TableCell>
                 </TableRow>
