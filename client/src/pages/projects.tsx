@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { Project } from "@shared/schema";
 import ProjectCard from "@/components/projects/ProjectCard";
 import ProjectForm from "@/components/projects/ProjectForm";
+import ProjectDetailView from "@/components/projects/ProjectDetailView";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,9 +14,10 @@ import { Plus, Search, Filter } from "lucide-react";
 export default function Projects() {
   const [location, setLocation] = useLocation();
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("active");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -62,6 +64,25 @@ export default function Projects() {
     setIsFormOpen(false);
     setEditingProject(null);
   };
+
+  const handleProjectClick = (project: Project) => {
+    setSelectedProject(project);
+  };
+
+  const handleBackToProjects = () => {
+    setSelectedProject(null);
+  };
+
+  // Show detailed view if a project is selected
+  if (selectedProject) {
+    return (
+      <ProjectDetailView
+        project={selectedProject}
+        onBack={handleBackToProjects}
+        onEdit={handleEditProject}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -142,6 +163,7 @@ export default function Projects() {
               key={project.id}
               project={project}
               onEdit={handleEditProject}
+              onClick={handleProjectClick}
             />
           ))}
         </div>

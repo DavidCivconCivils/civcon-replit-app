@@ -11,6 +11,7 @@ import {
   notifications,
   subcontractors,
   subcontractorCertifications,
+  projectPreferredSuppliers,
   sessions,
   type User, 
   type Project, 
@@ -22,7 +23,8 @@ import {
   type EmailLog,
   type Notification,
   type Subcontractor,
-  type SubcontractorCertification
+  type SubcontractorCertification,
+  type ProjectPreferredSuppliers
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -35,7 +37,8 @@ import type {
   InsertEmailLog,
   InsertNotification,
   InsertSubcontractor,
-  InsertSubcontractorCertification
+  InsertSubcontractorCertification,
+  InsertProjectPreferredSuppliers
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
@@ -114,6 +117,13 @@ export interface IStorage {
   createSubcontractor(subcontractor: InsertSubcontractor): Promise<Subcontractor>;
   updateSubcontractor(id: number, subcontractor: Partial<InsertSubcontractor>): Promise<Subcontractor | undefined>;
   deleteSubcontractor(id: number): Promise<boolean>;
+
+  // Project preferred suppliers operations
+  getProjectPreferredSuppliers(projectId: number): Promise<ProjectPreferredSuppliers[]>;
+  addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers>;
+  updateProjectPreferredSupplier(id: number, data: Partial<InsertProjectPreferredSuppliers>): Promise<ProjectPreferredSuppliers | undefined>;
+  removeProjectPreferredSupplier(id: number): Promise<boolean>;
+  getProjectPreferredSuppliersWithDetails(projectId: number): Promise<(ProjectPreferredSuppliers & { supplier: Supplier })[]>;
 
   // Subcontractor Certification operations
   getSubcontractorCertifications(subcontractorId: number): Promise<SubcontractorCertification[]>;
@@ -773,6 +783,53 @@ export class DatabaseStorage implements IStorage {
         eq(emailLogs.entityId, entityId)
       ))
       .orderBy(desc(emailLogs.sentAt));
+  }
+
+  // Project preferred suppliers operations
+  async getProjectPreferredSuppliers(projectId: number): Promise<ProjectPreferredSuppliers[]> {
+    return await db.select().from(projectPreferredSuppliers)
+      .where(eq(projectPreferredSuppliers.projectId, projectId))
+      .orderBy(desc(projectPreferredSuppliers.createdAt));
+  }
+
+  async addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers> {
+    const [result] = await db.insert(projectPreferredSuppliers).values(data).returning();
+    return result;
+  }
+
+  async updateProjectPreferredSupplier(id: number, data: Partial<InsertProjectPreferredSuppliers>): Promise<ProjectPreferredSuppliers | undefined> {
+    const [result] = await db
+      .update(projectPreferredSuppliers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(projectPreferredSuppliers.id, id))
+      .returning();
+    return result;
+  }
+
+  async removeProjectPreferredSupplier(id: number): Promise<boolean> {
+    try {
+      await db.delete(projectPreferredSuppliers).where(eq(projectPreferredSuppliers.id, id));
+      return true;
+    } catch (error) {
+      console.error("Error deleting project preferred supplier:", error);
+      return false;
+    }
+  }
+
+  async getProjectPreferredSuppliersWithDetails(projectId: number): Promise<(ProjectPreferredSuppliers & { supplier: Supplier })[]> {
+    return await db.select({
+      id: projectPreferredSuppliers.id,
+      projectId: projectPreferredSuppliers.projectId,
+      supplierId: projectPreferredSuppliers.supplierId,
+      isEnabled: projectPreferredSuppliers.isEnabled,
+      createdAt: projectPreferredSuppliers.createdAt,
+      updatedAt: projectPreferredSuppliers.updatedAt,
+      supplier: suppliers
+    })
+    .from(projectPreferredSuppliers)
+    .innerJoin(suppliers, eq(suppliers.id, projectPreferredSuppliers.supplierId))
+    .where(eq(projectPreferredSuppliers.projectId, projectId))
+    .orderBy(desc(projectPreferredSuppliers.createdAt));
   }
 }
 

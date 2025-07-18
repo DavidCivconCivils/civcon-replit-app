@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema } from "@shared/schema";
+import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -264,37 +264,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update project
-  app.put('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+  // Project preferred suppliers routes
+  app.get('/api/projects/:id/preferred-suppliers', isAuthenticated, async (req, res) => {
+    try {
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ message: "Invalid project ID" });
+      }
+      
+      const preferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
+      res.json(preferredSuppliers);
+    } catch (error) {
+      console.error("Error fetching project preferred suppliers:", error);
+      res.status(500).json({ message: "Failed to fetch project preferred suppliers" });
+    }
+  });
+
+  app.post('/api/projects/:id/preferred-suppliers', isAuthenticated, async (req, res) => {
+    try {
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ message: "Invalid project ID" });
+      }
+      
+      const data = insertProjectPreferredSuppliersSchema.parse({
+        ...req.body,
+        projectId
+      });
+      
+      const preferredSupplier = await storage.addProjectPreferredSupplier(data);
+      res.status(201).json(preferredSupplier);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error adding project preferred supplier:", error);
+      res.status(500).json({ message: "Failed to add project preferred supplier" });
+    }
+  });
+
+  app.put('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid project ID" });
+        return res.status(400).json({ message: "Invalid preferred supplier ID" });
       }
-
-      console.log('PUT /api/projects/:id - Request body:', req.body);
-      console.log('Project ID:', id);
-      console.log('User ID:', req.user?.id);
-
-      const projectData = insertProjectSchema.parse(req.body);
-      console.log('Parsed project data:', projectData);
-
-      const updatedProject = await storage.updateProject(id, projectData);
-      if (!updatedProject) {
-        return res.status(404).json({ message: "Project not found" });
+      
+      const data = insertProjectPreferredSuppliersSchema.partial().parse(req.body);
+      const updatedPreferredSupplier = await storage.updateProjectPreferredSupplier(id, data);
+      
+      if (!updatedPreferredSupplier) {
+        return res.status(404).json({ message: "Preferred supplier not found" });
       }
-
-      console.log('Updated project:', updatedProject);
-      res.json(updatedProject);
+      
+      res.json(updatedPreferredSupplier);
     } catch (error) {
       if (error instanceof ZodError) {
-        console.error('Validation error:', fromZodError(error).message);
         return res.status(400).json({ message: fromZodError(error).message });
       }
-      console.error("Error updating project:", error);
-      console.error("Error details:", error.message);
-      console.error("Error stack:", error.stack);
-      res.status(500).json({ message: "Failed to update project", error: error.message });
+      console.error("Error updating project preferred supplier:", error);
+      res.status(500).json({ message: "Failed to update project preferred supplier" });
+    }
+  });
+
+  app.delete('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid preferred supplier ID" });
+      }
+      
+      const deleted = await storage.removeProjectPreferredSupplier(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Preferred supplier not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting project preferred supplier:", error);
+      res.status(500).json({ message: "Failed to delete project preferred supplier" });
     }
   });
 
