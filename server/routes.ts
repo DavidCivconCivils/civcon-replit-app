@@ -553,6 +553,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
   });
+
+  // Supplier merge preview route
+  app.get('/api/suppliers/:id/merge-preview', isAuthenticated, async (req, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const supplierId = parseInt(req.params.id);
+      if (isNaN(supplierId)) {
+        return res.status(400).json({ message: "Invalid supplier ID" });
+      }
+
+      const preview = await storage.getMergePreview(supplierId);
+      res.json(preview);
+    } catch (error) {
+      console.error("Error getting merge preview:", error);
+      res.status(500).json({ message: "Failed to get merge preview" });
+    }
+  });
+
+  // Supplier merge route
+  app.post('/api/suppliers/merge', isAuthenticated, async (req, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+
+      const { keepSupplierId, transferSupplierId } = req.body;
+
+      if (!keepSupplierId || !transferSupplierId || keepSupplierId === transferSupplierId) {
+        return res.status(400).json({ message: "Invalid supplier IDs for merge" });
+      }
+
+      // Verify both suppliers exist
+      const keepSupplier = await storage.getSupplier(keepSupplierId);
+      const transferSupplier = await storage.getSupplier(transferSupplierId);
+
+      if (!keepSupplier || !transferSupplier) {
+        return res.status(404).json({ message: "One or both suppliers not found" });
+      }
+
+      await storage.mergeSuppliers(keepSupplierId, transferSupplierId);
+      
+      res.json({ 
+        message: `Successfully merged suppliers. All data transferred from ${transferSupplier.name} to ${keepSupplier.name}.` 
+      });
+    } catch (error) {
+      console.error("Error merging suppliers:", error);
+      res.status(500).json({ message: "Failed to merge suppliers" });
+    }
+  });
   
   // Supplier Depot routes
   app.get('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
