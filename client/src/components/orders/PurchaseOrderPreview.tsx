@@ -43,8 +43,8 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail }: Pur
           <h2 className="text-xl font-bold text-neutral-text">Purchase Order</h2>
           <p className="text-sm text-neutral-textLight font-mono">{data.poNumber}</p>
         </div>
-        <div className="h-12 w-48 flex items-center justify-end">
-          <img src="/src/assets/civcon-logo.svg" alt="Civcon Logo" className="h-12 object-contain" />
+        <div className="h-16 w-48 flex items-center justify-center">
+          <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-full object-contain" />
         </div>
       </div>
       
