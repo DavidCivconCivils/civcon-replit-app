@@ -14,6 +14,7 @@ import {
   subcontractorCertifications,
   projectPreferredSuppliers,
   sessions,
+  errorLogs,
   type User, 
   type Project, 
   type Supplier, 
@@ -26,7 +27,8 @@ import {
   type Notification,
   type Subcontractor,
   type SubcontractorCertification,
-  type ProjectPreferredSuppliers
+  type ProjectPreferredSuppliers,
+  type ErrorLog
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -41,7 +43,8 @@ import type {
   InsertNotification,
   InsertSubcontractor,
   InsertSubcontractorCertification,
-  InsertProjectPreferredSuppliers
+  InsertProjectPreferredSuppliers,
+  InsertErrorLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
@@ -148,6 +151,11 @@ export interface IStorage {
   createSubcontractorCertification(certification: InsertSubcontractorCertification): Promise<SubcontractorCertification>;
   updateSubcontractorCertification(id: number, certification: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined>;
   deleteSubcontractorCertification(id: number): Promise<boolean>;
+
+  // Error Log operations
+  getErrorLogs(limit?: number): Promise<ErrorLog[]>;
+  createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog>;
+  clearErrorLogs(): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -924,6 +932,38 @@ export class DatabaseStorage implements IStorage {
     .innerJoin(suppliers, eq(suppliers.id, projectPreferredSuppliers.supplierId))
     .where(eq(projectPreferredSuppliers.projectId, projectId))
     .orderBy(desc(projectPreferredSuppliers.createdAt));
+  }
+
+  // Error Log operations
+  async getErrorLogs(limit: number = 100): Promise<ErrorLog[]> {
+    try {
+      return await db
+        .select()
+        .from(errorLogs)
+        .orderBy(desc(errorLogs.timestamp))
+        .limit(limit);
+    } catch (error) {
+      console.error("Error fetching error logs:", error);
+      return [];
+    }
+  }
+
+  async createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog> {
+    const [newErrorLog] = await db
+      .insert(errorLogs)
+      .values(errorLog)
+      .returning();
+    return newErrorLog;
+  }
+
+  async clearErrorLogs(): Promise<boolean> {
+    try {
+      await db.delete(errorLogs);
+      return true;
+    } catch (error) {
+      console.error("Error clearing error logs:", error);
+      return false;
+    }
   }
 }
 

@@ -411,6 +411,28 @@ export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
 export type InsertEmailQueue = z.infer<typeof insertEmailQueueSchema>;
 export type EmailQueue = typeof emailQueue.$inferSelect;
 
+// Global Error Log table - captures all errors from all users
+export const errorLogs = pgTable("error_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id), // nullable for unauthenticated errors
+  userEmail: varchar("user_email"), // for quick reference
+  errorType: varchar("error_type", { length: 100 }).notNull(), // "console", "api", "server", "validation", etc.
+  errorMessage: text("error_message").notNull(),
+  errorStack: text("error_stack"), // full stack trace if available
+  errorDetails: jsonb("error_details"), // additional error context
+  url: varchar("url"), // page/endpoint where error occurred
+  userAgent: text("user_agent"), // browser info for client errors
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+export const insertErrorLogSchema = createInsertSchema(errorLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type ErrorLog = typeof errorLogs.$inferSelect;
+export type InsertErrorLog = z.infer<typeof insertErrorLogSchema>;
+
 // Supplier Depot schema
 export const insertSupplierDepotSchema = createInsertSchema(supplierDepots).omit({
   id: true,
