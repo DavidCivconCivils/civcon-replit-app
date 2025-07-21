@@ -132,13 +132,16 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
-- July 21, 2025. Enhanced automatic depot creation system and fixed API issues
+- July 21, 2025. Enhanced automatic depot creation system and fixed authorization issues
   - Modified supplier creation to automatically generate main depot using original contact details
   - Updated supplier editing to automatically create or update main depot when contact details change
   - Created migration script that processed 19 existing suppliers and generated their initial depots
   - Enhanced depot manager interface with custom naming capability (e.g., "[Supplier Name] - Main")
   - Fixed API request format issues preventing depot data from loading in frontend
   - Added proper error handling for supplier deletion when linked to requisitions
+  - Fixed 401 authorization errors for finance users creating purchase orders by correcting user ID access
+  - Enhanced purchase order creation to allow both finance and admin users
+  - Verified requisition creation is open to all authenticated users (no role restrictions)
   - Ensured every supplier has at least one depot with their primary contact information
   - System maintains unlimited depot capability while ensuring consistent baseline functionality
 - July 21, 2025. Fixed PDF generation issues and improved mobile responsiveness
