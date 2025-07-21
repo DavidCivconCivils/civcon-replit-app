@@ -37,6 +37,7 @@ const requisitionItemSchema = insertRequisitionItemSchema.extend({
 const formSchema = insertRequisitionSchema.extend({
   items: z.array(requisitionItemSchema).min(1, "At least one item is required"),
   deliveryMethod: z.enum(["collected", "delivered"]).default("delivered"),
+  supplierDepotId: z.number().optional(), // Add depot selection
   terms: z.boolean().refine(val => val === true, {
     message: "You must agree to the terms and conditions",
   }),
@@ -90,6 +91,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     defaultValues: {
       projectId: undefined,
       supplierId: undefined,
+      supplierDepotId: undefined,
       requestDate: new Date().toISOString().split('T')[0],
       // Set a default delivery date to 7 days from now
       deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -122,6 +124,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const { data: preferredSuppliers = [] } = useQuery({
     queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
     enabled: !!watchedProjectId,
+  });
+  
+  // Fetch supplier depots when supplier changes
+  const { data: supplierDepots = [] } = useQuery({
+    queryKey: ['/api/suppliers', watchedSupplierId, 'depots'],
+    queryFn: async () => {
+      if (!watchedSupplierId) return [];
+      const response = await fetch(`/api/suppliers/${watchedSupplierId}/depots`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+    enabled: !!watchedSupplierId,
   });
   
   // Fetch supplier items for the selected supplier
@@ -515,6 +529,48 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </FormItem>
                   )}
                 />
+                
+                {/* Depot Selection - Only show when supplier is selected */}
+                {watchedSupplierId && supplierDepots.length > 0 && (
+                  <FormField
+                    control={form.control}
+                    name="supplierDepotId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center gap-2">
+                          <FormLabel>Supplier Depot</FormLabel>
+                          <HelpTooltip 
+                            content="Select the specific depot location for delivery or collection"
+                            side="right"
+                          />
+                        </div>
+                        <Select 
+                          onValueChange={(value) => field.onChange(parseInt(value))} 
+                          value={field.value?.toString() || ""}
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a depot (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {supplierDepots.map((depot: any) => (
+                              <SelectItem key={depot.id} value={depot.id.toString()}>
+                                <div className="flex items-center gap-2">
+                                  <span>{depot.name}</span>
+                                  {depot.isMain && (
+                                    <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">Main</span>
+                                  )}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
                 
                 <FormField
                   control={form.control}

@@ -2,6 +2,7 @@ import {
   users, 
   projects, 
   suppliers, 
+  supplierDepots,
   requisitions, 
   requisitionItems, 
   purchaseOrders,
@@ -16,6 +17,7 @@ import {
   type User, 
   type Project, 
   type Supplier, 
+  type SupplierDepot,
   type Requisition, 
   type RequisitionItem, 
   type PurchaseOrder,
@@ -30,6 +32,7 @@ import type {
   UpsertUser, 
   InsertProject,
   InsertSupplier,
+  InsertSupplierDepot,
   InsertRequisition,
   InsertRequisitionItem,
   InsertPurchaseOrder,
@@ -70,6 +73,13 @@ export interface IStorage {
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
   deleteSupplier(id: number): Promise<boolean>;
+
+  // Supplier Depot operations
+  getSupplierDepots(supplierId: number): Promise<SupplierDepot[]>;
+  getSupplierDepot(id: number): Promise<SupplierDepot | undefined>;
+  createSupplierDepot(depot: InsertSupplierDepot): Promise<SupplierDepot>;
+  updateSupplierDepot(id: number, depot: Partial<InsertSupplierDepot>): Promise<SupplierDepot | undefined>;
+  deleteSupplierDepot(id: number): Promise<boolean>;
 
   // Supplier Items operations
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
@@ -318,6 +328,42 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSupplier(id: number): Promise<boolean> {
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
+    return result.rowCount > 0;
+  }
+
+  // Supplier Depot operations
+  async getSupplierDepots(supplierId: number): Promise<SupplierDepot[]> {
+    return db.select().from(supplierDepots)
+      .where(eq(supplierDepots.supplierId, supplierId))
+      .orderBy(supplierDepots.name);
+  }
+
+  async getSupplierDepot(id: number): Promise<SupplierDepot | undefined> {
+    const [depot] = await db.select().from(supplierDepots).where(eq(supplierDepots.id, id));
+    return depot;
+  }
+
+  async createSupplierDepot(depot: InsertSupplierDepot): Promise<SupplierDepot> {
+    const [newDepot] = await db.insert(supplierDepots).values(depot).returning();
+    return newDepot;
+  }
+
+  async updateSupplierDepot(id: number, depot: Partial<InsertSupplierDepot>): Promise<SupplierDepot | undefined> {
+    // Clean the data to avoid timestamp issues
+    const cleanedData = { ...depot };
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
+    
+    const [updatedDepot] = await db
+      .update(supplierDepots)
+      .set({ ...cleanedData, updatedAt: new Date() })
+      .where(eq(supplierDepots.id, id))
+      .returning();
+    return updatedDepot;
+  }
+
+  async deleteSupplierDepot(id: number): Promise<boolean> {
+    const result = await db.delete(supplierDepots).where(eq(supplierDepots.id, id));
     return result.rowCount > 0;
   }
 
