@@ -27,10 +27,16 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
   const queryClient = useQueryClient();
 
   // Fetch supplier depots
-  const { data: depots = [], isLoading } = useQuery({
+  const { data: depots = [], isLoading, error } = useQuery({
     queryKey: ['/api/suppliers', supplierId, 'depots'],
     queryFn: () => apiRequest(`/api/suppliers/${supplierId}/depots`),
   });
+
+  // Debug logging to check what data we're getting
+  console.log('SupplierDepotManager - Supplier ID:', supplierId);
+  console.log('SupplierDepotManager - Depots:', depots);
+  console.log('SupplierDepotManager - Loading:', isLoading);
+  console.log('SupplierDepotManager - Error:', error);
 
   // Create depot mutation
   const createDepotMutation = useMutation({
@@ -159,6 +165,10 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
 
   if (isLoading) {
     return <div className="text-center py-8">Loading depots...</div>;
+  }
+
+  if (error) {
+    return <div className="text-center py-8 text-red-500">Error loading depots: {error instanceof Error ? error.message : 'Unknown error'}</div>;
   }
 
   return (
