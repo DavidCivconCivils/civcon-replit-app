@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, CalendarDays } from "lucide-react";
 
-export default function RecentRequisitions() {
+export function RecentRequisitions() {
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
   });
