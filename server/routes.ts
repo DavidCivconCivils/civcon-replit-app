@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
+import { insertProjectSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -505,6 +505,107 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting supplier:", error);
       res.status(500).json({ message: "Failed to delete supplier" });
+    }
+  });
+  
+  // Supplier Depot routes
+  app.get('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
+    try {
+      const supplierId = parseInt(req.params.id);
+      if (isNaN(supplierId)) {
+        return res.status(400).json({ message: "Invalid supplier ID" });
+      }
+      
+      const depots = await storage.getSupplierDepots(supplierId);
+      res.json(depots);
+    } catch (error) {
+      console.error("Error fetching supplier depots:", error);
+      res.status(500).json({ message: "Failed to fetch supplier depots" });
+    }
+  });
+
+  app.post('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
+    try {
+      const supplierId = parseInt(req.params.id);
+      if (isNaN(supplierId)) {
+        return res.status(400).json({ message: "Invalid supplier ID" });
+      }
+      
+      const depotData = insertSupplierDepotSchema.parse({
+        ...req.body,
+        supplierId
+      });
+      
+      const newDepot = await storage.createSupplierDepot(depotData);
+      res.status(201).json(newDepot);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating supplier depot:", error);
+      res.status(500).json({ message: "Failed to create supplier depot" });
+    }
+  });
+
+  app.get('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid depot ID" });
+      }
+      
+      const depot = await storage.getSupplierDepot(id);
+      if (!depot) {
+        return res.status(404).json({ message: "Supplier depot not found" });
+      }
+      
+      res.json(depot);
+    } catch (error) {
+      console.error("Error fetching supplier depot:", error);
+      res.status(500).json({ message: "Failed to fetch supplier depot" });
+    }
+  });
+
+  app.put('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid depot ID" });
+      }
+      
+      const depotData = insertSupplierDepotSchema.partial().parse(req.body);
+      const updatedDepot = await storage.updateSupplierDepot(id, depotData);
+      
+      if (!updatedDepot) {
+        return res.status(404).json({ message: "Supplier depot not found" });
+      }
+      
+      res.json(updatedDepot);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating supplier depot:", error);
+      res.status(500).json({ message: "Failed to update supplier depot" });
+    }
+  });
+
+  app.delete('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid depot ID" });
+      }
+      
+      const success = await storage.deleteSupplierDepot(id);
+      if (!success) {
+        return res.status(404).json({ message: "Supplier depot not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting supplier depot:", error);
+      res.status(500).json({ message: "Failed to delete supplier depot" });
     }
   });
   

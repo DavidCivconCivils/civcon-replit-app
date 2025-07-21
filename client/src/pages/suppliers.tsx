@@ -5,12 +5,13 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
 import SupplierItemsDialog from "@/components/suppliers/SupplierItemsDialog";
+import { SupplierDepotManager } from "@/components/suppliers/SupplierDepotManager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,7 @@ export default function Suppliers() {
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
   const [viewingItemsSupplier, setViewingItemsSupplier] = useState<Supplier | null>(null);
+  const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -170,6 +172,16 @@ export default function Suppliers() {
                         <Button 
                           variant="ghost" 
                           size="icon" 
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-orange-600 hover:text-orange-700 flex-shrink-0"
+                          onClick={() => setViewingDepotsSupplier(supplier)}
+                          title="Manage Depots"
+                        >
+                          <MapPin size={14} className="sm:hidden" />
+                          <MapPin size={16} className="hidden sm:block" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
                           className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0"
                           onClick={() => handleEditSupplier(supplier)}
                           title="Edit Supplier"
@@ -247,6 +259,32 @@ export default function Suppliers() {
           isOpen={!!viewingItemsSupplier}
           onClose={() => setViewingItemsSupplier(null)}
         />
+      )}
+      
+      {/* Supplier Depots Dialog */}
+      {viewingDepotsSupplier && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-hidden">
+            <div className="flex items-center justify-between p-6 border-b">
+              <h2 className="text-xl font-semibold">
+                Manage Depots - {viewingDepotsSupplier.name}
+              </h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setViewingDepotsSupplier(null)}
+              >
+                ×
+              </Button>
+            </div>
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-80px)]">
+              <SupplierDepotManager 
+                supplierId={viewingDepotsSupplier.id} 
+                supplierName={viewingDepotsSupplier.name}
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

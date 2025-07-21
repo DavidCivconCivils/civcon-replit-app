@@ -70,12 +70,27 @@ export const suppliers = pgTable("suppliers", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Supplier Depots table
+export const supplierDepots = pgTable("supplier_depots", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Depot A", "Depot B", "Main Branch"
+  address: text("address").notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 50 }),
+  contactPerson: varchar("contact_person", { length: 255 }),
+  isMain: boolean("is_main").default(false).notNull(), // One depot can be marked as main
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Requisitions table
 export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
   requisitionNumber: varchar("requisition_number", { length: 50 }).notNull().unique(),
   projectId: integer("project_id").references(() => projects.id).notNull(),
   supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id), // Optional depot selection
   requestedById: varchar("requested_by_id").references(() => users.id).notNull(),
   requestDate: date("request_date").notNull(),
   deliveryDate: date("delivery_date").notNull(),
@@ -395,3 +410,49 @@ export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
 
 export type InsertEmailQueue = z.infer<typeof insertEmailQueueSchema>;
 export type EmailQueue = typeof emailQueue.$inferSelect;
+
+// Supplier Depot schema
+export const insertSupplierDepotSchema = createInsertSchema(supplierDepots).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSupplierDepot = z.infer<typeof insertSupplierDepotSchema>;
+export type SupplierDepot = typeof supplierDepots.$inferSelect;
+
+// Relations - Define relationships between tables
+import { relations } from "drizzle-orm";
+
+export const suppliersRelations = relations(suppliers, ({ many }) => ({
+  depots: many(supplierDepots),
+  items: many(supplierItems),
+  requisitions: many(requisitions),
+}));
+
+export const supplierDepotsRelations = relations(supplierDepots, ({ one }) => ({
+  supplier: one(suppliers, {
+    fields: [supplierDepots.supplierId],
+    references: [suppliers.id],
+  }),
+}));
+
+export const requisitionsRelations = relations(requisitions, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [requisitions.projectId],
+    references: [projects.id],
+  }),
+  supplier: one(suppliers, {
+    fields: [requisitions.supplierId],
+    references: [suppliers.id],
+  }),
+  supplierDepot: one(supplierDepots, {
+    fields: [requisitions.supplierDepotId],
+    references: [supplierDepots.id],
+  }),
+  requestedBy: one(users, {
+    fields: [requisitions.requestedById],
+    references: [users.id],
+  }),
+  items: many(requisitionItems),
+}));
