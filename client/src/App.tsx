@@ -1,9 +1,11 @@
+import React from "react";
 import { Switch, Route, useLocation, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { errorLogger } from "@/lib/errorLogger";
 
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
@@ -130,6 +132,12 @@ function App() {
 // WebSocket provider component
 function WebSocketProvider() {
   const { isConnected } = useWebSocket();
+  
+  // Initialize error logger
+  React.useEffect(() => {
+    errorLogger.initialize();
+  }, []);
+  
   return null; // Just establishes the connection, no UI needed
 }
 

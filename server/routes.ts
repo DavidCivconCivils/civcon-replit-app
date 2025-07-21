@@ -2852,9 +2852,66 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  
+  // Error logging routes
+  app.get('/api/error-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin users can view error logs
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can view error logs" });
+      }
 
-  
+      const limit = parseInt(req.query.limit as string) || 100;
+      const errorLogs = await storage.getErrorLogs(limit);
+      res.json(errorLogs);
+    } catch (error) {
+      console.error("Error fetching error logs:", error);
+      res.status(500).json({ message: "Failed to fetch error logs" });
+    }
+  });
+
+  app.post('/api/error-logs', async (req, res) => {
+    try {
+      const errorLogData = req.body;
+      
+      // Get user info if authenticated
+      let userId = null;
+      let userEmail = null;
+      if (req.user) {
+        userId = req.user.id;
+        userEmail = req.user.email;
+      }
+
+      const errorLog = await storage.createErrorLog({
+        ...errorLogData,
+        userId,
+        userEmail,
+      });
+
+      res.json(errorLog);
+    } catch (error) {
+      console.error("Error creating error log:", error);
+      res.status(500).json({ message: "Failed to create error log" });
+    }
+  });
+
+  app.delete('/api/error-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin users can clear error logs
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can clear error logs" });
+      }
+
+      const success = await storage.clearErrorLogs();
+      if (success) {
+        res.json({ message: "Error logs cleared successfully" });
+      } else {
+        res.status(500).json({ message: "Failed to clear error logs" });
+      }
+    } catch (error) {
+      console.error("Error clearing error logs:", error);
+      res.status(500).json({ message: "Failed to clear error logs" });
+    }
+  });
 
   // Notification routes
   app.get('/api/notifications', isAuthenticated, async (req: any, res) => {

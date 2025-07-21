@@ -45,11 +45,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Edit, Plus, Search, Trash, Mail } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle } from "lucide-react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import EmailLogsDialog from "@/components/users/EmailLogsDialog";
+import { ErrorLogsManager } from "@/components/admin/ErrorLogsManager";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 // Form schema for user editing
@@ -253,6 +255,17 @@ export default function UsersPage() {
           </Button>
         </div>
 
+        <Tabs defaultValue="users" className="w-full">
+          <TabsList>
+            <TabsTrigger value="users">User Management</TabsTrigger>
+            <TabsTrigger value="error-logs">
+              <AlertTriangle className="h-4 w-4 mr-2" />
+              Error Logs
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="users" className="mt-6">
+
         {/* Search and filters */}
         <Card className="mb-6">
           <CardContent className="pt-6">
@@ -359,6 +372,12 @@ export default function UsersPage() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="error-logs" className="mt-6">
+            <ErrorLogsManager />
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* Create/Edit User Dialog */}
