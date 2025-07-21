@@ -269,15 +269,6 @@ export class DatabaseStorage implements IStorage {
     return newProject;
   }
 
-  async updateProject(id: number, project: InsertProject): Promise<Project | null> {
-    const [updatedProject] = await db
-      .update(projects)
-      .set({ ...project, updatedAt: new Date() })
-      .where(eq(projects.id, id))
-      .returning();
-    return updatedProject || null;
-  }
-
   async updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined> {
     // Clean the data to avoid timestamp issues
     const cleanedData = { ...project };
@@ -327,6 +318,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteSupplier(id: number): Promise<boolean> {
+    // Check if supplier has any requisitions or purchase orders
+    const existingRequisitions = await db.select().from(requisitions).where(eq(requisitions.supplierId, id));
+    
+    if (existingRequisitions.length > 0) {
+      throw new Error(`Cannot delete supplier: ${existingRequisitions.length} requisitions are linked to this supplier. Please remove or reassign these requisitions first.`);
+    }
+    
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
     return result.rowCount > 0;
   }

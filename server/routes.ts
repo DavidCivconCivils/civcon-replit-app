@@ -546,7 +546,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting supplier:", error);
-      res.status(500).json({ message: "Failed to delete supplier" });
+      if (error instanceof Error && error.message.includes("Cannot delete supplier")) {
+        res.status(400).json({ message: error.message });
+      } else {
+        res.status(500).json({ message: "Failed to delete supplier" });
+      }
     }
   });
   
