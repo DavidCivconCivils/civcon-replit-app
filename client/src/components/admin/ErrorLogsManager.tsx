@@ -45,11 +45,35 @@ export function ErrorLogsManager() {
 
   const { data: errorLogs = [], isLoading, refetch } = useQuery({
     queryKey: ['/api/error-logs'],
-    queryFn: () => apiRequest('/api/error-logs?limit=200'),
+    queryFn: async () => {
+      const response = await fetch('/api/error-logs?limit=200', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch error logs');
+      }
+      return response.json();
+    },
   });
 
   const clearLogsMutation = useMutation({
-    mutationFn: () => apiRequest('/api/error-logs', { method: 'DELETE' }),
+    mutationFn: async () => {
+      const response = await fetch('/api/error-logs', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to clear error logs');
+      }
+      return response.json();
+    },
     onSuccess: () => {
       toast({
         title: "Success",
