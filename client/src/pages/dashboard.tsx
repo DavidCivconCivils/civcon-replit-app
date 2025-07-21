@@ -1,7 +1,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatsCard } from "@/components/dashboard/StatsCard";
-import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
+import RecentRequisitions from "@/components/dashboard/RecentRequisitions";
 import ProjectsTable from "@/components/dashboard/ProjectsTable";
 import { useQuery } from "@tanstack/react-query";
 import { 
