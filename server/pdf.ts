@@ -20,6 +20,7 @@ type PurchaseOrderData = {
   project: Project;
   supplier: Supplier;
   approver: User;
+  user?: User; // Optional user for requested by field
 };
 
 export async function generatePDF(
@@ -66,52 +67,53 @@ export async function generatePDF(
   // Helper function to add header (logo and address) for any page
   const addPageHeader = () => {
     try {
-      // Try different logo paths
-      const logoPaths = [
-        path.resolve('./public/civcon-logo.svg'),
-        path.resolve('./public/assets/civcon-logo.svg'),
+      // Try PNG logo first
+      const pngLogoPaths = [
         path.resolve('./public/Civcon Logo.png'),
         path.resolve('./public/assets/Civcon Logo.png')
       ];
 
       let logoAdded = false;
-      for (const logoPath of logoPaths) {
+      for (const logoPath of pngLogoPaths) {
         if (fs.existsSync(logoPath)) {
-          if (logoPath.endsWith('.svg')) {
-            // For SVG, we'll use text as fallback since jsPDF has limited SVG support
-            doc.setFontSize(12);
-            doc.setFont('helvetica', 'bold');
-            doc.setTextColor(26, 82, 118); // Civcon blue
-            doc.text('CIVCON CIVIL', 145, 16);
-            doc.text('ENGINEERING', 145, 24);
-            logoAdded = true;
-            break;
-          } else {
-            const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-            const imgData = `data:image/png;base64,${logoData}`;
-            doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
-            logoAdded = true;
-            break;
-          }
+          console.log(`Using PNG logo from: ${logoPath}`);
+          const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
+          const imgData = `data:image/png;base64,${logoData}`;
+          doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
+          logoAdded = true;
+          break;
         }
       }
 
       if (!logoAdded) {
-        // Fallback to text logo with company branding
-        doc.setFontSize(12);
+        console.log('PNG logo not found, using styled company name');
+        // Use styled company name that looks like a logo
+        doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(26, 82, 118); // Civcon blue
-        doc.text('CIVCON CIVIL', 145, 16);
-        doc.text('ENGINEERING', 145, 24);
+        doc.text('CIVCON', 145, 16);
+        doc.setFontSize(12);
+        doc.text('CIVIL ENGINEERING', 145, 24);
+        
+        // Add a decorative line under the text
+        doc.setDrawColor(26, 82, 118);
+        doc.setLineWidth(0.5);
+        doc.line(145, 26, 185, 26);
       }
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
-      // Fallback to company name
-      doc.setFontSize(12);
+      // Fallback to styled company name
+      doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(26, 82, 118); // Civcon blue
-      doc.text('CIVCON CIVIL', 145, 16);
-      doc.text('ENGINEERING', 145, 24);
+      doc.text('CIVCON', 145, 16);
+      doc.setFontSize(12);
+      doc.text('CIVIL ENGINEERING', 145, 24);
+      
+      // Add a decorative line under the text
+      doc.setDrawColor(26, 82, 118);
+      doc.setLineWidth(0.5);
+      doc.line(145, 26, 185, 26);
     }
 
     // Add gap between logo and address
@@ -189,6 +191,14 @@ export async function generatePDF(
     doc.setFont('helvetica', 'normal');
   } else {
     const poData = data as PurchaseOrderData;
+    doc.text(`Requested By:`, margin, currentY);
+    doc.setFont('helvetica', 'bold');
+    // Use the user who requested it, not the approver
+    const requester = poData.user || poData.approver;
+    doc.text(`${requester.firstName || ''} ${requester.lastName || ''}`, margin + 22, currentY);
+    doc.setFont('helvetica', 'normal');
+    currentY += 5;
+    
     doc.text(`Approved By:`, margin, currentY);
     doc.setFont('helvetica', 'bold');
     doc.text(`${poData.approver.firstName || ''} ${poData.approver.lastName || ''}`, margin + 22, currentY);
