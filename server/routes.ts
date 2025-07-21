@@ -2426,12 +2426,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
   app.post('/api/purchase-orders', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is in finance team
-      if (user?.role !== 'finance') {
-        return res.status(403).json({ message: "Only finance team members can create purchase orders" });
+      // Check if user is in finance or admin team
+      if (user?.role !== 'finance' && user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
       
       const purchaseOrderData = insertPurchaseOrderSchema.parse({
