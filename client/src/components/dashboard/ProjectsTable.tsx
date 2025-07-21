@@ -4,7 +4,7 @@ import { Project } from "@shared/schema";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function ProjectsTable() {
+export function ProjectsTable() {
   const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
   });
