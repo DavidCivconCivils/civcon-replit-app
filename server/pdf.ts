@@ -66,20 +66,42 @@ export async function generatePDF(
   // Helper function to add header (logo and address) for any page
   const addPageHeader = () => {
     try {
-      const logoPath = path.resolve('./public/Civcon Civils Logo.png');
-
-      if (fs.existsSync(logoPath)) {
-        const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-        const imgData = `data:image/png;base64,${logoData}`;
-        doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
+      // Try SVG logo first
+      const svgLogoPath = path.resolve('./client/src/assets/civcon-logo.svg');
+      
+      if (fs.existsSync(svgLogoPath)) {
+        const svgData = fs.readFileSync(svgLogoPath, 'utf8');
+        // For SVG, we'll need to convert it or use a different approach
+        // Since jsPDF doesn't directly support SVG, let's try the PNG first
+        const pngLogoPath = path.resolve('./public/Civcon Civils Logo.png');
+        
+        if (fs.existsSync(pngLogoPath)) {
+          const logoData = fs.readFileSync(pngLogoPath, { encoding: 'base64' });
+          const imgData = `data:image/png;base64,${logoData}`;
+          // Make logo smaller (50px height ≈ 13.2mm, keeping aspect ratio)
+          doc.addImage(imgData, 'PNG', 155, 8, 30, 13);
+        } else {
+          throw new Error('Logo files not found');
+        }
       } else {
-        throw new Error('Logo file not found at: ' + logoPath);
+        // Fallback to PNG only
+        const pngLogoPath = path.resolve('./public/Civcon Civils Logo.png');
+        
+        if (fs.existsSync(pngLogoPath)) {
+          const logoData = fs.readFileSync(pngLogoPath, { encoding: 'base64' });
+          const imgData = `data:image/png;base64,${logoData}`;
+          // Make logo smaller (50px height ≈ 13.2mm, keeping aspect ratio)
+          doc.addImage(imgData, 'PNG', 155, 8, 30, 13);
+        } else {
+          throw new Error('No logo files found');
+        }
       }
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
-      doc.setFontSize(16);
+      // Smaller, more subtle text fallback
+      doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
-      doc.text('CIVCON CIVIL ENGINEERING', 140, 20);
+      doc.text('CIVCON', 165, 16);
     }
 
     // Add gap between logo and address
