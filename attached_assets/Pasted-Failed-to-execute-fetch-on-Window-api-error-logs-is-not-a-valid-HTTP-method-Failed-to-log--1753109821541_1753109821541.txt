@@ -1,0 +1,51 @@
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
+Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method.
+Failed to log error to server: 
+TypeError {message: "Failed to execute 'fetch' on 'Window': '/api/error-logs' is not a valid HTTP method."}
