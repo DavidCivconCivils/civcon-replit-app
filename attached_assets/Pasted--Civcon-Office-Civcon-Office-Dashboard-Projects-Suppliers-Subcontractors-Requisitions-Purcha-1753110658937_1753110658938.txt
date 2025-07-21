@@ -1,0 +1,90 @@
+
+Civcon Office
+Civcon Office
+Dashboard
+Projects
+Suppliers
+Subcontractors
+Requisitions
+Purchase Orders
+Reports
+Email Tracking
+Users
+DM
+David Miguel
+
+Administrator
+
+
+Civcon Office Management
+
+
+
+DM
+David
+User Management
+Manage system users and their access levels
+
+Add User
+User Management
+Error Logs
+Global Error Logs
+Monitor all errors from all users across the application
+1 total errors
+Refresh
+Clear All Logs
+Timestamp	Type	User	Message	URL	Actions
+Jul 21, 16:10:33	
+console
+david.miguel@civconcivils.co.uk	Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <a> a at a at a at https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:337:18 at div at div at div at div at Dashboard (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/pages/dashboard.tsx:29:20) at ProtectedRoute (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/App.tsx?v=LwQfPC9b6Y3ZI7z5cG3yz:40:38) at main at div at div at MainLayout (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/components/layout/MainLayout.tsx:24:38) at Route (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:323:16) at Switch (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:379:17) at Router at Provider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=76d9e3b4:38:15) at TooltipProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=76d9e3b4:64:5) at AuthProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/providers/AuthProvider.tsx:26:32) at QueryClientProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=76d9e3b4:2805:3) at App	/dashboard	
+3500
+Error Details
+Detailed information about this error
+
+Timestamp
+Jul 21, 2025, 4:10:33 PM
+
+Type
+console
+User
+david.miguel@civconcivils.co.uk
+
+URL
+https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/dashboard
+
+Error Message
+Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s <a> a 
+    at a
+    at a
+    at https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:337:18
+    at div
+    at div
+    at div
+    at div
+    at Dashboard (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/pages/dashboard.tsx:29:20)
+    at ProtectedRoute (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/App.tsx?v=LwQfPC9b6Y3ZI7z5cG3yz:40:38)
+    at main
+    at div
+    at div
+    at MainLayout (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/components/layout/MainLayout.tsx:24:38)
+    at Route (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:323:16)
+    at Switch (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:379:17)
+    at Router
+    at Provider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=76d9e3b4:38:15)
+    at TooltipProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=76d9e3b4:64:5)
+    at AuthProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/providers/AuthProvider.tsx:26:32)
+    at QueryClientProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=76d9e3b4:2805:3)
+    at App
+User Agent
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36
+
+Additional Details
+{
+  "arguments": [
+    "Warning: validateDOMNesting(...): %s cannot appear as a descendant of <%s>.%s",
+    "<a>",
+    "a",
+    "\n    at a\n    at a\n    at https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:337:18\n    at div\n    at div\n    at div\n    at div\n    at Dashboard (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/pages/dashboard.tsx:29:20)\n    at ProtectedRoute (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/App.tsx?v=LwQfPC9b6Y3ZI7z5cG3yz:40:38)\n    at main\n    at div\n    at div\n    at MainLayout (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/components/layout/MainLayout.tsx:24:38)\n    at Route (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:323:16)\n    at Switch (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=76d9e3b4:379:17)\n    at Router\n    at Provider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-OXZDJRWN.js?v=76d9e3b4:38:15)\n    at TooltipProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=76d9e3b4:64:5)\n    at AuthProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/src/providers/AuthProvider.tsx:26:32)\n    at QueryClientProvider (https://d84c6de5-176d-4372-b1cf-f6dc1ca1b3c9-00-9dmvckuxh8oo.worf.repl.co/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=76d9e3b4:2805:3)\n    at App"
+  ]
+}
+Close
