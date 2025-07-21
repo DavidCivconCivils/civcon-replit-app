@@ -2612,6 +2612,53 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Dashboard stats route
+  app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
+    try {
+      // Get counts for dashboard
+      const users = await storage.getUsers();
+      const projects = await storage.getProjects();
+      const suppliers = await storage.getSuppliers();
+      const requisitions = await storage.getRequisitions();
+      const purchaseOrders = await storage.getPurchaseOrders();
+
+      // Calculate stats
+      const totalUsers = users.length;
+      const totalProjects = projects.filter(p => p.status === 'active').length;
+      const totalSuppliers = suppliers.length;
+      const totalRequisitions = requisitions.length;
+      const pendingRequisitions = requisitions.filter(r => r.status === 'pending').length;
+      const approvedRequisitions = requisitions.filter(r => r.status === 'approved').length;
+      const totalPurchaseOrders = purchaseOrders.length;
+
+      // Calculate monthly spend (current month purchase orders)
+      const currentMonth = new Date().getMonth();
+      const currentYear = new Date().getFullYear();
+      const monthlySpend = purchaseOrders
+        .filter(po => {
+          const poDate = new Date(po.orderDate);
+          return poDate.getMonth() === currentMonth && poDate.getFullYear() === currentYear;
+        })
+        .reduce((total, po) => total + (po.totalAmount || 0), 0);
+
+      const stats = {
+        totalUsers,
+        totalProjects,
+        totalSuppliers,
+        totalRequisitions,
+        pendingRequisitions,
+        approvedRequisitions,
+        totalPurchaseOrders,
+        monthlySpend
+      };
+
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
   // Reports routes
   app.get('/api/reports/project-expenditures', isAuthenticated, async (_req, res) => {
     try {
