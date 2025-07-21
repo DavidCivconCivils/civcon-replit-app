@@ -66,20 +66,52 @@ export async function generatePDF(
   // Helper function to add header (logo and address) for any page
   const addPageHeader = () => {
     try {
-      const logoPath = path.resolve('./public/Civcon Civils Logo.png');
+      // Try different logo paths
+      const logoPaths = [
+        path.resolve('./public/civcon-logo.svg'),
+        path.resolve('./public/assets/civcon-logo.svg'),
+        path.resolve('./public/Civcon Logo.png'),
+        path.resolve('./public/assets/Civcon Logo.png')
+      ];
 
-      if (fs.existsSync(logoPath)) {
-        const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-        const imgData = `data:image/png;base64,${logoData}`;
-        doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
-      } else {
-        throw new Error('Logo file not found at: ' + logoPath);
+      let logoAdded = false;
+      for (const logoPath of logoPaths) {
+        if (fs.existsSync(logoPath)) {
+          if (logoPath.endsWith('.svg')) {
+            // For SVG, we'll use text as fallback since jsPDF has limited SVG support
+            doc.setFontSize(12);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(26, 82, 118); // Civcon blue
+            doc.text('CIVCON CIVIL', 145, 16);
+            doc.text('ENGINEERING', 145, 24);
+            logoAdded = true;
+            break;
+          } else {
+            const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
+            const imgData = `data:image/png;base64,${logoData}`;
+            doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
+            logoAdded = true;
+            break;
+          }
+        }
+      }
+
+      if (!logoAdded) {
+        // Fallback to text logo with company branding
+        doc.setFontSize(12);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(26, 82, 118); // Civcon blue
+        doc.text('CIVCON CIVIL', 145, 16);
+        doc.text('ENGINEERING', 145, 24);
       }
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
-      doc.setFontSize(16);
+      // Fallback to company name
+      doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
-      doc.text('CIVCON CIVIL ENGINEERING', 140, 20);
+      doc.setTextColor(26, 82, 118); // Civcon blue
+      doc.text('CIVCON CIVIL', 145, 16);
+      doc.text('ENGINEERING', 145, 24);
     }
 
     // Add gap between logo and address
@@ -229,33 +261,37 @@ export async function generatePDF(
   const supplierNameSize = autoScaleText(data.supplier.name, boxWidth - 8, 9);
   doc.setFontSize(supplierNameSize);
   const supplierNameLines = doc.splitTextToSize(data.supplier.name, boxWidth - 8);
-  supplierNameLines.forEach((line, index) => {
+  supplierNameLines.forEach((line: string, index: number) => {
     doc.text(line, leftBoxX + 4, supplierY + (index * 4));
   });
   supplierY += supplierNameLines.length * 4 + 2;
   doc.setFont('helvetica', 'normal');
 
-  // Multi-line address with auto-scaling and text wrapping
+  // Multi-line address with better formatting and spacing
   doc.setFontSize(8);
-  supplierAddressLines.forEach((line, index) => {
+  let addressLineCount = 0;
+  supplierAddressLines.forEach((line: string, index: number) => {
     if (line.trim()) {
       const addressSize = autoScaleText(line.trim(), boxWidth - 8, 8);
       doc.setFontSize(addressSize);
       const wrappedLines = doc.splitTextToSize(line.trim(), boxWidth - 8);
-      wrappedLines.forEach((wrappedLine, wrapIndex) => {
-        doc.text(wrappedLine, leftBoxX + 4, supplierY + (index * 4) + (wrapIndex * 3));
+      wrappedLines.forEach((wrappedLine: string, wrapIndex: number) => {
+        doc.text(wrappedLine, leftBoxX + 4, supplierY + (addressLineCount * 3.5));
+        addressLineCount++;
       });
     }
   });
-  supplierY += supplierAddressLines.length * 4 + 3;
+  supplierY += addressLineCount * 3.5 + 4;
 
-  // Contact information with auto-scaling and text wrapping
-  supplierContactLines.forEach((line, index) => {
+  // Contact information with better spacing
+  let contactLineCount = 0;
+  supplierContactLines.forEach((line: string, index: number) => {
     const contactSize = autoScaleText(line, boxWidth - 8, 8);
     doc.setFontSize(contactSize);
     const wrappedContactLines = doc.splitTextToSize(line, boxWidth - 8);
-    wrappedContactLines.forEach((wrappedLine, wrapIndex) => {
-      doc.text(wrappedLine, leftBoxX + 4, supplierY + (index * 4) + (wrapIndex * 3));
+    wrappedContactLines.forEach((wrappedLine: string, wrapIndex: number) => {
+      doc.text(wrappedLine, leftBoxX + 4, supplierY + (contactLineCount * 3.5));
+      contactLineCount++;
     });
   });
 
