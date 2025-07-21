@@ -66,57 +66,73 @@ export async function generatePDF(
   // Helper function to add header (logo and address) for any page
   const addPageHeader = () => {
     try {
-      // Try SVG logo first
-      const svgLogoPath = path.resolve('./client/src/assets/civcon-logo.svg');
-      
-      if (fs.existsSync(svgLogoPath)) {
-        const svgData = fs.readFileSync(svgLogoPath, 'utf8');
-        // For SVG, we'll need to convert it or use a different approach
-        // Since jsPDF doesn't directly support SVG, let's try the PNG first
-        const pngLogoPath = path.resolve('./public/Civcon Civils Logo.png');
-        
-        if (fs.existsSync(pngLogoPath)) {
-          const logoData = fs.readFileSync(pngLogoPath, { encoding: 'base64' });
-          const imgData = `data:image/png;base64,${logoData}`;
-          // Make logo smaller (50px height ≈ 13.2mm, keeping aspect ratio)
-          doc.addImage(imgData, 'PNG', 155, 8, 30, 13);
-        } else {
-          throw new Error('Logo files not found');
+      // Try multiple logo paths
+      const logoFiles = [
+        './public/Civcon Civils Logo.png',
+        './public/Civcon Logo.png',
+        './public/assets/Civcon Logo.png',
+        './client/src/assets/civcon-logo.svg'
+      ];
+
+      let logoAdded = false;
+
+      for (const logoPath of logoFiles) {
+        const fullPath = path.resolve(logoPath);
+        if (fs.existsSync(fullPath)) {
+          try {
+            if (logoPath.endsWith('.svg')) {
+              // Skip SVG for now, try next file
+              continue;
+            }
+            const logoData = fs.readFileSync(fullPath, { encoding: 'base64' });
+            const imgData = `data:image/png;base64,${logoData}`;
+            // Position logo better with proper sizing
+            doc.addImage(imgData, 'PNG', pageWidth - 55, 10, 40, 15);
+            logoAdded = true;
+            break;
+          } catch (imgError) {
+            console.warn(`Could not load logo from ${logoPath}:`, imgError);
+            continue;
+          }
         }
-      } else {
-        // Fallback to PNG only
-        const pngLogoPath = path.resolve('./public/Civcon Civils Logo.png');
-        
-        if (fs.existsSync(pngLogoPath)) {
-          const logoData = fs.readFileSync(pngLogoPath, { encoding: 'base64' });
-          const imgData = `data:image/png;base64,${logoData}`;
-          // Make logo smaller (50px height ≈ 13.2mm, keeping aspect ratio)
-          doc.addImage(imgData, 'PNG', 155, 8, 30, 13);
-        } else {
-          throw new Error('No logo files found');
-        }
+      }
+
+      if (!logoAdded) {
+        // Fallback text logo
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(26, 82, 118); // Civcon blue
+        doc.text('CIVCON', pageWidth - 45, 20);
+        doc.setTextColor(0, 0, 0);
       }
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
-      // Smaller, more subtle text fallback
-      doc.setFontSize(12);
+      // Minimal fallback
+      doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
-      doc.text('CIVCON', 165, 16);
+      doc.setTextColor(26, 82, 118);
+      doc.text('CIVCON', pageWidth - 45, 20);
+      doc.setTextColor(0, 0, 0);
     }
 
-    // Add gap between logo and address
+    // Company address box - better positioned and sized
+    const addressBoxX = pageWidth - 70;
+    const addressBoxY = 30;
+    const addressBoxWidth = 55;
+    const addressBoxHeight = 25;
+
     doc.setFillColor(26, 82, 118); // Civcon blue background
-    doc.rect(145, 32, 50, 22, 'F');
+    doc.rect(addressBoxX, addressBoxY, addressBoxWidth, addressBoxHeight, 'F');
 
     // Add Civcon's address with white text on blue background
-    doc.setFontSize(8);
+    doc.setFontSize(7);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(255, 255, 255); // White text
-    doc.text('Civcon Civil Engineering Ltd', 147, 36);
-    doc.text('113 Brigshaw Drive', 147, 40);
-    doc.text('Allerton Bywater, WF10 2HS', 147, 44);
-    doc.text('Tel: 0800 002 5147', 147, 48);
-    doc.text('info@civconcivils.co.uk', 147, 52);
+    doc.text('Civcon Civil Engineering Ltd', addressBoxX + 2, addressBoxY + 4);
+    doc.text('113 Brigshaw Drive', addressBoxX + 2, addressBoxY + 8);
+    doc.text('Allerton Bywater, WF10 2HS', addressBoxX + 2, addressBoxY + 12);
+    doc.text('Tel: 0800 002 5147', addressBoxX + 2, addressBoxY + 16);
+    doc.text('info@civconcivils.co.uk', addressBoxX + 2, addressBoxY + 20);
     doc.setTextColor(0, 0, 0); // Reset to black
   };
 
