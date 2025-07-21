@@ -167,7 +167,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         <div>
           <h3 className="text-lg font-medium">Supplier Depots</h3>
           <p className="text-sm text-muted-foreground">
-            Add unlimited depot locations for {supplierName}. Each depot can have different contact details for deliveries and collections.
+            Add unlimited depot locations for {supplierName}. "Depot 1" is automatically created from the supplier's main contact details. Each depot can have different contact details for deliveries and collections.
           </p>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -304,9 +304,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-8">
             <MapPin className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">No depots configured</h3>
+            <h3 className="text-lg font-medium mb-2">Loading depots...</h3>
             <p className="text-muted-foreground text-center mb-4">
-              Add unlimited depot locations to manage different contact points for deliveries and requests. Each depot can have its own address, contact person, and details.
+              Every supplier automatically gets "Depot 1" created from their main contact details. Additional depots can be added for different locations.
             </p>
             <Button onClick={handleOpenDialog}>Add First Depot</Button>
           </CardContent>

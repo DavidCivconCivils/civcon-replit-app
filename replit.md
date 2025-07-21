@@ -132,6 +132,13 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 21, 2025. Enhanced automatic depot creation system for seamless supplier management
+  - Modified supplier creation to automatically generate "Depot 1" using original contact details as main depot
+  - Updated supplier editing to automatically create or update main depot when contact details change
+  - Created migration script that processed 19 existing suppliers and generated their initial depots
+  - Enhanced depot manager interface to clearly indicate automatic depot creation functionality
+  - Ensured every supplier has at least one depot (Depot 1) with their primary contact information
+  - System maintains unlimited depot capability while ensuring consistent baseline functionality
 - July 21, 2025. Fixed PDF generation issues and improved mobile responsiveness
   - Updated PDF export to use civcon-logo.svg instead of hardcoded "CIVCON CIVIL ENGINEERING" text
   - Fixed supplier information formatting with better text wrapping and auto-scaling to fit within boxes

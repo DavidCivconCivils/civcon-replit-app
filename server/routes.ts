@@ -442,6 +442,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const supplier = await storage.createSupplier(supplierData);
       
+      // Create initial depot using supplier's contact details as "Depot 1" (Main)
+      const initialDepotData = {
+        supplierId: supplier.id,
+        name: "Depot 1",
+        address: supplier.address,
+        email: supplier.email,
+        phone: supplier.phone || "",
+        contactPerson: supplier.contactPerson || "",
+        isMain: true
+      };
+      
+      await storage.createSupplierDepot(initialDepotData);
+      
       // Automatically add this new supplier to all existing projects as preferred (enabled by default)
       const allProjects = await storage.getProjects();
       const preferredSupplierPromises = allProjects.map(project => 
@@ -476,6 +489,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!updatedSupplier) {
         return res.status(404).json({ message: "Supplier not found" });
+      }
+      
+      // Check if supplier has a main depot, if not create one with updated details
+      const existingDepots = await storage.getSupplierDepots(id);
+      const mainDepot = existingDepots.find(depot => depot.isMain);
+      
+      if (!mainDepot && updatedSupplier.address && updatedSupplier.email) {
+        // Create main depot if it doesn't exist
+        const initialDepotData = {
+          supplierId: id,
+          name: "Depot 1",
+          address: updatedSupplier.address,
+          email: updatedSupplier.email,
+          phone: updatedSupplier.phone || "",
+          contactPerson: updatedSupplier.contactPerson || "",
+          isMain: true
+        };
+        await storage.createSupplierDepot(initialDepotData);
+      } else if (mainDepot) {
+        // Update main depot with new supplier contact details
+        const updatedDepotData: any = {};
+        if (supplierData.address) updatedDepotData.address = supplierData.address;
+        if (supplierData.email) updatedDepotData.email = supplierData.email;
+        if (supplierData.phone !== undefined) updatedDepotData.phone = supplierData.phone || "";
+        if (supplierData.contactPerson !== undefined) updatedDepotData.contactPerson = supplierData.contactPerson || "";
+        
+        if (Object.keys(updatedDepotData).length > 0) {
+          await storage.updateSupplierDepot(mainDepot.id, updatedDepotData);
+        }
       }
       
       res.json(updatedSupplier);
