@@ -19,10 +19,10 @@ export async function migrateExistingSuppliersToDepots() {
         .where(eq(supplierDepots.supplierId, supplier.id));
       
       if (existingDepots.length === 0) {
-        // Create initial depot using supplier's contact details as "Depot 1" (Main)
+        // Create initial depot using supplier's contact details as main depot
         const initialDepotData = {
           supplierId: supplier.id,
-          name: "Depot 1",
+          name: `${supplier.name} - Main`,
           address: supplier.address,
           email: supplier.email,
           phone: supplier.phone || "",
@@ -33,7 +33,24 @@ export async function migrateExistingSuppliersToDepots() {
         await db.insert(supplierDepots).values(initialDepotData);
         console.log(`Created initial depot for supplier: ${supplier.name}`);
       } else {
-        console.log(`Supplier ${supplier.name} already has ${existingDepots.length} depot(s) - skipping`);
+        // Update existing depots to use proper supplier information and better naming
+        const mainDepot = existingDepots.find(depot => depot.isMain);
+        if (mainDepot && mainDepot.name === "Depot 1") {
+          // Update the name and ensure it has correct supplier contact info
+          await db
+            .update(supplierDepots)
+            .set({
+              name: `${supplier.name} - Main`,
+              address: supplier.address,
+              email: supplier.email,
+              phone: supplier.phone || "",
+              contactPerson: supplier.contactPerson || ""
+            })
+            .where(eq(supplierDepots.id, mainDepot.id));
+          console.log(`Updated main depot for supplier: ${supplier.name}`);
+        } else {
+          console.log(`Supplier ${supplier.name} already has ${existingDepots.length} properly configured depot(s) - skipping`);
+        }
       }
     }
     
