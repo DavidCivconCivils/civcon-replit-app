@@ -167,7 +167,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         <div>
           <h3 className="text-lg font-medium">Supplier Depots</h3>
           <p className="text-sm text-muted-foreground">
-            Manage different depot locations for {supplierName}
+            Add unlimited depot locations for {supplierName}. Each depot can have different contact details for deliveries and collections.
           </p>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -193,7 +193,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                     <FormItem>
                       <FormLabel>Depot Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Depot A, Main Branch" {...field} />
+                        <Input placeholder="e.g., Depot A, Main Branch, North Warehouse" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -306,7 +306,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
             <MapPin className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">No depots configured</h3>
             <p className="text-muted-foreground text-center mb-4">
-              Add depot locations to manage different contact points for deliveries and requests.
+              Add unlimited depot locations to manage different contact points for deliveries and requests. Each depot can have its own address, contact person, and details.
             </p>
             <Button onClick={handleOpenDialog}>Add First Depot</Button>
           </CardContent>
