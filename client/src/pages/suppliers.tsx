@@ -6,6 +6,7 @@ import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
 import SupplierItemsDialog from "@/components/suppliers/SupplierItemsDialog";
 import { SupplierDepotManager } from "@/components/suppliers/SupplierDepotManager";
+import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,11 @@ export default function Suppliers() {
   // Fetch suppliers
   const { data: suppliers, isLoading } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
+  });
+
+  // Get current user to check role
+  const { data: user } = useQuery({
+    queryKey: ['/api/user'],
   });
 
   // Filter suppliers based on search term
@@ -106,10 +112,15 @@ export default function Suppliers() {
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Suppliers</h1>
-        <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Supplier
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+            <MergeSuppliersDialog suppliers={suppliers} />
+          )}
+          <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Supplier
+          </Button>
+        </div>
       </div>
       
       {/* Supplier Filters */}

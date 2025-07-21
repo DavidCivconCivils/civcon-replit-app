@@ -63,7 +63,6 @@ export interface IStorage {
   getProjects(): Promise<Project[]>;
   getProject(id: number): Promise<Project | undefined>;
   createProject(project: InsertProject): Promise<Project>;
-  updateProject(id: number, project: InsertProject): Promise<Project | null>;
   updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: number): Promise<boolean>;
 
@@ -73,6 +72,15 @@ export interface IStorage {
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
   deleteSupplier(id: number): Promise<boolean>;
+
+  // Supplier merge operations
+  getMergePreview(supplierId: number): Promise<{
+    requisitions: number;
+    purchaseOrders: number;
+    items: number;
+    depots: number;
+  }>;
+  mergeSuppliers(keepSupplierId: number, transferSupplierId: number): Promise<void>;
 
   // Supplier Depot operations
   getSupplierDepots(supplierId: number): Promise<SupplierDepot[]>;
@@ -327,6 +335,48 @@ export class DatabaseStorage implements IStorage {
     
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
     return result.rowCount > 0;
+  }
+
+  // Supplier merge operations
+  async getMergePreview(supplierId: number): Promise<{
+    requisitions: number;
+    purchaseOrders: number;
+    items: number;
+    depots: number;
+  }> {
+    const [reqCount] = await db.select({ count: sql<number>`count(*)` }).from(requisitions).where(eq(requisitions.supplierId, supplierId));
+    const [poCount] = await db.select({ count: sql<number>`count(*)` }).from(purchaseOrders)
+      .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
+      .where(eq(requisitions.supplierId, supplierId));
+    const [itemCount] = await db.select({ count: sql<number>`count(*)` }).from(supplierItems).where(eq(supplierItems.supplierId, supplierId));
+    const [depotCount] = await db.select({ count: sql<number>`count(*)` }).from(supplierDepots).where(eq(supplierDepots.supplierId, supplierId));
+    
+    return {
+      requisitions: reqCount.count,
+      purchaseOrders: poCount.count,
+      items: itemCount.count,
+      depots: depotCount.count,
+    };
+  }
+
+  async mergeSuppliers(keepSupplierId: number, transferSupplierId: number): Promise<void> {
+    // Update all requisitions
+    await db.update(requisitions)
+      .set({ supplierId: keepSupplierId })
+      .where(eq(requisitions.supplierId, transferSupplierId));
+
+    // Transfer supplier items
+    await db.update(supplierItems)
+      .set({ supplierId: keepSupplierId })
+      .where(eq(supplierItems.supplierId, transferSupplierId));
+
+    // Transfer supplier depots (except main depot to avoid conflicts)
+    await db.update(supplierDepots)
+      .set({ supplierId: keepSupplierId, isMain: false })
+      .where(eq(supplierDepots.supplierId, transferSupplierId));
+
+    // Delete the transferred supplier
+    await db.delete(suppliers).where(eq(suppliers.id, transferSupplierId));
   }
 
   // Supplier Depot operations
