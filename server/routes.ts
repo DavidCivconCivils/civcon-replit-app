@@ -442,10 +442,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const supplier = await storage.createSupplier(supplierData);
       
-      // Create initial depot using supplier's contact details as "Depot 1" (Main)
+      // Create initial depot using supplier's contact details as main depot
       const initialDepotData = {
         supplierId: supplier.id,
-        name: "Depot 1",
+        name: `${supplier.name} - Main`,
         address: supplier.address,
         email: supplier.email,
         phone: supplier.phone || "",
@@ -499,7 +499,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Create main depot if it doesn't exist
         const initialDepotData = {
           supplierId: id,
-          name: "Depot 1",
+          name: `${updatedSupplier.name} - Main`,
           address: updatedSupplier.address,
           email: updatedSupplier.email,
           phone: updatedSupplier.phone || "",

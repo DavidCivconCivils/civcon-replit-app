@@ -167,7 +167,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         <div>
           <h3 className="text-lg font-medium">Supplier Depots</h3>
           <p className="text-sm text-muted-foreground">
-            Add unlimited depot locations for {supplierName}. "Depot 1" is automatically created from the supplier's main contact details. Each depot can have different contact details for deliveries and collections.
+            Add unlimited depot locations for {supplierName}. A main depot is automatically created from the supplier's contact details. Each depot can have different contact details for deliveries and collections.
           </p>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -193,7 +193,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                     <FormItem>
                       <FormLabel>Depot Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Depot A, Main Branch, North Warehouse" {...field} />
+                        <Input placeholder="e.g., North Branch, Warehouse 2, Secondary Depot" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -306,7 +306,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
             <MapPin className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">Loading depots...</h3>
             <p className="text-muted-foreground text-center mb-4">
-              Every supplier automatically gets "Depot 1" created from their main contact details. Additional depots can be added for different locations.
+              Every supplier automatically gets a main depot created from their contact details. Additional depots can be added for different locations with custom names.
             </p>
             <Button onClick={handleOpenDialog}>Add First Depot</Button>
           </CardContent>
