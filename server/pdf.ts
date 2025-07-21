@@ -139,26 +139,40 @@ export async function generatePDF(
   // Add header to first page
   addPageHeader();
 
-  // Document header - left side
-  currentY = 15;
-  doc.setFontSize(16);
-  doc.setTextColor(0, 0, 0);
+  // Document header - cleaner design
+  currentY = 70;
+  
+  // Title with blue underline
+  doc.setFontSize(20);
+  doc.setTextColor(26, 82, 118);
   doc.setFont('helvetica', 'bold');
   doc.text(type === 'requisition' ? 'Purchase Requisition' : 'Purchase Order', margin, currentY);
-  currentY += 7;
+  
+  // Blue underline
+  doc.setDrawColor(26, 82, 118);
+  doc.setLineWidth(1.5);
+  doc.line(margin, currentY + 2, 120, currentY + 2);
+  
+  currentY += 10;
 
-  // Document number with highlighting
+  // Document number in a professional box
   const documentNumber = type === 'requisition' 
     ? (data as RequisitionData).requisition.requisitionNumber 
     : (data as PurchaseOrderData).purchaseOrder.poNumber;
 
   if (type === 'purchaseOrder') {
-    doc.setFillColor(255, 255, 200);
-    doc.rect(margin, currentY - 2, 100, 8, 'F');
-    doc.setFontSize(12);
+    // Create a bordered box for PO number
+    doc.setDrawColor(26, 82, 118);
+    doc.setFillColor(240, 248, 255);
+    doc.setLineWidth(1);
+    doc.roundedRect(margin, currentY - 2, 85, 10, 1, 1, 'FD');
+    
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.text(`Purchase Order Number: ${documentNumber}`, margin, currentY + 3);
-    currentY += 10;
+    doc.setTextColor(26, 82, 118);
+    doc.text(`Purchase Order Number: ${documentNumber}`, margin + 2, currentY + 4);
+    doc.setTextColor(0, 0, 0);
+    currentY += 15;
   } else {
     doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
@@ -166,50 +180,73 @@ export async function generatePDF(
     currentY += 7;
   }
 
-  // Project & Date Info section - more compact
-  currentY += 2;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-
+  // Project & Date Info section - structured layout
   const project = data.project;
-  doc.text(`Project:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`${project.name} (${project.contractNumber})`, margin + 22, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 5;
-
-  doc.text(`Date:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
   const date = type === 'requisition' 
-    ? format(new Date((data as RequisitionData).requisition.requestDate), 'MMM dd, yyyy')
-    : format(new Date((data as PurchaseOrderData).purchaseOrder.issueDate), 'MMM dd, yyyy');
-  doc.text(date, margin + 22, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 5;
-
-  if (type === 'requisition') {
-    const requisitionData = data as RequisitionData;
-    doc.text(`Requested By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${requisitionData.user.firstName || ''} ${requisitionData.user.lastName || ''}`, margin + 22, currentY);
-    doc.setFont('helvetica', 'normal');
-  } else {
-    const poData = data as PurchaseOrderData;
-    doc.text(`Approved By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${poData.approver.firstName || ''} ${poData.approver.lastName || ''}`, margin + 22, currentY);
-    doc.setFont('helvetica', 'normal');
-  }
-  currentY += 5;
-
-  doc.text(`Status:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
+    ? format(new Date((data as RequisitionData).requisition.requestDate), 'MMM d, yyyy')
+    : format(new Date((data as PurchaseOrderData).purchaseOrder.issueDate), 'MMM d, yyyy');
+  
   const status = type === 'requisition' 
     ? (data as RequisitionData).requisition.status
     : (data as PurchaseOrderData).purchaseOrder.status;
-  doc.text(status.charAt(0).toUpperCase() + status.slice(1), margin + 22, currentY);
+
+  // Create info section in a light gray box
+  const infoBoxHeight = 25;
+  doc.setFillColor(248, 248, 248);
+  doc.setDrawColor(200, 200, 200);
+  doc.roundedRect(margin, currentY, pageWidth - 140, infoBoxHeight, 1, 1, 'FD');
+
+  let infoY = currentY + 6;
   doc.setFont('helvetica', 'normal');
-  currentY += 6;
+  doc.setFontSize(9);
+  doc.setTextColor(60, 60, 60);
+
+  // Project info
+  doc.text('Project:', margin + 3, infoY);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 0, 0);
+  const projectText = `${project.name} (${project.contractNumber})`;
+  const maxProjectWidth = pageWidth - 180;
+  const wrappedProject = doc.splitTextToSize(projectText, maxProjectWidth);
+  doc.text(wrappedProject[0], margin + 30, infoY);
+  
+  infoY += 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  doc.text('Date:', margin + 3, infoY);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 0, 0);
+  doc.text(date, margin + 30, infoY);
+
+  // Right column
+  infoY = currentY + 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  
+  if (type === 'requisition') {
+    const requisitionData = data as RequisitionData;
+    doc.text('Requested By:', margin + 100, infoY);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(`${requisitionData.user.firstName || ''} ${requisitionData.user.lastName || ''}`, margin + 140, infoY);
+  } else {
+    const poData = data as PurchaseOrderData;
+    doc.text('Approved By:', margin + 100, infoY);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(`${poData.approver.firstName || ''} ${poData.approver.lastName || ''}`, margin + 140, infoY);
+  }
+  
+  infoY += 6;
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  doc.text('Status:', margin + 100, infoY);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 0, 0);
+  doc.text(status.charAt(0).toUpperCase() + status.slice(1), margin + 140, infoY);
+
+  currentY += infoBoxHeight + 8;
+  doc.setTextColor(0, 0, 0);
 
   // Grid Layout: Supplier and Delivery Information side by side with Civcon colors
   const deliveryData = type === 'requisition' 
@@ -247,31 +284,36 @@ export async function generatePDF(
   const leftBoxX = margin;
   const rightBoxX = margin + boxWidth + 6;
 
-  // Supplier Information Box (Left) - Light Civcon blue
-  doc.setFillColor(230, 240, 250); // Light blue background
-  doc.rect(leftBoxX, currentY, boxWidth, gridBoxHeight, 'F');
+  // Supplier Information Box (Left) - Professional design
+  doc.setDrawColor(26, 82, 118);
+  doc.setLineWidth(1);
+  doc.setFillColor(252, 253, 255); // Very light blue background
+  doc.roundedRect(leftBoxX, currentY, boxWidth, gridBoxHeight, 2, 2, 'FD');
+  
+  // Header with gradient effect
   doc.setFillColor(26, 82, 118); // Civcon blue header
-  doc.rect(leftBoxX, currentY, boxWidth, 8, 'F');
+  doc.roundedRect(leftBoxX, currentY, boxWidth, 10, 2, 2, 'F');
 
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(255, 255, 255);
-  doc.text(`Supplier Information`, leftBoxX + 4, currentY + 5);
+  doc.text('Supplier Information', leftBoxX + 4, currentY + 6);
   doc.setTextColor(0, 0, 0);
   doc.setFont('helvetica', 'normal');
 
-  let supplierY = currentY + 12;
+  let supplierY = currentY + 15;
 
-  // Supplier name with auto-scaling and text wrapping
+  // Supplier name with better formatting
   doc.setFont('helvetica', 'bold');
-  const supplierNameSize = autoScaleText(data.supplier.name, boxWidth - 8, 9);
-  doc.setFontSize(supplierNameSize);
+  doc.setFontSize(10);
+  doc.setTextColor(26, 82, 118);
   const supplierNameLines = doc.splitTextToSize(data.supplier.name, boxWidth - 8);
   supplierNameLines.forEach((line, index) => {
     doc.text(line, leftBoxX + 4, supplierY + (index * 4));
   });
-  supplierY += supplierNameLines.length * 4 + 2;
+  supplierY += supplierNameLines.length * 4 + 4;
   doc.setFont('helvetica', 'normal');
+  doc.setTextColor(0, 0, 0);
 
   // Multi-line address with auto-scaling and text wrapping
   doc.setFontSize(8);
@@ -297,19 +339,24 @@ export async function generatePDF(
     });
   });
 
-  // Delivery Information Box (Right) - Light gray with Civcon accent
-  doc.setFillColor(245, 245, 245); // Light gray background
-  doc.rect(rightBoxX, currentY, boxWidth, gridBoxHeight, 'F');
+  // Delivery Information Box (Right) - Professional design
+  doc.setDrawColor(70, 130, 180);
+  doc.setLineWidth(1);
+  doc.setFillColor(250, 252, 255); // Very light gray background
+  doc.roundedRect(rightBoxX, currentY, boxWidth, gridBoxHeight, 2, 2, 'FD');
+  
+  // Header with gradient effect
   doc.setFillColor(70, 130, 180); // Steel blue header
-  doc.rect(rightBoxX, currentY, boxWidth, 8, 'F');
+  doc.roundedRect(rightBoxX, currentY, boxWidth, 10, 2, 2, 'F');
 
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(255, 255, 255);
-  doc.text(`Delivery Information`, rightBoxX + 4, currentY + 5);
+  doc.text('Delivery Information', rightBoxX + 4, currentY + 6);
   doc.setTextColor(0, 0, 0);
+  doc.setFont('helvetica', 'normal');
 
-  let deliveryY = currentY + 12;
+  let deliveryY = currentY + 15;
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
 
