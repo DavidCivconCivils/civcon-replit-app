@@ -132,6 +132,15 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 21, 2025. Fixed PDF generation issues and improved mobile responsiveness
+  - Updated PDF export to use civcon-logo.svg instead of hardcoded "CIVCON CIVIL ENGINEERING" text
+  - Fixed supplier information formatting with better text wrapping and auto-scaling to fit within boxes
+  - Fixed "requested by" field to show user names instead of user IDs in PDF exports
+  - Enhanced PDF generation with improved spacing and layout for supplier address and contact information
+  - Added TypeScript fixes for PDF generation function parameters
+  - Improved table responsiveness with min-width columns to prevent horizontal scrolling on mobile
+  - Fixed missing Plus icon import in orders.tsx preventing orders page from loading
+  - Enhanced button sizing and flex-shrink properties to prevent UI elements from disappearing
 - July 18, 2025. Implemented comprehensive mobile responsive design across entire application
   - Added mobile hamburger menu with overlay navigation and touch-friendly sidebar
   - Implemented responsive grid layouts that stack properly on mobile devices

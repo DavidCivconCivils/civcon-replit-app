@@ -1883,19 +1883,21 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Get all related data
+      // Get all related data including the user who requested it
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
       const approver = await storage.getUser(purchaseOrder.approvedById);
+      const requester = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
       
-      if (!project || !supplier || !approver || !items.length) {
+      if (!project || !supplier || !approver || !requester || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to generate PDF",
           details: {
             hasProject: !!project,
             hasSupplier: !!supplier,
             hasApprover: !!approver,
+            hasRequester: !!requester,
             itemCount: items.length
           }
         });
@@ -1908,7 +1910,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         items,
         project,
         supplier,
-        approver
+        approver,
+        user: requester
       });
       
       // Set the response headers for PDF download
