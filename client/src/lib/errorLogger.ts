@@ -79,7 +79,8 @@ class ErrorLogger {
 
   async logError(errorData: ErrorLogData) {
     try {
-      await apiRequest('/api/error-logs', {
+      // Use fetch directly since apiRequest is for authenticated requests with different signature
+      await fetch('/api/error-logs', {
         method: 'POST',
         body: JSON.stringify(errorData),
         headers: {

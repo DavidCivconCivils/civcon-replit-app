@@ -132,6 +132,15 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 21, 2025. Implemented comprehensive global error logging system
+  - Created error_logs database table with user tracking, error details, timestamps, and stack traces  
+  - Built backend API routes for creating, viewing, and clearing error logs with admin-only access control
+  - Developed ErrorLogsManager component with real-time monitoring, detailed error views, and clear functionality
+  - Added client-side error logger that captures JavaScript errors, console errors, and unhandled promise rejections
+  - Integrated error logs as new tab in Users page accessible only to admin users
+  - Set up automatic error logger initialization in application startup for comprehensive error tracking
+  - Fixed fetch API call bug to ensure proper error logging without infinite loops
+  - System now monitors all errors from all users across the entire application with full context and user identification
 - July 21, 2025. Enhanced automatic depot creation system and fixed authorization issues
   - Modified supplier creation to automatically generate main depot using original contact details
   - Updated supplier editing to automatically create or update main depot when contact details change
