@@ -28,25 +28,17 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
 
   // Fetch supplier depots
   const { data: depots = [], isLoading, error } = useQuery({
-    queryKey: ['/api/suppliers', supplierId, 'depots'],
-    queryFn: () => apiRequest(`/api/suppliers/${supplierId}/depots`),
+    queryKey: [`/api/suppliers/${supplierId}/depots`],
   });
 
-  // Debug logging to check what data we're getting
-  console.log('SupplierDepotManager - Supplier ID:', supplierId);
-  console.log('SupplierDepotManager - Depots:', depots);
-  console.log('SupplierDepotManager - Loading:', isLoading);
-  console.log('SupplierDepotManager - Error:', error);
+
 
   // Create depot mutation
   const createDepotMutation = useMutation({
     mutationFn: (data: InsertSupplierDepot) => 
-      apiRequest(`/api/suppliers/${supplierId}/depots`, {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      apiRequest('POST', `/api/suppliers/${supplierId}/depots`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/suppliers', supplierId, 'depots'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/suppliers/${supplierId}/depots`] });
       setDialogOpen(false);
       toast({
         title: "Success",
@@ -65,12 +57,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
   // Update depot mutation
   const updateDepotMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<InsertSupplierDepot> }) =>
-      apiRequest(`/api/supplier-depots/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
+      apiRequest('PUT', `/api/supplier-depots/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/suppliers', supplierId, 'depots'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/suppliers/${supplierId}/depots`] });
       setDialogOpen(false);
       setEditingDepot(null);
       toast({
@@ -90,11 +79,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
   // Delete depot mutation
   const deleteDepotMutation = useMutation({
     mutationFn: (id: number) =>
-      apiRequest(`/api/supplier-depots/${id}`, {
-        method: 'DELETE',
-      }),
+      apiRequest('DELETE', `/api/supplier-depots/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/suppliers', supplierId, 'depots'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/suppliers/${supplierId}/depots`] });
       toast({
         title: "Success",
         description: "Supplier depot deleted successfully",
