@@ -496,7 +496,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const supplierData = insertSupplierSchema.partial().parse(req.body);
-      const updatedSupplier = await storage.updateSupplier(id, supplierData);
+      const updatedSupplier = await storage.updateSupplier(id, supplierData, {
+        userId: req.user.id,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent'),
+        changeReason: req.body.changeReason
+      });
       
       if (!updatedSupplier) {
         return res.status(404).json({ message: "Supplier not found" });
@@ -562,6 +567,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ message: "Failed to delete supplier" });
       }
+    }
+  });
+
+  // Supplier audit trail routes
+  app.get('/api/suppliers/audit-trail', isAuthenticated, async (req, res) => {
+    try {
+      // Check if user is admin or finance
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Admin or finance access required" });
+      }
+
+      const supplierId = req.query.supplierId ? parseInt(req.query.supplierId as string) : undefined;
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      
+      const auditTrail = await storage.getSupplierAuditTrail(supplierId, limit);
+      res.json(auditTrail);
+    } catch (error) {
+      console.error("Error fetching supplier audit trail:", error);
+      res.status(500).json({ message: "Failed to fetch audit trail" });
     }
   });
 

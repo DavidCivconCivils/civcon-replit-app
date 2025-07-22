@@ -433,6 +433,29 @@ export const insertErrorLogSchema = createInsertSchema(errorLogs).omit({
 export type ErrorLog = typeof errorLogs.$inferSelect;
 export type InsertErrorLog = z.infer<typeof insertErrorLogSchema>;
 
+// Supplier audit trail table
+export const supplierAuditTrail = pgTable("supplier_audit_trail", {
+  id: serial("id").primaryKey(),
+  supplierId: integer("supplier_id").notNull().references(() => suppliers.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id),
+  action: text("action").notNull(), // 'created', 'updated', 'deleted', 'merged'
+  fieldChanged: text("field_changed"), // specific field that was changed
+  oldValue: text("old_value"), // previous value
+  newValue: text("new_value"), // new value
+  changeReason: text("change_reason"), // optional reason for change
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+export const insertSupplierAuditTrailSchema = createInsertSchema(supplierAuditTrail).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type SupplierAuditTrail = typeof supplierAuditTrail.$inferSelect;
+export type InsertSupplierAuditTrail = z.infer<typeof insertSupplierAuditTrailSchema>;
+
 // Supplier Depot schema
 export const insertSupplierDepotSchema = createInsertSchema(supplierDepots).omit({
   id: true,

@@ -15,6 +15,7 @@ import {
   projectPreferredSuppliers,
   sessions,
   errorLogs,
+  supplierAuditTrail,
   type User, 
   type Project, 
   type Supplier, 
@@ -28,7 +29,8 @@ import {
   type Subcontractor,
   type SubcontractorCertification,
   type ProjectPreferredSuppliers,
-  type ErrorLog
+  type ErrorLog,
+  type SupplierAuditTrail
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -44,7 +46,8 @@ import type {
   InsertSubcontractor,
   InsertSubcontractorCertification,
   InsertProjectPreferredSuppliers,
-  InsertErrorLog
+  InsertErrorLog,
+  InsertSupplierAuditTrail
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
@@ -323,7 +326,11 @@ export class DatabaseStorage implements IStorage {
     return newSupplier;
   }
 
-  async updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined> {
+  async updateSupplier(id: number, supplier: Partial<InsertSupplier>, auditData?: { userId: string; ipAddress?: string; userAgent?: string; changeReason?: string }): Promise<Supplier | undefined> {
+    // Get the original supplier for audit trail
+    const originalSupplier = await this.getSupplier(id);
+    if (!originalSupplier) return undefined;
+
     // Clean the data to avoid timestamp issues
     const cleanedData = { ...supplier };
     delete (cleanedData as any).createdAt;
@@ -334,6 +341,30 @@ export class DatabaseStorage implements IStorage {
       .set({ ...cleanedData, updatedAt: new Date() })
       .where(eq(suppliers.id, id))
       .returning();
+    
+    // Create audit trail entries for each changed field
+    if (updatedSupplier && auditData) {
+      const auditPromises = [];
+      for (const [field, newValue] of Object.entries(cleanedData)) {
+        const oldValue = originalSupplier[field as keyof Supplier];
+        if (oldValue !== newValue) {
+          auditPromises.push(
+            this.createSupplierAuditTrail({
+              supplierId: id,
+              userId: auditData.userId,
+              action: 'updated',
+              fieldChanged: field,
+              oldValue: String(oldValue || ''),
+              newValue: String(newValue || ''),
+              changeReason: auditData.changeReason,
+              ipAddress: auditData.ipAddress,
+              userAgent: auditData.userAgent,
+            })
+          );
+        }
+      }
+      await Promise.all(auditPromises);
+    }
     
     // Update the main depot if supplier contact details changed
     if (updatedSupplier && (supplier.address || supplier.email || supplier.phone || supplier.contactPerson)) {
@@ -963,6 +994,47 @@ export class DatabaseStorage implements IStorage {
     .innerJoin(suppliers, eq(suppliers.id, projectPreferredSuppliers.supplierId))
     .where(eq(projectPreferredSuppliers.projectId, projectId))
     .orderBy(desc(projectPreferredSuppliers.createdAt));
+  }
+
+  // Supplier Audit Trail operations
+  async createSupplierAuditTrail(data: InsertSupplierAuditTrail): Promise<SupplierAuditTrail> {
+    const [auditEntry] = await db.insert(supplierAuditTrail).values(data).returning();
+    return auditEntry;
+  }
+
+  async getSupplierAuditTrail(supplierId?: number, limit: number = 100): Promise<(SupplierAuditTrail & { user: { name: string; email: string }; supplier: { name: string } })[]> {
+    const query = db
+      .select({
+        id: supplierAuditTrail.id,
+        supplierId: supplierAuditTrail.supplierId,
+        userId: supplierAuditTrail.userId,
+        action: supplierAuditTrail.action,
+        fieldChanged: supplierAuditTrail.fieldChanged,
+        oldValue: supplierAuditTrail.oldValue,
+        newValue: supplierAuditTrail.newValue,
+        changeReason: supplierAuditTrail.changeReason,
+        ipAddress: supplierAuditTrail.ipAddress,
+        userAgent: supplierAuditTrail.userAgent,
+        timestamp: supplierAuditTrail.timestamp,
+        user: {
+          name: users.name,
+          email: users.email
+        },
+        supplier: {
+          name: suppliers.name
+        }
+      })
+      .from(supplierAuditTrail)
+      .innerJoin(users, eq(users.id, supplierAuditTrail.userId))
+      .innerJoin(suppliers, eq(suppliers.id, supplierAuditTrail.supplierId))
+      .orderBy(desc(supplierAuditTrail.timestamp))
+      .limit(limit);
+
+    if (supplierId) {
+      return await query.where(eq(supplierAuditTrail.supplierId, supplierId));
+    }
+
+    return await query;
   }
 
   // Error Log operations
