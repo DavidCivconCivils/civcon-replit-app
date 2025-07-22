@@ -18,9 +18,11 @@ import {
   RefreshCw, 
   Eye,
   Filter,
-  Download
+  Download,
+  History
 } from "lucide-react";
 import { format } from "date-fns";
+import SupplierAuditTrail from "@/components/tracking/SupplierAuditTrail";
 
 interface EmailQueueItem {
   id: number;
@@ -197,7 +199,7 @@ export default function EmailTracking() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Email Tracking & Retry Management</h1>
+        <h1 className="text-2xl font-bold text-neutral-text">Tracking & Management</h1>
         <div className="flex space-x-2">
           <Button
             variant="outline"
@@ -294,9 +296,19 @@ export default function EmailTracking() {
 
       {/* Main Content */}
       <Tabs defaultValue="queue" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="queue">Email Queue</TabsTrigger>
-          <TabsTrigger value="logs">Email Logs</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="queue">
+            <Mail className="h-4 w-4 mr-2" />
+            Email Queue
+          </TabsTrigger>
+          <TabsTrigger value="logs">
+            <CheckCircle className="h-4 w-4 mr-2" />
+            Email Logs
+          </TabsTrigger>
+          <TabsTrigger value="audit">
+            <History className="h-4 w-4 mr-2" />
+            Supplier Audit
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="queue" className="space-y-4">
@@ -430,6 +442,17 @@ export default function EmailTracking() {
                   </div>
                 )}
               </ScrollArea>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="audit" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Supplier Audit Trail</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SupplierAuditTrail />
             </CardContent>
           </Card>
         </TabsContent>

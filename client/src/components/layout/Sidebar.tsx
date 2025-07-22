@@ -14,7 +14,8 @@ import {
   Mail,
   UserCheck,
   BarChart3,
-  ScrollText
+  ScrollText,
+  Activity
 } from "lucide-react";
 
 interface SidebarProps {
@@ -50,7 +51,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               <NavLink href="/reports" icon={<BarChart3 size={18} />} text="Reports" active={location === "/reports"} />
             )}
             {(user?.role === "admin" || user?.role === "finance") && (
-              <NavLink href="/email-tracking" icon={<Mail size={18} />} text="Email Tracking" active={location === "/email-tracking"} />
+              <NavLink href="/email-tracking" icon={<Activity size={18} />} text="Tracking" active={location === "/email-tracking"} />
             )}
             {user?.role === "admin" && (
               <NavLink href="/users" icon={<Users size={18} />} text="Users" active={location === "/users"} />
