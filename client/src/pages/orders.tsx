@@ -229,10 +229,7 @@ export default function Orders() {
       // Queue emails in background
       setTimeout(async () => {
         try {
-          const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, {
-            body: JSON.stringify({ orderIds }),
-            headers: { 'Content-Type': 'application/json' }
-          });
+          const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, { orderIds });
           const data = await res.json();
           
           toast({
