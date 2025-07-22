@@ -50,7 +50,7 @@ export default function Suppliers() {
   });
 
   // Get current user to check role
-  const { data: user } = useQuery({
+  const { data: user } = useQuery<any>({
     queryKey: ['/api/user'],
   });
 
@@ -158,7 +158,7 @@ export default function Suppliers() {
                   <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">Address</TableHead>
                   <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
                   <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">Contact Person</TableHead>
-                  <TableHead className="text-xs sm:text-sm text-right min-w-[120px]">Actions</TableHead>
+                  <TableHead className="text-xs sm:text-sm text-right min-w-[140px] sm:min-w-[160px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -166,51 +166,47 @@ export default function Suppliers() {
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium text-xs sm:text-sm min-w-[120px]">{supplier.name}</TableCell>
                     <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell min-w-[200px]">{supplier.address}</TableCell>
-                    <TableCell className="text-xs sm:text-sm min-w-[150px]">{supplier.email}</TableCell>
+                    <TableCell className="text-xs sm:text-sm min-w-[120px] sm:min-w-[150px] truncate max-w-[120px] sm:max-w-none">{supplier.email}</TableCell>
                     <TableCell className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
-                    <TableCell className="text-right min-w-[120px]">
-                      <div className="flex space-x-1 sm:space-x-2 justify-end">
+                    <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
+                      <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
                           onClick={() => setViewingItemsSupplier(supplier)}
                           title="Manage Items"
                         >
-                          <Package size={14} className="sm:hidden" />
-                          <Package size={16} className="hidden sm:block" />
+                          <Package size={14} />
                         </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-orange-600 hover:text-orange-700 flex-shrink-0"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-orange-600 hover:text-orange-700 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
                           onClick={() => setViewingDepotsSupplier(supplier)}
                           title="Manage Depots"
                         >
-                          <MapPin size={14} className="sm:hidden" />
-                          <MapPin size={16} className="hidden sm:block" />
+                          <MapPin size={14} />
                         </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
                           onClick={() => handleEditSupplier(supplier)}
                           title="Edit Supplier"
                         >
-                          <Edit size={14} className="sm:hidden" />
-                          <Edit size={16} className="hidden sm:block" />
+                          <Edit size={14} />
                         </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0"
+                          className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
                           onClick={() => setDeleteSupplier(supplier)}
                           title="Delete Supplier"
                         >
-                          <Trash2 size={14} className="sm:hidden" />
-                          <Trash2 size={16} className="hidden sm:block" />
+                          <Trash2 size={14} />
                         </Button>
-                    </div>
+                      </div>
                   </TableCell>
                 </TableRow>
               ))}
