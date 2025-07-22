@@ -112,8 +112,8 @@ class EmailQueueService {
         }
       }
       
-      // Trigger queue processing (non-blocking)
-      setImmediate(() => this.processQueue());
+      // Trigger queue processing (non-blocking) - DISABLED
+      // setImmediate(() => this.processQueue());
       
       return queueItem.id;
     } catch (error) {
@@ -320,14 +320,14 @@ class EmailQueueService {
     }
   }
 
-  // Start the queue processor with regular intervals
+  // Start the queue processor with regular intervals - DISABLED TO PREVENT UNWANTED EMAILS
   private startQueueProcessor() {
-    // Process queue every 30 seconds
-    setInterval(() => {
-      this.processQueue();
-    }, 30000);
+    // Process queue every 30 seconds - DISABLED
+    // setInterval(() => {
+    //   this.processQueue();
+    // }, 30000);
 
-    console.log('Email queue processor started (30-second intervals)');
+    console.log('Email queue processor DISABLED - no automatic email processing');
   }
 
   // Get queue statistics
