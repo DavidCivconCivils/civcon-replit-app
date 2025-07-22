@@ -272,7 +272,9 @@ export class DatabaseStorage implements IStorage {
 
   // Project operations
   async getProjects(): Promise<Project[]> {
-    return db.select().from(projects).orderBy(desc(projects.createdAt));
+    return db.select().from(projects)
+      .orderBy(desc(projects.createdAt))
+      .limit(50); // Limit to 50 most recent projects for performance
   }
 
   async getProject(id: number): Promise<Project | undefined> {
@@ -306,7 +308,9 @@ export class DatabaseStorage implements IStorage {
 
   // Supplier operations
   async getSuppliers(): Promise<Supplier[]> {
-    return db.select().from(suppliers).orderBy(desc(suppliers.createdAt));
+    return db.select().from(suppliers)
+      .orderBy(desc(suppliers.createdAt))
+      .limit(100); // Limit to 100 suppliers for performance
   }
 
   async getSupplier(id: number): Promise<Supplier | undefined> {
@@ -471,7 +475,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRequisitions(): Promise<Requisition[]> {
-    return db.select().from(requisitions).orderBy(desc(requisitions.createdAt));
+    return db.select().from(requisitions)
+      .orderBy(desc(requisitions.createdAt))
+      .limit(100); // Limit to recent 100 requisitions for performance
   }
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
@@ -564,7 +570,9 @@ export class DatabaseStorage implements IStorage {
 
   // Purchase Order operations
   async getPurchaseOrders(): Promise<PurchaseOrder[]> {
-    return db.select().from(purchaseOrders).orderBy(desc(purchaseOrders.createdAt));
+    return db.select().from(purchaseOrders)
+      .orderBy(desc(purchaseOrders.createdAt))
+      .limit(100); // Limit to recent 100 orders for performance
   }
 
   async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
@@ -870,7 +878,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Get email logs by type
-  async getEmailLogsByType(emailType: string, limit: number = 50): Promise<EmailLog[]> {
+  async getEmailLogsByType(emailType: string, limit: number = 100): Promise<EmailLog[]> {
     return await db.select().from(emailLogs)
       .where(eq(emailLogs.emailType, emailType))
       .orderBy(desc(emailLogs.sentAt))

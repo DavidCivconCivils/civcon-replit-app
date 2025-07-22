@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Supplier } from "@shared/schema";
@@ -29,6 +30,7 @@ export default function Suppliers() {
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
   const [viewingItemsSupplier, setViewingItemsSupplier] = useState<Supplier | null>(null);
@@ -44,9 +46,11 @@ export default function Suppliers() {
     }
   }, [location, setLocation]);
 
-  // Fetch suppliers
+  // Fetch suppliers with optimized caching
   const { data: suppliers, isLoading } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
+    staleTime: 3 * 60 * 1000, // 3 minutes cache for suppliers
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
   // Get current user to check role
@@ -54,14 +58,14 @@ export default function Suppliers() {
     queryKey: ['/api/user'],
   });
 
-  // Filter suppliers based on search term
+  // Filter suppliers based on debounced search term for better performance
   const filteredSuppliers = suppliers?.filter(supplier => {
-    if (!searchTerm) return true;
+    if (!debouncedSearchTerm) return true;
     
     return (
-      supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      supplier.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (supplier.address && supplier.address.toLowerCase().includes(searchTerm.toLowerCase()))
+      supplier.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+      supplier.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+      (supplier.address && supplier.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
     );
   });
 

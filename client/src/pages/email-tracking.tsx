@@ -87,19 +87,22 @@ export default function EmailTracking() {
   // Fetch queue statistics
   const { data: queueStats, isLoading: statsLoading } = useQuery<QueueStats>({
     queryKey: ['/api/email-queue/stats'],
-    refetchInterval: 5000 // Refresh every 5 seconds
+    refetchInterval: 15000, // Reduced frequency to 15 seconds
+    staleTime: 10000, // 10 seconds cache
   });
 
   // Fetch email queue items
   const { data: queueItems, isLoading: queueLoading } = useQuery<EmailQueueItem[]>({
     queryKey: ['/api/email-queue'],
-    refetchInterval: 5000 // Refresh every 5 seconds
+    refetchInterval: 15000, // Reduced frequency to 15 seconds
+    staleTime: 10000, // 10 seconds cache
   });
 
   // Fetch email logs
   const { data: emailLogs, isLoading: logsLoading } = useQuery<EmailLog[]>({
     queryKey: ['/api/email-logs'],
-    refetchInterval: 10000 // Refresh every 10 seconds
+    refetchInterval: 30000, // Reduced frequency to 30 seconds
+    staleTime: 20000, // 20 seconds cache
   });
 
   // Retry failed email mutation

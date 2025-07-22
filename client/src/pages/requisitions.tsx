@@ -26,18 +26,18 @@ export default function Requisitions() {
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   
-  // Add auto-refresh for real-time updates
+  // Add auto-refresh with reduced frequency for better performance
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 10000 
+    interval: 30000 // Reduced to 30 seconds
   });
   useAutoRefresh({ 
     queryKey: '/api/projects', 
-    interval: 30000 
+    interval: 60000 // Reduced to 60 seconds
   });
   useAutoRefresh({ 
     queryKey: '/api/suppliers', 
-    interval: 30000 
+    interval: 60000 // Reduced to 60 seconds
   });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -77,9 +77,11 @@ export default function Requisitions() {
     }
   }, [location, setLocation]);
 
-  // Fetch requisitions
+  // Fetch requisitions with optimized caching
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
   
   // Fetch projects data

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
@@ -45,15 +46,16 @@ export default function Orders() {
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
   
-  // Add auto-refresh for real-time updates
+  // Add auto-refresh for real-time updates with reduced frequency
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
-    interval: 15000 
+    interval: 30000 // Reduced to 30 seconds for less frequent polling
   });
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 20000 
+    interval: 45000 // Reduced to 45 seconds for less frequent polling
   });
 
   // Check if user is finance or admin
@@ -70,14 +72,18 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Fetch purchase orders
+  // Fetch purchase orders with optimized caching
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
 
-  // Fetch all requisitions - needed for both finance/admin and requesters
+  // Fetch all requisitions with optimized caching
   const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
 
   // Get pending requisitions - these are the ones with status 'pending' (case insensitive)
