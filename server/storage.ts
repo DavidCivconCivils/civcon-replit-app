@@ -334,6 +334,29 @@ export class DatabaseStorage implements IStorage {
       .set({ ...cleanedData, updatedAt: new Date() })
       .where(eq(suppliers.id, id))
       .returning();
+    
+    // Update the main depot if supplier contact details changed
+    if (updatedSupplier && (supplier.address || supplier.email || supplier.phone || supplier.contactPerson)) {
+      const mainDepot = await db.select().from(supplierDepots)
+        .where(and(
+          eq(supplierDepots.supplierId, id),
+          eq(supplierDepots.isMain, true)
+        ))
+        .limit(1);
+      
+      if (mainDepot.length > 0) {
+        await db.update(supplierDepots)
+          .set({
+            address: supplier.address || mainDepot[0].address,
+            email: supplier.email || mainDepot[0].email,
+            phone: supplier.phone || mainDepot[0].phone,
+            contactPerson: supplier.contactPerson || mainDepot[0].contactPerson,
+            updatedAt: new Date(),
+          })
+          .where(eq(supplierDepots.id, mainDepot[0].id));
+      }
+    }
+    
     return updatedSupplier;
   }
 

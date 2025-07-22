@@ -132,6 +132,19 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 22, 2025. Implemented comprehensive API performance optimizations and supplier information cascading
+  - Enhanced query caching with 2-5 minute stale times for better response times
+  - Added optimized batch fetching in purchase orders API to reduce N+1 queries
+  - Implemented debounced search hooks to prevent excessive filtering operations
+  - Created virtualization utilities and optimistic mutation hooks for instant UI feedback
+  - Reduced auto-refresh intervals from 5-15 seconds to 30-60 seconds for better performance
+  - Added database query limits (50-100 items) to improve response times
+  - Enhanced client-side caching with proper garbage collection
+  - Fixed bulk email formatting errors with proper formatDate function and imports
+  - Implemented automatic supplier information cascading to requisitions and purchase orders
+  - Enhanced supplier updates to automatically sync main depot contact information
+  - Created informational component explaining cascade behavior to users
+  - All supplier information changes now propagate automatically across the entire system
 - July 21, 2025. Implemented comprehensive global error logging system
   - Created error_logs database table with user tracking, error details, timestamps, and stack traces  
   - Built backend API routes for creating, viewing, and clearing error logs with admin-only access control
