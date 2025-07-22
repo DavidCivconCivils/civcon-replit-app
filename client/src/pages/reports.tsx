@@ -33,20 +33,26 @@ export default function Reports() {
   // Fetch data for reports
   const { data: projectExpenditures, isLoading: isLoadingProjectData } = useQuery({
     queryKey: ['/api/reports/project-expenditures'],
+    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
-  
-
   
   const { data: topSuppliers, isLoading: isLoadingSupplierData } = useQuery({
     queryKey: ['/api/reports/top-suppliers'],
+    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
   const { data: monthlyTrend, isLoading: isLoadingTrendData } = useQuery({
     queryKey: ['/api/reports/monthly-trend'],
+    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
   const { data: userExpenditures, isLoading: isLoadingUserData } = useQuery({
     queryKey: ['/api/reports/user-expenditures'],
+    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
   // Colors for charts

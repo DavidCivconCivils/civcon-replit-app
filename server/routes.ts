@@ -1960,40 +1960,62 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Purchase Order routes
+  // Purchase Order routes - optimized for performance
   app.get('/api/purchase-orders', isAuthenticated, async (_req, res) => {
     try {
       const purchaseOrders = await storage.getPurchaseOrders();
       
-      // Enhance each purchase order with supplier and project information
-      const enhancedOrders = await Promise.all(
-        purchaseOrders.map(async (order) => {
+      // Batch fetch related data for better performance
+      const requisitionIds = [...new Set(purchaseOrders.map(po => po.requisitionId))];
+      const requisitions = await Promise.all(
+        requisitionIds.map(async id => {
           try {
-            const requisition = await storage.getRequisition(order.requisitionId);
-            if (requisition) {
-              const supplier = await storage.getSupplier(requisition.supplierId);
-              const project = await storage.getProject(requisition.projectId);
-              return {
-                ...order,
-                supplier: supplier || null,
-                project: project || null
-              };
-            }
-            return {
-              ...order,
-              supplier: null,
-              project: null
-            };
+            return await storage.getRequisition(id);
           } catch (error) {
-            console.error(`Error fetching related data for order ${order.id}:`, error);
-            return {
-              ...order,
-              supplier: null,
-              project: null
-            };
+            console.error(`Error fetching requisition ${id}:`, error);
+            return null;
           }
         })
       );
+      
+      const validRequisitions = requisitions.filter(Boolean);
+      const requisitionMap = new Map(validRequisitions.map(req => [req!.id, req]));
+      
+      const projectIds = [...new Set(validRequisitions.map(req => req!.projectId))];
+      const supplierIds = [...new Set(validRequisitions.map(req => req!.supplierId))];
+      
+      // Batch fetch projects and suppliers
+      const [projects, suppliers] = await Promise.all([
+        Promise.all(projectIds.map(async id => {
+          try {
+            return await storage.getProject(id);
+          } catch (error) {
+            console.error(`Error fetching project ${id}:`, error);
+            return null;
+          }
+        })),
+        Promise.all(supplierIds.map(async id => {
+          try {
+            return await storage.getSupplier(id);
+          } catch (error) {
+            console.error(`Error fetching supplier ${id}:`, error);
+            return null;
+          }
+        }))
+      ]);
+      
+      const projectMap = new Map(projects.filter(Boolean).map(proj => [proj!.id, proj]));
+      const supplierMap = new Map(suppliers.filter(Boolean).map(supp => [supp!.id, supp]));
+      
+      // Efficiently enhance orders with cached data
+      const enhancedOrders = purchaseOrders.map(order => {
+        const requisition = requisitionMap.get(order.requisitionId);
+        return {
+          ...order,
+          supplier: requisition ? supplierMap.get(requisition.supplierId) || null : null,
+          project: requisition ? projectMap.get(requisition.projectId) || null : null
+        };
+      });
       
       res.json(enhancedOrders);
     } catch (error) {
