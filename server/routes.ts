@@ -8,6 +8,17 @@ import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
 import { sendEmail } from "./email";
+import { notificationService } from "./notificationService";
+
+// Utility function for date formatting
+function formatDate(date: Date | string): string {
+  const d = new Date(date);
+  return d.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: '2-digit', 
+    year: 'numeric'
+  });
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
