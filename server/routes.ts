@@ -2248,11 +2248,32 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Bulk email multiple purchase orders
   app.post('/api/purchase-orders/bulk-email', isAuthenticated, async (req: any, res) => {
     try {
-      const { orderIds } = req.body;
+      console.log('Full request body:', JSON.stringify(req.body, null, 2));
       
-      console.log('Bulk email request body:', req.body);
-      console.log('Order IDs received:', orderIds);
-      console.log('Order IDs type:', typeof orderIds);
+      let orderIds = req.body.orderIds;
+      
+      // Handle case where body might be double-stringified
+      if (typeof req.body === 'string') {
+        try {
+          const parsed = JSON.parse(req.body);
+          orderIds = parsed.orderIds;
+        } catch (e) {
+          return res.status(400).json({ message: "Invalid JSON in request body" });
+        }
+      }
+      
+      // Handle case where orderIds might be in body.body (nested)
+      if (!orderIds && req.body.body) {
+        try {
+          const parsed = typeof req.body.body === 'string' ? JSON.parse(req.body.body) : req.body.body;
+          orderIds = parsed.orderIds;
+        } catch (e) {
+          console.log('Failed to parse nested body:', e.message);
+        }
+      }
+      
+      console.log('Extracted orderIds:', orderIds);
+      console.log('OrderIds type:', typeof orderIds);
       console.log('Is array:', Array.isArray(orderIds));
       
       // Ensure orderIds is an array
