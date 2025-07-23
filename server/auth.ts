@@ -264,8 +264,18 @@ export function setupAuth(app: Express) {
 }
 
 export const isAuthenticated = (req: any, res: any, next: any) => {
+  console.log('isAuthenticated check:', {
+    isAuthenticated: req.isAuthenticated(),
+    sessionID: req.sessionID,
+    userID: req.user?.id,
+    userEmail: req.user?.email,
+    userRole: req.user?.role
+  });
+  
   if (req.isAuthenticated()) {
     return next();
   }
+  
+  console.log('Authentication failed - sending 401');
   res.status(401).json({ message: "Unauthorized" });
 };
