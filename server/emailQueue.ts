@@ -49,6 +49,104 @@ class EmailQueueService {
     });
   }
 
+  // Send email immediately without queuing
+  async sendEmailImmediately(options: EmailOptions & {
+    emailType: string;
+    entityId?: number;
+    createdBy?: string;
+  }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    try {
+      console.log(`IMMEDIATE EMAIL SEND: ${options.subject} to ${options.to}`);
+      console.log(`EMAIL TYPE: ${options.emailType}, ENTITY ID: ${options.entityId}, CREATED BY: ${options.createdBy}`);
+      
+      // Prepare attachments
+      let attachments: any[] = [];
+      if (options.attachments) {
+        attachments = options.attachments.map(att => ({
+          filename: att.filename,
+          content: att.content
+        }));
+      }
+
+      // Send the email immediately
+      const result = await this.transporter.sendMail({
+        from: process.env.EMAIL_USER || 'procurement@civconcivils.co.uk',
+        to: options.to,
+        cc: options.cc,
+        bcc: options.bcc,
+        subject: options.subject,
+        text: options.text,
+        html: options.html,
+        attachments: attachments
+      });
+
+      console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${result.messageId} to ${options.to}`);
+      
+      // Log the email immediately
+      await this.logEmail({
+        to: options.to,
+        cc: options.cc,
+        bcc: options.bcc,
+        subject: options.subject,
+        emailType: options.emailType,
+        entityId: options.entityId,
+        userId: options.createdBy,
+        status: 'sent',
+        messageId: result.messageId
+      });
+      
+      // Broadcast real-time update for immediate email sent
+      const broadcast = (global as any).broadcast;
+      if (broadcast) {
+        broadcast({
+          type: 'email_sent_immediate',
+          data: {
+            to: options.to,
+            subject: options.subject,
+            emailType: options.emailType,
+            entityId: options.entityId,
+            status: 'sent',
+            messageId: result.messageId,
+            timestamp: new Date().toISOString()
+          }
+        });
+      }
+      
+      // Create notification for immediate email sent
+      if (options.createdBy) {
+        try {
+          await notificationService.notifyEmailSent(
+            options.createdBy,
+            options.emailType,
+            options.entityId || 0,
+            options.to
+          );
+        } catch (error) {
+          console.error('Failed to create email sent notification:', error);
+        }
+      }
+      
+      return { success: true, messageId: result.messageId };
+    } catch (error) {
+      console.error('IMMEDIATE EMAIL FAILED:', error);
+      
+      // Log the failed email attempt
+      await this.logEmail({
+        to: options.to,
+        cc: options.cc,
+        bcc: options.bcc,
+        subject: options.subject,
+        emailType: options.emailType,
+        entityId: options.entityId,
+        userId: options.createdBy,
+        status: 'failed',
+        errorMessage: error instanceof Error ? error.message : 'Unknown error'
+      });
+      
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
+    }
+  }
+
   // Add email to queue for background processing
   async queueEmail(options: EmailOptions & {
     emailType: string;
@@ -119,6 +217,40 @@ class EmailQueueService {
     } catch (error) {
       console.error('Failed to queue email:', error);
       throw error;
+    }
+  }
+
+  // Helper method to log emails directly to email_logs table
+  private async logEmail(data: {
+    to: string;
+    cc?: string;
+    bcc?: string;
+    subject: string;
+    emailType: string;
+    entityId?: number;
+    userId?: string;
+    status: 'sent' | 'failed';
+    messageId?: string;
+    errorMessage?: string;
+  }) {
+    try {
+      await db.insert(emailLogs).values({
+        to: data.to,
+        cc: data.cc,
+        bcc: data.bcc,
+        subject: data.subject,
+        emailType: data.emailType,
+        entityId: data.entityId,
+        userId: data.userId,
+        status: data.status,
+        messageId: data.messageId,
+        errorMessage: data.errorMessage,
+        sentAt: data.status === 'sent' ? new Date() : null
+      });
+      
+      console.log(`EMAIL LOG CREATED: ${data.status.toUpperCase()} - ${data.subject} to ${data.to}`);
+    } catch (error) {
+      console.error('Failed to log email:', error);
     }
   }
 

@@ -1519,11 +1519,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = user.email;
       
-      console.log(`Sending requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
+      console.log(`IMMEDIATE SEND: Requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
       
-      // Queue email using the new email queue service
+      // Send email immediately using the new email queue service
       const { emailQueueService } = await import('./emailQueue');
-      const emailResult = await emailQueueService.queueEmail({
+      const emailResult = await emailQueueService.sendEmailImmediately({
         to: procurementEmail,
         cc: requesterEmail,
         subject: `New Purchase Requisition: ${requisition.requisitionNumber}`,
@@ -1553,16 +1553,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       if (emailResult.success) {
+        console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${emailResult.messageId}`);
         res.json({ 
           success: true, 
-          message: "Requisition email queued successfully",
+          message: "Requisition email sent successfully",
           recipients: [procurementEmail, requesterEmail].filter(Boolean),
-          queueId: emailResult.queueId
+          messageId: emailResult.messageId
         });
       } else {
+        console.log(`IMMEDIATE EMAIL FAILED: ${emailResult.error}`);
         res.status(500).json({ 
           success: false, 
-          message: "Failed to queue requisition email", 
+          message: "Failed to send requisition email", 
           error: emailResult.error 
         });
       }
@@ -2242,11 +2244,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = requester.email;
       
-      console.log(`Queueing purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
+      console.log(`IMMEDIATE SEND: Purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
       
-      // Queue email using the new email queue service
+      // Send email immediately using the new email queue service
       const { emailQueueService } = await import('./emailQueue');
-      console.log('Attempting to queue email with data:', {
+      console.log('Attempting IMMEDIATE EMAIL SEND with data:', {
         to: supplier.email,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -2256,7 +2258,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         hasAttachments: !!pdfBuffer
       });
       
-      const queueId = await emailQueueService.queueEmail({
+      const emailResult = await emailQueueService.sendEmailImmediately({
         to: supplier.email,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -2285,12 +2287,22 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         createdBy: req.user.id
       });
       
-      console.log(`Email queued successfully with ID: ${queueId}`);
-      res.json({ 
-        message: "Purchase order email queued successfully",
-        recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
-        queueId: queueId
-      });
+      if (emailResult.success) {
+        console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${emailResult.messageId}`);
+        res.json({ 
+          message: "Purchase order email sent successfully",
+          recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
+          messageId: emailResult.messageId,
+          success: true
+        });
+      } else {
+        console.log(`IMMEDIATE EMAIL FAILED: ${emailResult.error}`);
+        res.status(500).json({ 
+          message: "Failed to send purchase order email",
+          error: emailResult.error,
+          success: false
+        });
+      }
     } catch (error) {
       console.error("Error emailing purchase order:", error);
       console.error("Error details:", error.message);
@@ -2413,10 +2425,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
           
-          // Queue email using the new email queue service
-          console.log(`Bulk email - queueing for order ID ${orderId}`);
+          // Send email immediately using the new email queue service
+          console.log(`Bulk email - IMMEDIATE SEND for order ID ${orderId}`);
           const { emailQueueService } = await import('./emailQueue');
-          const queueId = await emailQueueService.queueEmail({
+          const emailResult = await emailQueueService.sendEmailImmediately({
             to: supplier.email,
             cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -2446,9 +2458,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             createdBy: req.user.id
           });
           
-          console.log(`Bulk email - queued with ID: ${queueId}`);
-          queued++;
-          results.push({ orderId, status: 'queued', queueId: queueId });
+          if (emailResult.success) {
+            console.log(`Bulk email - IMMEDIATE SUCCESS for order ID ${orderId} - Message ID: ${emailResult.messageId}`);
+            queued++;
+            results.push({ orderId, status: 'sent', messageId: emailResult.messageId });
+          } else {
+            console.log(`Bulk email - IMMEDIATE FAILED for order ID ${orderId}: ${emailResult.error}`);
+            failed++;
+            results.push({ orderId, status: 'failed', error: emailResult.error });
+          }
           
         } catch (error) {
           console.error(`Error processing order ${orderId}:`, error);
@@ -2457,7 +2475,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
-      console.log(`Bulk email processing complete: ${queued} queued, ${failed} failed`);
+      console.log(`Bulk email processing complete: ${queued} sent immediately, ${failed} failed`);
       
       // Create summary notification for bulk email operation
       if (queued > 0 || failed > 0) {
@@ -2467,13 +2485,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           let notificationType = 'info';
           
           if (failed === 0) {
-            notificationMessage = `Successfully queued ${queued} purchase order emails for sending`;
+            notificationMessage = `Successfully sent ${queued} purchase order emails immediately`;
             notificationType = 'success';
           } else if (queued === 0) {
-            notificationMessage = `Failed to queue ${failed} purchase order emails`;
+            notificationMessage = `Failed to send ${failed} purchase order emails`;
             notificationType = 'error';
           } else {
-            notificationMessage = `Queued ${queued} emails successfully, ${failed} failed`;
+            notificationMessage = `Sent ${queued} emails immediately, ${failed} failed`;
             notificationType = 'warning';
           }
           
@@ -2489,8 +2507,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       res.json({
-        message: `Bulk email processing complete`,
-        queued,
+        message: `Bulk email processing complete - emails sent immediately`,
+        sent: queued,
         failed,
         total: orderIds.length,
         results
