@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,7 +17,6 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/utils";
 import { Plus, Trash2, ArrowLeft, ArrowRight, Send, PlusCircle, Star } from "lucide-react";
-import React from "react";
 import RequisitionPreview from "./RequisitionPreview";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -165,18 +164,35 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedAllFields = form.watch(); // Watch all fields for live preview updates
 
   // Create filtered suppliers list - only show preferred suppliers for selected project
+  // Sort projects numerically by contract number
+  const sortedProjects = React.useMemo(() => {
+    return [...projects].sort((a, b) => {
+      const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
+      const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
+      return aNum - bNum;
+    });
+  }, [projects]);
+
   const filteredSuppliers = React.useMemo(() => {
-    if (!watchedProjectId || preferredSuppliers.length === 0) {
-      return suppliers; // If no project selected or no preferred suppliers, show all
+    let suppliersToShow = suppliers;
+    
+    if (watchedProjectId && preferredSuppliers.length > 0) {
+      const enabledPreferredSupplierIds = preferredSuppliers
+        .filter(ps => ps.isEnabled)
+        .map(ps => ps.supplier.id);
+      
+      // Only return suppliers that are preferred and enabled for this project
+      suppliersToShow = suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
     }
-
-    const enabledPreferredSupplierIds = preferredSuppliers
-      .filter(ps => ps.isEnabled)
-      .map(ps => ps.supplier.id);
-
-    // Only return suppliers that are preferred and enabled for this project
-    return suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
+    
+    // Sort suppliers alphabetically by name
+    return [...suppliersToShow].sort((a, b) => a.name.localeCompare(b.name));
   }, [suppliers, preferredSuppliers, watchedProjectId]);
+
+  // Sort depots alphabetically by name
+  const sortedSupplierDepots = React.useMemo(() => {
+    return [...(supplierDepots || [])].sort((a, b) => a.name.localeCompare(b.name));
+  }, [supplierDepots]);
 
   // Helper function to check if a supplier is preferred
   const isPreferredSupplier = (supplierId: number) => {
@@ -484,7 +500,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {projects.map((project) => (
+                          {sortedProjects.map((project) => (
                             <SelectItem key={project.id} value={project.id.toString()}>
                               {project.name} - {project.contractNumber}
                             </SelectItem>
@@ -554,7 +570,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {supplierDepots.map((depot: any) => (
+                            {sortedSupplierDepots.map((depot: any) => (
                               <SelectItem key={depot.id} value={depot.id.toString()}>
                                 <div className="flex items-center gap-2">
                                   <span>{depot.name}</span>
