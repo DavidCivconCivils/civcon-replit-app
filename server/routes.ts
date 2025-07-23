@@ -1301,29 +1301,33 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       `;
 
       // Send the email with logging information
-      const emailResult = await sendEmail({
+      // Send insurance reminder email immediately
+      const { emailQueueService } = await import('./emailQueue');
+      const emailResult = await emailQueueService.sendEmailImmediately({
         to: subcontractor.email,
         cc: req.user.email, // CC the person sending the email
         subject: subject,
         text: emailText,
         html: emailHtml,
-        emailType: 'subcontractor',
+        emailType: 'subcontractor_insurance_reminder',
         entityId: subcontractorId,
         createdBy: req.user.id
       });
 
       if (emailResult.success) {
+        console.log(`Insurance reminder email sent immediately - Message ID: ${emailResult.messageId}`);
         res.json({ 
           message: "Documentation reminder email sent successfully",
           emailSent: true,
           recipient: subcontractor.email,
           insuranceIssuesFound: insuranceIssues.length,
           certificationIssuesFound: certificationIssues.length,
-          urgencyLevel
+          urgencyLevel,
+          messageId: emailResult.messageId
         });
       } else {
         console.error("Failed to send insurance reminder email:", emailResult.error);
-        res.status(500).json({ message: "Failed to send email" });
+        res.status(500).json({ message: "Failed to send email", error: emailResult.error });
       }
       
     } catch (error) {
@@ -1687,7 +1691,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           if (project && supplier && requester && items.length > 0) {
             // Import required functions
-            const { sendEmail } = await import('./email');
+            const { emailQueueService } = await import('./emailQueue');
             const { generatePDF } = await import('./pdf');
             
             // Generate PDF for attachment
@@ -1699,13 +1703,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               user: requester
             });
             
-            // Send email to procurement and CC requester
+            // Send email to procurement and CC requester immediately
             const procurementEmail = 'procurement@civconcivils.co.uk';
             const requesterEmail = requester.email;
 
-            console.log(`Sending requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
+            console.log(`Sending requisition creation email immediately to: ${procurementEmail}, CC: ${requesterEmail}`);
             
-            const emailResult = await sendEmail({
+            const emailResult = await emailQueueService.sendEmailImmediately({
               to: procurementEmail,
               cc: requesterEmail,
               subject: `New Purchase Requisition: ${requisition.requisitionNumber}`,
@@ -1722,7 +1726,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Delivery Date:</strong> ${requisition.deliveryDate}</li>
                 </ul>
                 <p>Please review this requisition for procurement processing.</p>
-                <p>For any questions, please contact Civcon Office.</p>
+                <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
               `,
               attachments: [
                 {
@@ -1730,15 +1734,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   content: pdfBuffer
                 }
               ],
-              userId: userId,
-              emailType: 'requisition',
-              relatedId: requisition.id
+              emailType: 'requisition_creation',
+              entityId: requisition.id,
+              createdBy: userId
             });
 
             if (emailResult.success) {
-              console.log(`Email sent successfully for requisition ${requisition.requisitionNumber}`);
+              console.log(`Requisition creation email sent immediately - Message ID: ${emailResult.messageId}`);
             } else {
-              console.error('Failed to send requisition email:', emailResult.error);
+              console.error('Failed to send requisition creation email:', emailResult.error);
             }
           }
         } catch (emailError) {
@@ -1897,8 +1901,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               approver: user
             });
             
-            // Send email to supplier
-            await sendEmail({
+            // Send email to supplier immediately
+            const { emailQueueService } = await import('./emailQueue');
+            const supplierEmailResult = await emailQueueService.sendEmailImmediately({
               to: supplier.email,
               subject: `Purchase Order: ${purchaseOrder.poNumber}`,
               text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
@@ -1912,7 +1917,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
                 <p>Please review the attached purchase order for complete details.</p>
-                <p>Regards,<br>Civcon Office</p>
+                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
               `,
               attachments: [
                 {
@@ -1920,13 +1925,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   content: pdfBuffer
                 }
               ],
-              userId: req.user.id,
               emailType: 'purchase_order',
-              relatedId: purchaseOrder.id
+              entityId: purchaseOrder.id,
+              createdBy: req.user.id
             });
             
-            // Send email to requester
-            await sendEmail({
+            console.log(`Approval email to supplier: ${supplierEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+            if (!supplierEmailResult.success) {
+              console.error('Failed to email supplier:', supplierEmailResult.error);
+            }
+            
+            // Send email to requester immediately
+            const requesterEmailResult = await emailQueueService.sendEmailImmediately({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
@@ -1942,15 +1952,23 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
                 <p>A purchase order has been generated and sent to the supplier.</p>
-                <p>Regards,<br>Civcon Office</p>
+                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
               `,
               attachments: [
                 {
                   filename: `${purchaseOrder.poNumber}.pdf`,
                   content: pdfBuffer
                 }
-              ]
+              ],
+              emailType: 'requisition_approval',
+              entityId: requisition.id,
+              createdBy: req.user.id
             });
+            
+            console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+            if (!requesterEmailResult.success) {
+              console.error('Failed to email requester:', requesterEmailResult.error);
+            }
           }
           
           // Return both the updated requisition and the new purchase order
@@ -1968,8 +1986,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const project = await storage.getProject(requisition.projectId);
         
         if (requester && project && user) {
-          // Send rejection email to requester with reason
-          await sendEmail({
+          // Send rejection email to requester with reason immediately
+          const { emailQueueService } = await import('./emailQueue');
+          const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
             to: requester.email || 'requester@example.com',
             subject: `Your Requisition ${requisition.requisitionNumber} has been rejected`,
             text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
@@ -1984,9 +2003,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               </ul>
               <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
               <p>If you need any clarification, please contact the finance department.</p>
-              <p>Regards,<br>Civcon Office</p>
-            `
+              <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+            `,
+            emailType: 'requisition_rejection',
+            entityId: requisition.id,
+            createdBy: req.user.id
           });
+          
+          console.log(`Rejection email to requester: ${rejectionEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+          if (!rejectionEmailResult.success) {
+            console.error('Failed to email requester about rejection:', rejectionEmailResult.error);
+          }
         }
       }
       
