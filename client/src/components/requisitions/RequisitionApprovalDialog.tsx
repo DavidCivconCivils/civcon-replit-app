@@ -98,8 +98,8 @@ export default function RequisitionApprovalDialog({
             
             if (emailResponse.ok) {
               toast({
-                title: "Email queued",
-                description: "Purchase order has been queued for sending to the supplier.",
+                title: "Email sent",
+                description: "Purchase order has been sent to the supplier immediately.",
                 variant: "default",
               });
             }

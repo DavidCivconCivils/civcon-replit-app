@@ -963,6 +963,12 @@ export class DatabaseStorage implements IStorage {
   // Delete email queue item
   async deleteEmailQueueItem(id: number): Promise<boolean> {
     try {
+      // First, update any email logs that reference this queue item to set queueId to null
+      await db.update(emailLogs)
+        .set({ queueId: null })
+        .where(eq(emailLogs.queueId, id));
+      
+      // Now delete the queue item
       const result = await db.delete(emailQueue).where(eq(emailQueue.id, id));
       return result.rowCount > 0;
     } catch (error) {
