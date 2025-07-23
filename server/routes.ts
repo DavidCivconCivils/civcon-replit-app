@@ -1884,11 +1884,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           const purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
           
-          // Send email to supplier and requester if purchase order was created
+          // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
           const supplier = await storage.getSupplier(requisition.supplierId);
           const requester = await storage.getUser(requisition.requestedById);
           const items = await storage.getRequisitionItems(requisition.id);
+          
+          // Get depot information if a depot was selected
+          let depot = null;
+          if (requisition.supplierDepotId) {
+            depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+          }
           
           if (project && supplier && requester && user) {
             // Generate PDF
@@ -1901,20 +1907,27 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               approver: user
             });
             
-            // Send email to supplier immediately
+            // Determine email recipient - use depot email if depot is selected, otherwise supplier email
+            const recipientEmail = depot ? depot.email : supplier.email;
+            const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
+            
+            console.log(`Sending approval email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'})`);
+            
+            // Send email to supplier/depot immediately
             const { emailQueueService } = await import('./emailQueue');
             const supplierEmailResult = await emailQueueService.sendEmailImmediately({
-              to: supplier.email,
+              to: recipientEmail,
               subject: `Purchase Order: ${purchaseOrder.poNumber}`,
               text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
               html: `
                 <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-                <p>Dear ${supplier.name},</p>
+                <p>Dear ${recipientName},</p>
                 <p>We are pleased to issue the attached purchase order for the following:</p>
                 <ul>
                   <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                   <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
                   <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+                  ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
                 </ul>
                 <p>Please review the attached purchase order for complete details.</p>
                 <p>Regards,<br>Civcon Civil Engineering Ltd</p>
@@ -2239,6 +2252,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const user = await storage.getUser(req.user.id || req.user.claims?.sub);
       const items = await storage.getRequisitionItems(requisition.id);
       
+      // Get depot information if a depot was selected
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
       if (!project || !supplier || !user || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to email purchase order",
@@ -2246,7 +2265,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             hasProject: !!project,
             hasSupplier: !!supplier,
             hasUser: !!user,
-            itemCount: items.length
+            itemCount: items.length,
+            hasDepot: !!depot
           }
         });
       }
@@ -2267,37 +2287,41 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Requester not found" });
       }
       
-      // Define recipients
+      // Define recipients - use depot email if depot is selected, otherwise supplier email
       const procurementEmail = 'procurement@civconcivils.co.uk';
       const requesterEmail = requester.email;
+      const recipientEmail = depot ? depot.email : supplier.email;
+      const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
       
-      console.log(`IMMEDIATE SEND: Purchase order email to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
+      console.log(`IMMEDIATE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
       
       // Send email immediately using the new email queue service
       const { emailQueueService } = await import('./emailQueue');
       console.log('Attempting IMMEDIATE EMAIL SEND with data:', {
-        to: supplier.email,
+        to: recipientEmail,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
         emailType: 'purchase_order',
         entityId: id,
         createdBy: req.user.id,
-        hasAttachments: !!pdfBuffer
+        hasAttachments: !!pdfBuffer,
+        recipientType: depot ? 'depot' : 'supplier'
       });
       
       const emailResult = await emailQueueService.sendEmailImmediately({
-        to: supplier.email,
+        to: recipientEmail,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
         text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
         html: `
           <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-          <p>Dear ${supplier.name},</p>
+          <p>Dear ${recipientName},</p>
           <p>We are pleased to issue the attached purchase order for the following:</p>
           <ul>
             <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
             <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
             <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+            ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
           </ul>
           <p>Please review the attached purchase order for complete details.</p>
           <p>For any questions, please contact us at ${procurementEmail}.</p>
@@ -2318,7 +2342,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${emailResult.messageId}`);
         res.json({ 
           message: "Purchase order email sent successfully",
-          recipients: [supplier.email, procurementEmail, requesterEmail].filter(Boolean),
+          recipients: [recipientEmail, procurementEmail, requesterEmail].filter(Boolean),
+          recipientType: depot ? 'depot' : 'supplier',
+          recipientName: recipientName,
           messageId: emailResult.messageId,
           success: true
         });
@@ -2422,6 +2448,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const user = await storage.getUser(req.user.id || req.user.claims?.sub);
           const items = await storage.getRequisitionItems(requisition.id);
           
+          // Get depot information if a depot was selected
+          let depot = null;
+          if (requisition.supplierDepotId) {
+            depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+          }
+          
           if (!project || !supplier || !user || !items.length) {
             failed++;
             results.push({ orderId, status: 'failed', error: 'Missing required data' });
@@ -2446,29 +2478,32 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             continue;
           }
           
-          // Define recipients
+          // Define recipients - use depot email if depot is selected, otherwise supplier email
           const procurementEmail = 'procurement@civconcivils.co.uk';
           const requesterEmail = requester.email;
+          const recipientEmail = depot ? depot.email : supplier.email;
+          const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
           
-          console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${supplier.email}, ${procurementEmail}, ${requesterEmail}`);
+          console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
           
           // Send email immediately using the new email queue service
           console.log(`Bulk email - IMMEDIATE SEND for order ID ${orderId}`);
           const { emailQueueService } = await import('./emailQueue');
           const emailResult = await emailQueueService.sendEmailImmediately({
-            to: supplier.email,
+            to: recipientEmail,
             cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
             text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
             html: `
               <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-              <p>Dear ${supplier.name},</p>
+              <p>Dear ${recipientName},</p>
               <p>We are pleased to issue the attached purchase order for the following:</p>
               <ul>
                 <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                 <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
                 <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate))}</li>
                 <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+                ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
               </ul>
               <p>Please review the attached purchase order for complete details.</p>
               <p>For any questions, please contact us at ${procurementEmail}.</p>
@@ -2486,9 +2521,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           });
           
           if (emailResult.success) {
-            console.log(`Bulk email - IMMEDIATE SUCCESS for order ID ${orderId} - Message ID: ${emailResult.messageId}`);
+            console.log(`Bulk email - IMMEDIATE SUCCESS for order ID ${orderId} to ${recipientEmail} (${depot ? 'depot' : 'supplier'}) - Message ID: ${emailResult.messageId}`);
             queued++;
-            results.push({ orderId, status: 'sent', messageId: emailResult.messageId });
+            results.push({ 
+              orderId, 
+              status: 'sent', 
+              messageId: emailResult.messageId,
+              recipientType: depot ? 'depot' : 'supplier',
+              recipientEmail: recipientEmail
+            });
           } else {
             console.log(`Bulk email - IMMEDIATE FAILED for order ID ${orderId}: ${emailResult.error}`);
             failed++;
