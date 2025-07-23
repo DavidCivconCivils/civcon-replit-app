@@ -58,14 +58,16 @@ export default function Orders() {
     interval: 45000 // Reduced to 45 seconds for less frequent polling
   });
 
-  // Check if user is finance or admin
+  // Check if user is finance, admin, or operations (for viewing purchase orders)
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
+  const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
 
   // Check URL for project filter parameter
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const projectId = urlParams.get('projectId');
-    if (projectId && isFinanceOrAdmin) {
+    if (projectId && canViewPurchaseOrders) {
       setProjectFilter(projectId);
       setActiveTab("orders"); // Switch to purchase orders tab
       setShowFilters(true); // Show filters to make project filter visible
@@ -351,7 +353,7 @@ export default function Orders() {
             side="right"
           />
         </div>
-        {isFinanceOrAdmin && (
+        {canCreatePurchaseOrders && (
           <Button onClick={() => setIsFormOpen(true)} className="w-full sm:w-auto">
             <Plus className="mr-2 h-4 w-4" />
             Create Purchase Order
@@ -377,10 +379,10 @@ export default function Orders() {
         </div>
       </div>
       
-      <Tabs defaultValue={isFinanceOrAdmin ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
-          {/* Finance/Admin can see purchase orders */}
-          {isFinanceOrAdmin && (
+          {/* Finance/Admin/Operations can see purchase orders */}
+          {canViewPurchaseOrders && (
             <TabsTrigger value="orders" className="text-xs sm:text-sm py-2 sm:py-1.5">Purchase Orders</TabsTrigger>
           )}
           
