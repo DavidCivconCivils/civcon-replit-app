@@ -3052,6 +3052,26 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Admin-only migration endpoint for depot assignments
+  app.post('/api/admin/migrate-depot-assignments', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      
+      const { migrateDepotAssignments } = await import('./migrateDepotAssignments');
+      const result = await migrateDepotAssignments();
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Depot assignment migration failed:", error);
+      res.status(500).json({ 
+        message: "Failed to run depot assignment migration" 
+      });
+    }
+  });
+
   // Get email logs by type
   app.get('/api/email-logs/type/:type', isAuthenticated, async (req: any, res) => {
     try {

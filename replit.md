@@ -146,6 +146,9 @@ Changelog:
   - Implemented automatic cleanup of sent emails from queue after successful delivery
   - Added manual cleanup API endpoint for removing sent emails from queue
   - Enhanced queue processing to automatically remove emails once successfully sent
+  - Created depot assignment migration to ensure all existing requisitions have proper depot connections
+  - Successfully migrated 63 existing requisitions to use their suppliers' main depots
+  - Added admin migration API endpoint for running depot assignment updates
 - July 22, 2025. Implemented comprehensive API performance optimizations and supplier information cascading
   - Enhanced query caching with 2-5 minute stale times for better response times
   - Added optimized batch fetching in purchase orders API to reduce N+1 queries
