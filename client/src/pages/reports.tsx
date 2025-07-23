@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/utils";
-import { Download, FileDown, BarChart, PieChart, TrendingUp, DollarSign } from "lucide-react";
+import { Download, FileDown, BarChart, PieChart, TrendingUp, PoundSterling } from "lucide-react";
 
 // Import recharts components for visualizations
 import {
@@ -238,7 +238,7 @@ export default function Reports() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-medium flex items-center">
-              <DollarSign className="mr-2 h-5 w-5" />
+              <PoundSterling className="mr-2 h-5 w-5" />
               Top Suppliers by Value
             </CardTitle>
           </CardHeader>
