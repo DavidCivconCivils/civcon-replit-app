@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -72,6 +72,20 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     queryKey: ['/api/suppliers'],
     enabled: isEditing,
   });
+
+  // Sort projects numerically by contract number
+  const sortedProjects = React.useMemo(() => {
+    return [...projects].sort((a, b) => {
+      const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
+      const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
+      return aNum - bNum;
+    });
+  }, [projects]);
+
+  // Sort suppliers alphabetically by name
+  const sortedSuppliers = React.useMemo(() => {
+    return [...suppliers].sort((a, b) => a.name.localeCompare(b.name));
+  }, [suppliers]);
 
   const form = useForm<RequisitionEditValues>({
     resolver: zodResolver(requisitionEditSchema),
@@ -321,7 +335,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {projects.map((project) => (
+                        {sortedProjects.map((project) => (
                           <SelectItem key={project.id} value={project.id.toString()}>
                             {project.name} ({project.contractNumber})
                           </SelectItem>
@@ -346,7 +360,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {suppliers.map((supplier) => (
+                        {sortedSuppliers.map((supplier) => (
                           <SelectItem key={supplier.id} value={supplier.id.toString()}>
                             {supplier.name}
                           </SelectItem>
