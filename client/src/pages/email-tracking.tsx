@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -19,7 +19,8 @@ import {
   Eye,
   Filter,
   Download,
-  History
+  History,
+  Trash2
 } from "lucide-react";
 import { format } from "date-fns";
 import SupplierAuditTrail from "@/components/tracking/SupplierAuditTrail";
@@ -69,6 +70,7 @@ interface QueueStats {
 
 export default function EmailTracking() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   
   // Add auto-refresh for real-time updates
@@ -114,6 +116,8 @@ export default function EmailTracking() {
       return response.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
       toast({
         title: "Email Retry Scheduled",
         description: "Email has been scheduled for retry",
@@ -128,6 +132,29 @@ export default function EmailTracking() {
     }
   });
 
+  // Delete email from queue mutation
+  const deleteEmailMutation = useMutation({
+    mutationFn: async (queueId: number) => {
+      const response = await apiRequest("DELETE", `/api/email-queue/${queueId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
+      toast({
+        title: "Email Deleted",
+        description: "Email has been removed from the queue",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   // Manual queue processing trigger
   const processQueueMutation = useMutation({
     mutationFn: async () => {
@@ -135,6 +162,9 @@ export default function EmailTracking() {
       return response.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/email-logs'] });
       toast({
         title: "Queue Processing Triggered",
         description: "Manual queue processing has been initiated",
@@ -305,6 +335,16 @@ export default function EmailTracking() {
                                 Retry
                               </Button>
                             )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => deleteEmailMutation.mutate(item.id)}
+                              disabled={deleteEmailMutation.isPending}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3 w-3 mr-1" />
+                              Delete
+                            </Button>
                             <span className="text-xs text-gray-500">
                               {format(new Date(item.createdAt), 'MMM dd, HH:mm')}
                             </span>

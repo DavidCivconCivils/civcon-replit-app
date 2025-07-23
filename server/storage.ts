@@ -159,6 +159,17 @@ export interface IStorage {
   getErrorLogs(limit?: number): Promise<ErrorLog[]>;
   createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog>;
   clearErrorLogs(): Promise<boolean>;
+
+  // Email Log operations
+  createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog>;
+  getUserEmailLogs(userId: string, limit?: number): Promise<EmailLog[]>;
+  getAllEmailLogs(limit?: number): Promise<EmailLog[]>;
+  getEmailLogsByType(emailType: string, limit?: number): Promise<EmailLog[]>;
+  getEmailLogsByEntity(emailType: string, entityId: number): Promise<EmailLog[]>;
+
+  // Email Queue operations
+  getEmailQueueItems(options?: { limit?: number; status?: string; emailType?: string }): Promise<any[]>;
+  deleteEmailQueueItem(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -947,6 +958,17 @@ export class DatabaseStorage implements IStorage {
         eq(emailLogs.entityId, entityId)
       ))
       .orderBy(desc(emailLogs.sentAt));
+  }
+
+  // Delete email queue item
+  async deleteEmailQueueItem(id: number): Promise<boolean> {
+    try {
+      const result = await db.delete(emailQueue).where(eq(emailQueue.id, id));
+      return result.rowCount > 0;
+    } catch (error) {
+      console.error("Error deleting email queue item:", error);
+      return false;
+    }
   }
 
   // Project preferred suppliers operations
