@@ -2080,8 +2080,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
