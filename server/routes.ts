@@ -2973,6 +2973,42 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Delete individual email from queue
+  app.delete('/api/email-queue/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid queue ID" });
+      }
+      
+      const success = await storage.deleteEmailQueueItem(id);
+      
+      if (success) {
+        console.log(`Email queue item ${id} deleted successfully`);
+        
+        // Broadcast the deletion to all connected clients
+        if ((global as any).broadcast) {
+          (global as any).broadcast({
+            type: 'email_queue_deleted',
+            queueId: id
+          });
+        }
+        
+        res.json({ message: "Email removed from queue successfully", success: true });
+      } else {
+        res.status(404).json({ message: "Email not found in queue" });
+      }
+    } catch (error) {
+      console.error("Error deleting email from queue:", error);
+      res.status(500).json({ message: "Failed to delete email from queue" });
+    }
+  });
+
   // Manual queue processing trigger
   app.post('/api/email-queue/process', isAuthenticated, async (req: any, res) => {
     try {

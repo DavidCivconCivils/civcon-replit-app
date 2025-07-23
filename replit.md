@@ -132,7 +132,7 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
-- July 23, 2025. Enhanced depot-based email routing and completed email queue optimization
+- July 23, 2025. Enhanced depot-based email routing and added individual email queue deletion
   - Updated all purchase order emails to route to selected depot email instead of main supplier email
   - Enhanced email templates to include depot information when a depot is selected
   - All requisition approval, purchase order, and bulk email functionality now uses depot emails
@@ -140,6 +140,9 @@ Changelog:
   - All email routes now use sendEmailImmediately for instant delivery without queue buildup
   - Updated company branding to "Civcon Civil Engineering Ltd" across all email templates
   - Enhanced bulk email results to track depot vs supplier email routing
+  - Added individual email deletion functionality with delete buttons for each queue item
+  - Implemented DELETE endpoint for removing specific emails from queue
+  - Added real-time cache invalidation for immediate UI updates after email deletion
 - July 22, 2025. Implemented comprehensive API performance optimizations and supplier information cascading
   - Enhanced query caching with 2-5 minute stale times for better response times
   - Added optimized batch fetching in purchase orders API to reduce N+1 queries
