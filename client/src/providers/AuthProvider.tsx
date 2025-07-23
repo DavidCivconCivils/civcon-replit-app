@@ -5,7 +5,7 @@ import {
   UseMutationResult,
 } from "@tanstack/react-query";
 import { User } from "@shared/schema";
-import { apiRequest, queryClient } from "../lib/queryClient";
+import { apiRequest, queryClient, getQueryFn } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 type LoginData = {
@@ -41,15 +41,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error 
   } = useQuery<User | null>({
     queryKey: ["/api/user"],
+    queryFn: getQueryFn({ on401: "returnNull" }), // Don't throw on 401, just return null
     retry: false,
     retryOnMount: false,
     refetchOnWindowFocus: false,
+    staleTime: 0, // Always check authentication status
+    gcTime: 0, // Don't cache auth data
     // Using onSuccess/onError as these have proper typings
     onSuccess: (data) => {
-      console.log("Auth success:", data?.email);
+      if (data) {
+        console.log("Auth success:", data?.email);
+      } else {
+        console.log("Not authenticated");
+      }
     },
-    onError: () => {
-      console.error("Auth error: User not authenticated");
+    onError: (err) => {
+      console.error("Auth error:", err.message);
+      // Clear any stale auth data
+      queryClient.setQueryData(["/api/user"], null);
     }
   });
 
