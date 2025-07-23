@@ -37,6 +37,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { SessionExpiredHandler } from "@/components/layout/SessionExpiredHandler";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -163,6 +164,7 @@ export default function Login() {
 
   return (
     <div className="min-h-screen bg-neutral flex flex-col items-center justify-center p-4">
+      <SessionExpiredHandler />
       <div className="max-w-md w-full">
         <div className="mb-8 text-center">
           <div className="flex justify-center mb-4">
