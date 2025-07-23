@@ -1909,7 +1909,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 <ul>
                   <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                   <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
-                  <li><strong>Total Amount:</strong> $${purchaseOrder.totalAmount}</li>
+                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
                 <p>Please review the attached purchase order for complete details.</p>
                 <p>Regards,<br>Civcon Office</p>
@@ -1939,7 +1939,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                   <li><strong>Project:</strong> ${project.name}</li>
                   <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Total Amount:</strong> $${purchaseOrder.totalAmount}</li>
+                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
                 <p>A purchase order has been generated and sent to the supplier.</p>
                 <p>Regards,<br>Civcon Office</p>
@@ -1980,7 +1980,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               <ul>
                 <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
                 <li><strong>Project:</strong> ${project.name}</li>
-                <li><strong>Total Amount:</strong> $${requisition.totalAmount}</li>
+                <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
               </ul>
               <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
               <p>If you need any clarification, please contact the finance department.</p>
@@ -2579,7 +2579,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <ul>
               <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
               <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
-              <li><strong>Total Amount:</strong> $${purchaseOrder.totalAmount}</li>
+              <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
             </ul>
             <p>Please review the attached purchase order for complete details.</p>
             <p>Regards,<br>Civcon Office</p>

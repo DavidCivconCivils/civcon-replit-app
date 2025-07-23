@@ -11,7 +11,7 @@ import {
   TrendingUp, 
   Building2, 
   FileText,
-  DollarSign,
+  PoundSterling,
   ArrowRight
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -79,7 +79,7 @@ export default function Dashboard() {
         <StatsCard
           title="Monthly Spend"
           value={`£${stats.monthlySpend.toLocaleString()}`}
-          icon={DollarSign}
+          icon={PoundSterling}
           description="Current month expenditure"
         />
       </div>
