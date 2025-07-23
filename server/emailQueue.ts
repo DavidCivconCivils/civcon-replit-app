@@ -264,6 +264,9 @@ class EmailQueueService {
     console.log('Starting email queue processing...');
 
     try {
+      // First, clean up any emails that are marked as 'sent' but still in queue
+      await this.cleanupSentEmails();
+
       // Get pending emails (up to 10 at a time)
       const pendingEmails = await db
         .select()
@@ -286,6 +289,43 @@ class EmailQueueService {
     } finally {
       this.isProcessing = false;
     }
+  }
+
+  // Clean up emails that are marked as 'sent' but still in the queue
+  private async cleanupSentEmails() {
+    try {
+      const sentEmails = await db
+        .select()
+        .from(emailQueue)
+        .where(eq(emailQueue.status, 'sent'));
+
+      if (sentEmails.length > 0) {
+        console.log(`Cleaning up ${sentEmails.length} sent emails from queue`);
+        
+        // Update email logs to remove queueId reference before deleting
+        const sentEmailIds = sentEmails.map(email => email.id);
+        await db.update(emailLogs)
+          .set({ queueId: null })
+          .where(inArray(emailLogs.queueId, sentEmailIds));
+
+        // Delete sent emails from queue
+        await db.delete(emailQueue)
+          .where(eq(emailQueue.status, 'sent'));
+
+        console.log(`Cleaned up ${sentEmails.length} sent emails from queue`);
+        return sentEmails.length;
+      }
+      return 0;
+    } catch (error) {
+      console.error('Error cleaning up sent emails:', error);
+      return 0;
+    }
+  }
+
+  // Public method for manual cleanup
+  async cleanupSentEmailsManually(): Promise<{ cleaned: number }> {
+    const cleaned = await this.cleanupSentEmails();
+    return { cleaned };
   }
 
   private async processEmailItem(emailItem: any) {
@@ -343,18 +383,7 @@ class EmailQueueService {
         });
       }
 
-      // Update queue item status
-      await db
-        .update(emailQueue)
-        .set({
-          status: 'sent',
-          sentAt: new Date(),
-          processedAt: new Date(),
-          updatedAt: new Date()
-        })
-        .where(eq(emailQueue.id, emailItem.id));
-
-      // Log the successful email
+      // Log the successful email first (without queueId since we'll delete the queue item)
       await storage.createEmailLog({
         to: emailItem.to,
         cc: emailItem.cc,
@@ -365,10 +394,13 @@ class EmailQueueService {
         status: 'sent',
         messageId: result.messageId,
         sentBy: emailItem.createdBy,
-        queueId: emailItem.id
+        queueId: null // Don't link to queue since we're deleting it
       });
 
-      console.log(`Email ID ${emailItem.id} processed successfully`);
+      // Delete the email from queue after successful sending
+      await db.delete(emailQueue).where(eq(emailQueue.id, emailItem.id));
+
+      console.log(`Email ID ${emailItem.id} processed successfully and removed from queue`);
 
       // Create notification for email sent successfully
       if (emailItem.createdBy) {

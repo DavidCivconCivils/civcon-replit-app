@@ -3028,6 +3028,30 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Manual cleanup of sent emails from queue
+  app.post('/api/email-queue/cleanup', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (user?.role !== 'admin' && user?.role !== 'finance') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const { emailQueueService } = await import('./emailQueue');
+      const result = await emailQueueService.cleanupSentEmailsManually();
+      
+      res.json({ 
+        success: true, 
+        message: `Cleaned up ${result.cleaned} sent emails from queue`,
+        cleaned: result.cleaned
+      });
+    } catch (error) {
+      console.error("Manual queue cleanup failed:", error);
+      res.status(500).json({ 
+        message: "Failed to cleanup queue" 
+      });
+    }
+  });
+
   // Get email logs by type
   app.get('/api/email-logs/type/:type', isAuthenticated, async (req: any, res) => {
     try {
