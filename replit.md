@@ -143,6 +143,9 @@ Changelog:
   - Added individual email deletion functionality with delete buttons for each queue item
   - Implemented DELETE endpoint for removing specific emails from queue
   - Added real-time cache invalidation for immediate UI updates after email deletion
+  - Implemented automatic cleanup of sent emails from queue after successful delivery
+  - Added manual cleanup API endpoint for removing sent emails from queue
+  - Enhanced queue processing to automatically remove emails once successfully sent
 - July 22, 2025. Implemented comprehensive API performance optimizations and supplier information cascading
   - Enhanced query caching with 2-5 minute stale times for better response times
   - Added optimized batch fetching in purchase orders API to reduce N+1 queries

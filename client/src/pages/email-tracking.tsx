@@ -20,7 +20,8 @@ import {
   Filter,
   Download,
   History,
-  Trash2
+  Trash2,
+  Eraser
 } from "lucide-react";
 import { format } from "date-fns";
 import SupplierAuditTrail from "@/components/tracking/SupplierAuditTrail";
@@ -179,6 +180,29 @@ export default function EmailTracking() {
     }
   });
 
+  // Manual cleanup of sent emails
+  const cleanupSentEmailsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/email-queue/cleanup");
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
+      toast({
+        title: "Cleanup Complete",
+        description: data.message,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Cleanup Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'pending':
@@ -239,6 +263,15 @@ export default function EmailTracking() {
           >
             <RefreshCw className="h-4 w-4 mr-2" />
             Process Queue
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => cleanupSentEmailsMutation.mutate()}
+            disabled={cleanupSentEmailsMutation.isPending}
+          >
+            <Eraser className="h-4 w-4 mr-2" />
+            Cleanup Sent
           </Button>
         </div>
       </div>
