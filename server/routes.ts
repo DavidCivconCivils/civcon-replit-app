@@ -1821,8 +1821,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         requestedById: userId
       });
       
+      // DEBUG: Log what we're about to store
+      console.log(`*** ROUTE: Creating requisition with supplierDepotId: ${requisitionData.supplierDepotId}`);
+      console.log(`*** ROUTE: Full requisition data:`, JSON.stringify(requisitionData, null, 2));
+      
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
+      console.log(`*** ROUTE: Created requisition with stored supplierDepotId: ${requisition.supplierDepotId}`);
       
       // If email flag is set, send email to procurement and CC the creator
       if (emailToFinance) {
