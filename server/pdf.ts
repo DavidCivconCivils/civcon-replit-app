@@ -227,9 +227,7 @@ export async function generatePDF(
   
   const supplierAddressLines = (useDepot ? poData.depot.address : data.supplier.address).split('\n').filter(line => line.trim());
   const supplierContactLines = [
-    useDepot && poData.depot.email ? `Email: ${poData.depot.email}` : data.supplier.email ? `Email: ${data.supplier.email}` : '',
-    useDepot && poData.depot.phone ? `Phone: ${poData.depot.phone}` : data.supplier.phone ? `Phone: ${data.supplier.phone}` : '',
-    useDepot && poData.depot.contactPerson ? `Contact: ${poData.depot.contactPerson}` : data.supplier.contactPerson ? `Contact: ${data.supplier.contactPerson}` : ''
+    useDepot && poData.depot.email ? `Email: ${poData.depot.email}` : data.supplier.email ? `Email: ${data.supplier.email}` : ''
   ].filter(line => line);
 
   let deliveryAddressLines: string[] = [];
