@@ -746,6 +746,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to delete supplier depot" });
     }
   });
+
+  // Delivery address routes
+  app.get('/api/depots/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+    try {
+      const depotId = parseInt(req.params.id);
+      if (isNaN(depotId)) {
+        return res.status(400).json({ message: "Invalid depot ID" });
+      }
+
+      const addresses = await storage.getDeliveryAddresses(depotId);
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching delivery addresses:", error);
+      res.status(500).json({ message: "Failed to fetch delivery addresses" });
+    }
+  });
+
+  app.post('/api/depots/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+    try {
+      const depotId = parseInt(req.params.id);
+      if (isNaN(depotId)) {
+        return res.status(400).json({ message: "Invalid depot ID" });
+      }
+
+      const addressData = { ...req.body, depotId };
+      const newAddress = await storage.createDeliveryAddress(addressData);
+      res.status(201).json(newAddress);
+    } catch (error) {
+      console.error("Error creating delivery address:", error);
+      res.status(500).json({ message: "Failed to create delivery address" });
+    }
+  });
+
+  app.put('/api/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid delivery address ID" });
+      }
+
+      const updatedAddress = await storage.updateDeliveryAddress(id, req.body);
+      
+      if (!updatedAddress) {
+        return res.status(404).json({ message: "Delivery address not found" });
+      }
+
+      res.json(updatedAddress);
+    } catch (error) {
+      console.error("Error updating delivery address:", error);
+      res.status(500).json({ message: "Failed to update delivery address" });
+    }
+  });
+
+  app.delete('/api/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid delivery address ID" });
+      }
+
+      const deleted = await storage.deleteDeliveryAddress(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Delivery address not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting delivery address:", error);
+      res.status(500).json({ message: "Failed to delete delivery address" });
+    }
+  });
   
   // Supplier Items routes
   app.get('/api/suppliers/:id/items', isAuthenticated, async (req, res) => {

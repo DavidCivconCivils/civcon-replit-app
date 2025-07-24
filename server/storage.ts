@@ -3,6 +3,7 @@ import {
   projects, 
   suppliers, 
   supplierDepots,
+  deliveryAddresses,
   requisitions, 
   requisitionItems, 
   purchaseOrders,
@@ -20,6 +21,7 @@ import {
   type Project, 
   type Supplier, 
   type SupplierDepot,
+  type DeliveryAddress,
   type Requisition, 
   type RequisitionItem, 
   type PurchaseOrder,
@@ -37,6 +39,7 @@ import type {
   InsertProject,
   InsertSupplier,
   InsertSupplierDepot,
+  InsertDeliveryAddress,
   InsertRequisition,
   InsertRequisitionItem,
   InsertPurchaseOrder,
@@ -94,6 +97,13 @@ export interface IStorage {
   createSupplierDepot(depot: InsertSupplierDepot): Promise<SupplierDepot>;
   updateSupplierDepot(id: number, depot: Partial<InsertSupplierDepot>): Promise<SupplierDepot | undefined>;
   deleteSupplierDepot(id: number): Promise<boolean>;
+
+  // Delivery Address operations
+  getDeliveryAddresses(depotId: number): Promise<DeliveryAddress[]>;
+  getDeliveryAddress(id: number): Promise<DeliveryAddress | undefined>;
+  createDeliveryAddress(address: InsertDeliveryAddress): Promise<DeliveryAddress>;
+  updateDeliveryAddress(id: number, address: Partial<InsertDeliveryAddress>): Promise<DeliveryAddress | undefined>;
+  deleteDeliveryAddress(id: number): Promise<boolean>;
 
   // Supplier Items operations
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
@@ -489,6 +499,41 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSupplierDepot(id: number): Promise<boolean> {
     const result = await db.delete(supplierDepots).where(eq(supplierDepots.id, id));
+    return result.rowCount > 0;
+  }
+
+  // Delivery Address operations
+  async getDeliveryAddresses(depotId: number): Promise<DeliveryAddress[]> {
+    return db.select().from(deliveryAddresses)
+      .where(eq(deliveryAddresses.depotId, depotId))
+      .orderBy(deliveryAddresses.name);
+  }
+
+  async getDeliveryAddress(id: number): Promise<DeliveryAddress | undefined> {
+    const [address] = await db.select().from(deliveryAddresses).where(eq(deliveryAddresses.id, id));
+    return address;
+  }
+
+  async createDeliveryAddress(address: InsertDeliveryAddress): Promise<DeliveryAddress> {
+    const [newAddress] = await db.insert(deliveryAddresses).values(address).returning();
+    return newAddress;
+  }
+
+  async updateDeliveryAddress(id: number, address: Partial<InsertDeliveryAddress>): Promise<DeliveryAddress | undefined> {
+    const cleanedData = { ...address };
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
+    
+    const [updatedAddress] = await db
+      .update(deliveryAddresses)
+      .set({ ...cleanedData, updatedAt: new Date() })
+      .where(eq(deliveryAddresses.id, id))
+      .returning();
+    return updatedAddress;
+  }
+
+  async deleteDeliveryAddress(id: number): Promise<boolean> {
+    const result = await db.delete(deliveryAddresses).where(eq(deliveryAddresses.id, id));
     return result.rowCount > 0;
   }
 

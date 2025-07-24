@@ -23,6 +23,7 @@ interface SupplierDepotManagerProps {
 export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepotManagerProps) {
   const [editingDepot, setEditingDepot] = useState<SupplierDepot | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [expandedDepots, setExpandedDepots] = useState<Set<number>>(new Set());
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -148,6 +149,16 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
       isMain: false,
     });
     setDialogOpen(true);
+  };
+
+  const toggleDepotExpansion = (depotId: number) => {
+    const newExpanded = new Set(expandedDepots);
+    if (newExpanded.has(depotId)) {
+      newExpanded.delete(depotId);
+    } else {
+      newExpanded.add(depotId);
+    }
+    setExpandedDepots(newExpanded);
   };
 
   if (isLoading) {
@@ -309,64 +320,92 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-4">
           {depots.map((depot: SupplierDepot) => (
             <Card key={depot.id} className="relative">
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <MapPin className="h-5 w-5" />
-                    {depot.name}
-                  </CardTitle>
-                  {depot.isMain && (
-                    <Badge variant="secondary">Main</Badge>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleEdit(depot)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleDelete(depot)}
-                    disabled={deleteDepotMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                    <span>{depot.address}</span>
-                  </div>
-                  
-                  {depot.contactPerson && (
-                    <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                      <span>{depot.contactPerson}</span>
+              <Collapsible 
+                open={expandedDepots.has(depot.id)} 
+                onOpenChange={() => toggleDepotExpansion(depot.id)}
+              >
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" className="flex items-center gap-2 p-0 h-auto hover:bg-transparent">
+                        <div className="flex items-center gap-2">
+                          {expandedDepots.has(depot.id) ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
+                          <MapPin className="h-5 w-5" />
+                          <CardTitle className="text-lg">{depot.name}</CardTitle>
+                          {depot.isMain && (
+                            <Badge variant="secondary">Main</Badge>
+                          )}
+                        </div>
+                      </Button>
+                    </CollapsibleTrigger>
+                    
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEdit(depot)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDelete(depot)}
+                        disabled={deleteDepotMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                  )}
-                  
-                  <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span>{depot.email}</span>
                   </div>
-                  
-                  {depot.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span>{depot.phone}</span>
+                </CardHeader>
+                
+                <CollapsibleContent>
+                  <CardContent className="space-y-6">
+                    {/* Depot Information */}
+                    <div className="space-y-2 text-sm">
+                      <h5 className="font-medium text-base">Depot Information</h5>
+                      <div className="flex items-start gap-2">
+                        <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                        <span>{depot.address}</span>
+                      </div>
+                      
+                      {depot.contactPerson && (
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                          <span>{depot.contactPerson}</span>
+                        </div>
+                      )}
+                      
+                      <div className="flex items-center gap-2">
+                        <Mail className="h-4 w-4 text-muted-foreground" />
+                        <span>{depot.email}</span>
+                      </div>
+                      
+                      {depot.phone && (
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-muted-foreground" />
+                          <span>{depot.phone}</span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              </CardContent>
+
+                    {/* Delivery Addresses Section */}
+                    <div className="border-t pt-4">
+                      <DeliveryAddressManager 
+                        depotId={depot.id} 
+                        depotName={depot.name} 
+                      />
+                    </div>
+                  </CardContent>
+                </CollapsibleContent>
+              </Collapsible>
             </Card>
           ))}
         </div>
