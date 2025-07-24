@@ -1,6 +1,7 @@
 import { 
   users, 
   projects, 
+  projectDeliveryAddresses,
   suppliers, 
   supplierDepots,
   requisitions, 
@@ -18,6 +19,7 @@ import {
   supplierAuditTrail,
   type User, 
   type Project, 
+  type ProjectDeliveryAddress,
   type Supplier, 
   type SupplierDepot,
   type Requisition, 
@@ -35,6 +37,7 @@ import {
 import type { 
   UpsertUser, 
   InsertProject,
+  InsertProjectDeliveryAddress,
   InsertSupplier,
   InsertSupplierDepot,
   InsertRequisition,
@@ -71,6 +74,13 @@ export interface IStorage {
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: number): Promise<boolean>;
+
+  // Project Delivery Address operations
+  getProjectDeliveryAddresses(projectId: number): Promise<ProjectDeliveryAddress[]>;
+  getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined>;
+  createProjectDeliveryAddress(address: InsertProjectDeliveryAddress): Promise<ProjectDeliveryAddress>;
+  updateProjectDeliveryAddress(id: number, address: Partial<InsertProjectDeliveryAddress>): Promise<ProjectDeliveryAddress | undefined>;
+  deleteProjectDeliveryAddress(id: number): Promise<boolean>;
 
   // Supplier operations
   getSuppliers(): Promise<Supplier[]>;
@@ -317,6 +327,88 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProject(id: number): Promise<boolean> {
     const result = await db.delete(projects).where(eq(projects.id, id));
+    return result.rowCount > 0;
+  }
+
+  // Project Delivery Address operations
+  async getProjectDeliveryAddresses(projectId: number): Promise<ProjectDeliveryAddress[]> {
+    return db.select().from(projectDeliveryAddresses)
+      .where(eq(projectDeliveryAddresses.projectId, projectId))
+      .orderBy(projectDeliveryAddresses.isDefault);
+  }
+
+  async getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined> {
+    const [address] = await db.select().from(projectDeliveryAddresses)
+      .where(eq(projectDeliveryAddresses.id, id));
+    return address;
+  }
+
+  async createProjectDeliveryAddress(address: InsertProjectDeliveryAddress): Promise<ProjectDeliveryAddress> {
+    // If this is a collection address, ensure only one collection per project
+    if (address.isCollection) {
+      await db.update(projectDeliveryAddresses)
+        .set({ isCollection: false })
+        .where(and(
+          eq(projectDeliveryAddresses.projectId, address.projectId),
+          eq(projectDeliveryAddresses.isCollection, true)
+        ));
+    }
+
+    // If this is set as default, remove default from other addresses
+    if (address.isDefault) {
+      await db.update(projectDeliveryAddresses)
+        .set({ isDefault: false })
+        .where(and(
+          eq(projectDeliveryAddresses.projectId, address.projectId),
+          eq(projectDeliveryAddresses.isDefault, true)
+        ));
+    }
+
+    const [newAddress] = await db.insert(projectDeliveryAddresses).values(address).returning();
+    return newAddress;
+  }
+
+  async updateProjectDeliveryAddress(id: number, address: Partial<InsertProjectDeliveryAddress>): Promise<ProjectDeliveryAddress | undefined> {
+    // If setting as collection, remove collection from other addresses
+    if (address.isCollection) {
+      const currentAddress = await this.getProjectDeliveryAddress(id);
+      if (currentAddress) {
+        await db.update(projectDeliveryAddresses)
+          .set({ isCollection: false })
+          .where(and(
+            eq(projectDeliveryAddresses.projectId, currentAddress.projectId),
+            eq(projectDeliveryAddresses.isCollection, true)
+          ));
+      }
+    }
+
+    // If setting as default, remove default from other addresses
+    if (address.isDefault) {
+      const currentAddress = await this.getProjectDeliveryAddress(id);
+      if (currentAddress) {
+        await db.update(projectDeliveryAddresses)
+          .set({ isDefault: false })
+          .where(and(
+            eq(projectDeliveryAddresses.projectId, currentAddress.projectId),
+            eq(projectDeliveryAddresses.isDefault, true)
+          ));
+      }
+    }
+
+    const cleanedData = { ...address };
+    delete (cleanedData as any).createdAt;
+    delete (cleanedData as any).updatedAt;
+    
+    const [updatedAddress] = await db
+      .update(projectDeliveryAddresses)
+      .set({ ...cleanedData, updatedAt: new Date() })
+      .where(eq(projectDeliveryAddresses.id, id))
+      .returning();
+    return updatedAddress;
+  }
+
+  async deleteProjectDeliveryAddress(id: number): Promise<boolean> {
+    const result = await db.delete(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.id, id));
     return result.rowCount > 0;
   }
 

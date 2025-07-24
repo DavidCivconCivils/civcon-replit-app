@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProjectDeliveryManager } from "./ProjectDeliveryManager";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -24,7 +25,8 @@ import {
   UserCheck,
   Star,
   Check,
-  X
+  X,
+  Truck
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -358,6 +360,19 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Delivery Addresses */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Truck className="h-5 w-5" />
+            Delivery Addresses
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProjectDeliveryManager projectId={project.id} />
         </CardContent>
       </Card>
 
