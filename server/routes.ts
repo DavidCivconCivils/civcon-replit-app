@@ -427,7 +427,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid project ID" });
       }
       
+      console.log(`Fetching delivery addresses for project ID: ${projectId}`);
       const addresses = await storage.getProjectDeliveryAddresses(projectId);
+      console.log(`Found ${addresses.length} addresses for project ${projectId}:`, addresses.map(a => ({ id: a.id, projectId: a.projectId, name: a.name })));
       res.json(addresses);
     } catch (error) {
       console.error("Error fetching project delivery addresses:", error);
