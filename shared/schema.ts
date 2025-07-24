@@ -111,6 +111,7 @@ export const requisitions = pgTable("requisitions", {
   projectId: integer("project_id").references(() => projects.id).notNull(),
   supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
   supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id), // Optional depot selection
+  projectDeliveryAddressId: integer("project_delivery_address_id").references(() => projectDeliveryAddresses.id), // Selected project delivery address
   requestedById: varchar("requested_by_id").references(() => users.id).notNull(),
   requestDate: date("request_date").notNull(),
   deliveryDate: date("delivery_date").notNull(),
