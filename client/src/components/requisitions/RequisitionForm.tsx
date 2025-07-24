@@ -937,8 +937,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   />
                 </div>
 
-                {/* Project Delivery Address Selection */}
-                {watchedProjectId && projectDeliveryAddresses.length > 0 && (
+                {/* Project Delivery Address Selection - Only show for delivered method */}
+                {watchedProjectId && watchedDeliveryMethod === "delivered" && (
                   <div className="mt-4">
                     <FormField
                       control={form.control}
@@ -953,12 +953,17 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               
                               // Update delivery address based on selection
                               if (addressId) {
-                                const selectedAddress = projectDeliveryAddresses.find((addr: any) => addr.id === addressId);
-                                if (selectedAddress) {
-                                  if (selectedAddress.isCollection) {
-                                    form.setValue("deliveryAddress", "Collection");
-                                    form.setValue("deliveryMethod", "collected");
-                                  } else {
+                                if (addressId === -1) {
+                                  // Project main address selected
+                                  const selectedProject = projects.find((p: any) => p.id === watchedProjectId);
+                                  if (selectedProject) {
+                                    form.setValue("deliveryAddress", selectedProject.address || "");
+                                    form.setValue("deliveryInstructions", "");
+                                  }
+                                } else {
+                                  // Phase-specific address selected
+                                  const selectedAddress = projectDeliveryAddresses.find((addr: any) => addr.id === addressId);
+                                  if (selectedAddress) {
                                     const addressParts = [];
                                     if (selectedAddress.address) {
                                       addressParts.push(selectedAddress.address);
@@ -967,7 +972,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       addressParts.push(`What3Words: ${selectedAddress.what3words}`);
                                     }
                                     form.setValue("deliveryAddress", addressParts.join(", "));
-                                    form.setValue("deliveryMethod", "delivered");
                                     
                                     // Set delivery instructions if available
                                     if ((selectedAddress as any).deliveryInstructions) {
@@ -985,8 +989,24 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
+                              {/* Project main address as first option */}
+                              {(() => {
+                                const selectedProject = projects.find((p: any) => p.id === watchedProjectId);
+                                return selectedProject ? (
+                                  <SelectItem key="main-address" value="-1">
+                                    <div className="flex flex-col">
+                                      <span className="font-medium">Main Project Address</span>
+                                      <span className="text-sm text-muted-foreground">
+                                        {selectedProject.name} - {selectedProject.address}
+                                      </span>
+                                    </div>
+                                  </SelectItem>
+                                ) : null;
+                              })()}
+                              
+                              {/* Phase-specific addresses (excluding collection addresses) */}
                               {projectDeliveryAddresses
-                                .filter((addr: any) => addr.isActive !== false)
+                                .filter((addr: any) => addr.isActive !== false && !addr.isCollection)
                                 .sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0))
                                 .map((address: any) => (
                                 <SelectItem key={address.id} value={address.id.toString()}>
