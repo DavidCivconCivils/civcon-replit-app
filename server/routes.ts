@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -416,6 +416,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting project preferred supplier:", error);
       res.status(500).json({ message: "Failed to delete project preferred supplier" });
+    }
+  });
+
+  // Project Delivery Address routes
+  app.get('/api/projects/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+    try {
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ message: "Invalid project ID" });
+      }
+      
+      const addresses = await storage.getProjectDeliveryAddresses(projectId);
+      res.json(addresses);
+    } catch (error) {
+      console.error("Error fetching project delivery addresses:", error);
+      res.status(500).json({ message: "Failed to fetch project delivery addresses" });
+    }
+  });
+
+  app.get('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid delivery address ID" });
+      }
+      
+      const address = await storage.getProjectDeliveryAddress(id);
+      if (!address) {
+        return res.status(404).json({ message: "Delivery address not found" });
+      }
+      
+      res.json(address);
+    } catch (error) {
+      console.error("Error fetching delivery address:", error);
+      res.status(500).json({ message: "Failed to fetch delivery address" });
+    }
+  });
+
+  app.post('/api/projects/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+    try {
+      const projectId = parseInt(req.params.id);
+      if (isNaN(projectId)) {
+        return res.status(400).json({ message: "Invalid project ID" });
+      }
+      
+      const addressData = { ...req.body, projectId };
+      const validatedData = insertProjectDeliveryAddressSchema.parse(addressData);
+      
+      const address = await storage.createProjectDeliveryAddress(validatedData);
+      res.status(201).json(address);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating delivery address:", error);
+      res.status(500).json({ message: "Failed to create delivery address" });
+    }
+  });
+
+  app.put('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid delivery address ID" });
+      }
+      
+      const addressData = insertProjectDeliveryAddressSchema.partial().parse(req.body);
+      const updatedAddress = await storage.updateProjectDeliveryAddress(id, addressData);
+      
+      if (!updatedAddress) {
+        return res.status(404).json({ message: "Delivery address not found" });
+      }
+      
+      res.json(updatedAddress);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating delivery address:", error);
+      res.status(500).json({ message: "Failed to update delivery address" });
+    }
+  });
+
+  app.delete('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid delivery address ID" });
+      }
+      
+      const deleted = await storage.deleteProjectDeliveryAddress(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Delivery address not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting delivery address:", error);
+      res.status(500).json({ message: "Failed to delete delivery address" });
     }
   });
 

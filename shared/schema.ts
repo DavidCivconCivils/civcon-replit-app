@@ -57,6 +57,21 @@ export const projects = pgTable("projects", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Project Delivery Addresses table
+export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Main Site", "Site Office", "Collection"
+  address: text("address"), // Can be null for collection option
+  what3words: varchar("what3words", { length: 255 }), // What3Words coordinates
+  siteContactName: varchar("site_contact_name", { length: 255 }), // Site contact person name
+  siteContactPhone: varchar("site_contact_phone", { length: 50 }), // Site contact phone number
+  isCollection: boolean("is_collection").default(false).notNull(), // True if this is a collection option
+  isDefault: boolean("is_default").default(false).notNull(), // One address can be marked as default
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Suppliers table
 export const suppliers = pgTable("suppliers", {
   id: serial("id").primaryKey(),
@@ -266,6 +281,16 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
 });
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type Project = typeof projects.$inferSelect;
+
+// Project Delivery Addresses schema
+export const insertProjectDeliveryAddressSchema = createInsertSchema(projectDeliveryAddresses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProjectDeliveryAddress = z.infer<typeof insertProjectDeliveryAddressSchema>;
+export type ProjectDeliveryAddress = typeof projectDeliveryAddresses.$inferSelect;
 
 export const insertSupplierSchema = createInsertSchema(suppliers).omit({
   id: true,
@@ -479,6 +504,18 @@ export const supplierDepotsRelations = relations(supplierDepots, ({ one }) => ({
   supplier: one(suppliers, {
     fields: [supplierDepots.supplierId],
     references: [suppliers.id],
+  }),
+}));
+
+export const projectsRelations = relations(projects, ({ many }) => ({
+  deliveryAddresses: many(projectDeliveryAddresses),
+  requisitions: many(requisitions),
+}));
+
+export const projectDeliveryAddressesRelations = relations(projectDeliveryAddresses, ({ one }) => ({
+  project: one(projects, {
+    fields: [projectDeliveryAddresses.projectId],
+    references: [projects.id],
   }),
 }));
 
