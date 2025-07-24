@@ -141,7 +141,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Fetch project delivery addresses when project changes
   const { data: projectDeliveryAddresses = [] } = useQuery({
-    queryKey: ['/api/projects', watchedProjectId, 'delivery-addresses'],
+    queryKey: [`/api/projects/${watchedProjectId}/delivery-addresses`],
     enabled: !!watchedProjectId,
   });
   
