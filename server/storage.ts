@@ -546,7 +546,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
+    console.log(`*** STORAGE: Getting requisition ${id}`);
     const [requisition] = await db.select().from(requisitions).where(eq(requisitions.id, id));
+    
+    // If requisition has a depot, fetch it and add it to the response
+    if (requisition && requisition.supplierDepotId) {
+      console.log(`*** STORAGE: Requisition ${id} has supplierDepotId: ${requisition.supplierDepotId}`);
+      try {
+        const depot = await this.getSupplierDepot(requisition.supplierDepotId);
+        console.log(`*** STORAGE: Depot fetched:`, depot ? depot.name : 'null');
+        // Add depot to requisition object
+        (requisition as any).depot = depot;
+      } catch (error) {
+        console.error(`*** STORAGE: Error fetching depot ${requisition.supplierDepotId}:`, error);
+      }
+    } else if (requisition) {
+      console.log(`*** STORAGE: Requisition ${id} has no supplierDepotId`);
+    }
+    
     return requisition;
   }
 

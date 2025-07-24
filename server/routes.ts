@@ -9,6 +9,9 @@ import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
+import { db } from './db';
+import { supplierDepots } from '@shared/schema';
+import { eq } from 'drizzle-orm';
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
@@ -1578,6 +1581,61 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Fresh endpoint to bypass caching issues
+  app.get('/api/requisitions/:id/fresh', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid requisition ID" });
+      }
+      
+      console.log(`*** FRESH ENDPOINT: Fetching requisition ${id} with depot information`);
+      
+      // Get the requisition
+      const requisition = await storage.getRequisition(id);
+      if (!requisition) {
+        return res.status(404).json({ message: "Requisition not found" });
+      }
+      
+      // Fetch related data including depot
+      const items = await storage.getRequisitionItems(requisition.id);
+      const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
+      const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
+      const user = requisition.requestedById ? await storage.getUser(requisition.requestedById) : null;
+      
+      // Fetch depot information
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        console.log(`*** FRESH ENDPOINT: Fetching depot ${requisition.supplierDepotId}`);
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+        console.log(`*** FRESH ENDPOINT: Depot result:`, depot ? depot.name : 'null');
+      }
+      
+      // Remove sensitive info from user data
+      let userData = null;
+      if (user) {
+        const { password, ...userWithoutPassword } = user;
+        userData = userWithoutPassword;
+      }
+      
+      const responseData = {
+        ...requisition,
+        items: items || [],
+        project: project || {},
+        supplier: supplier || {},
+        depot: depot || null,
+        user: userData,
+        _fresh: true // Marker to confirm fresh endpoint was used
+      };
+      
+      console.log(`*** FRESH ENDPOINT: Response includes depot:`, !!responseData.depot);
+      res.json(responseData);
+    } catch (error) {
+      console.error("Fresh endpoint error:", error);
+      res.status(500).json({ message: "Failed to fetch requisition" });
+    }
+  });
+
   app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -1585,7 +1643,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
       
-      console.log(`Fetching requisition details for ID: ${id}`);
+      // Disable ALL caching to force fresh requests
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate, private, max-age=0',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+        'Last-Modified': new Date().toUTCString(),
+        'ETag': `req-${id}-${Date.now()}`
+      });
+      
+      console.log(`*** FRESH REQUEST: Fetching requisition details for ID: ${id}`);
       
       // Get the requisition
       const requisition = await storage.getRequisition(id);
@@ -1600,15 +1667,37 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Fetch related data
       console.log(`Fetching related data for requisition ${requisition.requisitionNumber}`);
+      console.log(`Requisition has supplierDepotId: ${requisition.supplierDepotId}`);
       const items = await storage.getRequisitionItems(requisition.id);
       const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
       const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
       const user = requisition.requestedById ? await storage.getUser(requisition.requestedById) : null;
       
-      // Fetch depot information if depot is selected
+      // Fetch depot information if depot is selected - ENHANCED VERSION WITH LOGGING
       let depot = null;
+      console.log(`*** MAIN ENDPOINT: Processing requisition ${requisition.requisitionNumber} (ID: ${requisition.id})`);
+      console.log(`*** MAIN ENDPOINT: supplierDepotId = ${requisition.supplierDepotId}`);
+      
       if (requisition.supplierDepotId) {
-        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+        console.log(`*** MAIN ENDPOINT: Attempting to fetch depot with ID: ${requisition.supplierDepotId}`);
+        try {
+          depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+          if (depot) {
+            console.log(`*** MAIN ENDPOINT: SUCCESS - Fetched depot: ${depot.name} (${depot.email})`);
+            console.log(`*** MAIN ENDPOINT: Full depot object:`, JSON.stringify(depot, null, 2));
+          } else {
+            console.log(`*** MAIN ENDPOINT: WARNING - No depot found for ID ${requisition.supplierDepotId}`);
+            
+            // Double-check by querying database directly
+            console.log(`*** MAIN ENDPOINT: Double-checking database for depot ${requisition.supplierDepotId}`);
+            const directDepot = await db.select().from(supplierDepots).where(eq(supplierDepots.id, requisition.supplierDepotId));
+            console.log(`*** MAIN ENDPOINT: Direct DB query result:`, directDepot.length > 0 ? directDepot[0] : 'none');
+          }
+        } catch (error) {
+          console.error(`*** MAIN ENDPOINT: ERROR - Failed to fetch depot ${requisition.supplierDepotId}:`, error);
+        }
+      } else {
+        console.log(`*** MAIN ENDPOINT: No depot ID found for requisition ${requisition.requisitionNumber}`);
       }
       
       // Remove sensitive info from user data
@@ -1618,23 +1707,71 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         userData = userWithoutPassword;
       }
       
-      // Construct response object
+      // Construct response object with guaranteed depot inclusion
       const responseData = {
         ...requisition,
         items: items || [],
         project: project || {},
         supplier: supplier || {},
         depot: depot || null,
-        user: userData
+        user: userData,
+        _debugInfo: {
+          supplierDepotId: requisition.supplierDepotId,
+          depotFetched: !!depot,
+          timestamp: Date.now()
+        }
       };
       
-      console.log(`Sending response data for requisition ${requisition.requisitionNumber}`);
-      console.log(`Response has project: ${!!responseData.project}, supplier: ${!!responseData.supplier}, items: ${responseData.items.length}`);
+      console.log(`*** MAIN ENDPOINT: Final response for ${requisition.requisitionNumber}`);
+      console.log(`*** MAIN ENDPOINT: Depot included:`, !!responseData.depot);
+      if (responseData.depot) {
+        console.log(`*** MAIN ENDPOINT: Depot details: ${responseData.depot.name} (${responseData.depot.email})`);
+      } else if (requisition.supplierDepotId) {
+        console.log(`*** MAIN ENDPOINT: ERROR - Missing depot despite supplierDepotId: ${requisition.supplierDepotId}`);
+      }
+      
+      // Add timestamp to force cache refresh for debugging
+      responseData.debugTimestamp = Date.now();
+      responseData.cacheBypass = Math.random();
       
       res.json(responseData);
     } catch (error) {
       console.error("Error fetching requisition:", error);
       res.status(500).json({ message: "Failed to fetch requisition" });
+    }
+  });
+
+  // Debug endpoint to test depot fetching and requisition data
+  app.get('/api/debug/requisition-depot/:reqId', async (req: any, res) => {
+    try {
+      const reqId = parseInt(req.params.reqId);
+      if (isNaN(reqId)) {
+        return res.status(400).json({ message: "Invalid requisition ID" });
+      }
+      
+      // Fetch requisition
+      const requisition = await storage.getRequisition(reqId);
+      if (!requisition) {
+        return res.status(404).json({ message: "Requisition not found" });
+      }
+      
+      // Fetch depot if available
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
+      console.log(`DEBUG REQ-${reqId}: supplierDepotId=${requisition.supplierDepotId}, depot=${depot ? depot.name : 'null'}`);
+      
+      res.json({ 
+        requisitionId: reqId,
+        supplierDepotId: requisition.supplierDepotId,
+        depot: depot,
+        success: true 
+      });
+    } catch (error) {
+      console.error("Debug error:", error);
+      res.status(500).json({ message: "Debug failed", error: error.message });
     }
   });
 
