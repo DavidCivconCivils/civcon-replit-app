@@ -308,6 +308,17 @@ export class DatabaseStorage implements IStorage {
 
   async createProject(project: InsertProject): Promise<Project> {
     const [newProject] = await db.insert(projects).values(project).returning();
+    
+    // Create default collection delivery address for the new project
+    await this.createProjectDeliveryAddress({
+      projectId: newProject.id,
+      name: 'Collection',
+      description: 'Collect from supplier depot',
+      isCollection: true,
+      isDefault: false,
+      sortOrder: 0,
+    });
+    
     return newProject;
   }
 

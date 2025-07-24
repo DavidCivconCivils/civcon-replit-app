@@ -37,6 +37,7 @@ const formSchema = insertRequisitionSchema.extend({
   items: z.array(requisitionItemSchema).min(1, "At least one item is required"),
   deliveryMethod: z.enum(["collected", "delivered"]).default("delivered"),
   supplierDepotId: z.number().optional(), // Add depot selection
+  projectDeliveryAddressId: z.number().optional(), // Add project delivery address selection
   terms: z.boolean().refine(val => val === true, {
     message: "You must agree to the terms and conditions",
   }),
@@ -91,6 +92,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       projectId: undefined,
       supplierId: undefined,
       supplierDepotId: undefined,
+      projectDeliveryAddressId: undefined,
       requestDate: new Date().toISOString().split('T')[0],
       // Set a default delivery date to 7 days from now
       deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -135,6 +137,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       return response.json();
     },
     enabled: !!watchedSupplierId,
+  });
+
+  // Fetch project delivery addresses when project changes
+  const { data: projectDeliveryAddresses = [] } = useQuery({
+    queryKey: ['/api/projects', watchedProjectId, 'delivery-addresses'],
+    enabled: !!watchedProjectId,
   });
   
   // Fetch supplier items for the selected supplier
@@ -916,7 +924,79 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </FormItem>
                     )}
                   />
-                  
+                </div>
+
+                {/* Project Delivery Address Selection */}
+                {watchedProjectId && projectDeliveryAddresses.length > 0 && (
+                  <div className="mt-4">
+                    <FormField
+                      control={form.control}
+                      name="projectDeliveryAddressId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Delivery Location</FormLabel>
+                          <Select 
+                            onValueChange={(value) => {
+                              const addressId = value ? parseInt(value) : undefined;
+                              field.onChange(addressId);
+                              
+                              // Update delivery address based on selection
+                              if (addressId) {
+                                const selectedAddress = projectDeliveryAddresses.find((addr: any) => addr.id === addressId);
+                                if (selectedAddress) {
+                                  if (selectedAddress.isCollection) {
+                                    form.setValue("deliveryAddress", "Collection");
+                                    form.setValue("deliveryMethod", "collected");
+                                  } else {
+                                    const addressParts = [];
+                                    if (selectedAddress.address) {
+                                      addressParts.push(selectedAddress.address);
+                                    }
+                                    if (selectedAddress.what3words) {
+                                      addressParts.push(`What3Words: ${selectedAddress.what3words}`);
+                                    }
+                                    form.setValue("deliveryAddress", addressParts.join(", "));
+                                    form.setValue("deliveryMethod", "delivered");
+                                    
+                                    // Set delivery instructions if available
+                                    if ((selectedAddress as any).deliveryInstructions) {
+                                      form.setValue("deliveryInstructions", (selectedAddress as any).deliveryInstructions);
+                                    }
+                                  }
+                                }
+                              }
+                            }}
+                            value={field.value?.toString()}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select delivery location/phase" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {projectDeliveryAddresses
+                                .filter((addr: any) => addr.isActive !== false)
+                                .sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0))
+                                .map((address: any) => (
+                                <SelectItem key={address.id} value={address.id.toString()}>
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{address.name}</span>
+                                    {address.description && (
+                                      <span className="text-sm text-muted-foreground">{address.description}</span>
+                                    )}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                   <FormField
                     control={form.control}
                     name="deliveryAddress"
