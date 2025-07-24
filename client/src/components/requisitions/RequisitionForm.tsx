@@ -274,6 +274,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
     
+    // DEBUG: Log what we're about to send
+    console.log(`*** FRONTEND: Submitting requisition with supplierDepotId: ${values.supplierDepotId}`);
+    console.log(`*** FRONTEND: Full form values:`, values);
+    
     // Submit the requisition with email flag
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
