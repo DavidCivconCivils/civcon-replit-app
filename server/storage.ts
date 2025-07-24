@@ -647,13 +647,47 @@ export class DatabaseStorage implements IStorage {
 
   // Purchase Order operations
   async getPurchaseOrders(): Promise<PurchaseOrder[]> {
-    return db.select().from(purchaseOrders)
+    const purchaseOrders = await db.select().from(purchaseOrders)
       .orderBy(desc(purchaseOrders.createdAt))
       .limit(100); // Limit to recent 100 orders for performance
+    
+    // Add depot information to each purchase order
+    const enrichedPurchaseOrders = await Promise.all(
+      purchaseOrders.map(async (po) => {
+        try {
+          const requisition = await this.getRequisition(po.requisitionId);
+          if (requisition && requisition.supplierDepotId) {
+            const depot = await this.getSupplierDepot(requisition.supplierDepotId);
+            // Add depot to purchase order object
+            (po as any).depot = depot;
+          }
+        } catch (error) {
+          console.error(`Error fetching depot for purchase order ${po.id}:`, error);
+        }
+        return po;
+      })
+    );
+    
+    return enrichedPurchaseOrders;
   }
 
   async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
     const [purchaseOrder] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id));
+    
+    // If purchase order exists, get the related requisition and depot information
+    if (purchaseOrder) {
+      try {
+        const requisition = await this.getRequisition(purchaseOrder.requisitionId);
+        if (requisition && requisition.supplierDepotId) {
+          const depot = await this.getSupplierDepot(requisition.supplierDepotId);
+          // Add depot to purchase order object
+          (purchaseOrder as any).depot = depot;
+        }
+      } catch (error) {
+        console.error(`Error fetching depot for purchase order ${id}:`, error);
+      }
+    }
+    
     return purchaseOrder;
   }
 
@@ -709,6 +743,21 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(purchaseOrders)
       .where(eq(purchaseOrders.requisitionId, requisitionId));
+    
+    // If purchase order exists, get the related requisition and depot information
+    if (purchaseOrder) {
+      try {
+        const requisition = await this.getRequisition(purchaseOrder.requisitionId);
+        if (requisition && requisition.supplierDepotId) {
+          const depot = await this.getSupplierDepot(requisition.supplierDepotId);
+          // Add depot to purchase order object
+          (purchaseOrder as any).depot = depot;
+        }
+      } catch (error) {
+        console.error(`Error fetching depot for purchase order by requisition ${requisitionId}:`, error);
+      }
+    }
+    
     return purchaseOrder;
   }
 

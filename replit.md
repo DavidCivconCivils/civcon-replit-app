@@ -134,8 +134,10 @@ This is a full-stack procurement management application built for construction c
 Changelog:
 - July 24, 2025. Fixed depot information display and comprehensive PDF/email integration
   - Fixed getRequisition storage function to include depot information in API responses
+  - Updated all purchase order storage functions to include depot information
   - Updated PDF generation to show only depot name and email (removed contact person and phone)
   - Enhanced all purchase order PDF generation calls to include depot data
+  - Fixed existing purchase orders to display correct depot information instead of main supplier
   - Confirmed email routing correctly uses depot email addresses when depot is selected
   - Depot-based workflow now fully functional with proper information display in frontend and PDFs
   - Verified requisition creation stores correct user-selected depot IDs
