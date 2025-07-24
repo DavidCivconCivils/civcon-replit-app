@@ -142,7 +142,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Fetch project delivery addresses when project changes
   const { data: projectDeliveryAddresses = [] } = useQuery({
     queryKey: [`/api/projects/${watchedProjectId}/delivery-addresses`],
+    queryFn: async () => {
+      if (!watchedProjectId) return [];
+      console.log(`Fetching delivery addresses for project ${watchedProjectId}`);
+      const response = await fetch(`/api/projects/${watchedProjectId}/delivery-addresses`);
+      if (!response.ok) return [];
+      const data = await response.json();
+      console.log(`Frontend received ${data.length} addresses for project ${watchedProjectId}:`, data);
+      return data;
+    },
     enabled: !!watchedProjectId,
+    staleTime: 0, // Always fetch fresh data
+    gcTime: 0, // Don't cache
   });
   
   // Fetch supplier items for the selected supplier
