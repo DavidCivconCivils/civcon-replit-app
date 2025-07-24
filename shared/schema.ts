@@ -61,13 +61,18 @@ export const projects = pgTable("projects", {
 export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
   id: serial("id").primaryKey(),
   projectId: integer("project_id").references(() => projects.id, { onDelete: 'cascade' }).notNull(),
-  name: varchar("name", { length: 255 }).notNull(), // e.g., "Main Site", "Site Office", "Collection"
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Phase 1", "Phase 2", "Site Office", "Collection"
+  description: text("description"), // Additional description of the location/phase
   address: text("address"), // Can be null for collection option
   what3words: varchar("what3words", { length: 255 }), // What3Words coordinates
   siteContactName: varchar("site_contact_name", { length: 255 }), // Site contact person name
   siteContactPhone: varchar("site_contact_phone", { length: 50 }), // Site contact phone number
+  siteContactEmail: varchar("site_contact_email", { length: 255 }), // Site contact email
+  deliveryInstructions: text("delivery_instructions"), // Specific delivery instructions for this location
   isCollection: boolean("is_collection").default(false).notNull(), // True if this is a collection option
   isDefault: boolean("is_default").default(false).notNull(), // One address can be marked as default
+  isActive: boolean("is_active").default(true).notNull(), // Allow deactivating phases without deleting
+  sortOrder: integer("sort_order").default(0).notNull(), // For ordering phases (1, 2, 3, etc.)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
