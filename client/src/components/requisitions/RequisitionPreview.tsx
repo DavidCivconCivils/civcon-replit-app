@@ -18,8 +18,17 @@ interface RequisitionPreviewProps {
       address: string;
       email: string;
     };
+    depot?: {
+      id: number;
+      name: string;
+      address: string;
+      email: string;
+      phone?: string;
+      contactPerson?: string;
+    };
     projectId?: number;
     supplierId?: number;
+    supplierDepotId?: number;
     requestDate: string;
     deliveryDate: string;
     deliveryAddress: string;
@@ -103,9 +112,23 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
         <h4 className="font-medium mb-2">Supplier Information</h4>
         {requisition.supplier ? (
           <>
-            <p className="font-medium">{requisition.supplier.name}</p>
-            {requisition.supplier.address && <p className="text-sm">{requisition.supplier.address}</p>}
-            {requisition.supplier.email && <p className="text-sm text-primary">{requisition.supplier.email}</p>}
+            {/* Show depot information if available, otherwise show supplier information */}
+            {requisition.depot ? (
+              <>
+                <p className="font-medium">{requisition.supplier.name} - {requisition.depot.name}</p>
+                <p className="text-xs text-blue-600 mb-1">(Depot Location)</p>
+                {requisition.depot.address && <p className="text-sm">{requisition.depot.address}</p>}
+                {requisition.depot.email && <p className="text-sm text-primary">{requisition.depot.email}</p>}
+                {requisition.depot.phone && <p className="text-sm">Phone: {requisition.depot.phone}</p>}
+                {requisition.depot.contactPerson && <p className="text-sm">Contact: {requisition.depot.contactPerson}</p>}
+              </>
+            ) : (
+              <>
+                <p className="font-medium">{requisition.supplier.name}</p>
+                {requisition.supplier.address && <p className="text-sm">{requisition.supplier.address}</p>}
+                {requisition.supplier.email && <p className="text-sm text-primary">{requisition.supplier.email}</p>}
+              </>
+            )}
           </>
         ) : (
           <p className="text-sm text-neutral-textLight">No supplier selected</p>

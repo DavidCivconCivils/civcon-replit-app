@@ -44,6 +44,14 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   const { data: requisition, isLoading } = useQuery<Requisition & {
     project: Project;
     supplier: Supplier;
+    depot?: {
+      id: number;
+      name: string;
+      address: string;
+      email: string;
+      phone?: string;
+      contactPerson?: string;
+    };
     user: { firstName: string; lastName: string; email: string };
   }>({
     queryKey: ['/api/requisitions', requisitionId],
@@ -561,9 +569,23 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  <p><strong>Name:</strong> {requisition.supplier.name}</p>
-                  <p><strong>Address:</strong> {requisition.supplier.address}</p>
-                  <p><strong>Email:</strong> {requisition.supplier.email}</p>
+                  {/* Show depot information if available, otherwise show supplier information */}
+                  {requisition.depot ? (
+                    <>
+                      <p><strong>Name:</strong> {requisition.supplier.name} - {requisition.depot.name}</p>
+                      <p className="text-xs text-blue-600">(Depot Location)</p>
+                      <p><strong>Address:</strong> {requisition.depot.address}</p>
+                      <p><strong>Email:</strong> {requisition.depot.email}</p>
+                      {requisition.depot.phone && <p><strong>Phone:</strong> {requisition.depot.phone}</p>}
+                      {requisition.depot.contactPerson && <p><strong>Contact:</strong> {requisition.depot.contactPerson}</p>}
+                    </>
+                  ) : (
+                    <>
+                      <p><strong>Name:</strong> {requisition.supplier.name}</p>
+                      <p><strong>Address:</strong> {requisition.supplier.address}</p>
+                      <p><strong>Email:</strong> {requisition.supplier.email}</p>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>
