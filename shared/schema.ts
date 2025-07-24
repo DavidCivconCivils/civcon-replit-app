@@ -84,6 +84,20 @@ export const supplierDepots = pgTable("supplier_depots", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Delivery Addresses table for depots
+export const deliveryAddresses = pgTable("delivery_addresses", {
+  id: serial("id").primaryKey(),
+  depotId: integer("depot_id").references(() => supplierDepots.id, { onDelete: 'cascade' }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(), // e.g., "Main Site", "Warehouse A", "Collection Point"
+  address: text("address").notNull(),
+  what3words: varchar("what3words", { length: 255 }).notNull(),
+  siteContactName: varchar("site_contact_name", { length: 255 }).notNull(),
+  siteContactPhone: varchar("site_contact_phone", { length: 50 }).notNull(),
+  isCollection: boolean("is_collection").default(false), // true for collection points
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Requisitions table
 export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
@@ -466,6 +480,16 @@ export const insertSupplierDepotSchema = createInsertSchema(supplierDepots).omit
 export type InsertSupplierDepot = z.infer<typeof insertSupplierDepotSchema>;
 export type SupplierDepot = typeof supplierDepots.$inferSelect;
 
+// Delivery Address schema
+export const insertDeliveryAddressSchema = createInsertSchema(deliveryAddresses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDeliveryAddress = z.infer<typeof insertDeliveryAddressSchema>;
+export type DeliveryAddress = typeof deliveryAddresses.$inferSelect;
+
 // Relations - Define relationships between tables
 import { relations } from "drizzle-orm";
 
@@ -475,10 +499,18 @@ export const suppliersRelations = relations(suppliers, ({ many }) => ({
   requisitions: many(requisitions),
 }));
 
-export const supplierDepotsRelations = relations(supplierDepots, ({ one }) => ({
+export const supplierDepotsRelations = relations(supplierDepots, ({ one, many }) => ({
   supplier: one(suppliers, {
     fields: [supplierDepots.supplierId],
     references: [suppliers.id],
+  }),
+  deliveryAddresses: many(deliveryAddresses),
+}));
+
+export const deliveryAddressesRelations = relations(deliveryAddresses, ({ one }) => ({
+  depot: one(supplierDepots, {
+    fields: [deliveryAddresses.depotId],
+    references: [supplierDepots.id],
   }),
 }));
 
