@@ -19,6 +19,7 @@ type PurchaseOrderData = {
   items: any[]; // Allow more flexible types for items
   project: Project;
   supplier: Supplier;
+  depot?: any; // Optional depot information
   approver: User;
   user?: User; // Optional user for requested by field
 };
@@ -220,12 +221,15 @@ export async function generatePDF(
     ? (data as RequisitionData).requisition 
     : (data as PurchaseOrderData).requisition;
 
-  // Calculate content for both boxes
-  const supplierAddressLines = data.supplier.address.split('\n').filter(line => line.trim());
+  // Calculate content for both boxes - use depot info if available for purchase orders
+  const poData = data as PurchaseOrderData;
+  const useDepot = type === 'purchaseOrder' && poData.depot;
+  
+  const supplierAddressLines = (useDepot ? poData.depot.address : data.supplier.address).split('\n').filter(line => line.trim());
   const supplierContactLines = [
-    data.supplier.email ? `Email: ${data.supplier.email}` : '',
-    data.supplier.phone ? `Phone: ${data.supplier.phone}` : '',
-    data.supplier.contactPerson ? `Contact: ${data.supplier.contactPerson}` : ''
+    useDepot && poData.depot.email ? `Email: ${poData.depot.email}` : data.supplier.email ? `Email: ${data.supplier.email}` : '',
+    useDepot && poData.depot.phone ? `Phone: ${poData.depot.phone}` : data.supplier.phone ? `Phone: ${data.supplier.phone}` : '',
+    useDepot && poData.depot.contactPerson ? `Contact: ${poData.depot.contactPerson}` : data.supplier.contactPerson ? `Contact: ${data.supplier.contactPerson}` : ''
   ].filter(line => line);
 
   let deliveryAddressLines: string[] = [];
@@ -268,14 +272,24 @@ export async function generatePDF(
 
   // Supplier name with auto-scaling and text wrapping
   doc.setFont('helvetica', 'bold');
-  const supplierNameSize = autoScaleText(data.supplier.name, boxWidth - 8, 9);
+  const displayName = useDepot ? `${data.supplier.name} - ${poData.depot.name}` : data.supplier.name;
+  const supplierNameSize = autoScaleText(displayName, boxWidth - 8, 9);
   doc.setFontSize(supplierNameSize);
-  const supplierNameLines = doc.splitTextToSize(data.supplier.name, boxWidth - 8);
+  const supplierNameLines = doc.splitTextToSize(displayName, boxWidth - 8);
   supplierNameLines.forEach((line: string, index: number) => {
     doc.text(line, leftBoxX + 4, supplierY + (index * 4));
   });
   supplierY += supplierNameLines.length * 4 + 2;
   doc.setFont('helvetica', 'normal');
+  
+  // Add depot indicator if using depot
+  if (useDepot) {
+    doc.setFontSize(7);
+    doc.setTextColor(26, 82, 118); // Civcon blue
+    doc.text('(Depot Location)', leftBoxX + 4, supplierY);
+    doc.setTextColor(0, 0, 0);
+    supplierY += 4;
+  }
 
   // Multi-line address with better formatting and spacing
   doc.setFontSize(8);

@@ -1605,6 +1605,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
       const user = requisition.requestedById ? await storage.getUser(requisition.requestedById) : null;
       
+      // Fetch depot information if depot is selected
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
       // Remove sensitive info from user data
       let userData = null;
       if (user) {
@@ -1618,6 +1624,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         items: items || [],
         project: project || {},
         supplier: supplier || {},
+        depot: depot || null,
         user: userData
       };
       
@@ -2132,6 +2139,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const requestedBy = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
       
+      // Get depot information if a depot was selected
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
       // Remove sensitive info from users
       let approverData = null;
       if (approver) {
@@ -2151,6 +2164,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         requisition,
         project,
         supplier,
+        depot,
         items,
         user: approverData,
         requestedBy: requesterData
@@ -2190,6 +2204,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const requester = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
       
+      // Get depot information if a depot was selected
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
       if (!project || !supplier || !approver || !requester || !items.length) {
         return res.status(400).json({ 
           message: "Missing required data to generate PDF",
@@ -2198,7 +2218,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             hasSupplier: !!supplier,
             hasApprover: !!approver,
             hasRequester: !!requester,
-            itemCount: items.length
+            itemCount: items.length,
+            hasDepot: !!depot
           }
         });
       }
@@ -2210,6 +2231,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         items,
         project,
         supplier,
+        depot,
         approver,
         user: requester
       });
