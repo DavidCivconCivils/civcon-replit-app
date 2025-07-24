@@ -56,7 +56,14 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
   const { toast } = useToast();
 
   const { data: deliveryAddresses, isLoading } = useQuery({
-    queryKey: ['/api/projects', projectId, 'delivery-addresses'],
+    queryKey: [`/api/projects/${projectId}/delivery-addresses`],
+    queryFn: async () => {
+      const response = await fetch(`/api/projects/${projectId}/delivery-addresses`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+    staleTime: 0, // Always fetch fresh data
+    gcTime: 0, // Don't cache
   });
 
   const form = useForm<DeliveryAddressForm>({
@@ -81,7 +88,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     mutationFn: (data: DeliveryAddressForm) =>
       apiRequest('POST', `/api/projects/${projectId}/delivery-addresses`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/projects', projectId, 'delivery-addresses'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/delivery-addresses`] });
       form.reset();
       setIsAddDialogOpen(false);
       toast({
@@ -102,7 +109,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     mutationFn: ({ id, data }: { id: number; data: Partial<DeliveryAddressForm> }) =>
       apiRequest('PUT', `/api/projects/delivery-addresses/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/projects', projectId, 'delivery-addresses'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/delivery-addresses`] });
       setEditingAddress(null);
       form.reset();
       toast({
@@ -123,7 +130,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     mutationFn: (id: number) =>
       apiRequest('DELETE', `/api/projects/delivery-addresses/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/projects', projectId, 'delivery-addresses'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectId}/delivery-addresses`] });
       toast({
         title: 'Success',
         description: 'Delivery address deleted successfully',
