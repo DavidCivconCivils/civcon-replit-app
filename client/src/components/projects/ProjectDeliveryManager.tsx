@@ -30,12 +30,17 @@ import type { ProjectDeliveryAddress } from '@shared/schema';
 
 const deliveryAddressSchema = z.object({
   name: z.string().min(1, 'Name is required'),
+  description: z.string().optional(),
   address: z.string().optional(),
   what3words: z.string().optional(),
   siteContactName: z.string().optional(),
   siteContactPhone: z.string().optional(),
+  siteContactEmail: z.string().optional(),
+  deliveryInstructions: z.string().optional(),
   isCollection: z.boolean().default(false),
   isDefault: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().default(0),
 });
 
 type DeliveryAddressForm = z.infer<typeof deliveryAddressSchema>;
@@ -58,12 +63,17 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     resolver: zodResolver(deliveryAddressSchema),
     defaultValues: {
       name: '',
+      description: '',
       address: '',
       what3words: '',
       siteContactName: '',
       siteContactPhone: '',
+      siteContactEmail: '',
+      deliveryInstructions: '',
       isCollection: false,
       isDefault: false,
+      isActive: true,
+      sortOrder: 0,
     },
   });
 
@@ -140,12 +150,17 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     setEditingAddress(address);
     form.reset({
       name: address.name,
+      description: (address as any).description || '',
       address: address.address || '',
       what3words: address.what3words || '',
       siteContactName: address.siteContactName || '',
       siteContactPhone: address.siteContactPhone || '',
+      siteContactEmail: (address as any).siteContactEmail || '',
+      deliveryInstructions: (address as any).deliveryInstructions || '',
       isCollection: address.isCollection,
       isDefault: address.isDefault,
+      isActive: (address as any).isActive ?? true,
+      sortOrder: (address as any).sortOrder || 0,
     });
     setIsAddDialogOpen(true);
   };
@@ -192,7 +207,25 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                     <FormItem>
                       <FormLabel>Address Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g., Main Site, Site Office, Collection" {...field} />
+                        <Input placeholder="e.g., Phase 1, Phase 2, Site Office, Collection" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Additional details about this location/phase"
+                          rows={2}
+                          {...field}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -283,7 +316,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                       )}
                     />
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <FormField
                         control={form.control}
                         name="siteContactName"
@@ -311,7 +344,39 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                           </FormItem>
                         )}
                       />
+
+                      <FormField
+                        control={form.control}
+                        name="siteContactEmail"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Site Contact Email</FormLabel>
+                            <FormControl>
+                              <Input placeholder="site.contact@example.com" type="email" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </div>
+
+                    <FormField
+                      control={form.control}
+                      name="deliveryInstructions"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Delivery Instructions</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              placeholder="Specific delivery instructions for this location (e.g., gate codes, access routes, parking)"
+                              rows={3}
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </>
                 )}
 
@@ -376,34 +441,50 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                 </div>
               </div>
 
-              {!address.isCollection && (
-                <div className="space-y-2">
-                  {address.address && (
-                    <div className="text-sm text-muted-foreground">
-                      <div className="font-medium">Address:</div>
-                      <div>{address.address}</div>
-                    </div>
-                  )}
-                  
-                  {address.what3words && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <MapPin className="h-4 w-4" />
-                      <span className="font-mono">{address.what3words}</span>
-                    </div>
-                  )}
+              <div className="space-y-2">
+                {(address as any).description && (
+                  <div className="text-sm text-muted-foreground">
+                    <div className="font-medium">Description:</div>
+                    <div>{(address as any).description}</div>
+                  </div>
+                )}
 
-                  {(address.siteContactName || address.siteContactPhone) && (
-                    <div className="text-sm">
-                      <div className="font-medium">Site Contact:</div>
-                      <div className="text-muted-foreground">
-                        {address.siteContactName}
-                        {address.siteContactName && address.siteContactPhone && ' - '}
-                        {address.siteContactPhone}
+                {!address.isCollection && (
+                  <>
+                    {address.address && (
+                      <div className="text-sm text-muted-foreground">
+                        <div className="font-medium">Address:</div>
+                        <div>{address.address}</div>
                       </div>
+                    )}
+                    
+                    {address.what3words && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <MapPin className="h-4 w-4" />
+                        <span className="font-mono">{address.what3words}</span>
+                      </div>
+                    )}
+
+                    {(address as any).deliveryInstructions && (
+                      <div className="text-sm text-muted-foreground">
+                        <div className="font-medium">Delivery Instructions:</div>
+                        <div>{(address as any).deliveryInstructions}</div>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {(address.siteContactName || address.siteContactPhone || (address as any).siteContactEmail) && (
+                  <div className="text-sm">
+                    <div className="font-medium">Site Contact:</div>
+                    <div className="text-muted-foreground space-y-1">
+                      {address.siteContactName && <div>{address.siteContactName}</div>}
+                      {address.siteContactPhone && <div>📞 {address.siteContactPhone}</div>}
+                      {(address as any).siteContactEmail && <div>📧 {(address as any).siteContactEmail}</div>}
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -411,7 +492,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
         <div className="text-center text-muted-foreground py-8 border rounded-lg border-dashed">
           <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" />
           <p>No delivery addresses configured</p>
-          <p className="text-sm">Add delivery addresses to use in requisitions</p>
+          <p className="text-sm">Add phases, locations, and collection options for this project</p>
         </div>
       )}
     </div>
