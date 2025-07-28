@@ -15,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PerformanceBadge } from "@/components/ui/performance-badge";
+import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -242,7 +244,7 @@ export default function Requisitions() {
       console.error('PDF export error:', error);
       toast({
         title: "PDF Generation Failed",
-        description: error.message,
+        description: error instanceof Error ? error.message : "Unknown error occurred",
         variant: "destructive"
       });
     }
@@ -353,12 +355,14 @@ export default function Requisitions() {
                         <TableHead>Date</TableHead>
                         <TableHead>Total</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Performance</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredRequisitions.map((req) => {
                         const { bg, text } = getStatusColor(req.status);
+                        const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                         return (
                           <TableRow key={req.id}>
                             <TableCell className="font-medium font-mono">{req.requisitionNumber}</TableCell>
@@ -368,6 +372,13 @@ export default function Requisitions() {
                             <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
                             <TableCell>
                               <StatusBadge status={req.status} variant="compact" />
+                            </TableCell>
+                            <TableCell>
+                              {performance ? (
+                                <PerformanceBadge performance={performance} />
+                              ) : (
+                                <span className="text-xs text-gray-400">N/A</span>
+                              )}
                             </TableCell>
                             <TableCell className="text-right">
                               <div className="flex space-x-2 justify-end">

@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
 import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
+import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
@@ -108,8 +109,10 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Quick Actions */}
+      {/* Performance Stats and Quick Actions */}
       <div className="grid gap-6 md:grid-cols-2">
+        <OrderPerformanceStats />
+        
         <Card>
           <CardHeader>
             <CardTitle>Quick Actions</CardTitle>
@@ -158,9 +161,10 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
-
-        <RecentRequisitions />
       </div>
+
+      {/* Recent Activity */}
+      <RecentRequisitions />
 
       {/* Projects Overview */}
       <ProjectsTable />
