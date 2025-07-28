@@ -138,6 +138,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   // Update requisition mutation
   const updateRequisitionMutation = useMutation({
     mutationFn: async (data: RequisitionEditValues) => {
+      console.log("updateRequisitionMutation called with:", data);
+      
       // Calculate total amount from items
       const totalAmount = data.items.reduce((sum, item) => {
         return sum + (item.quantity * item.unitPrice);
@@ -153,7 +155,17 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         })),
       };
       
-      return apiRequest('PUT', `/api/requisitions/${requisitionId}`, updateData);
+      console.log("Sending update data:", updateData);
+      const response = await apiRequest('PUT', `/api/requisitions/${requisitionId}`, updateData);
+      console.log("Update response status:", response.status);
+      
+      if (!response.ok) {
+        const errorData = await response.text();
+        console.error("Update failed with:", errorData);
+        throw new Error(`Update failed: ${response.status} - ${errorData}`);
+      }
+      
+      return response;
     },
     onSuccess: () => {
       toast({
@@ -218,6 +230,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   };
 
   const handleSave = async (data: RequisitionEditValues) => {
+    console.log("handleSave called with data:", data);
+    console.log("Form errors:", form.formState.errors);
     updateRequisitionMutation.mutate(data);
   };
 
@@ -298,7 +312,15 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 <X className="h-4 w-4 mr-2" />
                 Cancel
               </Button>
-              <Button onClick={form.handleSubmit(handleSave)} disabled={updateRequisitionMutation.isPending}>
+              <Button 
+                onClick={() => {
+                  console.log("Save button clicked!");
+                  console.log("Form values:", form.getValues());
+                  console.log("Form errors:", form.formState.errors);
+                  form.handleSubmit(handleSave)();
+                }} 
+                disabled={updateRequisitionMutation.isPending}
+              >
                 <Save className="h-4 w-4 mr-2" />
                 Save
               </Button>
