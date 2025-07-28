@@ -24,7 +24,7 @@ interface RequisitionViewEditProps {
   allowEdit?: boolean;
 }
 
-const requisitionEditSchema = insertRequisitionSchema.omit({ totalAmount: true }).extend({
+const requisitionEditSchema = insertRequisitionSchema.extend({
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
@@ -104,6 +104,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
       deliveryDate: "",
       deliveryAddress: "",
       deliveryInstructions: "",
+      totalAmount: "0.00",
       items: []
     }
   });
@@ -228,10 +229,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         description: "",
         quantity: 1,
         unit: "Each",
-        unitPrice: 0,
-        totalPrice: "0.00",
-        vatType: "VAT 20%",
-        vatAmount: "0.00"
+        unitPrice: 0
       }
     ]);
     calculateTotals();
@@ -253,24 +251,11 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
       const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
       const totalPrice = quantity * unitPrice;
       
-      // Calculate VAT
-      let vatAmount = 0;
-      if (item.vatType === "VAT 20%") {
-        vatAmount = totalPrice * 0.2;
-      }
-      
-      // Update form values
-      form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
-      form.setValue(`items.${index}.vatAmount`, vatAmount.toFixed(2));
-      
       grandTotal += totalPrice;
     });
     
-    // Update total amount in form (if the field exists)
-    const totalAmountField = form.getValues("totalAmount");
-    if (totalAmountField !== undefined) {
-      form.setValue("totalAmount", grandTotal.toFixed(2));
-    }
+    // Update total amount in form
+    form.setValue("totalAmount", grandTotal.toFixed(2));
   };
 
   if (isLoading) {
