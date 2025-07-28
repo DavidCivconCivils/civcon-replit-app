@@ -125,18 +125,11 @@ export default function Requisitions() {
       if (!selectedRequisition) return null;
       console.log("Fetching details for requisition ID:", selectedRequisition);
       
-      // Fetch requisition data and items in parallel
+      // Fetch requisition data and items in parallel using apiRequest
       const [requisitionResponse, itemsResponse] = await Promise.all([
-        fetch(`/api/requisitions/${selectedRequisition}`, { credentials: 'include' }),
-        fetch(`/api/requisitions/${selectedRequisition}/items`, { credentials: 'include' })
+        apiRequest('GET', `/api/requisitions/${selectedRequisition}`),
+        apiRequest('GET', `/api/requisitions/${selectedRequisition}/items`)
       ]);
-      
-      if (!requisitionResponse.ok) {
-        throw new Error(`Failed to fetch requisition: ${requisitionResponse.statusText}`);
-      }
-      if (!itemsResponse.ok) {
-        throw new Error(`Failed to fetch items: ${itemsResponse.statusText}`);
-      }
       
       const requisitionData = await requisitionResponse.json();
       const itemsData = await itemsResponse.json();
@@ -223,20 +216,14 @@ export default function Requisitions() {
     }
   });
 
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     if (!selectedRequisition) return;
     
-    // Call the PDF export endpoint and trigger a download
-    fetch(`/api/requisitions/${selectedRequisition}/pdf`, {
-      method: 'GET',
-    })
-    .then(response => {
-      if (!response.ok) {
-        throw new Error('Failed to generate PDF');
-      }
-      return response.blob();
-    })
-    .then(blob => {
+    try {
+      // Call the PDF export endpoint and trigger a download using apiRequest
+      const response = await apiRequest('GET', `/api/requisitions/${selectedRequisition}/pdf`);
+      const blob = await response.blob();
+      
       // Create a download link for the blob
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -246,14 +233,19 @@ export default function Requisitions() {
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
-    })
-    .catch(error => {
+      
+      toast({
+        title: "PDF exported",
+        description: "The requisition PDF has been downloaded.",
+      });
+    } catch (error) {
+      console.error('PDF export error:', error);
       toast({
         title: "PDF Generation Failed",
         description: error.message,
         variant: "destructive"
       });
-    });
+    }
   };
   
   const handleEmailRequisition = () => {
