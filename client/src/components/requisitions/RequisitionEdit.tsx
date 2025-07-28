@@ -125,7 +125,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
         })),
       };
       
-      return apiRequest(`/api/requisitions/${requisitionId}`, 'PUT', updateData);
+      return apiRequest('PUT', `/api/requisitions/${requisitionId}`, updateData);
     },
     onSuccess: () => {
       toast({

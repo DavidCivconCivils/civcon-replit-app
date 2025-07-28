@@ -152,7 +152,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         })),
       };
       
-      return apiRequest(`/api/requisitions/${requisitionId}`, 'PUT', updateData);
+      return apiRequest('PUT', `/api/requisitions/${requisitionId}`, updateData);
     },
     onSuccess: () => {
       toast({
