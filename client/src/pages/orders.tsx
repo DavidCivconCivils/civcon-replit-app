@@ -17,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { PerformanceBadge } from "@/components/ui/performance-badge";
+import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
 import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -602,11 +604,18 @@ export default function Orders() {
                     <TableHead>Issue Date</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Performance</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredOrders.map((order) => {
+                    // Find the related requisition to get delivery date and creation date
+                    const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
+                    const performance = relatedRequisition 
+                      ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
+                      : null;
+                    
                     return (
                       <TableRow key={order.id}>
                         {isMultiSelectMode && (
@@ -633,6 +642,13 @@ export default function Orders() {
                             status={order.status} 
                             type="purchase_order"
                           />
+                        </TableCell>
+                        <TableCell>
+                          {performance ? (
+                            <PerformanceBadge performance={performance} />
+                          ) : (
+                            <span className="text-xs text-gray-400">N/A</span>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex space-x-2 justify-end">
