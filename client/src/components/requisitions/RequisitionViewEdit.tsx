@@ -17,6 +17,7 @@ import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { useAuth } from "@/hooks/useAuth";
 
 interface RequisitionViewEditProps {
   requisitionId: number;
@@ -32,6 +33,11 @@ const requisitionEditSchema = insertRequisitionSchema.extend({
     unit: z.string().min(1, "Unit is required"),
     unitPrice: z.coerce.number().positive("Unit price must be positive"),
   })).min(1, "At least one item is required")
+}).omit({ 
+  requestedById: true,
+  status: true,
+  supplierDepotId: true,
+  rejectionReason: true
 });
 
 type RequisitionEditValues = z.infer<typeof requisitionEditSchema>;
@@ -39,6 +45,7 @@ type RequisitionEditValues = z.infer<typeof requisitionEditSchema>;
 export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit = false }: RequisitionViewEditProps) {
   const [isEditing, setIsEditing] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // Fetch requisition details
   const { data: requisition, isLoading } = useQuery<Requisition & {
@@ -102,6 +109,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
       supplierId: 0,
       requestDate: "",
       deliveryDate: "",
+      deliveryMethod: "delivered",
       deliveryAddress: "",
       deliveryInstructions: "",
       totalAmount: "0.00",
@@ -122,8 +130,10 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         supplierId: requisition.supplierId,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
+        deliveryMethod: requisition.deliveryMethod || "delivered",
         deliveryAddress: requisition.deliveryAddress,
         deliveryInstructions: requisition.deliveryInstructions || "",
+        totalAmount: requisition.totalAmount,
         items: items.map(item => ({
           id: item.id,
           description: item.description,
@@ -147,6 +157,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
       
       const updateData = {
         ...data,
+        requestedById: requisition?.requestedById,
+        deliveryMethod: data.deliveryMethod || "delivered",
         totalAmount: totalAmount.toFixed(2),
         items: data.items.map(item => ({
           ...item,
@@ -232,6 +244,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   const handleSave = async (data: RequisitionEditValues) => {
     console.log("handleSave called with data:", data);
     console.log("Form errors:", form.formState.errors);
+    console.log("Current user role:", user?.role);
+    console.log("User ID:", user?.id);
     updateRequisitionMutation.mutate(data);
   };
 
