@@ -2725,6 +2725,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             continue;
           }
           
+          // Get the requester
+          const requester = await storage.getUser(requisition.requestedById);
+          if (!requester) {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Requester not found' });
+            continue;
+          }
+          
           // Generate PDF for this purchase order
           const pdfBuffer = await generatePDF('purchaseOrder', {
             purchaseOrder,
@@ -2736,14 +2744,6 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             approver: user,
             user: requester
           });
-          
-          // Get the requester
-          const requester = await storage.getUser(requisition.requestedById);
-          if (!requester) {
-            failed++;
-            results.push({ orderId, status: 'failed', error: 'Requester not found' });
-            continue;
-          }
           
           // Define recipients - use depot email if depot is selected, otherwise supplier email
           const procurementEmail = 'procurement@civconcivils.co.uk';
