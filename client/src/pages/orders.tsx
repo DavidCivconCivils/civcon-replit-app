@@ -179,6 +179,34 @@ export default function Orders() {
     }
   });
 
+  // Generate WCS export mutation
+  const generateWCSMutation = useMutation({
+    mutationFn: async (orderId: number) => {
+      const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/wcs-export`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PO-${orderId}_WCS_Export.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    },
+    onSuccess: () => {
+      toast({
+        title: "WCS Export Generated",
+        description: "Excel file has been downloaded successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error generating WCS export",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  });
+
   // Email PO mutation (single) - with immediate feedback
   const emailPurchaseOrderMutation = useMutation({
     mutationFn: async (id: number) => {
@@ -863,6 +891,7 @@ export default function Orders() {
             <PurchaseOrderPreview 
               data={orderDetails} 
               onExportPdf={() => generatePdfMutation.mutate(orderDetails.id)}
+              onExportWCS={() => generateWCSMutation.mutate(orderDetails.id)}
               onEmail={isFinanceOrAdmin ? () => {
                 toast({
                   title: "Sending email...",

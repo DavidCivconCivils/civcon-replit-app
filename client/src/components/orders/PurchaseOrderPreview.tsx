@@ -14,9 +14,10 @@ interface PurchaseOrderPreviewProps {
   };
   onExportPdf?: () => void;
   onEmail?: () => void;
+  onExportWCS?: () => void;
 }
 
-export default function PurchaseOrderPreview({ data, onExportPdf, onEmail }: PurchaseOrderPreviewProps) {
+export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExportWCS }: PurchaseOrderPreviewProps) {
   console.log("PurchaseOrderPreview data:", data);
   
   // Add null checks/defaults to prevent errors and type safety
@@ -280,6 +281,15 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail }: Pur
           >
             <FileDown className="mr-2 h-4 w-4" />
             Export PDF
+          </Button>
+        )}
+        {onExportWCS && (
+          <Button 
+            onClick={onExportWCS} 
+            variant="outline"
+          >
+            <FileDown className="mr-2 h-4 w-4" />
+            Export to WCS
           </Button>
         )}
         {onEmail && (
