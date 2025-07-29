@@ -30,9 +30,23 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   // Extract data from the purchase order object
   const { poNumber, requisition, project, supplier, depot, items, requestedBy } = purchaseOrderData;
   
-  // Prepare the data rows in WCS format
-  // Format: PO NUMBER, Item Description, Supplier Name, Requisition Number, Requested By, Requested Date, Delivery Date, Space, Quantity, Unit, Unit Price
-  const rows = items.map((item: any) => [
+  // Add header row
+  const headerRow = [
+    'PO NUMBER',
+    'Item Description', 
+    'Supplier Name',
+    'Requisition Number',
+    'Requested By',
+    'Requested Date',
+    'Delivery Date',
+    'Space',
+    'Quantity',
+    'Unit',
+    'Unit Price'
+  ];
+  
+  // Prepare the data rows in WCS format - each item gets its own row with all columns
+  const dataRows = items.map((item: any) => [
     poNumber || '', // PO NUMBER
     item.description || '', // Item Description  
     supplier?.name || '', // Supplier Name
@@ -46,9 +60,12 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
     `£${parseFloat(item.unitPrice || 0).toFixed(2)}` // Unit Price with £ symbol
   ]);
   
+  // Combine header and data rows
+  const allRows = [headerRow, ...dataRows];
+  
   // Create a new workbook and worksheet
   const workbook = XLSX.utils.book_new();
-  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  const worksheet = XLSX.utils.aoa_to_sheet(allRows);
   
   // Add the worksheet to the workbook
   XLSX.utils.book_append_sheet(workbook, worksheet, "WCS Export");
@@ -2565,12 +2582,46 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      const purchaseOrder = await storage.getPurchaseOrderWithDetails(id);
+      // Get the purchase order
+      const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
+      
+      // Get the related requisition
+      const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+      if (!requisition) {
+        return res.status(404).json({ message: "Related requisition not found" });
+      }
+      
+      // Get all related data
+      const project = await storage.getProject(requisition.projectId);
+      const supplier = await storage.getSupplier(requisition.supplierId);
+      const requester = await storage.getUser(requisition.requestedById);
+      const items = await storage.getRequisitionItems(requisition.id);
+      
+      if (!project || !supplier || !requester || !items.length) {
+        return res.status(400).json({ 
+          message: "Missing required data to generate WCS export",
+          details: {
+            hasProject: !!project,
+            hasSupplier: !!supplier,
+            hasRequester: !!requester,
+            itemCount: items.length
+          }
+        });
+      }
 
-      const excelBuffer = await generateWCSExport(purchaseOrder);
+      const purchaseOrderData = {
+        ...purchaseOrder,
+        requisition,
+        project,
+        supplier,
+        items,
+        requestedBy: requester
+      };
+
+      const excelBuffer = await generateWCSExport(purchaseOrderData);
       
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${purchaseOrder.poNumber}_WCS_Export.xlsx"`);
