@@ -7,6 +7,7 @@ import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplier
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
+import * as XLSX from 'xlsx';
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
@@ -22,6 +23,43 @@ function formatDate(date: Date | string): string {
     month: '2-digit', 
     year: 'numeric'
   });
+}
+
+// Generate WCS Excel export for purchase orders
+async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
+  // Extract data from the purchase order object
+  const { poNumber, requisition, project, supplier, depot, items, requestedBy } = purchaseOrderData;
+  
+  // Prepare the data rows in WCS format
+  // Format: PO NUMBER, Item Description, Supplier Name, Requisition Number, Requested By, Requested Date, Delivery Date, Space, Quantity, Unit, Unit Price
+  const rows = items.map((item: any) => [
+    poNumber || '', // PO NUMBER
+    item.description || '', // Item Description  
+    supplier?.name || '', // Supplier Name
+    requisition?.requisitionNumber || '', // Requisition Number
+    requestedBy ? `${requestedBy.firstName || ''} ${requestedBy.lastName || ''}`.trim() : '', // Requested By
+    requisition?.requestDate ? formatDate(requisition.requestDate) : '', // Requested Date
+    requisition?.deliveryDate ? formatDate(requisition.deliveryDate) : '', // Delivery Date
+    '', // Space (empty column as specified)
+    item.quantity || 0, // Quantity
+    item.unit || '', // Unit
+    `£${parseFloat(item.unitPrice || 0).toFixed(2)}` // Unit Price with £ symbol
+  ]);
+  
+  // Create a new workbook and worksheet
+  const workbook = XLSX.utils.book_new();
+  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  
+  // Add the worksheet to the workbook
+  XLSX.utils.book_append_sheet(workbook, worksheet, "WCS Export");
+  
+  // Write the workbook to a buffer
+  const excelBuffer = XLSX.write(workbook, { 
+    type: 'buffer', 
+    bookType: 'xlsx' 
+  });
+  
+  return excelBuffer;
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -2516,6 +2554,30 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     } catch (error) {
       console.error("Error generating PDF:", error);
       res.status(500).json({ message: "Failed to generate PDF", error: String(error) });
+    }
+  });
+
+  // Export purchase order to WCS Excel format
+  app.get('/api/purchase-orders/:id/wcs-export', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      const purchaseOrder = await storage.getPurchaseOrderWithDetails(id);
+      if (!purchaseOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      const excelBuffer = await generateWCSExport(purchaseOrder);
+      
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${purchaseOrder.poNumber}_WCS_Export.xlsx"`);
+      res.send(excelBuffer);
+    } catch (error) {
+      console.error("Error generating WCS export:", error);
+      res.status(500).json({ message: "Failed to generate WCS export" });
     }
   });
   
