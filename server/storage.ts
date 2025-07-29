@@ -732,20 +732,28 @@ export class DatabaseStorage implements IStorage {
         }
       }
 
-      // Check if supplier depot exists (optional field)
-      if (requisitionData.supplierDepotId) {
+      // Check if supplier depot exists (optional field, -1 means no selection)
+      if (requisitionData.supplierDepotId && requisitionData.supplierDepotId > 0) {
         const depot = await this.getSupplierDepot(requisitionData.supplierDepotId);
         if (!depot) {
           throw new Error(`Supplier depot with ID ${requisitionData.supplierDepotId} does not exist`);
         }
+      } else if (requisitionData.supplierDepotId === -1) {
+        // Convert -1 to null for database storage
+        requisitionData.supplierDepotId = null;
+        console.log("Converted supplierDepotId from -1 to null");
       }
 
-      // Check if project delivery address exists (optional field)
-      if (requisitionData.projectDeliveryAddressId) {
+      // Check if project delivery address exists (optional field, -1 means no selection)
+      if (requisitionData.projectDeliveryAddressId && requisitionData.projectDeliveryAddressId > 0) {
         const deliveryAddress = await this.getProjectDeliveryAddress(requisitionData.projectDeliveryAddressId);
         if (!deliveryAddress) {
           throw new Error(`Project delivery address with ID ${requisitionData.projectDeliveryAddressId} does not exist`);
         }
+      } else if (requisitionData.projectDeliveryAddressId === -1) {
+        // Convert -1 to null for database storage
+        requisitionData.projectDeliveryAddressId = null;
+        console.log("Converted projectDeliveryAddressId from -1 to null");
       }
 
       console.log("All foreign key constraints validated successfully");
