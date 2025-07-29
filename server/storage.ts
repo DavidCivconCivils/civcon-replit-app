@@ -169,7 +169,7 @@ export interface IStorage {
   // Error Log operations
   getErrorLogs(limit?: number): Promise<ErrorLog[]>;
   createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog>;
-  clearErrorLogs(): Promise<boolean>;
+  clearErrorLogs(): Promise<void>;
 
   // Email Log operations
   createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog>;
@@ -720,10 +720,10 @@ export class DatabaseStorage implements IStorage {
             items.map(item => ({
               ...item,
               requisitionId: newRequisition.id,
-              quantity: item.quantity.toString(),
-              unitPrice: item.unitPrice.toString(),
-              totalPrice: item.totalPrice?.toString(),
-              vatAmount: item.vatAmount?.toString()
+              quantity: String(item.quantity),
+              unitPrice: String(item.unitPrice), 
+              totalPrice: String(item.totalPrice || "0"),
+              vatAmount: String(item.vatAmount || "0")
             }))
           );
       }
@@ -760,10 +760,10 @@ export class DatabaseStorage implements IStorage {
           items.map(item => ({
             ...item,
             requisitionId,
-            quantity: item.quantity.toString(),
-            unitPrice: item.unitPrice.toString(),
-            totalPrice: item.totalPrice?.toString(),
-            vatAmount: item.vatAmount?.toString()
+            quantity: String(item.quantity),
+            unitPrice: String(item.unitPrice),
+            totalPrice: String(item.totalPrice || "0"),
+            vatAmount: String(item.vatAmount || "0")
           }))
         );
     }
