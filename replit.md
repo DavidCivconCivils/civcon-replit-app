@@ -132,6 +132,14 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 29, 2025. Implemented comprehensive order performance tracking system
+  - Created performance calculation system tracking days between requisition creation and delivery date
+  - Added performance badges with red (last minute: ≤1 day) and green (on time: 2+ days) indicators
+  - Built dashboard performance statistics widget showing personal and team metrics
+  - Added performance columns to both requisitions and purchase orders tables
+  - Fixed purchase order email sending error by correcting variable declaration order
+  - Performance tracking currently uses "requisition raised" date (not purchase order issue date)
+  - System automatically calculates and displays performance indicators across all order views
 - July 24, 2025. Fixed depot information display and comprehensive PDF/email integration
   - Fixed getRequisition storage function to include depot information in API responses
   - Updated all purchase order storage functions to include depot information
