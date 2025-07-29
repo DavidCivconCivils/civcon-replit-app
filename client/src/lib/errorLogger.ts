@@ -1,124 +1,198 @@
-// Error logging utility for capturing client-side errors
+// Client-side error logger that captures JavaScript errors and sends them to the backend
 import { apiRequest } from './queryClient';
 
-interface ErrorLogData {
-  errorType: string;
-  errorMessage: string;
-  errorStack?: string;
-  errorDetails?: any;
-  url?: string;
-  userAgent?: string;
+interface ClientErrorDetails {
+  userAgent: string;
+  url: string;
+  timestamp: string;
+  componentStack?: string;
+  userId?: string;
+  userEmail?: string;
 }
 
-class ErrorLogger {
-  private static instance: ErrorLogger;
+class ClientErrorLogger {
+  private static instance: ClientErrorLogger;
   private isInitialized = false;
+  private errorQueue: Array<{
+    error: Error | string;
+    details?: Partial<ClientErrorDetails>;
+  }> = [];
+  private isProcessing = false;
 
-  static getInstance(): ErrorLogger {
-    if (!ErrorLogger.instance) {
-      ErrorLogger.instance = new ErrorLogger();
+  static getInstance(): ClientErrorLogger {
+    if (!ClientErrorLogger.instance) {
+      ClientErrorLogger.instance = new ClientErrorLogger();
     }
-    return ErrorLogger.instance;
+    return ClientErrorLogger.instance;
   }
 
   initialize() {
     if (this.isInitialized) return;
 
-    // Capture JavaScript errors
+    // Capture unhandled JavaScript errors
     window.addEventListener('error', (event) => {
-      this.logError({
-        errorType: 'javascript',
-        errorMessage: event.message,
-        errorStack: event.error?.stack,
+      this.logError(event.error || event.message, {
         url: event.filename || window.location.href,
         userAgent: navigator.userAgent,
-        errorDetails: {
-          lineno: event.lineno,
-          colno: event.colno,
-          source: event.filename
-        }
+        timestamp: new Date().toISOString(),
       });
     });
 
     // Capture unhandled promise rejections
     window.addEventListener('unhandledrejection', (event) => {
-      this.logError({
-        errorType: 'unhandled_promise',
-        errorMessage: event.reason?.message || String(event.reason),
-        errorStack: event.reason?.stack,
+      this.logError(event.reason || 'Unhandled Promise Rejection', {
         url: window.location.href,
         userAgent: navigator.userAgent,
-        errorDetails: {
-          reason: event.reason
-        }
+        timestamp: new Date().toISOString(),
       });
     });
 
     // Capture console errors
     const originalConsoleError = console.error;
-    console.error = (...args) => {
+    console.error = (...args: any[]) => {
       // Call original console.error first
       originalConsoleError.apply(console, args);
       
       // Log to our system
-      this.logError({
-        errorType: 'console',
-        errorMessage: args.map(arg => 
-          typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
-        ).join(' '),
+      const errorMessage = args.map(arg => 
+        typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
+      ).join(' ');
+      
+      this.logError(errorMessage, {
         url: window.location.href,
         userAgent: navigator.userAgent,
-        errorDetails: {
-          arguments: args
-        }
+        timestamp: new Date().toISOString(),
       });
     };
 
     this.isInitialized = true;
+    console.log('Client error logger initialized');
   }
 
-  async logError(errorData: ErrorLogData) {
+  async logError(error: Error | string, details?: Partial<ClientErrorDetails>) {
+    const errorDetails: ClientErrorDetails = {
+      userAgent: navigator.userAgent,
+      url: window.location.href,
+      timestamp: new Date().toISOString(),
+      ...details,
+    };
+
+    // Queue the error for processing
+    this.errorQueue.push({ error, details: errorDetails });
+    
+    // Process the queue
+    this.processErrorQueue();
+  }
+
+  private async processErrorQueue() {
+    if (this.isProcessing || this.errorQueue.length === 0) return;
+    
+    this.isProcessing = true;
+
+    while (this.errorQueue.length > 0) {
+      const { error, details } = this.errorQueue.shift()!;
+      
+      try {
+        await this.sendErrorToBackend(error, details);
+      } catch (sendError) {
+        // If sending fails, log to console but don't re-queue to avoid infinite loops
+        console.warn('Failed to send error to backend:', sendError);
+        break; // Stop processing if backend is unavailable
+      }
+    }
+
+    this.isProcessing = false;
+  }
+
+  private async sendErrorToBackend(error: Error | string, details?: Partial<ClientErrorDetails>) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorStack = error instanceof Error ? error.stack : undefined;
+
+    const payload = {
+      errorType: 'CLIENT_ERROR',
+      errorMessage,
+      errorStack,
+      errorDetails: details,
+      url: details?.url || window.location.href,
+      userAgent: details?.userAgent || navigator.userAgent,
+    };
+
     try {
-      // Use fetch directly since apiRequest is for authenticated requests with different signature
+      // Use a timeout to prevent hanging requests
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+
       await fetch('/api/error-logs', {
         method: 'POST',
-        body: JSON.stringify(errorData),
         headers: {
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: controller.signal,
       });
-    } catch (error) {
-      // Don't log errors from the error logger itself to avoid infinite loops
-      console.warn('Failed to log error to server:', error);
+
+      clearTimeout(timeoutId);
+    } catch (fetchError) {
+      // Don't use apiRequest here to avoid potential infinite loops
+      throw fetchError;
     }
   }
 
-  // Manual error logging for specific cases
-  async logManualError(message: string, details?: any) {
-    await this.logError({
-      errorType: 'manual',
-      errorMessage: message,
+  // Method to manually log errors from React components
+  logReactError(error: Error, errorInfo?: { componentStack?: string }) {
+    this.logError(error, {
+      componentStack: errorInfo?.componentStack,
       url: window.location.href,
       userAgent: navigator.userAgent,
-      errorDetails: details
+      timestamp: new Date().toISOString(),
     });
   }
 
-  // Log API errors
-  async logApiError(endpoint: string, error: any, requestData?: any) {
-    await this.logError({
-      errorType: 'api',
-      errorMessage: `API Error: ${endpoint} - ${error.message || String(error)}`,
-      errorStack: error.stack,
+  // Method to log API errors
+  logApiError(error: Error | string, endpoint: string, method: string, statusCode?: number) {
+    this.logError(error, {
+      url: `API: ${method} ${endpoint}`,
+      userAgent: navigator.userAgent,
+      timestamp: new Date().toISOString(),
+      componentStack: `HTTP ${statusCode || 'Unknown'} - ${method} ${endpoint}`,
+    });
+  }
+
+  // Method to log custom application errors
+  logCustomError(message: string, context?: Record<string, any>) {
+    this.logError(message, {
       url: window.location.href,
       userAgent: navigator.userAgent,
-      errorDetails: {
-        endpoint,
-        requestData,
-        error: error
-      }
+      timestamp: new Date().toISOString(),
+      componentStack: context ? JSON.stringify(context) : undefined,
     });
   }
 }
 
-export const errorLogger = ErrorLogger.getInstance();
+export const clientErrorLogger = ClientErrorLogger.getInstance();
+
+// React Error Boundary helper
+export class ErrorBoundary extends Error {
+  constructor(message: string, public componentStack?: string) {
+    super(message);
+    this.name = 'ErrorBoundary';
+  }
+}
+
+// Hook for logging errors in React components
+export const useErrorLogger = () => {
+  return {
+    logError: (error: Error | string, context?: Record<string, any>) => {
+      clientErrorLogger.logCustomError(
+        error instanceof Error ? error.message : String(error),
+        context
+      );
+    },
+    logApiError: (error: Error | string, endpoint: string, method: string, statusCode?: number) => {
+      clientErrorLogger.logApiError(error, endpoint, method, statusCode);
+    },
+  };
+};
+
+export default clientErrorLogger;

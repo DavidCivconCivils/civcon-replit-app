@@ -50,7 +50,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import EmailLogsDialog from "@/components/users/EmailLogsDialog";
-import { ErrorLogsManager } from "@/components/admin/ErrorLogsManager";
+import { ErrorLogsManager } from "@/components/ErrorLogsManager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
