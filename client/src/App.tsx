@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWebSocket } from "@/hooks/useWebSocket";
-import { errorLogger } from "@/lib/errorLogger";
+import { clientErrorLogger } from "@/lib/errorLogger";
 
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
@@ -135,7 +135,7 @@ function WebSocketProvider() {
   
   // Initialize error logger
   React.useEffect(() => {
-    errorLogger.initialize();
+    clientErrorLogger.initialize();
   }, []);
   
   return null; // Just establishes the connection, no UI needed

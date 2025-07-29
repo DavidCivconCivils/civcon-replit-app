@@ -12,6 +12,7 @@ import { notificationService } from "./notificationService";
 import { db } from './db';
 import { supplierDepots } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import ErrorLogger from './errorLogger';
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
@@ -24,6 +25,9 @@ function formatDate(date: Date | string): string {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Add error logging middleware before all routes
+  app.use(ErrorLogger.responseLogger());
+  
   // Auth middleware
   await setupAuth(app);
 
@@ -36,6 +40,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error fetching user:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
       res.status(500).json({ message: "Failed to fetch user" });
     }
   });
@@ -45,6 +53,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Check if user is admin
       if (req.user.role !== 'admin') {
+        await ErrorLogger.logError('Unauthorized access to /api/users', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 403 
+        });
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -58,6 +70,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(usersWithoutPasswords);
     } catch (error) {
       console.error("Error fetching users:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
@@ -66,12 +82,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       // Check if user is admin
       if (req.user.role !== 'admin') {
+        await ErrorLogger.logError('Unauthorized access to POST /api/users', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 403 
+        });
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
       // Check if email already exists
       const existingUser = await storage.getUserByEmail(req.body.email);
       if (existingUser) {
+        await ErrorLogger.logError('Email already in use for user creation', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 400, requestBody: { email: req.body.email }
+        });
         return res.status(400).json({ message: "Email already in use" });
       }
       
@@ -91,6 +115,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json(userWithoutPassword);
     } catch (error) {
       console.error("Error creating user:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500, requestBody: req.body 
+      });
       res.status(500).json({ message: "Failed to create user" });
     }
   });
@@ -3417,6 +3445,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     try {
       // Only admin users can view error logs
       if (req.user.role !== 'admin') {
+        await ErrorLogger.logError('Unauthorized access to error logs', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 403 
+        });
         return res.status(403).json({ message: "Only admin users can view error logs" });
       }
 
@@ -3425,7 +3457,68 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       res.json(errorLogs);
     } catch (error) {
       console.error("Error fetching error logs:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
       res.status(500).json({ message: "Failed to fetch error logs" });
+    }
+  });
+
+  // Delete all error logs
+  app.delete('/api/error-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin users can clear error logs
+      if (req.user.role !== 'admin') {
+        await ErrorLogger.logError('Unauthorized attempt to clear error logs', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 403 
+        });
+        return res.status(403).json({ message: "Only admin users can clear error logs" });
+      }
+
+      await storage.clearErrorLogs();
+      res.json({ message: "All error logs cleared successfully" });
+    } catch (error) {
+      console.error("Error clearing error logs:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to clear error logs" });
+    }
+  });
+
+  // Delete specific error log
+  app.delete('/api/error-logs/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin users can delete error logs
+      if (req.user.role !== 'admin') {
+        await ErrorLogger.logError('Unauthorized attempt to delete error log', 
+          req.user?.id, req.user?.email, req.originalUrl, { 
+          endpoint: req.path, method: req.method, statusCode: 403 
+        });
+        return res.status(403).json({ message: "Only admin users can delete error logs" });
+      }
+
+      const logId = parseInt(req.params.id);
+      if (isNaN(logId)) {
+        return res.status(400).json({ message: "Invalid log ID" });
+      }
+
+      const deleted = await storage.deleteErrorLog(logId);
+      if (deleted) {
+        res.json({ message: "Error log deleted successfully" });
+      } else {
+        res.status(404).json({ message: "Error log not found" });
+      }
+    } catch (error) {
+      console.error("Error deleting error log:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to delete error log" });
     }
   });
 
@@ -3590,5 +3683,33 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Store broadcast function globally for use in other modules
   (global as any).broadcast = broadcast;
   
+  // Global error handler (should be last middleware)
+  app.use(ErrorLogger.errorMiddleware());
+  
+  // Final catch-all error handler
+  app.use((err: any, req: Request, res: Response, next: any) => {
+    const statusCode = err.statusCode || err.status || 500;
+    const message = err.message || 'Internal Server Error';
+    
+    // Log the error if not already logged
+    ErrorLogger.logError(err, (req as any).user?.id, (req as any).user?.email, req.originalUrl, {
+      endpoint: req.path,
+      method: req.method,
+      statusCode,
+      requestBody: req.body,
+      queryParams: req.query,
+      headers: req.headers,
+      userAgent: req.headers['user-agent'] as string,
+      ip: req.ip || req.connection.remoteAddress,
+    }).catch(console.error);
+
+    res.status(statusCode).json({
+      message,
+      error: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+      timestamp: new Date().toISOString(),
+      path: req.originalUrl
+    });
+  });
+
   return httpServer;
 }

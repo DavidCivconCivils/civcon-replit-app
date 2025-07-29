@@ -56,6 +56,7 @@ import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
+import ErrorLogger from "./errorLogger";
 
 // Interface for storage operations
 export interface IStorage {
@@ -180,13 +181,24 @@ export interface IStorage {
   // Email Queue operations
   getEmailQueueItems(options?: { limit?: number; status?: string; emailType?: string }): Promise<any[]>;
   deleteEmailQueueItem(id: number): Promise<boolean>;
+
+  // Error logs operations
+  getErrorLogs(limit?: number): Promise<ErrorLog[]>;
+  createErrorLog(errorLogData: InsertErrorLog): Promise<ErrorLog>;
+  deleteErrorLog(id: number): Promise<boolean>;
+  clearErrorLogs(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
+    try {
+      const [user] = await db.select().from(users).where(eq(users.id, id));
+      return user;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getUser', error instanceof Error ? error : new Error(String(error)), id, undefined, { id });
+      throw error;
+    }
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -210,18 +222,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
+    try {
+      const [user] = await db.select().from(users).where(eq(users.email, email));
+      return user;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, email, { email });
+      throw error;
+    }
   }
 
   async createUser(userData: UpsertUser): Promise<User> {
-    // Generate a random ID if one is not provided
-    if (!userData.id) {
-      userData.id = crypto.randomUUID();
-    }
+    try {
+      // Generate a random ID if one is not provided
+      if (!userData.id) {
+        userData.id = crypto.randomUUID();
+      }
 
-    const [user] = await db.insert(users).values(userData).returning();
-    return user;
+      const [user] = await db.insert(users).values(userData).returning();
+      return user;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, userData.email, { userData });
+      throw error;
+    }
   }
 
   async updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined> {
@@ -671,41 +693,46 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition> {
-    // Generate requisition number: REQ-YYYY-XXXX
-    const year = new Date().getFullYear();
-    const [{ max }] = await db.select({
-      max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
-    }).from(requisitions).where(sql`${requisitions.requisitionNumber} LIKE ${'REQ-' + year + '-%'}`);
+    try {
+      // Generate requisition number: REQ-YYYY-XXXX
+      const year = new Date().getFullYear();
+      const [{ max }] = await db.select({
+        max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
+      }).from(requisitions).where(sql`${requisitions.requisitionNumber} LIKE ${'REQ-' + year + '-%'}`);
 
-    const sequence = max ? parseInt(max) + 1 : 1;
-    const requisitionNumber = `REQ-${year}-${sequence.toString().padStart(4, '0')}`;
+      const sequence = max ? parseInt(max) + 1 : 1;
+      const requisitionNumber = `REQ-${year}-${sequence.toString().padStart(4, '0')}`;
 
-    // Insert requisition (no transaction support in neon-http)
-    const [newRequisition] = await db
-      .insert(requisitions)
-      .values({
-        ...requisitionData,
-        requisitionNumber
-      })
-      .returning();
+      // Insert requisition (no transaction support in neon-http)
+      const [newRequisition] = await db
+        .insert(requisitions)
+        .values({
+          ...requisitionData,
+          requisitionNumber
+        })
+        .returning();
 
-    // Insert requisition items
-    if (items.length > 0) {
-      await db
-        .insert(requisitionItems)
-        .values(
-          items.map(item => ({
-            ...item,
-            requisitionId: newRequisition.id,
-            quantity: item.quantity.toString(),
-            unitPrice: item.unitPrice.toString(),
-            totalPrice: item.totalPrice?.toString(),
-            vatAmount: item.vatAmount?.toString()
-          }))
-        );
+      // Insert requisition items
+      if (items.length > 0) {
+        await db
+          .insert(requisitionItems)
+          .values(
+            items.map(item => ({
+              ...item,
+              requisitionId: newRequisition.id,
+              quantity: item.quantity.toString(),
+              unitPrice: item.unitPrice.toString(),
+              totalPrice: item.totalPrice?.toString(),
+              vatAmount: item.vatAmount?.toString()
+            }))
+          );
+      }
+
+      return newRequisition;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createRequisition', error instanceof Error ? error : new Error(String(error)), requisitionData.requestedById, undefined, { requisitionData, items });
+      throw error;
     }
-
-    return newRequisition;
   }
 
   async updateRequisition(id: number, requisitionData: Partial<InsertRequisition>): Promise<Requisition | undefined> {
@@ -1251,13 +1278,22 @@ export class DatabaseStorage implements IStorage {
     return newErrorLog;
   }
 
-  async clearErrorLogs(): Promise<boolean> {
+  async deleteErrorLog(id: number): Promise<boolean> {
+    try {
+      const result = await db.delete(errorLogs).where(eq(errorLogs.id, id));
+      return result.rowCount > 0;
+    } catch (error) {
+      console.error("Error deleting error log:", error);
+      return false;
+    }
+  }
+
+  async clearErrorLogs(): Promise<void> {
     try {
       await db.delete(errorLogs);
-      return true;
     } catch (error) {
       console.error("Error clearing error logs:", error);
-      return false;
+      throw error;
     }
   }
 }
