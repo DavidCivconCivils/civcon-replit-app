@@ -363,6 +363,11 @@ export class DatabaseStorage implements IStorage {
     return result.rowCount > 0;
   }
 
+  async getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined> {
+    const [deliveryAddress] = await db.select().from(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.id, id));
+    return deliveryAddress;
+  }
+
   // Project Delivery Address operations
   async getProjectDeliveryAddresses(projectId: number): Promise<ProjectDeliveryAddress[]> {
     return db.select().from(projectDeliveryAddresses)
@@ -694,6 +699,57 @@ export class DatabaseStorage implements IStorage {
 
   async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition> {
     try {
+      // Validate foreign key constraints before attempting insertion
+      console.log("Validating foreign key constraints for requisition creation:", {
+        projectId: requisitionData.projectId,
+        supplierId: requisitionData.supplierId,
+        supplierDepotId: requisitionData.supplierDepotId,
+        projectDeliveryAddressId: requisitionData.projectDeliveryAddressId,
+        requestedById: requisitionData.requestedById
+      });
+
+      // Check if project exists
+      if (requisitionData.projectId) {
+        const project = await this.getProject(requisitionData.projectId);
+        if (!project) {
+          throw new Error(`Project with ID ${requisitionData.projectId} does not exist`);
+        }
+      }
+
+      // Check if supplier exists
+      if (requisitionData.supplierId) {
+        const supplier = await this.getSupplier(requisitionData.supplierId);
+        if (!supplier) {
+          throw new Error(`Supplier with ID ${requisitionData.supplierId} does not exist`);
+        }
+      }
+
+      // Check if user exists
+      if (requisitionData.requestedById) {
+        const user = await this.getUser(requisitionData.requestedById);
+        if (!user) {
+          throw new Error(`User with ID ${requisitionData.requestedById} does not exist`);
+        }
+      }
+
+      // Check if supplier depot exists (optional field)
+      if (requisitionData.supplierDepotId) {
+        const depot = await this.getSupplierDepot(requisitionData.supplierDepotId);
+        if (!depot) {
+          throw new Error(`Supplier depot with ID ${requisitionData.supplierDepotId} does not exist`);
+        }
+      }
+
+      // Check if project delivery address exists (optional field)
+      if (requisitionData.projectDeliveryAddressId) {
+        const deliveryAddress = await this.getProjectDeliveryAddress(requisitionData.projectDeliveryAddressId);
+        if (!deliveryAddress) {
+          throw new Error(`Project delivery address with ID ${requisitionData.projectDeliveryAddressId} does not exist`);
+        }
+      }
+
+      console.log("All foreign key constraints validated successfully");
+
       // Generate requisition number: REQ-YYYY-XXXX
       const year = new Date().getFullYear();
       const [{ max }] = await db.select({
@@ -702,6 +758,8 @@ export class DatabaseStorage implements IStorage {
 
       const sequence = max ? parseInt(max) + 1 : 1;
       const requisitionNumber = `REQ-${year}-${sequence.toString().padStart(4, '0')}`;
+
+      console.log(`Generated requisition number: ${requisitionNumber}`);
 
       // Insert requisition (no transaction support in neon-http)
       const [newRequisition] = await db
@@ -728,9 +786,29 @@ export class DatabaseStorage implements IStorage {
           );
       }
 
+      console.log("Requisition created successfully:", newRequisition);
       return newRequisition;
     } catch (error) {
-      await ErrorLogger.logDatabaseError('createRequisition', error instanceof Error ? error : new Error(String(error)), requisitionData.requestedById, undefined, { requisitionData, items });
+      console.error("Database error creating requisition:", error);
+      console.error("Error details:", {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : 'No stack trace',
+        constraintViolation: error instanceof Error ? error.message.includes('constraint') || error.message.includes('violates') || error.message.includes('foreign key') : false
+      });
+      
+      // Enhanced error logging for constraint violations
+      let enhancedErrorMessage = error instanceof Error ? error.message : String(error);
+      if (enhancedErrorMessage.includes('constraint') || enhancedErrorMessage.includes('violates') || enhancedErrorMessage.includes('foreign key')) {
+        enhancedErrorMessage = `Database constraint violation: ${enhancedErrorMessage}. Validation data: ${JSON.stringify({
+          projectId: requisitionData.projectId,
+          supplierId: requisitionData.supplierId,
+          supplierDepotId: requisitionData.supplierDepotId,
+          projectDeliveryAddressId: requisitionData.projectDeliveryAddressId,
+          requestedById: requisitionData.requestedById
+        })}`;
+      }
+      
+      await ErrorLogger.logDatabaseError('createRequisition', new Error(enhancedErrorMessage), requisitionData.requestedById, undefined, { requisitionData, items });
       throw error;
     }
   }
