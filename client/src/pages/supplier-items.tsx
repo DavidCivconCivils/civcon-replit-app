@@ -194,10 +194,7 @@ export default function SupplierItems() {
         unitPrice: values.unitPrice.toString()
       });
     } else {
-      createItemMutation.mutate({
-        ...values,
-        unitPrice: values.unitPrice.toString()
-      });
+      createItemMutation.mutate(values);
     }
   };
 
