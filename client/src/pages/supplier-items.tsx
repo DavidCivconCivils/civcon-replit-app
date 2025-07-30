@@ -51,6 +51,7 @@ export default function SupplierItems() {
   console.log('Supplier Items Page - Current location:', location);
   console.log('Supplier Items Page - URL params:', urlParams.toString());
   console.log('Supplier Items Page - Supplier ID:', supplierId);
+  console.log('Supplier Items Page - Raw URL parts:', location.split('?'));
 
   // Form setup
   const form = useForm<ItemFormValues>({
