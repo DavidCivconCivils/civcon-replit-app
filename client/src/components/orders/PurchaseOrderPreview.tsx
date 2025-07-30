@@ -235,17 +235,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         )}
       </div>
       
-      {/* Terms and Conditions */}
-      <div className="bg-neutral p-4 rounded-md mb-6">
-        <h4 className="font-medium mb-2">Terms and Conditions</h4>
-        <ol className="list-decimal ml-4 space-y-1 text-sm">
-          <li>All prices quoted must include delivery to the specified location.</li>
-          <li>The supplier must notify Civcon of any anticipated delays immediately.</li>
-          <li>Payment terms are net 30 days from the date of receipt of goods or services.</li>
-          <li>All goods delivered must match the specifications outlined in this purchase order.</li>
-          <li>Civcon reserves the right to reject any goods that do not meet the required standards.</li>
-        </ol>
-      </div>
+      
       
       {/* Original Requisition Info */}
       <div className="border-t border-neutral-secondary pt-4 mb-6">
