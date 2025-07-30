@@ -178,8 +178,8 @@ export default function Suppliers() {
                           className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
                           onClick={() => {
                             console.log(`Navigating to supplier items for supplier ${supplier.id}`);
-                            // Force navigation with full page refresh to preserve parameters
-                            window.location.href = `/supplier-items?supplier=${supplier.id}`;
+                            // Use wouter's setLocation with manual parameter handling
+                            setLocation(`/supplier-items?supplier=${supplier.id}`);
                           }}
                           title="Manage Items"
                         >

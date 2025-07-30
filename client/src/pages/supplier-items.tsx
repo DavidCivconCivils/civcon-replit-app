@@ -44,9 +44,20 @@ export default function SupplierItems() {
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // Get supplier ID from URL - use window.location.search instead of wouter location
-  const urlParams = new URLSearchParams(window.location.search);
-  const supplierId = urlParams.get('supplier');
+  // Get supplier ID from URL - check both wouter location and browser location
+  let supplierId: string | null = null;
+  
+  // First try to get from wouter location (for SPA navigation)
+  if (location.includes('?')) {
+    const wouterParams = new URLSearchParams(location.split('?')[1]);
+    supplierId = wouterParams.get('supplier');
+  }
+  
+  // Fallback to browser location if not found in wouter
+  if (!supplierId) {
+    const browserParams = new URLSearchParams(window.location.search);
+    supplierId = browserParams.get('supplier');
+  }
   
   // Debug logging - uncomment for debugging
   // console.log('Supplier Items Page - Wouter location:', location);
@@ -67,8 +78,8 @@ export default function SupplierItems() {
     }
   });
 
-  // Fetch supplier details with caching
-  const { data: supplier } = useQuery<Supplier>({
+  // Fetch supplier details with aggressive caching and instant loading
+  const { data: supplier, isLoading: supplierLoading } = useQuery<Supplier>({
     queryKey: ['/api/suppliers', supplierId],
     queryFn: async () => {
       if (!supplierId) throw new Error("Supplier ID is required");
@@ -79,11 +90,12 @@ export default function SupplierItems() {
       return response.json();
     },
     enabled: !!supplierId,
-    staleTime: 5 * 60 * 1000, // 5 minutes cache
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
+    staleTime: 10 * 60 * 1000, // 10 minutes cache
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    placeholderData: supplierId ? { id: parseInt(supplierId), name: 'Loading...', email: '', address: '', contactPerson: '', phone: '' } : undefined,
   });
 
-  // Fetch supplier items with caching
+  // Fetch supplier items with aggressive caching and instant loading
   const { data: items = [], isLoading, refetch } = useQuery<SupplierItem[]>({
     queryKey: ['/api/suppliers', supplierId, 'items'],
     queryFn: async () => {
@@ -95,8 +107,9 @@ export default function SupplierItems() {
       return response.json();
     },
     enabled: !!supplierId,
-    staleTime: 2 * 60 * 1000, // 2 minutes cache for items
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 10 * 60 * 1000, // 10 minutes cache for items
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    placeholderData: [], // Show empty list immediately
   });
 
   // Filter items based on search term
