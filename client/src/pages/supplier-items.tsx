@@ -44,14 +44,15 @@ export default function SupplierItems() {
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // Get supplier ID from URL
-  const urlParams = new URLSearchParams(location.split('?')[1] || '');
+  // Get supplier ID from URL - use window.location.search instead of wouter location
+  const urlParams = new URLSearchParams(window.location.search);
   const supplierId = urlParams.get('supplier');
   
-  console.log('Supplier Items Page - Current location:', location);
+  console.log('Supplier Items Page - Wouter location:', location);
+  console.log('Supplier Items Page - Browser URL:', window.location.href);
+  console.log('Supplier Items Page - Browser search:', window.location.search);
   console.log('Supplier Items Page - URL params:', urlParams.toString());
   console.log('Supplier Items Page - Supplier ID:', supplierId);
-  console.log('Supplier Items Page - Raw URL parts:', location.split('?'));
 
   // Form setup
   const form = useForm<ItemFormValues>({
