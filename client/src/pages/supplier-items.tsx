@@ -45,8 +45,12 @@ export default function SupplierItems() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
   // Get supplier ID from URL
-  const urlParams = new URLSearchParams(location.split('?')[1]);
+  const urlParams = new URLSearchParams(location.split('?')[1] || '');
   const supplierId = urlParams.get('supplier');
+  
+  console.log('Supplier Items Page - Current location:', location);
+  console.log('Supplier Items Page - URL params:', urlParams.toString());
+  console.log('Supplier Items Page - Supplier ID:', supplierId);
 
   // Form setup
   const form = useForm<ItemFormValues>({
