@@ -47,8 +47,8 @@ export default function Suppliers() {
   // Fetch suppliers with optimized caching
   const { data: suppliers, isLoading } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
-    staleTime: 3 * 60 * 1000, // 3 minutes cache for suppliers
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
+    staleTime: 5 * 60 * 1000, // 5 minutes cache for suppliers
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
   });
 
   // Get current user to check role

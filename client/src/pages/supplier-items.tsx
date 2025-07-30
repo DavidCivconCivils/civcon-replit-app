@@ -48,11 +48,12 @@ export default function SupplierItems() {
   const urlParams = new URLSearchParams(window.location.search);
   const supplierId = urlParams.get('supplier');
   
-  console.log('Supplier Items Page - Wouter location:', location);
-  console.log('Supplier Items Page - Browser URL:', window.location.href);
-  console.log('Supplier Items Page - Browser search:', window.location.search);
-  console.log('Supplier Items Page - URL params:', urlParams.toString());
-  console.log('Supplier Items Page - Supplier ID:', supplierId);
+  // Debug logging - uncomment for debugging
+  // console.log('Supplier Items Page - Wouter location:', location);
+  // console.log('Supplier Items Page - Browser URL:', window.location.href);
+  // console.log('Supplier Items Page - Browser search:', window.location.search);
+  // console.log('Supplier Items Page - URL params:', urlParams.toString());
+  // console.log('Supplier Items Page - Supplier ID:', supplierId);
 
   // Form setup
   const form = useForm<ItemFormValues>({
@@ -66,7 +67,7 @@ export default function SupplierItems() {
     }
   });
 
-  // Fetch supplier details
+  // Fetch supplier details with caching
   const { data: supplier } = useQuery<Supplier>({
     queryKey: ['/api/suppliers', supplierId],
     queryFn: async () => {
@@ -78,9 +79,11 @@ export default function SupplierItems() {
       return response.json();
     },
     enabled: !!supplierId,
+    staleTime: 5 * 60 * 1000, // 5 minutes cache
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
-  // Fetch supplier items
+  // Fetch supplier items with caching
   const { data: items = [], isLoading, refetch } = useQuery<SupplierItem[]>({
     queryKey: ['/api/suppliers', supplierId, 'items'],
     queryFn: async () => {
@@ -92,6 +95,8 @@ export default function SupplierItems() {
       return response.json();
     },
     enabled: !!supplierId,
+    staleTime: 2 * 60 * 1000, // 2 minutes cache for items
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
 
   // Filter items based on search term

@@ -74,33 +74,33 @@ export default function EmailTracking() {
   const queryClient = useQueryClient();
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   
-  // Add auto-refresh for real-time updates
+  // Add auto-refresh for real-time updates with reduced frequency
   useAutoRefresh({ 
     queryKey: '/api/email-queue/stats', 
-    interval: 5000 
+    interval: 60000 
   });
   useAutoRefresh({ 
     queryKey: '/api/email-queue', 
-    interval: 10000 
+    interval: 60000 
   });
   useAutoRefresh({ 
     queryKey: '/api/email-logs', 
-    interval: 15000 
+    interval: 2 * 60 * 1000 
   });
   const [selectedEmailType, setSelectedEmailType] = useState<string>('all');
 
   // Fetch queue statistics
   const { data: queueStats, isLoading: statsLoading } = useQuery<QueueStats>({
     queryKey: ['/api/email-queue/stats'],
-    refetchInterval: 15000, // Reduced frequency to 15 seconds
-    staleTime: 10000, // 10 seconds cache
+    refetchInterval: 60000, // Reduced frequency to 60 seconds
+    staleTime: 30000, // 30 seconds cache
   });
 
   // Fetch email queue items
   const { data: queueItems, isLoading: queueLoading } = useQuery<EmailQueueItem[]>({
     queryKey: ['/api/email-queue'],
-    refetchInterval: 15000, // Reduced frequency to 15 seconds
-    staleTime: 10000, // 10 seconds cache
+    refetchInterval: 60000, // Reduced frequency to 60 seconds
+    staleTime: 30000, // 30 seconds cache
   });
 
   // Fetch email logs

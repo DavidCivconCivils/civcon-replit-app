@@ -53,11 +53,11 @@ export default function Orders() {
   // Add auto-refresh for real-time updates with reduced frequency
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
-    interval: 30000 // Reduced to 30 seconds for less frequent polling
+    interval: 60000 // Reduced to 60 seconds for less frequent polling
   });
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 45000 // Reduced to 45 seconds for less frequent polling
+    interval: 2 * 60 * 1000 // Reduced to 2 minutes for less frequent polling
   });
 
   // Check if user is finance, admin, or operations (for viewing purchase orders)
