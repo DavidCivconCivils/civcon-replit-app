@@ -5,7 +5,6 @@ import { useLocation } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
-import SupplierItemsDialog from "@/components/suppliers/SupplierItemsDialog";
 import { SupplierDepotManager } from "@/components/suppliers/SupplierDepotManager";
 import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialog";
 import { Button } from "@/components/ui/button";
@@ -33,7 +32,6 @@ export default function Suppliers() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
-  const [viewingItemsSupplier, setViewingItemsSupplier] = useState<Supplier | null>(null);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
 
   // Check if there's a new query param indicating we should open the form
@@ -61,7 +59,7 @@ export default function Suppliers() {
   // Filter suppliers based on debounced search term for better performance
   const filteredSuppliers = suppliers?.filter(supplier => {
     if (!debouncedSearchTerm) return true;
-    
+
     return (
       supplier.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
       supplier.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
@@ -126,7 +124,7 @@ export default function Suppliers() {
           </Button>
         </div>
       </div>
-      
+
       {/* Supplier Filters */}
       <div className="bg-white rounded-lg shadow p-3 sm:p-4">
         <div className="flex flex-wrap gap-4">
@@ -145,7 +143,7 @@ export default function Suppliers() {
           </div>
         </div>
       </div>
-      
+
       {/* Suppliers List */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         {isLoading ? (
@@ -178,7 +176,10 @@ export default function Suppliers() {
                           variant="ghost" 
                           size="icon" 
                           className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => setViewingItemsSupplier(supplier)}
+                          onClick={() => {
+                            console.log(`Navigating to supplier items for supplier ${supplier.id}`);
+                            setLocation(`/supplier-items?supplier=${supplier.id}`);
+                          }}
                           title="Manage Items"
                         >
                           <Package size={14} />
@@ -232,7 +233,7 @@ export default function Suppliers() {
           </div>
         )}
       </div>
-      
+
       {/* Supplier Form Dialog */}
       {isFormOpen && (
         <SupplierForm
@@ -241,7 +242,7 @@ export default function Suppliers() {
           onClose={handleCloseForm}
         />
       )}
-      
+
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteSupplier} onOpenChange={(open) => !open && setDeleteSupplier(null)}>
         <AlertDialogContent>
@@ -262,16 +263,7 @@ export default function Suppliers() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      
-      {/* Supplier Items Dialog */}
-      {viewingItemsSupplier && (
-        <SupplierItemsDialog
-          supplier={viewingItemsSupplier}
-          isOpen={!!viewingItemsSupplier}
-          onClose={() => setViewingItemsSupplier(null)}
-        />
-      )}
-      
+
       {/* Supplier Depots Dialog */}
       {viewingDepotsSupplier && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">

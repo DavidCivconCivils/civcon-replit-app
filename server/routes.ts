@@ -57,7 +57,7 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
     '', // Space (empty column as specified)
     item.quantity || 0, // Quantity
     item.unit || '', // Unit
-    `£${parseFloat(item.unitPrice || 0).toFixed(2)}` // Unit Price with £ symbol
+    parseFloat(item.unitPrice || 0).toFixed(2) // Unit Price without £ symbol
   ]);
   
   // Combine header and data rows
