@@ -11,6 +11,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
 import Suppliers from "@/pages/suppliers";
+import SupplierItems from "@/pages/supplier-items";
 import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
 import Orders from "@/pages/orders";
@@ -42,71 +43,77 @@ function Router() {
       {/* Public routes */}
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
-      
+
       {/* Protected routes */}
       <Route path="/dashboard">
         <MainLayout>
           <ProtectedRoute component={Dashboard} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/projects">
         <MainLayout>
           <ProtectedRoute component={Projects} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/projects/:id">
         <MainLayout>
           <ProtectedRoute component={Projects} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/suppliers">
         <MainLayout>
           <ProtectedRoute component={Suppliers} />
         </MainLayout>
       </Route>
-      
+
+      <Route path="/supplier-items">
+        <MainLayout>
+          <ProtectedRoute component={SupplierItems} />
+        </MainLayout>
+      </Route>
+
       <Route path="/subcontractors">
         <MainLayout>
           <ProtectedRoute component={Subcontractors} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/requisitions">
         <MainLayout>
           <ProtectedRoute component={Requisitions} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/orders">
         <MainLayout>
           <ProtectedRoute component={Orders} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/reports">
         <MainLayout>
           <ProtectedRoute component={Reports} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/email-tracking">
         <MainLayout>
           <ProtectedRoute component={EmailTracking} />
         </MainLayout>
       </Route>
-      
+
       <Route path="/users">
         <MainLayout>
           <ProtectedRoute component={UsersPage} />
         </MainLayout>
       </Route>
-      
+
       {/* 404 route */}
       <Route path="/404" component={NotFound} />
-      
+
       {/* Not found route */}
       <Route>
         <NotFound />
@@ -132,12 +139,12 @@ function App() {
 // WebSocket provider component
 function WebSocketProvider() {
   const { isConnected } = useWebSocket();
-  
+
   // Initialize error logger
   React.useEffect(() => {
     clientErrorLogger.initialize();
   }, []);
-  
+
   return null; // Just establishes the connection, no UI needed
 }
 
