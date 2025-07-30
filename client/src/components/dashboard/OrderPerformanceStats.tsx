@@ -24,7 +24,7 @@ export function OrderPerformanceStats() {
 
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 2 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
   });
 
   if (isLoading || !requisitions || !user) {

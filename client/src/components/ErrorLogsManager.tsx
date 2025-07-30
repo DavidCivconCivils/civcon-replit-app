@@ -63,7 +63,7 @@ export function ErrorLogsManager() {
       const response = await apiRequest('GET', '/api/error-logs?limit=200');
       return response.json();
     },
-    refetchInterval: 30000, // Auto-refresh every 30 seconds
+    refetchInterval: 2 * 60 * 1000, // Auto-refresh every 2 minutes
   });
 
   // Calculate error statistics

@@ -19,15 +19,15 @@ export function NotificationCenter() {
   // Fetch notifications
   const { data: notifications = [], isLoading } = useQuery<Notification[]>({
     queryKey: ['/api/notifications'],
-    refetchInterval: 60000, // Reduced to 60 seconds
-    staleTime: 30000, // 30 seconds cache
+    refetchInterval: 2 * 60 * 1000, // Reduced to 2 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
   });
 
   // Fetch unread count
   const { data: unreadData } = useQuery<{ count: number }>({
     queryKey: ['/api/notifications/unread-count'],
-    refetchInterval: 60000, // Reduced to 60 seconds
-    staleTime: 30000, // 30 seconds cache
+    refetchInterval: 2 * 60 * 1000, // Reduced to 2 minutes
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
   });
 
   const unreadCount = unreadData?.count || 0;

@@ -31,15 +31,15 @@ export default function Requisitions() {
   // Add auto-refresh with reduced frequency for better performance
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 30000 // Reduced to 30 seconds
+    interval: 60000 // Reduced to 60 seconds
   });
   useAutoRefresh({ 
     queryKey: '/api/projects', 
-    interval: 60000 // Reduced to 60 seconds
+    interval: 2 * 60 * 1000 // Reduced to 2 minutes
   });
   useAutoRefresh({ 
     queryKey: '/api/suppliers', 
-    interval: 60000 // Reduced to 60 seconds
+    interval: 2 * 60 * 1000 // Reduced to 2 minutes
   });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
