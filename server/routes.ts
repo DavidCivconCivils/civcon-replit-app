@@ -1417,7 +1417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
 
             <p><strong>How to Submit:</strong></p>
-            <p>Please email the updated documentation to: <a href="mailto:procurement@civconcivils.co.uk">procurement@civconcivils.co.uk</a></p>
+            <p>Please email the updated documentation to: <a href="mailto:${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}">${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}</a></p>
 
             <p>If you have any questions or need clarification on our requirements, please don't hesitate to contact our procurement team.</p>
 
@@ -1427,7 +1427,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               <p style="margin: 0;"><strong>Kind regards,</strong></p>
               <p style="margin: 5px 0 0 0;">Procurement Department</p>
               <p style="margin: 0; color: #6c757d;">Civcon Civil Engineering Ltd</p>
-              <p style="margin: 0; color: #6c757d;">Email: procurement@civconcivils.co.uk</p>
+              <p style="margin: 0; color: #6c757d;">Email: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}</p>
             </div>
           </div>
 
@@ -1476,14 +1476,14 @@ ${hasExpiredInsurance ?
 }
 
 How to Submit:
-Please email the updated documentation to: procurement@civconcivils.co.uk
+Please email the updated documentation to: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}
 
 Thank you for your prompt attention to this matter.
 
 Kind regards,
 Procurement Department
 Civcon Civil Engineering Ltd
-Email: procurement@civconcivils.co.uk
+Email: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}
 
 Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
       `;
@@ -1708,7 +1708,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       // Send email to procurement and CC requester
-      const procurementEmail = 'procurement@civconcivils.co.uk';
+      const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
       const requesterEmail = user.email;
       
       console.log(`IMMEDIATE SEND: Requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
@@ -2033,7 +2033,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             });
             
             // Send email to procurement and CC requester immediately
-            const procurementEmail = 'procurement@civconcivils.co.uk';
+            const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
             const requesterEmail = requester.email;
 
             console.log(`Sending requisition creation email immediately to: ${procurementEmail}, CC: ${requesterEmail}`);
@@ -2694,7 +2694,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       // Define recipients - use depot email if depot is selected, otherwise supplier email
-      const procurementEmail = 'procurement@civconcivils.co.uk';
+      const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
       const requesterEmail = requester.email;
       const recipientEmail = depot ? depot.email : supplier.email;
       const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
@@ -2887,7 +2887,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           });
           
           // Define recipients - use depot email if depot is selected, otherwise supplier email
-          const procurementEmail = 'procurement@civconcivils.co.uk';
+          const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
           const requesterEmail = requester.email;
           const recipientEmail = depot ? depot.email : supplier.email;
           const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
