@@ -549,6 +549,32 @@
     background: white;
     z-index: 10;
     border-left: 1px solid #f1f5f9;
+    box-shadow: -2px 0 4px rgba(0, 0, 0, 0.05);
+  }
+
+  /* Enhanced table scrolling */
+  .table-container-responsive {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 #f1f5f9;
+  }
+
+  .table-container-responsive::-webkit-scrollbar {
+    height: 8px;
+  }
+
+  .table-container-responsive::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 4px;
+  }
+
+  .table-container-responsive::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+  }
+
+  .table-container-responsive::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
   }
 
   /* Text overflow handling for mobile */

@@ -39,8 +39,8 @@ interface ResponsiveTableActionsProps {
 export function ResponsiveTable({ children, className }: ResponsiveTableProps) {
   return (
     <div className="table-wrapper">
-      <div className="table-container">
-        <table className={cn("table-modern", className)}>
+      <div className="table-container table-container-responsive">
+        <table className={cn("table-modern min-w-[800px]", className)}>
           {children}
         </table>
       </div>

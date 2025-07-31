@@ -275,7 +275,7 @@ export default function Subcontractors() {
                       <ResponsiveTableHeaderCell hideOnMobile>Contact</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Insurance Status</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnTablet>Certifications</ResponsiveTableHeaderCell>
-                      {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[120px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
+                      {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
                     </ResponsiveTableRow>
                   </ResponsiveTableHeader>
                   <ResponsiveTableBody>
