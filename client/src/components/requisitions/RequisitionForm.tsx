@@ -349,15 +349,114 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Form validation steps before navigating tabs
   const validateAndGoToNextTab = async () => {
+    console.log("validateAndGoToNextTab called, activeTab:", activeTab);
+    
     if (activeTab === "basic-info") {
+      // Get current values
+      const projectId = form.getValues("projectId");
+      const supplierId = form.getValues("supplierId");
+      const requestDate = form.getValues("requestDate");
+      
+      console.log("Basic info values:", { projectId, supplierId, requestDate });
+      
+      // Check values manually first
+      if (!projectId || projectId === 0) {
+        toast({
+          title: "Validation Error",
+          description: "Please select a project",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      if (!supplierId || supplierId === 0) {
+        toast({
+          title: "Validation Error", 
+          description: "Please select a supplier",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      if (!requestDate) {
+        toast({
+          title: "Validation Error",
+          description: "Please select a request date",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // If manual validation passes, use form trigger as backup
       const result = await form.trigger(["projectId", "supplierId", "requestDate"]);
+      console.log("Form trigger result for basic info:", result);
+      
       if (result) {
+        console.log("Moving to items-info tab");
         goToNextTab();
+      } else {
+        console.log("Form trigger failed, showing errors:", form.formState.errors);
+        toast({
+          title: "Please fix validation errors",
+          description: "Check the highlighted fields and try again",
+          variant: "destructive",
+        });
       }
     } else if (activeTab === "items-info") {
+      // Check items manually
+      const items = form.getValues("items");
+      console.log("Items validation - current items:", items);
+      
+      if (!items || items.length === 0) {
+        toast({
+          title: "Validation Error",
+          description: "Please add at least one item",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // Check if any item has empty description or invalid quantity
+      const invalidItems = items.filter((item, index) => {
+        const hasDescription = item.description && item.description.trim() !== "";
+        const hasValidQuantity = item.quantity && item.quantity > 0;
+        const hasValidPrice = item.unitPrice && parseFloat(item.unitPrice.toString()) >= 0;
+        
+        if (!hasDescription || !hasValidQuantity || !hasValidPrice) {
+          console.log(`Item ${index + 1} validation failed:`, {
+            hasDescription,
+            hasValidQuantity, 
+            hasValidPrice,
+            item
+          });
+          return true;
+        }
+        return false;
+      });
+      
+      if (invalidItems.length > 0) {
+        toast({
+          title: "Invalid Items",
+          description: "Please ensure all items have a description, valid quantity, and price",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      // If manual validation passes, use form trigger as backup
       const result = await form.trigger("items");
+      console.log("Form trigger result for items:", result);
+      
       if (result) {
+        console.log("Moving to delivery-info tab");
         goToNextTab();
+      } else {
+        console.log("Items form trigger failed, showing errors:", form.formState.errors);
+        toast({
+          title: "Please fix validation errors",
+          description: "Check the item details and try again",
+          variant: "destructive",
+        });
       }
     }
   };
@@ -642,7 +741,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               <div className="flex justify-end mt-6">
                 <Button 
                   type="button" 
-                  onClick={validateAndGoToNextTab}
+                  onClick={() => {
+                    console.log("Continue to Items button clicked");
+                    validateAndGoToNextTab();
+                  }}
                 >
                   Continue to Items
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -1081,7 +1183,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 </Button>
                 <Button 
                   type="button" 
-                  onClick={validateAndGoToNextTab}
+                  onClick={() => {
+                    console.log("Continue to Review button clicked");
+                    validateAndGoToNextTab();
+                  }}
                 >
                   Continue to Review
                   <ArrowRight className="ml-2 h-4 w-4" />
