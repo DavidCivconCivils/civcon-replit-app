@@ -132,14 +132,20 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
-- July 31, 2025. Fixed critical requisition form Continue button functionality
+- July 31, 2025. Enhanced security by removing hardcoded procurement email
+  - Replaced all hardcoded 'procurement@civconcivils.co.uk' references with PROCUREMENT_EMAIL environment variable
+  - Prevents email backdooring and improves security posture
+  - All email templates and routing now use configurable environment variable
+  - Maintains fallback to original email for backward compatibility
+- July 31, 2025. Fixed critical requisition form Continue button functionality and validation
   - Resolved missing goToNextTab function preventing tab navigation
+  - Fixed both frontend and backend validation to allow £0.00 unit prices for free items
   - Enhanced validation logic with specific error messages for each item
-  - Fixed unit price validation to allow £0.00 for free items
   - Added comprehensive debugging and bulletproof validation checks
   - Continue button now works reliably with clear error messages for validation failures
   - Manual validation checks each field individually before form trigger validation
   - Users now get specific feedback on which item and field has validation issues
+  - Backend schema updated to accept unit prices >= 0 instead of requiring positive values
 - July 29, 2025. Implemented comprehensive error logging system for all HTTP status codes and database errors
   - Created centralized ErrorLogger class capturing all HTTP errors (401, 400, 500, etc.) with full context
   - Added automatic database error logging in storage layer with user tracking and operation details
