@@ -637,7 +637,7 @@ export default function Orders() {
                         <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential className="text-right min-w-[120px]">Actions</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
                       </ResponsiveTableRow>
                     </ResponsiveTableHeader>
                     <ResponsiveTableBody>
@@ -682,7 +682,7 @@ export default function Orders() {
                                 <span className="text-xs text-gray-400">N/A</span>
                               )}
                             </ResponsiveTableCell>
-                            <ResponsiveTableCell essential className="text-right">
+                            <ResponsiveTableCell essential className="text-right action-column-fixed">
                               <ResponsiveTableActions>
                                 <Button 
                                   variant="ghost" 
