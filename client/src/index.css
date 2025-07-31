@@ -456,6 +456,121 @@
     @apply text-left sm:text-center;
   }
 
+  /* Enhanced responsive table styles */
+  .table-wrapper {
+    @apply w-full overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm;
+  }
+
+  .table-container {
+    @apply overflow-x-auto;
+  }
+
+  .table-modern {
+    @apply w-full border-collapse;
+    min-width: 800px; /* Ensure minimum width for readability */
+  }
+
+  .table-modern thead {
+    @apply bg-neutral-50/80 backdrop-blur-sm;
+  }
+
+  .table-modern th {
+    @apply px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-left text-responsive-xs font-semibold text-neutral-700 border-b border-neutral-200 whitespace-nowrap;
+  }
+
+  .table-modern td {
+    @apply px-3 sm:px-4 md:px-6 py-3 sm:py-4 text-responsive-xs border-b border-neutral-100 align-middle;
+  }
+
+  .table-modern tbody tr {
+    @apply hover:bg-neutral-50/50 transition-colors duration-150;
+  }
+
+  /* Action column specific styles */
+  .table-actions {
+    @apply flex items-center gap-1 sm:gap-2 justify-end;
+  }
+
+  .table-actions .btn-action {
+    @apply p-1.5 sm:p-2 rounded-md transition-all duration-150 hover:bg-neutral-100 flex-shrink-0 touch-target-44;
+  }
+
+  /* Status badge responsive styles */
+  .status-badge-responsive {
+    @apply inline-flex items-center px-2 py-1 text-xs font-medium rounded-full whitespace-nowrap;
+  }
+
+  /* Card list for mobile fallback */
+  .card-list-mobile {
+    @apply block sm:hidden space-y-3;
+  }
+
+  .card-list-item {
+    @apply bg-white border border-neutral-200 rounded-lg spacing-responsive-sm hover:shadow-md transition-shadow duration-200;
+  }
+
+  /* Responsive columns - hide on smaller screens */
+  .col-hide-mobile {
+    @apply hidden sm:table-cell;
+  }
+
+  .col-hide-tablet {
+    @apply hidden md:table-cell;
+  }
+
+  .col-essential {
+    @apply table-cell;
+  }
+
+  /* Responsive text truncation */
+  .text-truncate-responsive {
+    @apply truncate sm:whitespace-normal;
+  }
+
+  /* Enhanced hover and focus effects */
+  .hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  /* Responsive status card improvements */
+  .status-card-compact {
+    @apply bg-white rounded-lg border shadow-sm spacing-responsive-sm hover-lift;
+  }
+
+  /* Ensure action buttons always visible */
+  .action-column-fixed {
+    position: sticky;
+    right: 0;
+    background: white;
+    z-index: 10;
+    border-left: 1px solid #f1f5f9;
+  }
+
+  /* Text overflow handling for mobile */
+  .text-ellipsis-mobile {
+    @apply truncate max-w-[120px] sm:max-w-none;
+  }
+
+  /* Responsive badge sizing */
+  .badge-responsive {
+    @apply text-xs px-2 py-1 sm:px-3 sm:py-1.5 sm:text-sm;
+  }
+
+  /* Status badge responsive */
+  .status-badge-responsive {
+    @apply inline-flex items-center px-2 py-1 rounded-full text-xs font-medium;
+  }
+
+  /* Enhanced button responsive classes */
+  .btn-responsive-sm {
+    @apply text-xs px-2 py-1 sm:px-3 sm:py-1.5 sm:text-sm;
+  }
+
   /* Text wrapping in form elements */
   .text-wrap-anywhere {
     overflow-wrap: anywhere;

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -346,42 +347,45 @@ export default function Requisitions() {
                     <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
                   </div>
                 ) : filteredRequisitions && filteredRequisitions.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Requisition #</TableHead>
-                        <TableHead>Project</TableHead>
-                        <TableHead>Supplier</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Total</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Performance</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredRequisitions.map((req) => {
-                        const { bg, text } = getStatusColor(req.status);
-                        const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-                        return (
-                          <TableRow key={req.id}>
-                            <TableCell className="font-medium font-mono">{req.requisitionNumber}</TableCell>
-                            <TableCell>{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</TableCell>
-                            <TableCell>{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</TableCell>
-                            <TableCell>{formatDate(req.requestDate)}</TableCell>
-                            <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
-                            <TableCell>
-                              <StatusBadge status={req.status} variant="compact" />
-                            </TableCell>
-                            <TableCell>
-                              {performance ? (
-                                <PerformanceBadge performance={performance} />
-                              ) : (
-                                <span className="text-xs text-gray-400">N/A</span>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex space-x-2 justify-end">
+                  <>
+                    {/* Desktop Table */}
+                    <div className="hidden sm:block">
+                      <ResponsiveTable>
+                        <ResponsiveTableHeader>
+                          <ResponsiveTableRow>
+                            <ResponsiveTableHeaderCell essential>Requisition #</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential>Project</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile>Supplier</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile>Date</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-right min-w-[120px]">Actions</ResponsiveTableHeaderCell>
+                          </ResponsiveTableRow>
+                        </ResponsiveTableHeader>
+                        <ResponsiveTableBody>
+                          {filteredRequisitions.map((req) => {
+                            const { bg, text } = getStatusColor(req.status);
+                            const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
+                            return (
+                              <ResponsiveTableRow key={req.id}>
+                                <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile>{formatDate(req.requestDate)}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential>
+                                  <StatusBadge status={req.status} variant="compact" />
+                                </ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnTablet>
+                                  {performance ? (
+                                    <PerformanceBadge performance={performance} />
+                                  ) : (
+                                    <span className="text-xs text-gray-400">N/A</span>
+                                  )}
+                                </ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="text-right">
+                                  <ResponsiveTableActions>
                                 <Button 
                                   variant="ghost" 
                                   size="icon" 
@@ -459,14 +463,104 @@ export default function Requisitions() {
                                       View
                                     </Button>
                                   </>
+                                    )}
+                                  </ResponsiveTableActions>
+                                </ResponsiveTableCell>
+                              </ResponsiveTableRow>
+                            );
+                          })}
+                        </ResponsiveTableBody>
+                      </ResponsiveTable>
+                    </div>
+
+                    {/* Mobile Card View */}
+                    <MobileCardList>
+                      {filteredRequisitions.map((req) => {
+                        const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
+                        return (
+                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)}>
+                            <div className="space-y-3">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <p className="text-responsive-sm font-medium font-mono">{req.requisitionNumber}</p>
+                                  <p className="text-responsive-xs text-muted-foreground">
+                                    {projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}
+                                  </p>
+                                </div>
+                                <StatusBadge status={req.status} variant="compact" />
+                              </div>
+                              
+                              <div className="grid grid-cols-2 gap-3 text-responsive-xs">
+                                <div>
+                                  <p className="text-muted-foreground">Supplier</p>
+                                  <p className="truncate">{suppliers.find(s => s.id === req.supplierId)?.name || 'Unknown'}</p>
+                                </div>
+                                <div>
+                                  <p className="text-muted-foreground">Total</p>
+                                  <p className="font-medium">{formatCurrency(parseFloat(req.totalAmount.toString()))}</p>
+                                </div>
+                                <div>
+                                  <p className="text-muted-foreground">Date</p>
+                                  <p>{formatDate(req.requestDate)}</p>
+                                </div>
+                                {performance && (
+                                  <div>
+                                    <p className="text-muted-foreground">Performance</p>
+                                    <PerformanceBadge performance={performance} />
+                                  </div>
                                 )}
                               </div>
-                            </TableCell>
-                          </TableRow>
+
+                              <div className="flex justify-end">
+                                <ResponsiveTableActions>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="sm" 
+                                    className="btn-action"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handlePreviewRequisition(req.id);
+                                    }}
+                                  >
+                                    <Eye className="icon-responsive-sm" />
+                                  </Button>
+                                  {req.status === "pending" && (
+                                    req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                  ) && (
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      className="btn-action"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleEditRequisition(req.id);
+                                      }}
+                                    >
+                                      <Edit className="icon-responsive-sm" />
+                                    </Button>
+                                  )}
+                                  {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin") && (
+                                    <Button 
+                                      variant="ghost" 
+                                      size="sm" 
+                                      className="btn-action"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedRequisition(req.id);
+                                        emailRequisitionMutation.mutate(req.id);
+                                      }}
+                                    >
+                                      <Mail className="icon-responsive-sm" />
+                                    </Button>
+                                  )}
+                                </ResponsiveTableActions>
+                              </div>
+                            </div>
+                          </MobileCardItem>
                         );
                       })}
-                    </TableBody>
-                  </Table>
+                    </MobileCardList>
+                  </>
                 ) : (
                   <div className="p-8 text-center">
                     <h3 className="text-lg font-medium mb-2">No Requisitions Found</h3>
