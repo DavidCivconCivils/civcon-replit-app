@@ -85,22 +85,22 @@ export default function Projects() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 container-responsive">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Projects</h1>
-        <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
-          <Plus className="mr-2 h-4 w-4" />
+        <h1>Projects</h1>
+        <Button className="btn-responsive-md flex items-center w-full sm:w-auto justify-center touch-target-48" onClick={handleOpenForm}>
+          <Plus className="mr-2 icon-responsive-sm" />
           Add Project
         </Button>
       </div>
       
       {/* Project Filters */}
-      <div className="bg-white rounded-lg shadow p-3 sm:p-4">
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-          <div className="w-full sm:w-auto">
-            <Label htmlFor="status-filter" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Status</Label>
+      <div className="bg-white rounded-lg shadow spacing-responsive-sm">
+        <div className="form-grid-responsive">
+          <div className="w-full">
+            <Label htmlFor="status-filter" className="block text-responsive-xs font-medium text-neutral-textLight mb-1">Status</Label>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger id="status-filter" className="w-full sm:w-[180px]">
+              <SelectTrigger id="status-filter" className="w-full">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
