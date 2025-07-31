@@ -132,7 +132,10 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
-- July 31, 2025. Enhanced security by removing hardcoded procurement email
+- July 31, 2025. Fixed duplicate purchase order emails and enhanced security
+  - Fixed duplicate purchase order emails by removing automatic email sending during requisition approval
+  - Purchase order emails now only sent when explicitly requested via Email button (no automatic sending)
+  - Approval notification still sent to requester, but supplier email is now user-controlled
   - Replaced all hardcoded 'procurement@civconcivils.co.uk' references with PROCUREMENT_EMAIL environment variable
   - Prevents email backdooring and improves security posture
   - All email templates and routing now use configurable environment variable

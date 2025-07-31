@@ -2225,61 +2225,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             depot = await storage.getSupplierDepot(requisition.supplierDepotId);
           }
           
+          // Only send approval notification to requester, not to supplier
+          // Supplier email will be sent only when explicitly requested via the Email button
           if (project && supplier && requester && user) {
-            // Generate PDF
-            const pdfBuffer = await generatePDF('purchaseOrder', {
-              purchaseOrder,
-              requisition,
-              items,
-              project,
-              supplier,
-              depot,
-              approver: user,
-              user: requester
-            });
+            console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
             
-            // Determine email recipient - use depot email if depot is selected, otherwise supplier email
-            const recipientEmail = depot ? depot.email : supplier.email;
-            const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
-            
-            console.log(`Sending approval email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'})`);
-            
-            // Send email to supplier/depot immediately
+            // Send only approval notification to requester
             const { emailQueueService } = await import('./emailQueue');
-            const supplierEmailResult = await emailQueueService.sendEmailImmediately({
-              to: recipientEmail,
-              subject: `Purchase Order: ${purchaseOrder.poNumber}`,
-              text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
-              html: `
-                <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-                <p>Dear ${recipientName},</p>
-                <p>We are pleased to issue the attached purchase order for the following:</p>
-                <ul>
-                  <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-                  <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
-                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-                  ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
-                </ul>
-                <p>Please review the attached purchase order for complete details.</p>
-                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-              `,
-              attachments: [
-                {
-                  filename: `${purchaseOrder.poNumber}.pdf`,
-                  content: pdfBuffer
-                }
-              ],
-              emailType: 'purchase_order',
-              entityId: purchaseOrder.id,
-              createdBy: req.user.id
-            });
-            
-            console.log(`Approval email to supplier: ${supplierEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!supplierEmailResult.success) {
-              console.error('Failed to email supplier:', supplierEmailResult.error);
-            }
-            
-            // Send email to requester immediately
             const requesterEmailResult = await emailQueueService.sendEmailImmediately({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
@@ -2295,15 +2247,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Supplier:</strong> ${supplier.name}</li>
                   <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
-                <p>A purchase order has been generated and sent to the supplier.</p>
+                <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
                 <p>Regards,<br>Civcon Civil Engineering Ltd</p>
               `,
-              attachments: [
-                {
-                  filename: `${purchaseOrder.poNumber}.pdf`,
-                  content: pdfBuffer
-                }
-              ],
               emailType: 'requisition_approval',
               entityId: requisition.id,
               createdBy: req.user.id
