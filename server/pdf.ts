@@ -243,7 +243,16 @@ export async function generatePDF(
 
   // Calculate box height dynamically with auto-scaling
   const supplierContentHeight = 15 + (supplierAddressLines.length * 4) + (supplierContactLines.length * 4);
-  const deliveryContentHeight = 15 + (deliveryAddressLines.length * 4) + (deliveryInstructionLines.length * 4) + 8;
+  
+  // Account for site contact information in delivery content height
+  let siteContactHeight = 0;
+  if (data.project.siteContactName || data.project.siteContactPhone) {
+    siteContactHeight = 8; // Header + spacing
+    if (data.project.siteContactName) siteContactHeight += 4;
+    if (data.project.siteContactPhone) siteContactHeight += 4;
+  }
+  
+  const deliveryContentHeight = 15 + (deliveryAddressLines.length * 4) + (deliveryInstructionLines.length * 4) + 8 + siteContactHeight;
   const gridBoxHeight = Math.max(supplierContentHeight, deliveryContentHeight, 45);
 
   checkPageBreak(gridBoxHeight + 8);
@@ -346,6 +355,28 @@ export async function generatePDF(
     deliveryY += deliveryAddressLines.length * 4 + 8;
   } else {
     deliveryY += 6;
+  }
+
+  // Site Contact Information (if available from project)
+  if (data.project.siteContactName || data.project.siteContactPhone) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Site Contact:`, rightBoxX + 4, deliveryY);
+    doc.setFont('helvetica', 'normal');
+    deliveryY += 4;
+    
+    if (data.project.siteContactName) {
+      autoScaleText(data.project.siteContactName, boxWidth - 12, 8);
+      doc.text(data.project.siteContactName, rightBoxX + 4, deliveryY);
+      deliveryY += 4;
+    }
+    
+    if (data.project.siteContactPhone) {
+      autoScaleText(`Phone: ${data.project.siteContactPhone}`, boxWidth - 12, 8);
+      doc.text(`Phone: ${data.project.siteContactPhone}`, rightBoxX + 4, deliveryY);
+      deliveryY += 4;
+    }
+    
+    deliveryY += 4; // Add spacing after contact info
   }
 
   // Required By Date with padding

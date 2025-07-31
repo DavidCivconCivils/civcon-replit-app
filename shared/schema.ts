@@ -52,6 +52,8 @@ export const projects = pgTable("projects", {
   status: varchar("status", { length: 50 }).notNull().default("active"),
   address: text("address"),
   what3words: varchar("what3words", { length: 255 }),
+  siteContactName: varchar("site_contact_name", { length: 255 }), // Site contact person name
+  siteContactPhone: varchar("site_contact_phone", { length: 50 }), // Site contact phone number
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

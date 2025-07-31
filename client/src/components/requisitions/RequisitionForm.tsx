@@ -478,6 +478,17 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         if (selectedProject.what3words) {
           addressParts.push(`What3Words: ${selectedProject.what3words}`);
         }
+        // Add site contact information if available
+        if (selectedProject.siteContactName || selectedProject.siteContactPhone) {
+          const contactParts = [];
+          if (selectedProject.siteContactName) {
+            contactParts.push(`Contact: ${selectedProject.siteContactName}`);
+          }
+          if (selectedProject.siteContactPhone) {
+            contactParts.push(`Phone: ${selectedProject.siteContactPhone}`);
+          }
+          addressParts.push(contactParts.join(", "));
+        }
         form.setValue("deliveryAddress", addressParts.join(", ") || "");
       }
     }
@@ -507,6 +518,17 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         }
         if (selectedProject.what3words) {
           addressParts.push(`What3Words: ${selectedProject.what3words}`);
+        }
+        // Add site contact information if available
+        if (selectedProject.siteContactName || selectedProject.siteContactPhone) {
+          const contactParts = [];
+          if (selectedProject.siteContactName) {
+            contactParts.push(`Contact: ${selectedProject.siteContactName}`);
+          }
+          if (selectedProject.siteContactPhone) {
+            contactParts.push(`Phone: ${selectedProject.siteContactPhone}`);
+          }
+          addressParts.push(contactParts.join(", "));
         }
         const combinedAddress = addressParts.join(", ");
         if (combinedAddress) {
@@ -1062,7 +1084,25 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   // Project main address selected
                                   const selectedProject = projects.find((p: any) => p.id === watchedProjectId);
                                   if (selectedProject) {
-                                    form.setValue("deliveryAddress", selectedProject.address || "");
+                                    const addressParts = [];
+                                    if (selectedProject.address) {
+                                      addressParts.push(selectedProject.address);
+                                    }
+                                    if (selectedProject.what3words) {
+                                      addressParts.push(`What3Words: ${selectedProject.what3words}`);
+                                    }
+                                    // Add site contact information if available
+                                    if (selectedProject.siteContactName || selectedProject.siteContactPhone) {
+                                      const contactParts = [];
+                                      if (selectedProject.siteContactName) {
+                                        contactParts.push(`Contact: ${selectedProject.siteContactName}`);
+                                      }
+                                      if (selectedProject.siteContactPhone) {
+                                        contactParts.push(`Phone: ${selectedProject.siteContactPhone}`);
+                                      }
+                                      addressParts.push(contactParts.join(", "));
+                                    }
+                                    form.setValue("deliveryAddress", addressParts.join(", ") || selectedProject.address || "");
                                     form.setValue("deliveryInstructions", "");
                                   }
                                 } else {
