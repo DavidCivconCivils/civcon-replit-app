@@ -16,6 +16,8 @@ const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
   address: z.string().optional(),
   what3words: z.string().optional(),
+  siteContactName: z.string().optional(),
+  siteContactPhone: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -39,6 +41,8 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       status: project?.status || "active",
       address: project?.address || "",
       what3words: project?.what3words || "",
+      siteContactName: project?.siteContactName || "",
+      siteContactPhone: project?.siteContactPhone || "",
     },
   });
 
@@ -187,6 +191,34 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                 </FormItem>
               )}
             />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="siteContactName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Site Contact Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Site contact person" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="siteContactPhone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Site Contact Phone</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Contact phone number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
             <FormField
               control={form.control}
               name="status"
