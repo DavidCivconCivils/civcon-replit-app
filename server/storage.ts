@@ -57,7 +57,6 @@ import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 import ErrorLogger from "./errorLogger";
-import { encryptEmail, decryptEmail, encryptSensitiveData, decryptSensitiveData } from "./encryption";
 
 // Interface for storage operations
 export interface IStorage {
@@ -224,23 +223,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     try {
-      // First try plain text email lookup (legacy users - most existing users)
       const [user] = await db.select().from(users).where(eq(users.email, email));
-      if (user) {
-        return user;
-      }
-      
-      // If not found, try encrypted email lookup (new users)
-      try {
-        const encryptedEmail = encryptEmail(email);
-        const [encryptedUser] = await db.select().from(users).where(eq(users.email, encryptedEmail));
-        return encryptedUser;
-      } catch (encryptionError) {
-        console.log('Could not encrypt email for lookup');
-        return undefined;
-      }
+      return user;
     } catch (error) {
-      await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, 'REDACTED', { email: 'REDACTED' });
+      await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, email, { email });
       throw error;
     }
   }
@@ -252,12 +238,10 @@ export class DatabaseStorage implements IStorage {
         userData.id = crypto.randomUUID();
       }
 
-      // For now, store email in plain text to avoid migration issues
-      // Will be encrypted gradually as users log in
       const [user] = await db.insert(users).values(userData).returning();
       return user;
     } catch (error) {
-      await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, 'REDACTED', { userData: 'REDACTED' });
+      await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, userData.email, { userData });
       throw error;
     }
   }

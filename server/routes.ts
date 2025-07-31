@@ -14,14 +14,6 @@ import { db } from './db';
 import { supplierDepots } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
-import { 
-  securityHeaders, 
-  apiRateLimit, 
-  authRateLimit, 
-  logSecurityEvent, 
-  validateSession, 
-  sanitizeInput 
-} from './securityMiddleware';
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
@@ -88,16 +80,6 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Security middleware (applied first)
-  app.use(securityHeaders);
-  app.use(sanitizeInput);
-  // Temporarily disable strict session validation during migration
-  // app.use(validateSession);
-  
-  // Temporarily reduce rate limiting during migration
-  // app.use('/api', apiRateLimit);
-  // app.use('/api/login', authRateLimit);
-  
   // Add error logging middleware before all routes
   app.use(ErrorLogger.responseLogger());
   
