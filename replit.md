@@ -132,6 +132,11 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 31, 2025. Enhanced email security by removing hardcoded credentials
+  - Removed hardcoded email password from emailQueue.ts and made EMAIL_PASS environment variable required
+  - All email templates now correctly use PROCUREMENT_EMAIL environment variable for contact information
+  - Verified email templates display procurement email address properly in "For any questions please contact us at" text
+  - Enhanced security posture by removing all hardcoded credentials from codebase
 - July 31, 2025. Fixed duplicate purchase order emails and enhanced security
   - Fixed duplicate purchase order emails by removing automatic email sending during requisition approval
   - Purchase order emails now only sent when explicitly requested via Email button (no automatic sending)
