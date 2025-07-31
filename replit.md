@@ -132,6 +132,14 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 31, 2025. Fixed critical requisition form Continue button functionality
+  - Resolved missing goToNextTab function preventing tab navigation
+  - Enhanced validation logic with specific error messages for each item
+  - Fixed unit price validation to allow £0.00 for free items
+  - Added comprehensive debugging and bulletproof validation checks
+  - Continue button now works reliably with clear error messages for validation failures
+  - Manual validation checks each field individually before form trigger validation
+  - Users now get specific feedback on which item and field has validation issues
 - July 29, 2025. Implemented comprehensive error logging system for all HTTP status codes and database errors
   - Created centralized ErrorLogger class capturing all HTTP errors (401, 400, 500, etc.) with full context
   - Added automatic database error logging in storage layer with user tracking and operation details
