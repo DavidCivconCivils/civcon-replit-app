@@ -30,9 +30,13 @@ class EmailQueueService {
 
   private initializeTransporter() {
     const emailUser = process.env.EMAIL_USER || 'procurement@civconcivils.co.uk';
-    const emailPass = process.env.EMAIL_PASS || 'civcon.2134';
+    const emailPass = process.env.EMAIL_PASS;
     const smtpHost = process.env.SMTP_HOST || 'smtp.office365.com';
     const smtpPort = parseInt(process.env.SMTP_PORT || '587');
+
+    if (!emailPass) {
+      console.error('EMAIL_PASS environment variable is required for email functionality');
+    }
 
     this.transporter = nodemailer.createTransport({
       host: smtpHost,
