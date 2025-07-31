@@ -52,22 +52,10 @@ export function logSecurityEvent(event: string, req: Request, details?: any) {
   });
 }
 
-// Enhanced session validation
+// Enhanced session validation (temporarily disabled for migration)
 export function validateSession(req: Request, res: Response, next: NextFunction) {
-  // Check for suspicious session activity
-  if (req.session && req.sessionID) {
-    const sessionAge = Date.now() - (req.session.cookie.maxAge || 0);
-    
-    // Force re-authentication for very old sessions
-    if (sessionAge > 24 * 60 * 60 * 1000) { // 24 hours
-      logSecurityEvent('SESSION_EXPIRED', req, { sessionAge });
-      req.session.destroy((err) => {
-        if (err) console.error('Session destruction error:', err);
-      });
-      return res.status(401).json({ message: 'Session expired. Please log in again.' });
-    }
-  }
-  
+  // Temporarily disable strict session validation to allow existing users to log in
+  // during the security migration period
   next();
 }
 

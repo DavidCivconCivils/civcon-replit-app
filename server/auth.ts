@@ -67,8 +67,8 @@ function recordLoginAttempt(ip: string, success: boolean) {
 export function setupAuth(app: Express) {
   const MemStore = MemoryStore(session);
   
-  if (!process.env.SESSION_SECRET || !process.env.ENCRYPTION_KEY) {
-    throw new Error("SESSION_SECRET and ENCRYPTION_KEY must be set for security");
+  if (!process.env.SESSION_SECRET) {
+    throw new Error("SESSION_SECRET must be set for security");
   }
   
   const sessionSettings: session.SessionOptions = {
@@ -82,7 +82,7 @@ export function setupAuth(app: Express) {
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
-      maxAge: 4 * 60 * 60 * 1000 // Reduced to 4 hours for security
+      maxAge: 7 * 24 * 60 * 60 * 1000 // Back to 1 week for usability
     }
   };
 
@@ -118,21 +118,14 @@ export function setupAuth(app: Express) {
           return done(null, false, { message: "Invalid email or password" });
         }
         
-        // Try new secure password verification first, then fall back to legacy
+        // Always use legacy password verification for now to avoid breaking existing logins
+        // Will be gradually upgraded when users change passwords
         let passwordValid = false;
         try {
-          passwordValid = await verifyPasswordSecure(password, user.password);
-        } catch (error) {
-          // Fall back to legacy password verification for existing users
-          console.log('Falling back to legacy password verification');
           passwordValid = await comparePasswordsLegacy(password, user.password);
-          
-          // If legacy verification succeeds, upgrade to new encryption
-          if (passwordValid) {
-            console.log('Upgrading user password to new encryption');
-            const newHashedPassword = await hashPasswordSecure(password);
-            await storage.updateUser(user.id, { password: newHashedPassword });
-          }
+        } catch (error) {
+          console.error('Password verification failed:', error);
+          passwordValid = false;
         }
         
         if (!passwordValid) {
