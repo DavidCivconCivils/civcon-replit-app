@@ -323,7 +323,7 @@ export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).
   updatedAt: true,
 }).extend({
   quantity: z.coerce.number().positive("Quantity must be positive"),
-  unitPrice: z.coerce.number().positive("Unit price must be positive"),
+  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"), // Allow free items (£0.00)
   totalPrice: z.coerce.number().nonnegative("Total price must be non-negative"),
   vatAmount: z.coerce.number().nonnegative("VAT amount must be non-negative").optional(),
 });
