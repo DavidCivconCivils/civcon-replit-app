@@ -12,6 +12,7 @@ import RequisitionViewEdit from "@/components/requisitions/RequisitionViewEdit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -609,113 +610,226 @@ export default function Orders() {
                 <p className="mt-2 text-neutral-textLight">Loading purchase orders...</p>
               </div>
             ) : filteredOrders.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {isMultiSelectMode && (
-                      <TableHead className="w-12">
-                        <button
-                          onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
-                          className="p-1"
-                        >
-                          {selectedOrders.length === filteredOrders.length ? 
-                            <CheckSquare className="h-4 w-4" /> : 
-                            <Square className="h-4 w-4" />
-                          }
-                        </button>
-                      </TableHead>
-                    )}
-                    <TableHead>PO #</TableHead>
-                    <TableHead>Requisition #</TableHead>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Project Contract</TableHead>
-                    <TableHead>Issue Date</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Performance</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                {/* Desktop Table */}
+                <div className="hidden sm:block">
+                  <ResponsiveTable>
+                    <ResponsiveTableHeader>
+                      <ResponsiveTableRow>
+                        {isMultiSelectMode && (
+                          <ResponsiveTableHeaderCell essential className="w-12">
+                            <button
+                              onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
+                              className="p-1 touch-target-44"
+                            >
+                              {selectedOrders.length === filteredOrders.length ? 
+                                <CheckSquare className="icon-responsive-sm" /> : 
+                                <Square className="icon-responsive-sm" />
+                              }
+                            </button>
+                          </ResponsiveTableHeaderCell>
+                        )}
+                        <ResponsiveTableHeaderCell essential>PO #</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Requisition #</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential className="text-right min-w-[120px]">Actions</ResponsiveTableHeaderCell>
+                      </ResponsiveTableRow>
+                    </ResponsiveTableHeader>
+                    <ResponsiveTableBody>
+                      {filteredOrders.map((order) => {
+                        // Find the related requisition to get delivery date and creation date
+                        const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
+                        const performance = relatedRequisition 
+                          ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
+                          : null;
+                        
+                        return (
+                          <ResponsiveTableRow key={order.id}>
+                            {isMultiSelectMode && (
+                              <ResponsiveTableCell essential>
+                                <button
+                                  onClick={() => handleSelectOrder(order.id)}
+                                  className="p-1 touch-target-44"
+                                >
+                                  {selectedOrders.includes(order.id) ? 
+                                    <CheckSquare className="icon-responsive-sm text-primary" /> : 
+                                    <Square className="icon-responsive-sm" />
+                                  }
+                                </button>
+                              </ResponsiveTableCell>
+                            )}
+                            <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{order.poNumber}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile className="font-mono">{order.requisitionId}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="font-medium text-truncate-responsive">{order.supplier?.name || 'Unknown'}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnTablet className="font-mono">{order.project?.contractNumber || 'N/A'}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile>{formatDate(order.issueDate)}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential>
+                              <StatusBadgeWithHelp 
+                                status={order.status} 
+                                type="purchase_order"
+                              />
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnTablet>
+                              {performance ? (
+                                <PerformanceBadge performance={performance} />
+                              ) : (
+                                <span className="text-xs text-gray-400">N/A</span>
+                              )}
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="text-right">
+                              <ResponsiveTableActions>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="btn-action"
+                                  onClick={() => handlePreview(order.id)}
+                                >
+                                  <Eye className="icon-responsive-sm" />
+                                </Button>
+                                {isFinanceOrAdmin && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="btn-action"
+                                    onClick={() => handleEditPurchaseOrder(order.id)}
+                                  >
+                                    <Edit className="icon-responsive-sm" />
+                                  </Button>
+                                )}
+                                {isFinanceOrAdmin && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="btn-action"
+                                    onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
+                                    disabled={false}
+                                  >
+                                    <Mail className="icon-responsive-sm" />
+                                  </Button>
+                                )}
+                              </ResponsiveTableActions>
+                            </ResponsiveTableCell>
+                          </ResponsiveTableRow>
+                        );
+                      })}
+                    </ResponsiveTableBody>
+                  </ResponsiveTable>
+                </div>
+
+                {/* Mobile Card View */}
+                <MobileCardList>
                   {filteredOrders.map((order) => {
-                    // Find the related requisition to get delivery date and creation date
                     const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
                     const performance = relatedRequisition 
                       ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
                       : null;
                     
                     return (
-                      <TableRow key={order.id}>
-                        {isMultiSelectMode && (
-                          <TableCell>
-                            <button
-                              onClick={() => handleSelectOrder(order.id)}
-                              className="p-1"
-                            >
-                              {selectedOrders.includes(order.id) ? 
-                                <CheckSquare className="h-4 w-4 text-primary" /> : 
-                                <Square className="h-4 w-4" />
-                              }
-                            </button>
-                          </TableCell>
-                        )}
-                        <TableCell className="font-medium font-mono">{order.poNumber}</TableCell>
-                        <TableCell className="font-mono">{order.requisitionId}</TableCell>
-                        <TableCell className="font-medium">{order.supplier?.name || 'Unknown'}</TableCell>
-                        <TableCell className="font-mono">{order.project?.contractNumber || 'N/A'}</TableCell>
-                        <TableCell>{formatDate(order.issueDate)}</TableCell>
-                        <TableCell>{formatCurrency(parseFloat(order.totalAmount.toString()))}</TableCell>
-                        <TableCell>
-                          <StatusBadgeWithHelp 
-                            status={order.status} 
-                            type="purchase_order"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          {performance ? (
-                            <PerformanceBadge performance={performance} />
-                          ) : (
-                            <span className="text-xs text-gray-400">N/A</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex space-x-2 justify-end">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8 text-primary hover:text-primary-dark"
-                              onClick={() => handlePreview(order.id)}
-                            >
-                              <Eye size={16} />
-                            </Button>
-                            {isFinanceOrAdmin && (
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8 text-primary hover:text-primary-dark"
-                                onClick={() => handleEditPurchaseOrder(order.id)}
-                              >
-                                <Edit size={16} />
-                              </Button>
-                            )}
-                            {isFinanceOrAdmin && (
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8 text-primary hover:text-primary-dark"
-                                onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
-                                disabled={false}
-                              >
-                                <Mail size={16} />
-                              </Button>
+                      <MobileCardItem key={order.id} onClick={() => handlePreview(order.id)}>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>
+                              <p className="text-responsive-xs text-muted-foreground">
+                                {order.supplier?.name || 'Unknown Supplier'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {isMultiSelectMode && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSelectOrder(order.id);
+                                  }}
+                                  className="p-1 touch-target-44"
+                                >
+                                  {selectedOrders.includes(order.id) ? 
+                                    <CheckSquare className="icon-responsive-sm text-primary" /> : 
+                                    <Square className="icon-responsive-sm" />
+                                  }
+                                </button>
+                              )}
+                              <StatusBadgeWithHelp 
+                                status={order.status} 
+                                type="purchase_order"
+                              />
+                            </div>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-3 text-responsive-xs">
+                            <div>
+                              <p className="text-muted-foreground">Requisition #</p>
+                              <p className="font-mono">{order.requisitionId}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Total</p>
+                              <p className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Issue Date</p>
+                              <p>{formatDate(order.issueDate)}</p>
+                            </div>
+                            {performance && (
+                              <div>
+                                <p className="text-muted-foreground">Performance</p>
+                                <PerformanceBadge performance={performance} />
+                              </div>
                             )}
                           </div>
-                        </TableCell>
-                      </TableRow>
+
+                          <div className="flex justify-end">
+                            <ResponsiveTableActions>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="btn-action"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePreview(order.id);
+                                }}
+                              >
+                                <Eye className="icon-responsive-sm" />
+                              </Button>
+                              {isFinanceOrAdmin && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditPurchaseOrder(order.id);
+                                  }}
+                                >
+                                  <Edit className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                              {isFinanceOrAdmin && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    emailPurchaseOrderMutation.mutate(order.id);
+                                  }}
+                                >
+                                  <Mail className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                            </ResponsiveTableActions>
+                          </div>
+                        </div>
+                      </MobileCardItem>
                     );
                   })}
-                </TableBody>
-              </Table>
+                </MobileCardList>
+              </>
             ) : (
               <div className="p-8 text-center">
                 <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>

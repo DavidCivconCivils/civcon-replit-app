@@ -33,16 +33,31 @@ export function StatsCard({
     }
   };
 
+  const getTrendBgColor = () => {
+    switch (trend) {
+      case 'positive':
+        return 'bg-green-50 border-green-200';
+      case 'negative':
+        return 'bg-red-50 border-red-200';
+      case 'warning':
+        return 'bg-orange-50 border-orange-200';
+      default:
+        return 'bg-blue-50 border-blue-200';
+    }
+  };
+
   return (
-    <Card className={cn("", className)}>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className={cn("h-4 w-4", getTrendColor())} />
+    <Card className={cn("status-card-compact border-l-4", getTrendBgColor(), className)}>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
+        <CardTitle className="text-responsive-xs font-medium truncate pr-2">{title}</CardTitle>
+        <div className={cn("p-1.5 sm:p-2 rounded-lg bg-white/80 flex-shrink-0", getTrendColor())}>
+          <Icon className="icon-responsive-sm" />
+        </div>
       </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
+      <CardContent className="spacing-responsive-sm pt-0">
+        <div className="text-responsive-xl font-bold mb-1 sm:mb-2 truncate">{value}</div>
         {description && (
-          <p className="text-xs text-muted-foreground">{description}</p>
+          <p className="text-responsive-xs text-muted-foreground line-clamp-2">{description}</p>
         )}
       </CardContent>
     </Card>

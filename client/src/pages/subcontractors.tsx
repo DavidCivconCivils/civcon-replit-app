@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -264,17 +265,20 @@ export default function Subcontractors() {
               <p className="mt-2 text-gray-600">Loading subcontractors...</p>
             </div>
           ) : filteredSubcontractors.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Insurance Status</TableHead>
-                  <TableHead>Certifications</TableHead>
-                  {isFinanceOrAdmin && <TableHead className="text-right">Actions</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Desktop Table */}
+              <div className="hidden sm:block">
+                <ResponsiveTable>
+                  <ResponsiveTableHeader>
+                    <ResponsiveTableRow>
+                      <ResponsiveTableHeaderCell essential>Name</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>Contact</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Insurance Status</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnTablet>Certifications</ResponsiveTableHeaderCell>
+                      {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[120px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
+                    </ResponsiveTableRow>
+                  </ResponsiveTableHeader>
+                  <ResponsiveTableBody>
                 {filteredSubcontractors.map((subcontractor) => {
                   const publicStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate ? subcontractor.publicLiabilityExpiryDate.toString() : null);
                   const employerStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate ? subcontractor.employerLiabilityExpiryDate.toString() : null);
@@ -285,26 +289,26 @@ export default function Subcontractors() {
                     (publicStatus.status === 'expiring' ? publicStatus : employerStatus) : publicStatus;
                   
                   return (
-                    <TableRow key={subcontractor.id}>
-                      <TableCell>
+                    <ResponsiveTableRow key={subcontractor.id}>
+                      <ResponsiveTableCell essential>
                         <div>
-                          <p className="font-medium">{subcontractor.name}</p>
+                          <p className="font-medium text-ellipsis-mobile">{subcontractor.name}</p>
                           {subcontractor.contactPerson && (
-                            <p className="text-sm text-gray-500">{subcontractor.contactPerson}</p>
+                            <p className="text-responsive-xs text-gray-500 text-ellipsis-mobile">{subcontractor.contactPerson}</p>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell>
+                      </ResponsiveTableCell>
+                      <ResponsiveTableCell hideOnMobile>
                         <div className="space-y-1">
                           {subcontractor.email && (
-                            <p className="text-sm">{subcontractor.email}</p>
+                            <p className="text-responsive-xs text-ellipsis-mobile">{subcontractor.email}</p>
                           )}
                           {subcontractor.phone && (
-                            <p className="text-sm text-gray-500">{subcontractor.phone}</p>
+                            <p className="text-responsive-xs text-gray-500 text-ellipsis-mobile">{subcontractor.phone}</p>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell>
+                      </ResponsiveTableCell>
+                      <ResponsiveTableCell essential>
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -338,32 +342,33 @@ export default function Subcontractors() {
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
-                      </TableCell>
-                      <TableCell>
+                      </ResponsiveTableCell>
+                      <ResponsiveTableCell hideOnTablet>
                         <div className="flex items-center space-x-1">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleViewCertifications(subcontractor)}
+                            className="btn-responsive-sm"
                           >
                             View Certs
                           </Button>
                         </div>
-                      </TableCell>
+                      </ResponsiveTableCell>
                       {isFinanceOrAdmin && (
-                        <TableCell className="text-right">
-                          <div className="flex space-x-2 justify-end">
+                        <ResponsiveTableCell essential className="text-right action-column-fixed">
+                          <ResponsiveTableActions>
                             <TooltipProvider>
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8 text-blue-600 hover:text-blue-700"
+                                    className="btn-action text-blue-600 hover:text-blue-700"
                                     onClick={() => emailReminderMutation.mutate(subcontractor.id)}
                                     disabled={emailReminderMutation.isPending}
                                   >
-                                    <Mail className="h-4 w-4" />
+                                    <Mail className="icon-responsive-sm" />
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>
@@ -374,27 +379,140 @@ export default function Subcontractors() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8"
+                              className="btn-action"
                               onClick={() => handleEdit(subcontractor)}
                             >
-                              <Edit className="h-4 w-4" />
+                              <Edit className="icon-responsive-sm" />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 text-red-600 hover:text-red-700"
+                              className="btn-action text-red-600 hover:text-red-700"
                               onClick={() => handleDelete(subcontractor.id)}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="icon-responsive-sm" />
                             </Button>
-                          </div>
-                        </TableCell>
+                          </ResponsiveTableActions>
+                        </ResponsiveTableCell>
                       )}
-                    </TableRow>
+                    </ResponsiveTableRow>
                   );
                 })}
-              </TableBody>
-            </Table>
+                  </ResponsiveTableBody>
+                </ResponsiveTable>
+              </div>
+
+              {/* Mobile Card View */}
+              <MobileCardList>
+                {filteredSubcontractors.map((subcontractor) => {
+                  const publicStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate ? subcontractor.publicLiabilityExpiryDate.toString() : null);
+                  const employerStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate ? subcontractor.employerLiabilityExpiryDate.toString() : null);
+                  const insuranceStatus = publicStatus.status === 'expired' || employerStatus.status === 'expired' ? 
+                    (publicStatus.status === 'expired' ? publicStatus : employerStatus) :
+                    publicStatus.status === 'expiring' || employerStatus.status === 'expiring' ? 
+                    (publicStatus.status === 'expiring' ? publicStatus : employerStatus) : publicStatus;
+                  
+                  return (
+                    <MobileCardItem key={subcontractor.id} onClick={() => handleViewCertifications(subcontractor)}>
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <p className="text-responsive-sm font-medium">{subcontractor.name}</p>
+                            {subcontractor.contactPerson && (
+                              <p className="text-responsive-xs text-muted-foreground">{subcontractor.contactPerson}</p>
+                            )}
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            {getStatusIcon(insuranceStatus.status)}
+                            <span className="badge-responsive status-badge-responsive">
+                              {publicStatus.status === 'expired' || employerStatus.status === 'expired' ? 'EXPIRED' :
+                               publicStatus.status === 'expiring' || employerStatus.status === 'expiring' ? 'EXPIRING' : 'VALID'}
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 gap-2 text-responsive-xs">
+                          {subcontractor.email && (
+                            <div>
+                              <p className="text-muted-foreground">Email</p>
+                              <p className="truncate">{subcontractor.email}</p>
+                            </div>
+                          )}
+                          {subcontractor.phone && (
+                            <div>
+                              <p className="text-muted-foreground">Phone</p>
+                              <p>{subcontractor.phone}</p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex justify-between items-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleViewCertifications(subcontractor);
+                            }}
+                            className="btn-responsive-sm"
+                          >
+                            View Certs
+                          </Button>
+
+                          {isFinanceOrAdmin && (
+                            <ResponsiveTableActions>
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="btn-action text-blue-600 hover:text-blue-700"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        emailReminderMutation.mutate(subcontractor.id);
+                                      }}
+                                      disabled={emailReminderMutation.isPending}
+                                    >
+                                      <Mail className="icon-responsive-sm" />
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>Send insurance reminder email</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="btn-action"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEdit(subcontractor);
+                                }}
+                              >
+                                <Edit className="icon-responsive-sm" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="btn-action text-red-600 hover:text-red-700"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(subcontractor.id);
+                                }}
+                              >
+                                <Trash2 className="icon-responsive-sm" />
+                              </Button>
+                            </ResponsiveTableActions>
+                          )}
+                        </div>
+                      </div>
+                    </MobileCardItem>
+                  );
+                })}
+              </MobileCardList>
+            </>
           ) : (
             <div className="text-center py-8">
               <Users className="mx-auto h-12 w-12 text-gray-400" />

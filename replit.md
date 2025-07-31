@@ -132,6 +132,18 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 31, 2025. Implemented comprehensive responsive design enhancements with mobile-first approach
+  - Enhanced StatsCard component with responsive design, iOS-inspired styling with gradients and hover effects
+  - Created comprehensive responsive-table component with mobile card views and touch-optimized action buttons
+  - Updated requisitions page with responsive table that maintains action button visibility during screen resizing
+  - Updated purchase orders page with responsive design and mobile-friendly table layouts with mobile card alternatives
+  - Updated subcontractors page with responsive table design and mobile card view alternatives
+  - Added enhanced CSS utilities for responsive behavior including hover effects and proper action button visibility
+  - Implemented mobile-first design with proper touch targets, responsive typography, and truncation throughout all major list pages
+  - Added action-column-fixed class to ensure action buttons remain visible with sticky positioning
+  - Created mobile card views that provide better touch experience on small screens
+  - Enhanced status cards with responsive padding, typography, and interactive hover effects
+  - All table interfaces now maintain essential information visibility across all screen sizes
 - July 31, 2025. Enhanced email security by removing hardcoded credentials
   - Removed hardcoded email password from emailQueue.ts and made EMAIL_PASS environment variable required
   - All email templates now correctly use PROCUREMENT_EMAIL environment variable for contact information
