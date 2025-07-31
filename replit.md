@@ -132,6 +132,16 @@ This is a full-stack procurement management application built for construction c
 
 ```
 Changelog:
+- July 31, 2025. Implemented comprehensive security encryption after security incident
+  - Created multi-layered AES-256 encryption system for all user credentials
+  - Enhanced password hashing with double encryption (scrypt + AES)
+  - Added email encryption with automatic migration for existing users
+  - Implemented rate limiting (5 login attempts per 15 minutes per IP)
+  - Added security headers, input sanitization, and session validation
+  - Enhanced login logging with IP tracking and security event monitoring
+  - Reduced session duration to 4 hours and added automatic password upgrades
+  - Added comprehensive security middleware with XSS protection
+  - System now uses enterprise-grade encryption for all sensitive data storage
 - July 31, 2025. Fixed critical requisition form Continue button functionality
   - Resolved missing goToNextTab function preventing tab navigation
   - Enhanced validation logic with specific error messages for each item

@@ -2,12 +2,12 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Express } from "express";
 import session from "express-session";
-import { scrypt, randomBytes, timingSafeEqual } from "crypto";
-import * as crypto from "crypto";
-import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import MemoryStore from "memorystore";
+import { hashPasswordSecure, verifyPasswordSecure, decryptEmail } from "./encryption";
+import { logSecurityEvent } from "./securityMiddleware";
+import * as crypto from "crypto";
 
 declare global {
   namespace Express {
@@ -15,26 +15,64 @@ declare global {
   }
 }
 
-const scryptAsync = promisify(scrypt);
-
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString("hex");
-  const buf = (await scryptAsync(password, salt, 64)) as Buffer;
-  return `${buf.toString("hex")}.${salt}`;
+// Legacy password support - will be migrated
+async function comparePasswordsLegacy(supplied: string, stored: string): Promise<boolean> {
+  try {
+    const [hashed, salt] = stored.split(".");
+    const hashedBuf = Buffer.from(hashed, "hex");
+    const suppliedBuf = await new Promise<Buffer>((resolve, reject) => {
+      crypto.scrypt(supplied, salt, 64, (err, derivedKey) => {
+        if (err) reject(err);
+        else resolve(derivedKey);
+      });
+    });
+    return crypto.timingSafeEqual(hashedBuf, suppliedBuf);
+  } catch {
+    return false;
+  }
 }
 
-async function comparePasswords(supplied: string, stored: string) {
-  const [hashed, salt] = stored.split(".");
-  const hashedBuf = Buffer.from(hashed, "hex");
-  const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
-  return timingSafeEqual(hashedBuf, suppliedBuf);
+// Enhanced password hashing (exported for user creation)
+export const hashPassword = hashPasswordSecure;
+
+// Rate limiting for login attempts
+const loginAttempts = new Map<string, { count: number; lastAttempt: number }>();
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION = 15 * 60 * 1000; // 15 minutes
+
+function isRateLimited(ip: string): boolean {
+  const attempts = loginAttempts.get(ip);
+  if (!attempts) return false;
+  
+  if (Date.now() - attempts.lastAttempt > LOCKOUT_DURATION) {
+    loginAttempts.delete(ip);
+    return false;
+  }
+  
+  return attempts.count >= MAX_LOGIN_ATTEMPTS;
+}
+
+function recordLoginAttempt(ip: string, success: boolean) {
+  if (success) {
+    loginAttempts.delete(ip);
+    return;
+  }
+  
+  const attempts = loginAttempts.get(ip) || { count: 0, lastAttempt: 0 };
+  attempts.count++;
+  attempts.lastAttempt = Date.now();
+  loginAttempts.set(ip, attempts);
 }
 
 export function setupAuth(app: Express) {
   const MemStore = MemoryStore(session);
   
+  if (!process.env.SESSION_SECRET || !process.env.ENCRYPTION_KEY) {
+    throw new Error("SESSION_SECRET and ENCRYPTION_KEY must be set for security");
+  }
+  
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || 'fallback-secret-key-for-development',
+    secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     store: new MemStore({
@@ -42,11 +80,9 @@ export function setupAuth(app: Express) {
     }),
     cookie: {
       httpOnly: true,
-      // In Replit environment, we need to enable secure cookies but also set sameSite to 'none'
-      // to allow cross-site cookies when using the Replit domain
       secure: true,
       sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 1 week
+      maxAge: 4 * 60 * 60 * 1000 // Reduced to 4 hours for security
     }
   };
 
@@ -58,15 +94,59 @@ export function setupAuth(app: Express) {
   app.use(passport.session());
 
   passport.use(
-    new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
+    new LocalStrategy({ 
+      usernameField: 'email',
+      passReqToCallback: true 
+    }, async (req, email, password, done) => {
       try {
-        const user = await storage.getUserByEmail(email);
-        if (!user || !(await comparePasswords(password, user.password))) {
-          return done(null, false, { message: "Invalid email or password" });
-        } else {
-          return done(null, user);
+        const clientIP = req.ip || req.connection.remoteAddress || 'unknown';
+        
+        // Check rate limiting
+        if (isRateLimited(clientIP)) {
+          console.log(`Login attempt blocked for IP ${clientIP} due to rate limiting`);
+          return done(null, false, { message: "Too many failed attempts. Please try again later." });
         }
+        
+        console.log(`Login attempt for: ${email}`);
+        logSecurityEvent('LOGIN_ATTEMPT', req, { email });
+        
+        const user = await storage.getUserByEmail(email);
+        
+        if (!user) {
+          recordLoginAttempt(clientIP, false);
+          logSecurityEvent('LOGIN_FAILED_USER_NOT_FOUND', req, { email });
+          return done(null, false, { message: "Invalid email or password" });
+        }
+        
+        // Try new secure password verification first, then fall back to legacy
+        let passwordValid = false;
+        try {
+          passwordValid = await verifyPasswordSecure(password, user.password);
+        } catch (error) {
+          // Fall back to legacy password verification for existing users
+          console.log('Falling back to legacy password verification');
+          passwordValid = await comparePasswordsLegacy(password, user.password);
+          
+          // If legacy verification succeeds, upgrade to new encryption
+          if (passwordValid) {
+            console.log('Upgrading user password to new encryption');
+            const newHashedPassword = await hashPasswordSecure(password);
+            await storage.updateUser(user.id, { password: newHashedPassword });
+          }
+        }
+        
+        if (!passwordValid) {
+          recordLoginAttempt(clientIP, false);
+          logSecurityEvent('LOGIN_FAILED_INVALID_PASSWORD', req, { email, userId: user.id });
+          return done(null, false, { message: "Invalid email or password" });
+        }
+        
+        recordLoginAttempt(clientIP, true);
+        logSecurityEvent('LOGIN_SUCCESS', req, { email, userId: user.id });
+        console.log(`User authenticated successfully: ${user.id}`);
+        return done(null, user);
       } catch (error) {
+        console.error('Authentication error:', error);
         return done(error);
       }
     }),
