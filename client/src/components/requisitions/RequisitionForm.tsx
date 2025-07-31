@@ -31,6 +31,8 @@ const requisitionItemSchema = insertRequisitionItemSchema.extend({
   id: z.number().optional(),
   // Make sure quantity is always parsed as a number (allowing decimals)
   quantity: z.coerce.number().positive("Quantity must be a positive number"),
+  // Allow unit price to be 0 or greater (some items can be free)
+  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"),
 });
 
 const formSchema = insertRequisitionSchema.extend({
@@ -416,48 +418,49 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         return;
       }
       
-      // Check if any item has empty description or invalid quantity
-      const invalidItems = items.filter((item, index) => {
-        const hasDescription = item.description && item.description.trim() !== "";
-        const hasValidQuantity = item.quantity && item.quantity > 0;
-        const hasValidPrice = item.unitPrice && parseFloat(item.unitPrice.toString()) >= 0;
+      // Check each item individually and show specific errors
+      for (let index = 0; index < items.length; index++) {
+        const item = items[index];
         
-        if (!hasDescription || !hasValidQuantity || !hasValidPrice) {
-          console.log(`Item ${index + 1} validation failed:`, {
-            hasDescription,
-            hasValidQuantity, 
-            hasValidPrice,
-            item
+        if (!item.description || item.description.trim() === "") {
+          toast({
+            title: `Item ${index + 1} Error`,
+            description: "Please enter a description for this item",
+            variant: "destructive",
           });
-          return true;
+          return;
         }
-        return false;
-      });
-      
-      if (invalidItems.length > 0) {
-        toast({
-          title: "Invalid Items",
-          description: "Please ensure all items have a description, valid quantity, and price",
-          variant: "destructive",
+        
+        if (!item.quantity || item.quantity <= 0) {
+          toast({
+            title: `Item ${index + 1} Error`,
+            description: "Please enter a valid quantity (greater than 0)",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
+        if (isNaN(unitPrice) || unitPrice < 0) {
+          toast({
+            title: `Item ${index + 1} Error`,
+            description: "Please enter a valid unit price (0 or greater)",
+            variant: "destructive",
+          });
+          return;
+        }
+        
+        console.log(`Item ${index + 1} validation passed:`, {
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: unitPrice,
+          item
         });
-        return;
       }
       
-      // If manual validation passes, use form trigger as backup
-      const result = await form.trigger("items");
-      console.log("Form trigger result for items:", result);
-      
-      if (result) {
-        console.log("Moving to delivery-info tab");
-        goToNextTab();
-      } else {
-        console.log("Items form trigger failed, showing errors:", form.formState.errors);
-        toast({
-          title: "Please fix validation errors",
-          description: "Check the item details and try again",
-          variant: "destructive",
-        });
-      }
+      // Manual validation passed, now try form trigger
+      console.log("All items validated successfully, proceeding to next tab");
+      goToNextTab();
     }
   };
 
