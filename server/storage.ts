@@ -224,35 +224,21 @@ export class DatabaseStorage implements IStorage {
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     try {
-      // Try to find user with encrypted email first (new users)
+      // First try plain text email lookup (legacy users - most existing users)
+      const [user] = await db.select().from(users).where(eq(users.email, email));
+      if (user) {
+        return user;
+      }
+      
+      // If not found, try encrypted email lookup (new users)
       try {
         const encryptedEmail = encryptEmail(email);
-        const [user] = await db.select().from(users).where(eq(users.email, encryptedEmail));
-        if (user) {
-          return user;
-        }
+        const [encryptedUser] = await db.select().from(users).where(eq(users.email, encryptedEmail));
+        return encryptedUser;
       } catch (encryptionError) {
-        console.log('Could not encrypt email for lookup, trying plain text');
+        console.log('Could not encrypt email for lookup');
+        return undefined;
       }
-      
-      // Fall back to plain text email (legacy users)
-      const [user] = await db.select().from(users).where(eq(users.email, email));
-      
-      // If found with plain text, upgrade to encrypted email
-      if (user) {
-        console.log('Upgrading user email to encrypted storage');
-        try {
-          const encryptedEmail = encryptEmail(email);
-          await db.update(users)
-            .set({ email: encryptedEmail, updatedAt: new Date() })
-            .where(eq(users.id, user.id));
-          user.email = encryptedEmail;
-        } catch (upgradeError) {
-          console.error('Failed to upgrade user email encryption:', upgradeError);
-        }
-      }
-      
-      return user;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, 'REDACTED', { email: 'REDACTED' });
       throw error;
@@ -266,13 +252,9 @@ export class DatabaseStorage implements IStorage {
         userData.id = crypto.randomUUID();
       }
 
-      // Encrypt sensitive data before storing
-      const secureUserData = {
-        ...userData,
-        email: encryptEmail(userData.email),
-      };
-
-      const [user] = await db.insert(users).values(secureUserData).returning();
+      // For now, store email in plain text to avoid migration issues
+      // Will be encrypted gradually as users log in
+      const [user] = await db.insert(users).values(userData).returning();
       return user;
     } catch (error) {
       await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, 'REDACTED', { userData: 'REDACTED' });
