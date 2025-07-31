@@ -47,18 +47,18 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 sm:space-y-6 container-responsive">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
+          <h1>Dashboard</h1>
+          <p className="text-responsive-sm text-muted-foreground">
             Welcome back, {user?.firstName || user?.email}
           </p>
         </div>
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid-responsive">
         <StatsCard
           title="Total Users"
           value={stats.totalUsers.toString()}
@@ -86,7 +86,7 @@ export default function Dashboard() {
       </div>
 
       {/* Requisition Stats */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
         <StatsCard
           title="Total Requisitions"
           value={stats.totalRequisitions.toString()}
@@ -110,54 +110,54 @@ export default function Dashboard() {
       </div>
 
       {/* Performance Stats and Quick Actions */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid-responsive-2">
         <OrderPerformanceStats />
         
         <Card>
           <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
+            <CardTitle className="text-responsive-lg">Quick Actions</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-3">
+          <CardContent className="space-y-3">
             <div 
-              className="flex items-center justify-between p-3 rounded-lg border hover:bg-accent transition-colors cursor-pointer"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
               onClick={() => handleNavigation('/requisitions')}
             >
-              <div className="flex items-center gap-3">
-                <FileText className="h-5 w-5 text-blue-600" />
-                <div>
-                  <p className="font-medium">Create Requisition</p>
-                  <p className="text-sm text-muted-foreground">Submit new purchase request</p>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <FileText className="icon-responsive-md text-blue-600 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-responsive-sm font-medium">Create Requisition</p>
+                  <p className="text-responsive-xs text-muted-foreground">Submit new purchase request</p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
             </div>
 
             <div 
-              className="flex items-center justify-between p-3 rounded-lg border hover:bg-accent transition-colors cursor-pointer"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
               onClick={() => handleNavigation('/projects')}
             >
-              <div className="flex items-center gap-3">
-                <Building2 className="h-5 w-5 text-green-600" />
-                <div>
-                  <p className="font-medium">Manage Projects</p>
-                  <p className="text-sm text-muted-foreground">View and edit projects</p>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Building2 className="icon-responsive-md text-green-600 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-responsive-sm font-medium">Manage Projects</p>
+                  <p className="text-responsive-xs text-muted-foreground">View and edit projects</p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
             </div>
 
             <div 
-              className="flex items-center justify-between p-3 rounded-lg border hover:bg-accent transition-colors cursor-pointer"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
               onClick={() => handleNavigation('/suppliers')}
             >
-              <div className="flex items-center gap-3">
-                <Package className="h-5 w-5 text-orange-600" />
-                <div>
-                  <p className="font-medium">Supplier Management</p>
-                  <p className="text-sm text-muted-foreground">Add and manage suppliers</p>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <Package className="icon-responsive-md text-orange-600 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-responsive-sm font-medium">Supplier Management</p>
+                  <p className="text-responsive-xs text-muted-foreground">Add and manage suppliers</p>
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
             </div>
           </CardContent>
         </Card>

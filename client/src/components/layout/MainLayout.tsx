@@ -52,16 +52,18 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Mobile menu button */}
       <button 
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="fixed top-4 left-4 z-50 block md:hidden p-2 rounded-md text-white bg-primary shadow-lg"
+        className="fixed top-2 left-2 z-50 block md:hidden p-2 rounded-md text-white bg-primary shadow-lg transition-all duration-200 hover:bg-primary-dark"
+        aria-label="Toggle menu"
       >
-        {isSidebarOpen ? <X size={20} /> : <Menu size={20} />}
+        {isSidebarOpen ? <X className="h-4 w-4 sm:h-5 sm:w-5" /> : <Menu className="h-4 w-4 sm:h-5 sm:w-5" />}
       </button>
       
       {/* Mobile overlay */}
       {isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-30 md:hidden"
+          className="fixed inset-0 bg-black bg-opacity-50 z-30 md:hidden transition-opacity duration-200"
           onClick={() => setIsSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
       
@@ -72,9 +74,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header />
         
-        {/* Main content container */}
-        <main className="flex-1 overflow-y-auto bg-neutral p-3 sm:p-4 md:p-6 lg:p-8">
-          {children}
+        {/* Main content container with responsive padding */}
+        <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10">
+          <div className="max-w-full mx-auto">
+            {children}
+          </div>
         </main>
       </div>
     </div>
