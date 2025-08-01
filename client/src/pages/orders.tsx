@@ -21,7 +21,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -251,6 +251,28 @@ export default function Orders() {
     },
   });
 
+  // Delete purchase order mutation
+  const deletePurchaseOrderMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/purchase-orders/${id}`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Purchase order deleted",
+        description: "Purchase order has been deleted and the requisition has been reverted to pending status.",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete purchase order.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Bulk email PO mutation (multiple) - with immediate feedback
   const bulkEmailMutation = useMutation({
     mutationFn: async (orderIds: number[]) => {
@@ -349,6 +371,13 @@ export default function Orders() {
   const handleClosePurchaseOrderEdit = () => {
     setIsPurchaseOrderEditOpen(false);
     setEditPurchaseOrderId(null);
+  };
+
+  // Handle delete purchase order
+  const handleDeletePurchaseOrder = (id: number, poNumber: string) => {
+    if (window.confirm(`Are you sure you want to delete purchase order ${poNumber}? This action cannot be undone and will revert the related requisition back to pending status.`)) {
+      deletePurchaseOrderMutation.mutate(id);
+    }
   };
 
   // Multi-select handlers
@@ -713,6 +742,20 @@ export default function Orders() {
                                     <Mail className="icon-responsive-sm" />
                                   </Button>
                                 )}
+                                {isFinanceOrAdmin && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeletePurchaseOrder(order.id, order.poNumber);
+                                    }}
+                                    disabled={deletePurchaseOrderMutation.isPending}
+                                  >
+                                    <Trash2 className="icon-responsive-sm" />
+                                  </Button>
+                                )}
                               </ResponsiveTableActions>
                             </ResponsiveTableCell>
                           </ResponsiveTableRow>
@@ -820,6 +863,20 @@ export default function Orders() {
                                   }}
                                 >
                                   <Mail className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                              {isFinanceOrAdmin && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeletePurchaseOrder(order.id, order.poNumber);
+                                  }}
+                                  disabled={deletePurchaseOrderMutation.isPending}
+                                >
+                                  <Trash2 className="icon-responsive-sm" />
                                 </Button>
                               )}
                             </ResponsiveTableActions>
