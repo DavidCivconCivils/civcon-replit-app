@@ -945,6 +945,38 @@ export class DatabaseStorage implements IStorage {
     return updatedPurchaseOrder;
   }
 
+  async deletePurchaseOrder(id: number): Promise<boolean> {
+    try {
+      // First get the purchase order to get the requisition ID
+      const purchaseOrder = await this.getPurchaseOrder(id);
+      if (!purchaseOrder) {
+        return false;
+      }
+
+      // Delete the purchase order
+      const result = await db
+        .delete(purchaseOrders)
+        .where(eq(purchaseOrders.id, id))
+        .returning();
+
+      // If deletion was successful, revert the requisition status back to 'pending'
+      if (result.length > 0) {
+        await db
+          .update(requisitions)
+          .set({ 
+            status: 'pending',
+            updatedAt: new Date()
+          })
+          .where(eq(requisitions.id, purchaseOrder.requisitionId));
+      }
+
+      return result.length > 0;
+    } catch (error) {
+      console.error('Error deleting purchase order:', error);
+      return false;
+    }
+  }
+
   async getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined> {
     const [purchaseOrder] = await db
       .select()

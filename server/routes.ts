@@ -3144,6 +3144,44 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Delete a purchase order
+  app.delete('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id || req.user.claims?.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user is in finance or admin team
+      if (user?.role !== 'finance' && user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only finance and admin team members can delete purchase orders" });
+      }
+
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      // Get the purchase order first to verify it exists
+      const purchaseOrder = await storage.getPurchaseOrder(id);
+      if (!purchaseOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      // Delete the purchase order
+      const deleted = await storage.deletePurchaseOrder(id);
+      if (!deleted) {
+        return res.status(500).json({ message: "Failed to delete purchase order" });
+      }
+
+      // Log the deletion
+      console.log(`Purchase order ${purchaseOrder.poNumber} deleted by user ${user.firstName} ${user.lastName} (${userId})`);
+
+      res.json({ message: "Purchase order deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting purchase order:", error);
+      res.status(500).json({ message: "Failed to delete purchase order" });
+    }
+  });
+
   // Dashboard stats route
   app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
     try {
