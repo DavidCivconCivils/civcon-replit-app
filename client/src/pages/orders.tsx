@@ -7,6 +7,7 @@ import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
 import PurchaseOrderForm from "@/components/orders/PurchaseOrderForm";
 import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
 import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
+import PurchaseOrderDeleteConfirmation from "@/components/orders/PurchaseOrderDeleteConfirmation";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
 import RequisitionViewEdit from "@/components/requisitions/RequisitionViewEdit";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,8 @@ export default function Orders() {
   const [shouldSendEmailAfterApproval, setShouldSendEmailAfterApproval] = useState(false);
   const [editPurchaseOrderId, setEditPurchaseOrderId] = useState<number | null>(null);
   const [isPurchaseOrderEditOpen, setIsPurchaseOrderEditOpen] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState<PurchaseOrder | null>(null);
+  const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
@@ -251,18 +254,20 @@ export default function Orders() {
     },
   });
 
-  // Delete purchase order mutation
+  // Delete purchase order mutation with audit trail
   const deletePurchaseOrderMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return apiRequest("DELETE", `/api/purchase-orders/${id}`);
+    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
+      return apiRequest("DELETE", `/api/purchase-orders/${id}`, { reason });
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       toast({
         title: "Purchase order deleted",
-        description: "Purchase order has been deleted and the requisition has been reverted to pending status.",
+        description: `Purchase order has been deleted and the requisition has been reverted to pending status. Audit trail recorded.`,
       });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      setOrderToDelete(null);
+      setIsDeleteConfirmationOpen(false);
     },
     onError: (error: Error) => {
       toast({
@@ -373,11 +378,23 @@ export default function Orders() {
     setEditPurchaseOrderId(null);
   };
 
-  // Handle delete purchase order
-  const handleDeletePurchaseOrder = (id: number, poNumber: string) => {
-    if (window.confirm(`Are you sure you want to delete purchase order ${poNumber}? This action cannot be undone and will revert the related requisition back to pending status.`)) {
-      deletePurchaseOrderMutation.mutate(id);
+  // Handle delete purchase order (for finance/admin only)
+  const handleDeletePurchaseOrder = (order: PurchaseOrder) => {
+    setOrderToDelete(order);
+    setIsDeleteConfirmationOpen(true);
+  };
+
+  // Handle delete confirmation
+  const handleDeleteConfirmation = (reason: string) => {
+    if (orderToDelete) {
+      deletePurchaseOrderMutation.mutate({ id: orderToDelete.id, reason });
     }
+  };
+
+  // Handle delete cancellation
+  const handleDeleteCancel = () => {
+    setOrderToDelete(null);
+    setIsDeleteConfirmationOpen(false);
   };
 
   // Multi-select handlers
@@ -749,7 +766,7 @@ export default function Orders() {
                                     className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleDeletePurchaseOrder(order.id, order.poNumber);
+                                      handleDeletePurchaseOrder(order);
                                     }}
                                     disabled={deletePurchaseOrderMutation.isPending}
                                   >
@@ -872,7 +889,7 @@ export default function Orders() {
                                   className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleDeletePurchaseOrder(order.id, order.poNumber);
+                                    handleDeletePurchaseOrder(order);
                                   }}
                                   disabled={deletePurchaseOrderMutation.isPending}
                                 >
@@ -1115,6 +1132,17 @@ export default function Orders() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Smart Delete Confirmation Dialog */}
+      {orderToDelete && (
+        <PurchaseOrderDeleteConfirmation
+          isOpen={isDeleteConfirmationOpen}
+          onClose={handleDeleteCancel}
+          onConfirm={handleDeleteConfirmation}
+          purchaseOrder={orderToDelete}
+          isDeleting={deletePurchaseOrderMutation.isPending}
+        />
+      )}
     </div>
   );
 }

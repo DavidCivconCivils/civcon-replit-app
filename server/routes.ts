@@ -3144,7 +3144,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Delete a purchase order
+  // Delete a purchase order with audit trail
   app.delete('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id || req.user.claims?.sub;
@@ -3160,25 +3160,64 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
+      const { reason } = req.body;
+      if (!reason || reason.trim().length === 0) {
+        return res.status(400).json({ message: "Deletion reason is required" });
+      }
+
       // Get the purchase order first to verify it exists
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
 
-      // Delete the purchase order
-      const deleted = await storage.deletePurchaseOrder(id);
+      // Get user info for audit trail
+      const userInfo = {
+        userId: user.id,
+        userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+        ipAddress: req.ip || req.connection.remoteAddress,
+        userAgent: req.get('User-Agent')
+      };
+
+      // Delete the purchase order with audit trail
+      const deleted = await storage.deletePurchaseOrder(id, reason, userInfo);
       if (!deleted) {
         return res.status(500).json({ message: "Failed to delete purchase order" });
       }
 
       // Log the deletion
-      console.log(`Purchase order ${purchaseOrder.poNumber} deleted by user ${user.firstName} ${user.lastName} (${userId})`);
+      console.log(`Purchase order ${purchaseOrder.poNumber} deleted by user ${userInfo.userName} (${userId}) - Reason: ${reason}`);
 
-      res.json({ message: "Purchase order deleted successfully" });
+      res.json({ 
+        message: "Purchase order deleted successfully",
+        auditTrail: {
+          action: 'deleted',
+          performedBy: userInfo.userName,
+          reason: reason,
+          timestamp: new Date().toISOString()
+        }
+      });
     } catch (error) {
       console.error("Error deleting purchase order:", error);
       res.status(500).json({ message: "Failed to delete purchase order" });
+    }
+  });
+
+  // Get purchase order audit trail
+  app.get('/api/purchase-orders/audit-trail/:poNumber?', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is finance or admin
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Only admin and finance users can view audit trails" });
+      }
+
+      const poNumber = req.params.poNumber;
+      const auditTrail = await storage.getPurchaseOrderAuditTrail(poNumber);
+
+      res.json(auditTrail);
+    } catch (error) {
+      console.error("Error fetching purchase order audit trail:", error);
+      res.status(500).json({ message: "Failed to fetch audit trail" });
     }
   });
 
