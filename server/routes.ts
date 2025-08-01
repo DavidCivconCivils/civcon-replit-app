@@ -2310,6 +2310,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       res.json(updatedRequisition);
     } catch (error) {
       console.error("Error updating requisition status:", error);
+      console.error("Error details:", error instanceof Error ? error.message : String(error));
+      console.error("Error stack:", error instanceof Error ? error.stack : 'No stack trace');
+      
+      // Log the specific error to help debug
+      await ErrorLogger.logError(error, {
+        userId: req.user?.id,
+        endpoint: req.originalUrl,
+        method: req.method,
+        requestBody: req.body,
+        statusCode: 500
+      });
+      
       res.status(500).json({ message: "Failed to update requisition status" });
     }
   });

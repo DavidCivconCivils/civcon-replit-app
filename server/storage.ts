@@ -930,15 +930,6 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
 
-    // Update the requisition status to approved
-    await db
-      .update(requisitions)
-      .set({ 
-        status: 'approved',
-        updatedAt: new Date()
-      })
-      .where(eq(requisitions.id, purchaseOrderData.requisitionId));
-
     return newPurchaseOrder;
   }
 
