@@ -68,6 +68,7 @@ export default function Orders() {
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
   const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
   const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
+  const canDeletePurchaseOrders = user?.role === 'admin'; // Only admin can delete
 
   // Check URL for project filter parameter
   useEffect(() => {
@@ -759,7 +760,7 @@ export default function Orders() {
                                     <Mail className="icon-responsive-sm" />
                                   </Button>
                                 )}
-                                {isFinanceOrAdmin && (
+                                {canDeletePurchaseOrders && (
                                   <Button 
                                     variant="ghost" 
                                     size="icon" 
@@ -882,7 +883,7 @@ export default function Orders() {
                                   <Mail className="icon-responsive-sm" />
                                 </Button>
                               )}
-                              {isFinanceOrAdmin && (
+                              {canDeletePurchaseOrders && (
                                 <Button 
                                   variant="ghost" 
                                   size="sm" 

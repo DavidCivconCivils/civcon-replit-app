@@ -3150,9 +3150,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is in finance or admin team
-      if (user?.role !== 'finance' && user?.role !== 'admin') {
-        return res.status(403).json({ message: "Only finance and admin team members can delete purchase orders" });
+      // Check if user is admin (only admin can delete purchase orders)
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can delete purchase orders" });
       }
 
       const id = parseInt(req.params.id);
@@ -3206,9 +3206,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Get purchase order audit trail
   app.get('/api/purchase-orders/audit-trail/:poNumber?', isAuthenticated, async (req: any, res) => {
     try {
-      // Check if user is finance or admin
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
-        return res.status(403).json({ message: "Only admin and finance users can view audit trails" });
+      // Check if user is admin (only admin can view audit trails)
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can view audit trails" });
       }
 
       const poNumber = req.params.poNumber;
