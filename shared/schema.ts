@@ -549,3 +549,27 @@ export const requisitionsRelations = relations(requisitions, ({ one, many }) => 
   }),
   items: many(requisitionItems),
 }));
+
+// Purchase Order Audit Trail table for tracking deletions and changes
+export const purchaseOrderAuditTrail = pgTable("purchase_order_audit_trail", {
+  id: serial("id").primaryKey(),
+  purchaseOrderId: integer("purchase_order_id"), // Can be null for deleted orders
+  poNumber: varchar("po_number", { length: 50 }).notNull(), // Store PO number for reference
+  requisitionId: integer("requisition_id"), // Related requisition ID
+  action: varchar("action", { length: 50 }).notNull(), // 'created', 'updated', 'deleted', 'status_changed'
+  actionDetails: jsonb("action_details"), // Store details about the action (old/new values, reason)
+  performedBy: varchar("performed_by").notNull().references(() => users.id), // User who performed the action
+  performedByName: varchar("performed_by_name", { length: 255 }), // Store user name for reference
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  metadata: jsonb("metadata"), // Additional context like project, supplier info
+});
+
+export const insertPurchaseOrderAuditTrailSchema = createInsertSchema(purchaseOrderAuditTrail).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type PurchaseOrderAuditTrail = typeof purchaseOrderAuditTrail.$inferSelect;
+export type InsertPurchaseOrderAuditTrail = z.infer<typeof insertPurchaseOrderAuditTrailSchema>;

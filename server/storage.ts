@@ -7,6 +7,7 @@ import {
   requisitions, 
   requisitionItems, 
   purchaseOrders,
+  purchaseOrderAuditTrail,
   supplierItems,
   emailLogs,
   emailQueue,
@@ -32,7 +33,8 @@ import {
   type SubcontractorCertification,
   type ProjectPreferredSuppliers,
   type ErrorLog,
-  type SupplierAuditTrail
+  type SupplierAuditTrail,
+  type PurchaseOrderAuditTrail
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -50,7 +52,8 @@ import type {
   InsertSubcontractorCertification,
   InsertProjectPreferredSuppliers,
   InsertErrorLog,
-  InsertSupplierAuditTrail
+  InsertSupplierAuditTrail,
+  InsertPurchaseOrderAuditTrail
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
@@ -130,6 +133,10 @@ export interface IStorage {
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined>;
+  
+  // Purchase Order Audit Trail operations
+  createPurchaseOrderAuditTrail(auditTrail: InsertPurchaseOrderAuditTrail): Promise<PurchaseOrderAuditTrail>;
+  getPurchaseOrderAuditTrail(poNumber?: string): Promise<PurchaseOrderAuditTrail[]>;
 
   // Report operations
   getProjectExpenditures(): Promise<{ projectId: number, projectName: string, totalAmount: string }[]>;
@@ -945,12 +952,49 @@ export class DatabaseStorage implements IStorage {
     return updatedPurchaseOrder;
   }
 
-  async deletePurchaseOrder(id: number): Promise<boolean> {
+  async deletePurchaseOrder(id: number, deletionReason?: string, userInfo?: { userId: string, userName: string, ipAddress?: string, userAgent?: string }): Promise<boolean> {
     try {
-      // First get the purchase order to get the requisition ID
+      // First get the purchase order with full details for audit trail
       const purchaseOrder = await this.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return false;
+      }
+
+      // Get related data for audit trail
+      const requisition = await this.getRequisition(purchaseOrder.requisitionId);
+      const project = requisition ? await this.getProject(requisition.projectId) : null;
+      const supplier = requisition ? await this.getSupplier(requisition.supplierId) : null;
+
+      // Create audit trail entry BEFORE deletion
+      if (userInfo) {
+        await this.createPurchaseOrderAuditTrail({
+          purchaseOrderId: purchaseOrder.id,
+          poNumber: purchaseOrder.poNumber,
+          requisitionId: purchaseOrder.requisitionId,
+          action: 'deleted',
+          actionDetails: {
+            reason: deletionReason || 'No reason provided',
+            totalAmount: purchaseOrder.totalAmount,
+            status: purchaseOrder.status,
+            issueDate: purchaseOrder.issueDate,
+            deletedOrderDetails: {
+              poNumber: purchaseOrder.poNumber,
+              requisitionId: purchaseOrder.requisitionId,
+              totalAmount: purchaseOrder.totalAmount,
+              status: purchaseOrder.status,
+              issueDate: purchaseOrder.issueDate
+            }
+          },
+          performedBy: userInfo.userId,
+          performedByName: userInfo.userName,
+          ipAddress: userInfo.ipAddress,
+          userAgent: userInfo.userAgent,
+          metadata: {
+            project: project ? { id: project.id, name: project.name, contractNumber: project.contractNumber } : null,
+            supplier: supplier ? { id: supplier.id, name: supplier.name } : null,
+            requisition: requisition ? { id: requisition.id, requisitionNumber: requisition.requisitionNumber } : null
+          }
+        });
       }
 
       // Delete the purchase order
@@ -960,7 +1004,7 @@ export class DatabaseStorage implements IStorage {
         .returning();
 
       // If deletion was successful, revert the requisition status back to 'pending'
-      if (result.length > 0) {
+      if (result.length > 0 && requisition) {
         await db
           .update(requisitions)
           .set({ 
@@ -998,6 +1042,28 @@ export class DatabaseStorage implements IStorage {
     }
     
     return purchaseOrder;
+  }
+
+  // Purchase Order Audit Trail operations
+  async createPurchaseOrderAuditTrail(auditTrail: InsertPurchaseOrderAuditTrail): Promise<PurchaseOrderAuditTrail> {
+    const [newAuditTrail] = await db
+      .insert(purchaseOrderAuditTrail)
+      .values(auditTrail)
+      .returning();
+    return newAuditTrail;
+  }
+
+  async getPurchaseOrderAuditTrail(poNumber?: string): Promise<PurchaseOrderAuditTrail[]> {
+    const query = db
+      .select()
+      .from(purchaseOrderAuditTrail)
+      .orderBy(desc(purchaseOrderAuditTrail.timestamp));
+    
+    if (poNumber) {
+      return query.where(eq(purchaseOrderAuditTrail.poNumber, poNumber));
+    }
+    
+    return query.limit(100); // Return last 100 entries if no specific PO number
   }
 
   // Report operations
