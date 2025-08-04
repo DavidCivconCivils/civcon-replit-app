@@ -40,10 +40,13 @@ class EmailQueueService {
       throw new Error('Missing required email environment variables');
     }
 
+    console.log(`Email configuration: Host=${smtpHost}, Port=${smtpPort}, User=${emailUser}`);
+    
     this.transporter = nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
-      secure: false,
+      secure: false, // Use STARTTLS
+      requireTLS: true,
       auth: {
         user: emailUser,
         pass: emailPass
@@ -51,7 +54,9 @@ class EmailQueueService {
       tls: {
         ciphers: 'SSLv3',
         rejectUnauthorized: false
-      }
+      },
+      debug: true, // Enable debug logs
+      logger: true // Enable logging
     });
   }
 
