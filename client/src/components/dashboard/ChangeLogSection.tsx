@@ -123,7 +123,7 @@ export default function ChangeLogSection() {
   };
 
   const unreadCount = changeLogs.filter(item => !item.isRead).length;
-  const displayedLogs = showAll ? changeLogs : changeLogs.slice(0, 5);
+  const displayedLogs = showAll ? changeLogs : changeLogs.slice(0, 3);
 
   if (isLoading) {
     return (
@@ -167,11 +167,11 @@ export default function ChangeLogSection() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => window.location.href = '/admin'}
+                onClick={() => setShowAll(!showAll)}
                 className="flex items-center gap-1"
               >
-                <ExternalLink className="h-4 w-4" />
-                View Changelog
+                <BookOpen className="h-4 w-4" />
+                {showAll ? 'Show Recent' : 'View All Updates'}
               </Button>
               {unreadCount > 0 && (
                 <Button
@@ -192,7 +192,13 @@ export default function ChangeLogSection() {
           </div>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[400px]">
+          {changeLogs.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No system updates available</p>
+            </div>
+          ) : (
+            <ScrollArea className={showAll ? "h-[600px]" : "h-[300px]"} style={{ maxHeight: showAll ? '600px' : '300px' }}>
             <div className="space-y-3">
               {displayedLogs.map((item) => (
                 <div
@@ -260,8 +266,21 @@ export default function ChangeLogSection() {
                   Show less
                 </Button>
               )}
+              {!showAll && changeLogs.length > 3 && (
+                <div className="text-center pt-4">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAll(true)}
+                    className="text-blue-600 hover:text-blue-800"
+                  >
+                    View {changeLogs.length - 3} more updates...
+                  </Button>
+                </div>
+              )}
             </div>
           </ScrollArea>
+          )}
         </CardContent>
       </Card>
 
