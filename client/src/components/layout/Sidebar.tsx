@@ -15,7 +15,8 @@ import {
   UserCheck,
   BarChart3,
   ScrollText,
-  Activity
+  Activity,
+  Settings
 } from "lucide-react";
 
 interface SidebarProps {
@@ -55,6 +56,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             )}
             {user?.role === "admin" && (
               <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+            )}
+            {user?.role === "admin" && (
+              <NavLink href="/admin" icon={<Settings className="icon-responsive-sm" />} text="Admin Panel" active={location === "/admin"} />
             )}
           </div>
         </nav>
