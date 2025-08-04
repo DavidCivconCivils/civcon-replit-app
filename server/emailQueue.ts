@@ -21,7 +21,7 @@ interface EmailOptions {
 // Background email processing service
 class EmailQueueService {
   private isProcessing = false;
-  private transporter: nodemailer.Transporter;
+  private transporter!: nodemailer.Transporter;
 
   constructor() {
     this.initializeTransporter();
@@ -29,13 +29,15 @@ class EmailQueueService {
   }
 
   private initializeTransporter() {
-    const emailUser = process.env.EMAIL_USER || 'procurement@civconcivils.co.uk';
+    // Use ONLY environment variables for email configuration - NO HARDCODED VALUES
+    const emailUser = process.env.EMAIL_USER;
     const emailPass = process.env.EMAIL_PASS;
-    const smtpHost = process.env.SMTP_HOST || 'smtp.office365.com';
-    const smtpPort = parseInt(process.env.SMTP_PORT || '587');
+    const smtpHost = process.env.EMAIL_HOST;
+    const smtpPort = parseInt(process.env.EMAIL_PORT || '587');
 
-    if (!emailPass) {
-      console.error('EMAIL_PASS environment variable is required for email functionality');
+    if (!emailUser || !emailPass || !smtpHost) {
+      console.error('All email environment variables (EMAIL_USER, EMAIL_PASS, EMAIL_HOST) are required for email functionality');
+      throw new Error('Missing required email environment variables');
     }
 
     this.transporter = nodemailer.createTransport({
@@ -74,7 +76,7 @@ class EmailQueueService {
 
       // Send the email immediately
       const result = await this.transporter.sendMail({
-        from: process.env.EMAIL_USER || 'procurement@civconcivils.co.uk',
+        from: process.env.EMAIL_USER,
         to: options.to,
         cc: options.cc,
         bcc: options.bcc,
@@ -361,7 +363,7 @@ class EmailQueueService {
 
       // Send the email
       const result = await this.transporter.sendMail({
-        from: process.env.EMAIL_USER || 'procurement@civconcivils.co.uk',
+        from: process.env.EMAIL_USER,
         to: emailItem.to,
         cc: emailItem.cc,
         bcc: emailItem.bcc,

@@ -31,10 +31,15 @@ async function comparePasswords(supplied: string, stored: string) {
 }
 
 export function setupAuth(app: Express) {
+  // Validate JWT secret exists
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET environment variable is required for secure authentication');
+  }
+
   const MemStore = MemoryStore(session);
   
   const sessionSettings: session.SessionOptions = {
-    secret: process.env.SESSION_SECRET || 'fallback-secret-key-for-development',
+    secret: process.env.JWT_SECRET,
     resave: false,
     saveUninitialized: false,
     store: new MemStore({

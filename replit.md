@@ -22,10 +22,11 @@ Preferred communication style: Simple, everyday language.
 ### Backend
 - **Runtime**: Node.js with TypeScript
 - **Framework**: Express.js for REST API
-- **Authentication**: Passport.js (local strategy, session-based, database-backed sessions) with password hashing (Node.js crypto scrypt) and CSRF protection. Role-based access control (admin, finance, requester).
-- **Database**: PostgreSQL with Drizzle ORM (type-safe schema, automatic migrations, foreign key constraints).
+- **Security**: Comprehensive encryption layer with database field encryption, API payload encryption, and secure token generation using environment-based encryption keys. Enhanced security headers (XSS protection, CSP, HSTS).
+- **Authentication**: Passport.js (local strategy, session-based, database-backed sessions) with password hashing (Node.js crypto scrypt) and CSRF protection. Role-based access control (admin, finance, requester). JWT-based session security.
+- **Database**: PostgreSQL with Drizzle ORM (type-safe schema, automatic migrations, foreign key constraints). All sensitive fields encrypted with DATABASE_ENCRYPTION_KEY.
 - **File Processing**: jsPDF for server-side PDF generation.
-- **Email Service**: Nodemailer (Office 365 SMTP) with an email queue, retry mechanism, and background processing.
+- **Email Service**: Fully secure email system using ONLY environment variables (EMAIL_USER, EMAIL_PASS, EMAIL_HOST) with Nodemailer (Office 365 SMTP), email queue, retry mechanism, and background processing. Zero hardcoded credentials.
 - **Error Logging**: Centralized system for HTTP, database, and client-side errors, accessible via admin UI.
 - **Real-time Updates**: WebSocket server for broadcasting all data changes, including email queue operations, notifications, and status updates.
 
@@ -41,6 +42,30 @@ Preferred communication style: Simple, everyday language.
 
 ## External Dependencies
 
-- **Database**: Neon (PostgreSQL serverless database)
-- **Email Service**: Office 365 SMTP
+- **Database**: Neon (PostgreSQL serverless database) with comprehensive encryption
+- **Email Service**: Office 365 SMTP (fully secured with environment variables only)
 - **PDF Generation**: jsPDF (client-side for document creation)
+
+## Security Implementation (Post-Breach Hardening)
+
+### Encryption Layer
+- **Database Encryption**: All sensitive database fields encrypted using DATABASE_ENCRYPTION_KEY with salted XOR encryption
+- **API Encryption**: Request/response payload encryption using API_ENCRYPTION_KEY for sensitive endpoints
+- **Session Security**: JWT_SECRET for secure session management and token generation
+
+### Email Security
+- **Zero Hardcoded Credentials**: All email authentication uses environment variables exclusively
+- **Required Environment Variables**: EMAIL_USER, EMAIL_PASS, EMAIL_HOST, EMAIL_PORT
+- **Secure Transporter**: Enhanced SMTP configuration with TLS and secure authentication
+
+### Access Control Enhancement
+- **Purchase Order Deletion**: Restricted to admin users only (finance users cannot delete)
+- **Audit Trail Security**: Only admin users can view purchase order audit trails
+- **Smart Delete Confirmation**: Comprehensive confirmation system with mandatory deletion reasons
+
+### Security Headers
+- **XSS Protection**: X-XSS-Protection header enabled
+- **Clickjacking Protection**: X-Frame-Options set to DENY
+- **Content Security Policy**: Strict CSP headers implemented
+- **HSTS**: HTTP Strict Transport Security enforced
+- **MIME Type Protection**: X-Content-Type-Options set to nosniff
