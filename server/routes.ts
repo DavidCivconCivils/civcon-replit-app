@@ -3221,6 +3221,84 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Email configuration test route (admin only)
+  app.post('/api/test/email', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can test email configuration" });
+      }
+
+      const nodemailer = (await import('nodemailer')).default;
+      
+      const emailUser = process.env.EMAIL_USER;
+      const emailPass = process.env.EMAIL_PASS;
+      const smtpHost = process.env.EMAIL_HOST;
+      const smtpPort = parseInt(process.env.EMAIL_PORT || '587');
+
+      if (!emailUser || !emailPass || !smtpHost) {
+        return res.status(500).json({ 
+          success: false, 
+          message: 'Missing email environment variables',
+          config: { host: smtpHost, port: smtpPort, user: emailUser, hasPassword: !!emailPass }
+        });
+      }
+
+      // Test different configurations
+      const configs = [
+        {
+          name: 'STARTTLS (Standard)',
+          config: {
+            host: smtpHost,
+            port: smtpPort,
+            secure: false,
+            requireTLS: true,
+            auth: { user: emailUser, pass: emailPass }
+          }
+        },
+        {
+          name: 'STARTTLS (Alternative)',
+          config: {
+            host: smtpHost,
+            port: smtpPort,
+            secure: false,
+            auth: { user: emailUser, pass: emailPass }
+          }
+        }
+      ];
+
+      const results = [];
+      for (const { name, config } of configs) {
+        try {
+          const transporter = nodemailer.createTransporter(config);
+          await transporter.verify();
+          results.push({ name, success: true, message: 'Connection successful' });
+        } catch (error) {
+          results.push({ 
+            name, 
+            success: false, 
+            message: error instanceof Error ? error.message : String(error)
+          });
+        }
+      }
+
+      res.json({
+        success: results.some(r => r.success),
+        message: 'Email configuration test completed',
+        config: { host: smtpHost, port: smtpPort, user: emailUser },
+        results
+      });
+
+    } catch (error) {
+      console.error("Email test failed:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: "Email test failed", 
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
   // Dashboard stats route
   app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
     try {
