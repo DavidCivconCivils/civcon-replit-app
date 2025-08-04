@@ -1,6 +1,9 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { EncryptionService } from './encryption';
+import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
+import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
 const app = express();
 app.use(express.json());
@@ -37,6 +40,28 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Validate all security environment variables first
+  try {
+    validateSecurityEnvironment();
+  } catch (error) {
+    console.error("CRITICAL: Security validation failed:", error);
+    process.exit(1);
+  }
+
+  // Initialize encryption service for security
+  try {
+    EncryptionService.initialize();
+    console.log("Encryption service initialized successfully");
+  } catch (error) {
+    console.error("CRITICAL: Failed to initialize encryption service:", error);
+    process.exit(1);
+  }
+
+  // Add comprehensive security middleware
+  app.use(addSecurityHeaders);
+  app.use(validateApiSecurity);
+  app.use(encryptSensitiveResponse);
+  
   // Initialize email queue service
   await import("./emailQueue");
   console.log("Email queue service initialized");
