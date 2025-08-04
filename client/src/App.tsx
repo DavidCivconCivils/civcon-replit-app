@@ -19,7 +19,7 @@ import Reports from "@/pages/reports";
 import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
-import AdminPanel from "@/pages/AdminPanel";
+
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "@/providers/AuthProvider";
@@ -112,11 +112,7 @@ function Router() {
         </MainLayout>
       </Route>
 
-      <Route path="/admin">
-        <MainLayout>
-          <ProtectedRoute component={AdminPanel} />
-        </MainLayout>
-      </Route>
+
 
       {/* 404 route */}
       <Route path="/404" component={NotFound} />

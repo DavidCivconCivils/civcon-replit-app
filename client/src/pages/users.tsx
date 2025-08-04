@@ -45,7 +45,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Edit, Plus, Search, Trash, Mail, AlertTriangle } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen } from "lucide-react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -223,7 +223,7 @@ export default function UsersPage() {
   };
 
   // Filter users based on search term
-  const filteredUsers = users.filter((user: User) => {
+  const filteredUsers = (users as User[]).filter((user: User) => {
     const fullName = `${user.firstName || ""} ${user.lastName || ""}`.toLowerCase();
     const email = user.email.toLowerCase();
     const term = searchTerm.toLowerCase();
@@ -258,6 +258,7 @@ export default function UsersPage() {
         <Tabs defaultValue="users" className="w-full">
           <TabsList>
             <TabsTrigger value="users">User Management</TabsTrigger>
+            <TabsTrigger value="change-logs">System Updates</TabsTrigger>
             <TabsTrigger value="error-logs">
               <AlertTriangle className="h-4 w-4 mr-2" />
               Error Logs
@@ -372,6 +373,22 @@ export default function UsersPage() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="change-logs" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>System Updates Management</CardTitle>
+                <CardDescription>Create and manage system update announcements for users</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-muted-foreground">
+                  <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Change log management coming soon...</p>
+                  <p className="text-sm mt-2">For now, system updates are managed through the dashboard view.</p>
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="error-logs" className="mt-6">
