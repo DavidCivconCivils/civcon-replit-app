@@ -16,7 +16,9 @@ import {
   Users,
   AlertCircle,
   CheckCircle2,
-  Clock
+  Clock,
+  Bell,
+  ExternalLink
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { format } from 'date-fns';
@@ -155,21 +157,38 @@ export default function ChangeLogSection() {
               <BookOpen className="h-5 w-5" />
               System Updates
               {unreadCount > 0 && (
-                <Badge variant="destructive" className="ml-2">
+                <Badge variant="destructive" className="ml-2 flex items-center gap-1">
+                  <Bell className="h-3 w-3" />
                   {unreadCount} new
                 </Badge>
               )}
             </CardTitle>
-            {unreadCount > 0 && (
+            <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => markAllAsReadMutation.mutate()}
-                disabled={markAllAsReadMutation.isPending}
+                onClick={() => window.location.href = '/admin'}
+                className="flex items-center gap-1"
               >
-                Mark all read
+                <ExternalLink className="h-4 w-4" />
+                View Changelog
               </Button>
-            )}
+              {unreadCount > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => markAllAsReadMutation.mutate()}
+                  disabled={markAllAsReadMutation.isPending}
+                >
+                  {markAllAsReadMutation.isPending ? (
+                    <Clock className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  Mark all read
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent>

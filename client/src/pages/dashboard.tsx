@@ -164,14 +164,14 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Recent Activity and Change Log */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <RecentRequisitions />
-        <ChangeLogSection />
-      </div>
+      {/* Recent Activity */}
+      <RecentRequisitions />
 
       {/* Projects Overview */}
       <ProjectsTable />
+
+      {/* System Updates - Bottom of Dashboard */}
+      <ChangeLogSection />
     </div>
   );
 }
