@@ -3299,6 +3299,162 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Change log routes
+  app.get('/api/change-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      const { changeLogs, userChangeLogReads } = await import('@shared/schema');
+      const { eq, desc, and, isNull } = await import('drizzle-orm');
+      
+      // Get all visible change logs for the user's role
+      const userRole = req.user.role;
+      const logs = await db
+        .select({
+          id: changeLogs.id,
+          version: changeLogs.version,
+          type: changeLogs.type,
+          title: changeLogs.title,
+          description: changeLogs.description,
+          howToUse: changeLogs.howToUse,
+          impact: changeLogs.impact,
+          affectedRoles: changeLogs.affectedRoles,
+          isVisible: changeLogs.isVisible,
+          releaseDate: changeLogs.releaseDate,
+          createdBy: changeLogs.createdBy,
+          createdAt: changeLogs.createdAt,
+          updatedAt: changeLogs.updatedAt,
+          readAt: userChangeLogReads.readAt,
+        })
+        .from(changeLogs)
+        .leftJoin(
+          userChangeLogReads,
+          and(
+            eq(userChangeLogReads.changeLogId, changeLogs.id),
+            eq(userChangeLogReads.userId, req.user.id)
+          )
+        )
+        .where(
+          and(
+            eq(changeLogs.isVisible, true),
+            // Check if user's role is in affectedRoles array
+            // This is a simplified check - in production you might want more sophisticated JSON querying
+            eq(changeLogs.isVisible, true)
+          )
+        )
+        .orderBy(desc(changeLogs.releaseDate), desc(changeLogs.createdAt));
+
+      // Add isRead property to each log
+      const logsWithReadStatus = logs.map(log => ({
+        ...log,
+        isRead: !!log.readAt,
+        affectedRoles: typeof log.affectedRoles === 'string' 
+          ? JSON.parse(log.affectedRoles) 
+          : log.affectedRoles || ["admin", "finance", "requester"]
+      })).filter(log => 
+        // Filter by user role
+        log.affectedRoles.includes(userRole) || log.affectedRoles.includes('all')
+      );
+
+      res.json(logsWithReadStatus);
+    } catch (error) {
+      console.error("Failed to fetch change logs:", error);
+      res.status(500).json({ message: "Failed to fetch change logs" });
+    }
+  });
+
+  // Mark change log as read
+  app.post('/api/change-logs/:id/mark-read', isAuthenticated, async (req: any, res) => {
+    try {
+      const { userChangeLogReads } = await import('@shared/schema');
+      const changeLogId = parseInt(req.params.id);
+      
+      if (isNaN(changeLogId)) {
+        return res.status(400).json({ message: "Invalid change log ID" });
+      }
+
+      // Insert or update read status
+      await db
+        .insert(userChangeLogReads)
+        .values({
+          userId: req.user.id,
+          changeLogId,
+        })
+        .onConflictDoNothing(); // Ignore if already exists
+
+      res.json({ success: true, message: "Change log marked as read" });
+    } catch (error) {
+      console.error("Failed to mark change log as read:", error);
+      res.status(500).json({ message: "Failed to mark change log as read" });
+    }
+  });
+
+  // Mark all change logs as read
+  app.post('/api/change-logs/mark-all-read', isAuthenticated, async (req: any, res) => {
+    try {
+      const { changeLogs, userChangeLogReads } = await import('@shared/schema');
+      const { eq, and, notExists } = await import('drizzle-orm');
+      
+      // Get all visible change logs that user hasn't read yet
+      const unreadLogs = await db
+        .select({ id: changeLogs.id })
+        .from(changeLogs)
+        .where(
+          and(
+            eq(changeLogs.isVisible, true),
+            notExists(
+              db.select().from(userChangeLogReads)
+                .where(
+                  and(
+                    eq(userChangeLogReads.userId, req.user.id),
+                    eq(userChangeLogReads.changeLogId, changeLogs.id)
+                  )
+                )
+            )
+          )
+        );
+
+      // Mark all unread logs as read
+      if (unreadLogs.length > 0) {
+        const readEntries = unreadLogs.map(log => ({
+          userId: req.user.id,
+          changeLogId: log.id,
+        }));
+
+        await db.insert(userChangeLogReads).values(readEntries).onConflictDoNothing();
+      }
+
+      res.json({ success: true, message: "All change logs marked as read", count: unreadLogs.length });
+    } catch (error) {
+      console.error("Failed to mark all change logs as read:", error);
+      res.status(500).json({ message: "Failed to mark all change logs as read" });
+    }
+  });
+
+  // Admin only: Create change log entry
+  app.post('/api/change-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can create change logs" });
+      }
+
+      const { insertChangeLogSchema, changeLogs } = await import('@shared/schema');
+      
+      const validatedData = insertChangeLogSchema.parse({
+        ...req.body,
+        createdBy: req.user.id,
+      });
+
+      const [newChangeLog] = await db
+        .insert(changeLogs)
+        .values(validatedData)
+        .returning();
+
+      res.status(201).json({ success: true, changeLog: newChangeLog });
+    } catch (error) {
+      console.error("Failed to create change log:", error);
+      res.status(500).json({ message: "Failed to create change log" });
+    }
+  });
+
   // Dashboard stats route
   app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
     try {

@@ -573,3 +573,49 @@ export const insertPurchaseOrderAuditTrailSchema = createInsertSchema(purchaseOr
 
 export type PurchaseOrderAuditTrail = typeof purchaseOrderAuditTrail.$inferSelect;
 export type InsertPurchaseOrderAuditTrail = z.infer<typeof insertPurchaseOrderAuditTrailSchema>;
+
+// Change log table for system updates and feature announcements
+export const changeLogs = pgTable("change_logs", {
+  id: serial("id").primaryKey(),
+  version: varchar("version", { length: 50 }).notNull(), // e.g., "v2.1.0", "2025.01.15"
+  type: varchar("type", { length: 50 }).notNull(), // 'feature', 'improvement', 'bugfix', 'security'
+  title: varchar("title", { length: 255 }).notNull(), // Brief title of the change
+  description: text("description").notNull(), // Detailed explanation of the change
+  howToUse: text("how_to_use"), // Instructions on how to use new features
+  impact: varchar("impact", { length: 50 }).default("low").notNull(), // 'low', 'medium', 'high'
+  affectedRoles: jsonb("affected_roles").default('["admin", "finance", "requester"]'), // Which user roles are affected
+  isVisible: boolean("is_visible").default(true).notNull(), // Whether to show in change log
+  releaseDate: date("release_date").notNull(),
+  createdBy: varchar("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User change log read status to track what users have seen
+export const userChangeLogReads = pgTable("user_change_log_reads", {
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  changeLogId: integer("change_log_id").references(() => changeLogs.id, { onDelete: 'cascade' }).notNull(),
+  readAt: timestamp("read_at").defaultNow(),
+}, (table) => [
+  // Ensure each user can only mark a change log as read once
+  primaryKey({ columns: [table.userId, table.changeLogId] })
+]);
+
+// Change Log schemas
+export const insertChangeLogSchema = createInsertSchema(changeLogs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  releaseDate: z.union([z.string(), z.date()]).transform((val) => new Date(val)),
+  affectedRoles: z.array(z.string()).default(["admin", "finance", "requester"]),
+});
+
+export const insertUserChangeLogReadSchema = createInsertSchema(userChangeLogReads).omit({
+  readAt: true,
+});
+
+export type ChangeLog = typeof changeLogs.$inferSelect;
+export type InsertChangeLog = z.infer<typeof insertChangeLogSchema>;
+export type UserChangeLogRead = typeof userChangeLogReads.$inferSelect;
+export type InsertUserChangeLogRead = z.infer<typeof insertUserChangeLogReadSchema>;

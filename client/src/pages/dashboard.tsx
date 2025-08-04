@@ -4,6 +4,7 @@ import { StatsCard } from "@/components/dashboard/StatsCard";
 import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
 import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
+import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
@@ -163,8 +164,11 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {/* Recent Activity */}
-      <RecentRequisitions />
+      {/* Recent Activity and Change Log */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <RecentRequisitions />
+        <ChangeLogSection />
+      </div>
 
       {/* Projects Overview */}
       <ProjectsTable />
