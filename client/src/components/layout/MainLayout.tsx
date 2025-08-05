@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useAuth } from "@/hooks/useAuth";
 import { Menu, X } from "lucide-react";
+import PageTransition from "@/components/transitions/PageTransition";
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -77,7 +78,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
         {/* Main content container with responsive padding */}
         <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10">
           <div className="max-w-full mx-auto">
-            {children}
+            <PageTransition>
+              {children}
+            </PageTransition>
           </div>
         </main>
       </div>
