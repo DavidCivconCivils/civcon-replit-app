@@ -785,8 +785,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               {/* Items Table */}
               <div className="mt-4">
                 <h4 className="text-md font-medium text-neutral-text mb-2">Requisition Items</h4>
-                <div className="overflow-x-auto border rounded-md">
-                  <table className="min-w-full divide-y divide-neutral-secondary">
+                <div className="border rounded-md">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-secondary">
                     <thead className="bg-neutral-secondary">
                       <tr>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider w-12">#</th>
@@ -803,7 +804,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       {fields.map((field, index) => (
                         <tr key={field.id}>
                           <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">{index + 1}</td>
-                          <td className="px-4 py-2 relative">
+                          <td className="px-4 py-2 relative overflow-visible">
                             <FormField
                               control={form.control}
                               name={`items.${index}.description`}
@@ -825,17 +826,19 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                     />
                                     {dropdownOpen === index && supplierItems && supplierItems.length > 0 && (
-                                      <div className="absolute z-50 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                      <div className="absolute z-[9999] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full">
                                         {(supplierItems || [])
                                           .filter(item => 
                                             !field.value || 
                                             item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
                                           )
+                                          .slice(0, 20) // Show maximum 20 items to prevent overwhelming UI
                                           .map((item) => (
                                             <div
                                               key={item.id}
-                                              className="px-3 py-2 text-sm cursor-pointer hover:bg-neutral-50 border-b border-neutral-100 last:border-b-0"
-                                              onClick={() => {
+                                              className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors"
+                                              onMouseDown={(e) => {
+                                                e.preventDefault(); // Prevent input blur
                                                 // Set the field value
                                                 field.onChange(item.itemName);
 
@@ -856,15 +859,32 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                               }}
                                             >
                                               <div className="font-medium text-neutral-900">{item.itemName}</div>
-                                              <div className="text-xs text-neutral-500">£{item.unitPrice} per {item.unit}</div>
+                                              <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
                                             </div>
                                           ))}
+                                        
+                                        {/* Show count if there are more items */}
+                                        {(supplierItems || [])
+                                          .filter(item => 
+                                            !field.value || 
+                                            item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                          ).length > 20 && (
+                                          <div className="px-4 py-2 text-xs text-neutral-400 border-b border-neutral-100">
+                                            Showing first 20 of {(supplierItems || [])
+                                              .filter(item => 
+                                                !field.value || 
+                                                item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                              ).length} results
+                                          </div>
+                                        )}
+
                                         {field.value && field.value.trim() && !(supplierItems || []).some(item => 
                                           item?.itemName?.toLowerCase() === field.value.toLowerCase()
                                         ) && (
                                           <div
-                                            className="px-3 py-2 text-sm cursor-pointer hover:bg-neutral-50 border-t border-neutral-200 text-primary flex items-center"
-                                            onClick={() => {
+                                            className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
+                                            onMouseDown={(e) => {
+                                              e.preventDefault();
                                               // Show the add to catalog dialog for new items
                                               setItemToAdd({
                                                 index,
@@ -1032,6 +1052,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </tr>
                     </tfoot>
                   </table>
+                  </div>
                 </div>
 
                 <Button
