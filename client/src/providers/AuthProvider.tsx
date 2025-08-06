@@ -34,11 +34,11 @@ export const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
-
-  const {
-    data: user,
-    isLoading,
-    error
+  
+  const { 
+    data: user, 
+    isLoading, 
+    error 
   } = useQuery<User | null>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }), // Don't throw on 401, just return null
@@ -112,13 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: () => {
       // Clear user data from the client-side cache
       queryClient.setQueryData(["/api/user"], null);
-
+      
       // Force clear all queries in cache
       queryClient.clear();
-
+      
       // Redirect to 404 page instead of login
       window.location.href = "/404";
-
+      
       toast({
         title: "Logged out",
         description: "You have been logged out successfully.",
@@ -128,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Even on error, try to clear the user data and redirect
       queryClient.setQueryData(["/api/user"], null);
       window.location.href = "/404";
-
+      
       toast({
         title: "Logout completed",
         description: "You have been logged out.",
@@ -151,19 +151,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    console.error('useAuth must be used within an AuthProvider');
-    // Return a default context to prevent crashes
-    return {
-      user: null,
-      login: async () => ({ success: false, error: 'Auth context not available' }),
-      logout: () => {},
-      isLoading: false,
-    };
-  }
-  return context;
 }

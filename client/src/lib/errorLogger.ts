@@ -40,19 +40,10 @@ class ClientErrorLogger {
 
     // Capture unhandled promise rejections
     window.addEventListener('unhandledrejection', (event) => {
-      // Prevent the default browser behavior
-      event.preventDefault();
-      
-      const reason = event.reason;
-      const errorMessage = reason instanceof Error ? reason.message : 
-                          typeof reason === 'string' ? reason : 
-                          'Unhandled Promise Rejection';
-      
-      this.logError(errorMessage, {
+      this.logError(event.reason || 'Unhandled Promise Rejection', {
         url: window.location.href,
         userAgent: navigator.userAgent,
         timestamp: new Date().toISOString(),
-        componentStack: reason instanceof Error ? reason.stack : undefined,
       });
     });
 

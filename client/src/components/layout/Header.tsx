@@ -13,16 +13,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
-import { useEffect } from 'react';
 
-export function Header({ onToggleSidebar }: HeaderProps) {
+export default function Header() {
   const { user, logoutMutation } = useAuth();
   const [_, setLocation] = useLocation();
-
-  // Ensure proper component initialization
-  useEffect(() => {
-    // Header component initialization
-  }, []);
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -39,7 +33,7 @@ export function Header({ onToggleSidebar }: HeaderProps) {
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
             <NotificationCenter />
-
+            
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
