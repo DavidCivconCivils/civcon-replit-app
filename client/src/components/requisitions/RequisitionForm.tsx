@@ -77,6 +77,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     unit: string;
     unitPrice: string;
   } | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState<number | null>(null);
 
   // Fetch projects and suppliers
   const { data: projects = [] } = useQuery({
@@ -808,63 +809,80 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               name={`items.${index}.description`}
                               render={({ field }) => (
                                 <div className="w-full">
-                                  <Combobox
-                                    options={(supplierItems || []).map((item) => ({
-                                      value: item?.itemName || "",
-                                      label: item?.itemName || ""
-                                    }))}
-                                    value={field.value || ""}
-                                    onChange={(value) => {
-                                      // Set the field value
-                                      field.onChange(value);
+                                  <div className="relative w-full">
+                                    <input
+                                      type="text"
+                                      value={field.value || ""}
+                                      onChange={(e) => {
+                                        field.onChange(e.target.value);
+                                      }}
+                                      onFocus={() => setDropdownOpen(index)}
+                                      onBlur={() => {
+                                        // Delay closing to allow clicks
+                                        setTimeout(() => setDropdownOpen(null), 150);
+                                      }}
+                                      placeholder="Type to search items or add new..."
+                                      className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                    />
+                                    {dropdownOpen === index && supplierItems && supplierItems.length > 0 && (
+                                      <div className="absolute z-50 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                                        {(supplierItems || [])
+                                          .filter(item => 
+                                            !field.value || 
+                                            item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                          )
+                                          .map((item) => (
+                                            <div
+                                              key={item.id}
+                                              className="px-3 py-2 text-sm cursor-pointer hover:bg-neutral-50 border-b border-neutral-100 last:border-b-0"
+                                              onClick={() => {
+                                                // Set the field value
+                                                field.onChange(item.itemName);
 
-                                      // Find matching item in catalog
-                                      const matchingItem = (supplierItems || []).find(item => 
-                                        item?.itemName === value
-                                      );
+                                                // Update related fields
+                                                form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                  shouldValidate: true,
+                                                });
+                                                form.setValue(`items.${index}.unit`, item.unit || "Each", {
+                                                  shouldValidate: true,
+                                                });
+                                                form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
 
-                                      if (matchingItem) {
-                                        // Update unit price for this item
-                                        form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice?.toString() || "0", {
-                                          shouldValidate: true,
-                                        });
-
-                                        // Update unit for this item
-                                        form.setValue(`items.${index}.unit`, matchingItem.unit || "Each", {
-                                          shouldValidate: true,
-                                        });
-
-                                        // Update VAT type
-                                        form.setValue(`items.${index}.vatType`, matchingItem.vatType || 'VAT 20%');
-
-                                        // Calculate totals after updating values
-                                        calculateTotals();
-                                      } else {
-                                        // Reset auto-filled values if item not found in catalog
-                                        form.setValue(`items.${index}.unitPrice`, "0");
-                                        form.setValue(`items.${index}.unit`, "Each");
-                                        form.setValue(`items.${index}.vatType`, "VAT 20%");
-                                      }
-                                    }}
-                                    placeholder="Type to search items or add new..."
-                                    emptyText="No matching items found"
-                                    showAddNew={true}
-                                    onAddNew={(newValue) => {
-                                      // Set the description value directly
-                                      field.onChange(newValue);
-                                      
-                                      // Show the add to catalog dialog for new items
-                                      setItemToAdd({
-                                        index,
-                                        description: newValue,
-                                        unit: form.getValues(`items.${index}.unit`) || "Each",
-                                        unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
-                                      });
-                                      setShowAddItemDialog(true);
-                                    }}
-                                    width="w-full"
-                                    className="border-0 focus:ring-0 text-sm text-neutral-text"
-                                  />
+                                                // Calculate totals
+                                                calculateTotals();
+                                                
+                                                // Close dropdown
+                                                setDropdownOpen(null);
+                                              }}
+                                            >
+                                              <div className="font-medium text-neutral-900">{item.itemName}</div>
+                                              <div className="text-xs text-neutral-500">£{item.unitPrice} per {item.unit}</div>
+                                            </div>
+                                          ))}
+                                        {field.value && field.value.trim() && !(supplierItems || []).some(item => 
+                                          item?.itemName?.toLowerCase() === field.value.toLowerCase()
+                                        ) && (
+                                          <div
+                                            className="px-3 py-2 text-sm cursor-pointer hover:bg-neutral-50 border-t border-neutral-200 text-primary flex items-center"
+                                            onClick={() => {
+                                              // Show the add to catalog dialog for new items
+                                              setItemToAdd({
+                                                index,
+                                                description: field.value,
+                                                unit: form.getValues(`items.${index}.unit`) || "Each",
+                                                unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                              });
+                                              setShowAddItemDialog(true);
+                                              setDropdownOpen(null);
+                                            }}
+                                          >
+                                            <Plus className="mr-2 h-4 w-4" />
+                                            Add "{field.value}" to catalog
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               )}
                             />
