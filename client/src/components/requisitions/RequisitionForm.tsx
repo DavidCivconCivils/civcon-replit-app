@@ -77,7 +77,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     unit: string;
     unitPrice: string;
   } | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState<number | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState<number | string | null>(null);
 
   // Fetch projects and suppliers
   const { data: projects = [] } = useQuery({
@@ -826,13 +826,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   />
                                   
                                   {dropdownOpen === index && supplierItems && supplierItems.length > 0 && (
-                                    <div 
-                                      className="fixed z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto"
-                                      style={{
-                                        width: '320px',
-                                        top: `${(document.querySelector(`[data-dropdown-trigger="${index}"]`) as HTMLElement)?.getBoundingClientRect().bottom + window.scrollY + 4}px`,
-                                        left: `${(document.querySelector(`[data-dropdown-trigger="${index}"]`) as HTMLElement)?.getBoundingClientRect().left + window.scrollX}px`
-                                      }}
+                                    <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full"
                                     >
                                       {(supplierItems || [])
                                         .filter(item => 
@@ -924,45 +918,72 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               )}
                             />
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-center">
+                          <td className="px-4 py-2 static text-center">
                             <FormField
                               control={form.control}
                               name={`items.${index}.unit`}
                               render={({ field }) => (
-                                <Combobox
-                                  options={[
-                                    { value: "Each", label: "Each" },
-                                    { value: "Meters", label: "Meters" },
-                                    { value: "Kg", label: "Kg" },
-                                    { value: "Box", label: "Box" },
-                                    { value: "Day", label: "Day" },
-                                    { value: "Hour", label: "Hour" },
-                                    { value: "Liter", label: "Liter" },
-                                    { value: "Roll", label: "Roll" },
-                                    { value: "Pack", label: "Pack" },
-                                    { value: "Set", label: "Set" },
-                                    { value: "Ton", label: "Ton" },
-                                    { value: "Week", label: "Week" },
-                                    { value: "Month", label: "Month" },
-                                    { value: "Square Meter", label: "Square Meter" },
-                                    { value: "Cubic Meter", label: "Cubic Meter" },
-                                    { value: "Linear Meter", label: "Linear Meter" }
-                                  ]}
-                                  value={field.value || ""}
-                                  onChange={(value) => {
-                                    field.onChange(value);
-                                    calculateTotals();
-                                  }}
-                                  placeholder="Select or search unit..."
-                                  emptyText="No units found"
-                                  showAddNew={true}
-                                  onAddNew={(newValue) => {
-                                    field.onChange(newValue);
-                                    calculateTotals();
-                                  }}
-                                  width="w-full"
-                                  className="border-0 focus:ring-0 text-sm text-neutral-text text-center"
-                                />
+                                <div className="w-full relative" style={{ zIndex: dropdownOpen === `unit-${index}` ? 1000 : 'auto' }}>
+                                  <input
+                                    type="text"
+                                    data-dropdown-trigger={`unit-${index}`}
+                                    value={field.value || ""}
+                                    onChange={(e) => {
+                                      field.onChange(e.target.value);
+                                    }}
+                                    onFocus={() => setDropdownOpen(`unit-${index}`)}
+                                    onBlur={() => {
+                                      setTimeout(() => setDropdownOpen(null), 150);
+                                    }}
+                                    placeholder="Select or search unit..."
+                                    className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
+                                  />
+                                  
+                                  {dropdownOpen === `unit-${index}` && (
+                                    <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-60 overflow-y-auto w-full mt-1 left-0 top-full">
+                                      {[
+                                        "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
+                                        "Pack", "Set", "Ton", "Week", "Month", "Square Meter", "Cubic Meter", "Linear Meter"
+                                      ]
+                                        .filter(unit => 
+                                          !field.value || 
+                                          unit.toLowerCase().includes(field.value.toLowerCase())
+                                        )
+                                        .map((unit) => (
+                                          <div
+                                            key={unit}
+                                            className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors text-center"
+                                            onMouseDown={(e) => {
+                                              e.preventDefault();
+                                              field.onChange(unit);
+                                              calculateTotals();
+                                              setDropdownOpen(null);
+                                            }}
+                                          >
+                                            {unit}
+                                          </div>
+                                        ))}
+                                      
+                                      {field.value && field.value.trim() && ![
+                                        "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
+                                        "Pack", "Set", "Ton", "Week", "Month", "Square Meter", "Cubic Meter", "Linear Meter"
+                                      ].some(unit => unit.toLowerCase() === field.value.toLowerCase()) && (
+                                        <div
+                                          className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center justify-center font-medium"
+                                          onMouseDown={(e) => {
+                                            e.preventDefault();
+                                            field.onChange(field.value);
+                                            calculateTotals();
+                                            setDropdownOpen(null);
+                                          }}
+                                        >
+                                          <Plus className="mr-2 h-4 w-4" />
+                                          Add "{field.value}" as unit
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
                               )}
                             />
                           </td>
