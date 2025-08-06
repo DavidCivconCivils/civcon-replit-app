@@ -2403,6 +2403,57 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Get email delivery status for purchase orders - MUST be before :id route
+  app.get('/api/purchase-orders/email-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations')) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Get all email logs for purchase orders
+      const emailLogsData = await db
+        .select({
+          entityId: emailLogs.entityId,
+          status: emailLogs.status,
+          to: emailLogs.to,
+          sentAt: emailLogs.sentAt,
+          messageId: emailLogs.messageId,
+          errorMessage: emailLogs.errorMessage
+        })
+        .from(emailLogs)
+        .where(eq(emailLogs.emailType, 'purchase_order'))
+        .orderBy(desc(emailLogs.sentAt));
+
+      // Group by entityId (purchase order ID) and get the latest status for each
+      const deliveryStatus: Record<number, {
+        status: 'sent' | 'failed' | 'pending';
+        lastSentAt?: Date;
+        recipient?: string;
+        messageId?: string;
+        errorMessage?: string;
+      }> = {};
+
+      for (const log of emailLogsData) {
+        if (log.entityId && !deliveryStatus[log.entityId]) {
+          deliveryStatus[log.entityId] = {
+            status: log.status as 'sent' | 'failed',
+            lastSentAt: log.sentAt || undefined,
+            recipient: log.to || undefined,
+            messageId: log.messageId || undefined,
+            errorMessage: log.errorMessage || undefined
+          };
+        }
+      }
+
+      res.json(deliveryStatus);
+    } catch (error) {
+      console.error("Error getting purchase order email status:", error);
+      // Return empty object instead of error to prevent blocking the page
+      res.json({});
+    }
+  });
+
   app.get('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -3799,55 +3850,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Get email delivery status for purchase orders
-  app.get('/api/purchase-orders/email-status', isAuthenticated, async (req: any, res) => {
-    try {
-      const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations')) {
-        return res.status(403).json({ message: "Access denied" });
-      }
 
-      // Get all email logs for purchase orders
-      const emailLogsData = await db
-        .select({
-          entityId: emailLogs.entityId,
-          status: emailLogs.status,
-          to: emailLogs.to,
-          sentAt: emailLogs.sentAt,
-          messageId: emailLogs.messageId,
-          errorMessage: emailLogs.errorMessage
-        })
-        .from(emailLogs)
-        .where(eq(emailLogs.emailType, 'purchase_order'))
-        .orderBy(desc(emailLogs.sentAt));
-
-      // Group by entityId (purchase order ID) and get the latest status for each
-      const deliveryStatus: Record<number, {
-        status: 'sent' | 'failed' | 'pending';
-        lastSentAt?: Date;
-        recipient?: string;
-        messageId?: string;
-        errorMessage?: string;
-      }> = {};
-
-      for (const log of emailLogsData) {
-        if (log.entityId && !deliveryStatus[log.entityId]) {
-          deliveryStatus[log.entityId] = {
-            status: log.status as 'sent' | 'failed',
-            lastSentAt: log.sentAt,
-            recipient: log.to,
-            messageId: log.messageId || undefined,
-            errorMessage: log.errorMessage || undefined
-          };
-        }
-      }
-
-      res.json(deliveryStatus);
-    } catch (error) {
-      console.error("Error getting purchase order email status:", error);
-      res.status(500).json({ message: "Failed to get email delivery status" });
-    }
-  });
 
   // Password reset route
   app.post('/api/reset-password', async (req, res) => {
