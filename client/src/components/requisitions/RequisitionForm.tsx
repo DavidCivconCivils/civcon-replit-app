@@ -823,8 +823,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     );
                                     
                                     if (matchingItem) {
-                                      // Update unit price for this item
-                                      form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice.toString(), {
+                                      console.log('Found matching item:', matchingItem);
+                                      // Update unit price for this item (unitPrice is already a string from DB)
+                                      form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice, {
                                         shouldValidate: true,
                                       });
                                       
