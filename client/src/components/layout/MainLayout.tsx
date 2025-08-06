@@ -5,6 +5,7 @@ import Header from "./Header";
 import { useAuth } from "@/hooks/useAuth";
 import { Menu, X } from "lucide-react";
 import PageTransition from "@/components/transitions/PageTransition";
+import { clientErrorLogger } from '@/lib/errorLogger';
 
 interface MainLayoutProps {
   children: React.ReactNode;
@@ -19,6 +20,21 @@ export default function MainLayout({ children }: MainLayoutProps) {
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [location]);
+
+  // Add error boundary effect
+  useEffect(() => {
+    const handleError = (error: ErrorEvent) => {
+      clientErrorLogger.logError(error.error || error.message, {
+        url: window.location.href,
+        userAgent: navigator.userAgent,
+        timestamp: new Date().toISOString(),
+      });
+    };
+
+    window.addEventListener('error', handleError);
+    return () => window.removeEventListener('error', handleError);
+  }, []);
+
 
   if (isLoading) {
     return (
@@ -58,7 +74,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
       >
         {isSidebarOpen ? <X className="h-4 w-4 sm:h-5 sm:w-5" /> : <Menu className="h-4 w-4 sm:h-5 sm:w-5" />}
       </button>
-      
+
       {/* Mobile overlay */}
       {isSidebarOpen && (
         <div 
@@ -67,14 +83,14 @@ export default function MainLayout({ children }: MainLayoutProps) {
           aria-hidden="true"
         />
       )}
-      
+
       {/* Sidebar */}
       <Sidebar isOpen={isSidebarOpen} />
-      
+
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header />
-        
+
         {/* Main content container with responsive padding */}
         <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10">
           <div className="max-w-full mx-auto">

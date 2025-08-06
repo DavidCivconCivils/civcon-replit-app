@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { 
-  LayoutDashboard, 
-  Building, 
-  Building2, 
-  FileText, 
-  ShoppingCart, 
-  LogOut, 
+import {
+  LayoutDashboard,
+  Building,
+  Building2,
+  FileText,
+  ShoppingCart,
+  LogOut,
   Users,
   Mail,
   UserCheck,
@@ -38,7 +38,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
           <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block">Civcon Office</h1>
         </div>
-        
+
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-3 sm:py-4">
           <div className="px-1 sm:px-2 space-y-1">
@@ -60,7 +60,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
 
           </div>
         </nav>
-        
+
         {/* User Profile */}
         <div className="p-2 sm:p-3 md:p-4 border-t border-primary-light">
           <div className="flex items-center">
@@ -77,8 +77,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-xs text-neutral-tertiary truncate">
-                {user?.role === 'admin' ? 'Administrator' : 
-                 user?.role === 'finance' ? 'Finance Team' : 
+                {user?.role === 'admin' ? 'Administrator' :
+                 user?.role === 'finance' ? 'Finance Team' :
                  user?.role === 'operations' ? 'Operations' : 'Project Manager'}
               </p>
             </div>
@@ -112,8 +112,8 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
     <Link href={href}>
       <div className={cn(
         "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md transition-colors duration-200 cursor-pointer touch-target-48",
-        active 
-          ? "bg-primary-light text-white" 
+        active
+          ? "bg-primary-light text-white"
           : "hover:bg-primary-light text-white/90 hover:text-white"
       )}>
         <span className="mr-2 sm:mr-3 flex-shrink-0">{icon}</span>

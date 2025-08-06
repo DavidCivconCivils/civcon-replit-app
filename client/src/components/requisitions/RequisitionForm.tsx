@@ -21,7 +21,7 @@ import RequisitionPreview from "./RequisitionPreview";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
 import { BasicDropdown } from "@/components/ui/basic-dropdown";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
@@ -128,7 +128,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
     enabled: !!watchedProjectId,
   });
-  
+
   // Fetch supplier depots when supplier changes
   const { data: supplierDepots = [] } = useQuery({
     queryKey: ['/api/suppliers', watchedSupplierId, 'depots'],
@@ -157,7 +157,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     staleTime: 0, // Always fetch fresh data
     gcTime: 0, // Don't cache
   });
-  
+
   // Fetch supplier items for the selected supplier
   const { data: fetchedSupplierItems = [] } = useQuery({
     queryKey: ['/api/suppliers', watchedSupplierId, 'items'],
@@ -169,7 +169,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     },
     enabled: !!watchedSupplierId,
   });
-  
+
   // Update the local supplier items state when the fetched items change
   useEffect(() => {
     setSupplierItems(fetchedSupplierItems);
@@ -196,16 +196,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   const filteredSuppliers = React.useMemo(() => {
     let suppliersToShow = suppliers;
-    
+
     if (watchedProjectId && preferredSuppliers.length > 0) {
       const enabledPreferredSupplierIds = preferredSuppliers
         .filter(ps => ps.isEnabled)
         .map(ps => ps.supplier.id);
-      
+
       // Only return suppliers that are preferred and enabled for this project
       suppliersToShow = suppliers.filter(s => enabledPreferredSupplierIds.includes(s.id));
     }
-    
+
     // Sort suppliers alphabetically by name
     return [...suppliersToShow].sort((a, b) => a.name.localeCompare(b.name));
   }, [suppliers, preferredSuppliers, watchedProjectId]);
@@ -219,18 +219,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const isPreferredSupplier = (supplierId: number) => {
     return preferredSuppliers.some(ps => ps.supplier.id === supplierId && ps.isEnabled);
   };
-  
+
   // This function will be called directly when quantity or price changes
   const calculateTotals = () => {
     setTimeout(() => {
       const items = form.getValues("items");
-      
+
       // Calculate totals for each line
       items.forEach((item, index) => {
         const quantity = parseFloat(item.quantity.toString());
         const unitPrice = parseFloat(item.unitPrice);
         const totalPrice = quantity * unitPrice;
-        
+
         // Calculate VAT based on the selected type
         let vatAmount = 0;
         if (item.vatType === "VAT 20%") {
@@ -239,17 +239,17 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           // For RC CIS, we show the VAT amount in the display but it nets to zero
           vatAmount = 0; // Net effect is zero
         }
-        
+
         // Update the fields in the form
         form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
         form.setValue(`items.${index}.vatAmount`, vatAmount.toFixed(2));
       });
-      
+
       // Calculate grand total
       const grandTotal = items.reduce((sum, item) => {
         return sum + parseFloat(item.totalPrice);
       }, 0);
-      
+
       form.setValue("totalAmount", grandTotal.toFixed(2));
     }, 0);
   };
@@ -265,7 +265,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       vatType: "VAT 20%",
       vatAmount: "0",
     });
-    
+
     // Move to items tab if we're not already on it
     if (activeTab !== "items-info") {
       setActiveTab("items-info");
@@ -294,7 +294,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const createRequisition = async (values: FormValues, emailToFinance = false) => {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
-    
+
     // Submit the requisition with email flag
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
@@ -327,11 +327,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           ? "Your requisition has been successfully submitted and emailed to finance team."
           : "Your requisition has been successfully submitted for approval.",
       });
-      
+
       // Reset form and preview
       form.reset();
       setPreviewVisible(false);
-      
+
       // Call success callback if provided
       if (onSuccess) onSuccess();
     },
@@ -352,15 +352,15 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Form validation steps before navigating tabs
   const validateAndGoToNextTab = async () => {
     console.log("validateAndGoToNextTab called, activeTab:", activeTab);
-    
+
     if (activeTab === "basic-info") {
       // Get current values
       const projectId = form.getValues("projectId");
       const supplierId = form.getValues("supplierId");
       const requestDate = form.getValues("requestDate");
-      
+
       console.log("Basic info values:", { projectId, supplierId, requestDate });
-      
+
       // Check values manually first
       if (!projectId || projectId === 0) {
         toast({
@@ -370,7 +370,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         });
         return;
       }
-      
+
       if (!supplierId || supplierId === 0) {
         toast({
           title: "Validation Error", 
@@ -379,7 +379,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         });
         return;
       }
-      
+
       if (!requestDate) {
         toast({
           title: "Validation Error",
@@ -388,11 +388,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         });
         return;
       }
-      
+
       // If manual validation passes, use form trigger as backup
       const result = await form.trigger(["projectId", "supplierId", "requestDate"]);
       console.log("Form trigger result for basic info:", result);
-      
+
       if (result) {
         console.log("Moving to items-info tab");
         goToNextTab();
@@ -408,7 +408,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Check items manually
       const items = form.getValues("items");
       console.log("Items validation - current items:", items);
-      
+
       if (!items || items.length === 0) {
         toast({
           title: "Validation Error",
@@ -417,11 +417,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         });
         return;
       }
-      
+
       // Check each item individually and show specific errors
       for (let index = 0; index < items.length; index++) {
         const item = items[index];
-        
+
         if (!item.description || item.description.trim() === "") {
           toast({
             title: `Item ${index + 1} Error`,
@@ -430,7 +430,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           });
           return;
         }
-        
+
         if (!item.quantity || item.quantity <= 0) {
           toast({
             title: `Item ${index + 1} Error`,
@@ -439,7 +439,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           });
           return;
         }
-        
+
         const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
         if (isNaN(unitPrice) || unitPrice < 0) {
           toast({
@@ -449,7 +449,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           });
           return;
         }
-        
+
         console.log(`Item ${index + 1} validation passed:`, {
           description: item.description,
           quantity: item.quantity,
@@ -457,7 +457,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           item
         });
       }
-      
+
       // Manual validation passed, now try form trigger
       console.log("All items validated successfully, proceeding to next tab");
       goToNextTab();
@@ -548,14 +548,14 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         title: "Item Added",
         description: "The item has been added to the supplier catalog.",
       });
-      
+
       // Add the new item to the local state
       setSupplierItems(prevItems => [...prevItems, newItem]);
-      
+
       // Close the dialog
       setShowAddItemDialog(false);
       setItemToAdd(null);
-      
+
       // Refresh supplier items
       queryClient.invalidateQueries({ queryKey: ['/api/suppliers', watchedSupplierId, 'items'] });
     },
@@ -571,12 +571,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Handle adding an item to the supplier catalog
   const handleAddItemToSupplier = () => {
     if (!itemToAdd || !watchedSupplierId) return;
-    
+
     // Check if an item with the same description already exists
     const existingItem = supplierItems.find(item => 
       item.itemName.toLowerCase() === itemToAdd.description.toLowerCase()
     );
-    
+
     if (existingItem) {
       toast({
         title: "Item Already Exists",
@@ -585,7 +585,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       });
       return;
     }
-    
+
     addItemMutation.mutate({
       supplierId: watchedSupplierId,
       itemName: itemToAdd.description,
@@ -607,7 +607,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           Preview Requisition
         </Button>
       </div>
-      
+
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -616,7 +616,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               <TabsTrigger value="items-info">Items & Delivery</TabsTrigger>
               <TabsTrigger value="delivery-info">Review & Submit</TabsTrigger>
             </TabsList>
-            
+
             {/* Basic Info Tab */}
             <TabsContent value="basic-info" className="space-y-4">
               <h3 className="text-lg font-medium text-neutral-text">Basic Information</h3>
@@ -654,7 +654,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="supplierId"
@@ -688,7 +688,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </FormItem>
                   )}
                 />
-                
+
                 {/* Depot Selection - Only show when supplier is selected */}
                 {watchedSupplierId && supplierDepots.length > 0 && (
                   <FormField
@@ -730,7 +730,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     )}
                   />
                 )}
-                
+
                 <FormField
                   control={form.control}
                   name="requestDate"
@@ -744,7 +744,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="requestedById"
@@ -762,7 +762,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   )}
                 />
               </div>
-              
+
               <div className="flex justify-end mt-6">
                 <Button 
                   type="button" 
@@ -776,11 +776,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 </Button>
               </div>
             </TabsContent>
-            
+
             {/* Items & Delivery Tab */}
             <TabsContent value="items-info" className="space-y-4">
               <h3 className="text-lg font-medium text-neutral-text">Items & Delivery Information</h3>
-              
+
               {/* Items Table */}
               <div className="mt-4">
                 <h4 className="text-md font-medium text-neutral-text mb-2">Requisition Items</h4>
@@ -816,26 +816,26 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   onChange={(value) => {
                                     // Set the field value
                                     field.onChange(value);
-                                    
+
                                     // Find matching item in catalog
                                     const matchingItem = supplierItems.find(item => 
                                       item.itemName === value
                                     );
-                                    
+
                                     if (matchingItem) {
                                       // Update unit price for this item
                                       form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice.toString(), {
                                         shouldValidate: true,
                                       });
-                                      
+
                                       // Update unit for this item
                                       form.setValue(`items.${index}.unit`, matchingItem.unit, {
                                         shouldValidate: true,
                                       });
-                                      
+
                                       // Update VAT type
                                       form.setValue(`items.${index}.vatType`, matchingItem.vatType || 'VAT 20%');
-                                      
+
                                       // Calculate totals after updating values
                                       calculateTotals();
                                     }
@@ -846,7 +846,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   onAddNew={(newValue) => {
                                     // Set the field value to the new item
                                     field.onChange(newValue);
-                                    
+
                                     // Show dialog to add this item to supplier catalog
                                     setItemToAdd({
                                       index,
@@ -1008,7 +1008,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </tfoot>
                   </table>
                 </div>
-                
+
                 <Button
                   type="button"
                   variant="outline"
@@ -1018,7 +1018,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   <Plus className="mr-2 h-4 w-4" /> Add Item
                 </Button>
               </div>
-              
+
               <div className="mt-6">
                 <h4 className="text-md font-medium text-neutral-text mb-2">Delivery Information</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1052,7 +1052,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </FormItem>
                     )}
                   />
-                  
+
                   <FormField
                     control={form.control}
                     name="deliveryDate"
@@ -1084,7 +1084,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             onValueChange={(value) => {
                               const addressId = value ? parseInt(value) : undefined;
                               field.onChange(addressId);
-                              
+
                               // Update delivery address based on selection
                               if (addressId) {
                                 if (addressId === -1) {
@@ -1124,7 +1124,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       addressParts.push(`What3Words: ${selectedAddress.what3words}`);
                                     }
                                     form.setValue("deliveryAddress", addressParts.join(", "));
-                                    
+
                                     // Set delivery instructions if available
                                     if ((selectedAddress as any).deliveryInstructions) {
                                       form.setValue("deliveryInstructions", (selectedAddress as any).deliveryInstructions);
@@ -1155,7 +1155,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   </SelectItem>
                                 ) : null;
                               })()}
-                              
+
                               {/* Phase-specific addresses (excluding collection addresses) */}
                               {projectDeliveryAddresses
                                 .filter((addr: any) => addr.isActive !== false && !addr.isCollection)
@@ -1201,7 +1201,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </FormItem>
                     )}
                   />
-                  
+
                   <div className="md:col-span-2">
                     <FormField
                       control={form.control}
@@ -1221,7 +1221,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   </div>
                 </div>
               </div>
-              
+
               <div className="flex justify-between mt-6">
                 <Button 
                   type="button" 
@@ -1243,11 +1243,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 </Button>
               </div>
             </TabsContent>
-            
+
             {/* Review & Submit Tab */}
             <TabsContent value="delivery-info" className="space-y-6">
               <h3 className="text-lg font-medium text-neutral-text">Review & Submit</h3>
-              
+
               <div className="bg-neutral-background p-4 rounded-md shadow-sm border">
                 <h4 className="text-md font-medium mb-2">Requisition Summary</h4>
                 <div className="space-y-4">
@@ -1285,7 +1285,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </p>
                     </div>
                   </div>
-                  
+
                   <div>
                     <h5 className="text-sm font-medium mb-1">Items</h5>
                     <div className="overflow-x-auto">
@@ -1325,7 +1325,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   </div>
                 </div>
               </div>
-              
+
               <FormField
                 control={form.control}
                 name="terms"
@@ -1349,7 +1349,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   </FormItem>
                 )}
               />
-              
+
               <div className="flex justify-between mt-6">
                 <Button 
                   type="button" 
@@ -1395,7 +1395,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           </Tabs>
         </form>
       </Form>
-      
+
       {/* Preview Modal */}
       {previewVisible && (
         <Dialog open={previewVisible} onOpenChange={setPreviewVisible}>
@@ -1427,7 +1427,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           </DialogContent>
         </Dialog>
       )}
-      
+
       {/* Add to Supplier Dialog */}
       <Dialog open={showAddItemDialog} onOpenChange={setShowAddItemDialog}>
         <DialogContent className="sm:max-w-md">
