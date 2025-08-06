@@ -809,12 +809,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               render={({ field }) => (
                                 <div className="w-full">
                                   <Combobox
-                                    options={(supplierItems || []).map((item) => ({
-                                      value: item?.itemName || "",
-                                      label: item?.itemName || ""
-                                    }))}
+                                    options={(supplierItems || []).map((item) => {
+                                      console.log('Mapping item:', item);
+                                      return {
+                                        value: item?.itemName || "",
+                                        label: item?.itemName || ""
+                                      };
+                                    })}
                                     value={field.value || ""}
                                     onChange={(value) => {
+                                      console.log('Combobox onChange called with value:', value);
                                       // Set the field value
                                       field.onChange(value);
 
@@ -822,6 +826,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       const matchingItem = (supplierItems || []).find(item => 
                                         item?.itemName === value
                                       );
+
+                                      console.log('Matching item found:', matchingItem);
 
                                       if (matchingItem) {
                                         // Update unit price for this item
@@ -850,6 +856,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     emptyText="No matching items found"
                                     showAddNew={true}
                                     onAddNew={(newValue) => {
+                                      console.log('onAddNew called with:', newValue);
                                       // Set the description value directly
                                       field.onChange(newValue);
                                       
