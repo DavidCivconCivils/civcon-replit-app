@@ -833,7 +833,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                           !field.value || 
                                           item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
                                         )
-                                        .slice(0, 20)
                                         .map((item) => (
                                           <div
                                             key={item.id}
@@ -857,19 +856,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                           </div>
                                         ))}
                                       
-                                      {(supplierItems || [])
-                                        .filter(item => 
-                                          !field.value || 
-                                          item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
-                                        ).length > 20 && (
-                                        <div className="px-4 py-2 text-xs text-neutral-400 border-b border-neutral-100">
-                                          Showing first 20 of {(supplierItems || [])
-                                            .filter(item => 
-                                              !field.value || 
-                                              item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
-                                            ).length} results
-                                        </div>
-                                      )}
+
 
                                       {field.value && field.value.trim() && !(supplierItems || []).some(item => 
                                         item?.itemName?.toLowerCase() === field.value.toLowerCase()
