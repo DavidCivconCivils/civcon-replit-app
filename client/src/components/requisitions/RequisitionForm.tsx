@@ -807,22 +807,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               control={form.control}
                               name={`items.${index}.description`}
                               render={({ field }) => (
-                                <Select 
-                                  onValueChange={(value) => {
-                                    // Handle add new item option
-                                    if (value === "add-new") {
-                                      const customValue = field.value || "";
-                                      // Show dialog to add this item to supplier catalog
-                                      setItemToAdd({
-                                        index,
-                                        description: customValue,
-                                        unit: form.getValues(`items.${index}.unit`) || "Each",
-                                        unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
-                                      });
-                                      setShowAddItemDialog(true);
-                                      return;
-                                    }
-                                    
+                                <Combobox
+                                  options={supplierItems.map((item) => ({
+                                    value: item.itemName,
+                                    label: item.itemName
+                                  }))}
+                                  value={field.value || ""}
+                                  onChange={(value) => {
                                     // Set the field value
                                     field.onChange(value);
                                     
@@ -849,22 +840,25 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       calculateTotals();
                                     }
                                   }}
-                                  value={field.value || ""}
-                                >
-                                  <FormControl>
-                                    <SelectTrigger className="border-0 focus:ring-0 text-sm text-neutral-text p-0 h-auto min-h-0">
-                                      <SelectValue placeholder="Select or type item..." />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {supplierItems.map((item) => (
-                                      <SelectItem key={item.id} value={item.itemName}>
-                                        {item.itemName}
-                                      </SelectItem>
-                                    ))}
-                                    <SelectItem value="add-new">➕ Add new item to catalog</SelectItem>
-                                  </SelectContent>
-                                </Select>
+                                  placeholder="Select or search item..."
+                                  emptyText="No items found"
+                                  showAddNew={true}
+                                  onAddNew={(newValue) => {
+                                    // Set the field value to the new item
+                                    field.onChange(newValue);
+                                    
+                                    // Show dialog to add this item to supplier catalog
+                                    setItemToAdd({
+                                      index,
+                                      description: newValue,
+                                      unit: form.getValues(`items.${index}.unit`) || "Each",
+                                      unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                    });
+                                    setShowAddItemDialog(true);
+                                  }}
+                                  width="w-full"
+                                  className="border-0 focus:ring-0 text-sm text-neutral-text"
+                                />
                               )}
                             />
                           </td>
@@ -893,12 +887,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               control={form.control}
                               name={`items.${index}.unit`}
                               render={({ field }) => (
-                                <BasicDropdown
-                                  value={field.value}
-                                  onChange={(value) => {
-                                    field.onChange(value);
-                                    calculateTotals();
-                                  }}
+                                <Combobox
                                   options={[
                                     { value: "Each", label: "Each" },
                                     { value: "Meters", label: "Meters" },
@@ -910,11 +899,27 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     { value: "Roll", label: "Roll" },
                                     { value: "Pack", label: "Pack" },
                                     { value: "Set", label: "Set" },
-                                    { value: "Ton", label: "Ton" }
+                                    { value: "Ton", label: "Ton" },
+                                    { value: "Week", label: "Week" },
+                                    { value: "Month", label: "Month" },
+                                    { value: "Square Meter", label: "Square Meter" },
+                                    { value: "Cubic Meter", label: "Cubic Meter" },
+                                    { value: "Linear Meter", label: "Linear Meter" }
                                   ]}
-                                  placeholder="Select unit..."
+                                  value={field.value || ""}
+                                  onChange={(value) => {
+                                    field.onChange(value);
+                                    calculateTotals();
+                                  }}
+                                  placeholder="Select or search unit..."
+                                  emptyText="No units found"
+                                  showAddNew={true}
+                                  onAddNew={(newValue) => {
+                                    field.onChange(newValue);
+                                    calculateTotals();
+                                  }}
                                   width="w-full"
-                                  className="border-0 focus:ring-0 text-sm text-neutral-text px-0 py-0 h-auto min-h-0 text-center"
+                                  className="border-0 focus:ring-0 text-sm text-neutral-text text-center"
                                 />
                               )}
                             />
@@ -944,20 +949,22 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               control={form.control}
                               name={`items.${index}.vatType`}
                               render={({ field }) => (
-                                <BasicDropdown
-                                  value={field.value || "VAT 20%"}
-                                  onChange={(value) => {
-                                    field.onChange(value);
-                                    calculateTotals();
-                                  }}
+                                <Combobox
                                   options={[
                                     { value: "VAT 20%", label: "VAT 20%" },
                                     { value: "VAT 0%", label: "VAT 0%" },
                                     { value: "20% RC CIS (0%)", label: "20% RC CIS (0%)" }
                                   ]}
-                                  placeholder="VAT Type"
+                                  value={field.value || "VAT 20%"}
+                                  onChange={(value) => {
+                                    field.onChange(value);
+                                    calculateTotals();
+                                  }}
+                                  placeholder="Select VAT type..."
+                                  emptyText="No VAT types found"
+                                  showAddNew={false}
                                   width="w-32"
-                                  className="border-0 focus:ring-0 text-sm text-neutral-text px-0 py-0 h-auto min-h-0 text-center"
+                                  className="border-0 focus:ring-0 text-sm text-neutral-text text-center"
                                 />
                               )}
                             />
