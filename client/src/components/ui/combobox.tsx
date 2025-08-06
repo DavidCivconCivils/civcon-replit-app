@@ -132,7 +132,16 @@ export function Combobox({
                 <CommandItem
                   key={option.value ? option.value : `option-${Math.random()}`}
                   value={option.value ? option.value : ""}
-                  onSelect={() => {
+                  onSelect={(currentValue) => {
+                    console.log('CommandItem onSelect called with:', currentValue, 'option.value:', option.value);
+                    if (option.value) {
+                      onChange(option.value)
+                    }
+                    setInputValue("")
+                    setOpen(false)
+                  }}
+                  onClick={() => {
+                    console.log('CommandItem onClick called, option.value:', option.value);
                     if (option.value) {
                       onChange(option.value)
                     }
