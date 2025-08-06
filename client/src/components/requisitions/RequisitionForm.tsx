@@ -807,91 +807,67 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               control={form.control}
                               name={`items.${index}.description`}
                               render={({ field }) => (
-                                <Combobox
-                                  options={supplierItems.map((item) => ({
-                                    value: item.itemName,
-                                    label: item.itemName
-                                  }))}
-                                  value={field.value || ""}
-                                  onChange={(value) => {
-                                    // Set the field value
-                                    field.onChange(value);
+                                <div className="w-full">
+                                  <Combobox
+                                    options={supplierItems.map((item) => ({
+                                      value: item.itemName,
+                                      label: item.itemName
+                                    }))}
+                                    value={field.value || ""}
+                                    onChange={(value) => {
+                                      // Set the field value
+                                      field.onChange(value);
 
-                                    // Find matching item in catalog
-                                    const matchingItem = supplierItems.find(item => 
-                                      item.itemName === value
-                                    );
+                                      // Find matching item in catalog
+                                      const matchingItem = supplierItems.find(item => 
+                                        item.itemName === value
+                                      );
 
-                                    if (matchingItem) {
-                                      // Update unit price for this item
-                                      form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice.toString(), {
-                                        shouldValidate: true,
-                                      });
+                                      if (matchingItem) {
+                                        // Update unit price for this item
+                                        form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice.toString(), {
+                                          shouldValidate: true,
+                                        });
 
-                                      // Update unit for this item
-                                      form.setValue(`items.${index}.unit`, matchingItem.unit, {
-                                        shouldValidate: true,
-                                      });
+                                        // Update unit for this item
+                                        form.setValue(`items.${index}.unit`, matchingItem.unit, {
+                                          shouldValidate: true,
+                                        });
 
-                                      // Update VAT type
-                                      form.setValue(`items.${index}.vatType`, matchingItem.vatType || 'VAT 20%');
+                                        // Update VAT type
+                                        form.setValue(`items.${index}.vatType`, matchingItem.vatType || 'VAT 20%');
 
-                                      // Calculate totals after updating values
-                                      calculateTotals();
-                                    } else {
-                                      // Reset auto-filled values if item not found in catalog
-                                      form.setValue(`items.${index}.unitPrice`, "0");
-                                      form.setValue(`items.${index}.unit`, "Each");
-                                      form.setValue(`items.${index}.vatType`, "VAT 20%");
-                                    }
-                                  }}
-                                  placeholder="Select or search item..."
-                                  emptyText="No items found"
-                                  showAddNew={false} // Prevent adding directly from combobox
-                                  width="w-full"
-                                  className="border-0 focus:ring-0 text-sm text-neutral-text"
-                                />
-                              )}
-                            />
-                            {/* Allow manual input if no item selected or if manually typed */}
-                            {(!field.value || !supplierItems.find(item => item.itemName === field.value)) && (
-                              <div className="mt-2">
-                                <Input
-                                  placeholder="Or type new item description..."
-                                  value={field.value || ""}
-                                  onChange={(e) => {
-                                    field.onChange(e.target.value);
-                                    // Reset auto-filled values when typing manually
-                                    if (e.target.value && !supplierItems.find(item => item.itemName === e.target.value)) {
-                                      form.setValue(`items.${index}.unitPrice`, "0");
-                                      form.setValue(`items.${index}.unit`, "Each");
-                                      form.setValue(`items.${index}.vatType`, "VAT 20%");
-                                    }
-                                  }}
-                                  className="w-full mt-1 text-sm"
-                                />
-                                {field.value && !supplierItems.find(item => item.itemName === field.value) && (
-                                  <Button
-                                    type="button"
-                                    variant="link"
-                                    size="sm"
-                                    className="text-xs p-0 h-auto mt-1"
-                                    onClick={() => {
+                                        // Calculate totals after updating values
+                                        calculateTotals();
+                                      } else {
+                                        // Reset auto-filled values if item not found in catalog
+                                        form.setValue(`items.${index}.unitPrice`, "0");
+                                        form.setValue(`items.${index}.unit`, "Each");
+                                        form.setValue(`items.${index}.vatType`, "VAT 20%");
+                                      }
+                                    }}
+                                    placeholder="Type to search items or add new..."
+                                    emptyText="No matching items found"
+                                    showAddNew={true}
+                                    onAddNew={(newValue) => {
+                                      // Set the description value directly
+                                      field.onChange(newValue);
+                                      
+                                      // Show the add to catalog dialog for new items
                                       setItemToAdd({
                                         index,
-                                        description: field.value,
+                                        description: newValue,
                                         unit: form.getValues(`items.${index}.unit`) || "Each",
                                         unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
                                       });
                                       setShowAddItemDialog(true);
                                     }}
-                                  >
-                                    <PlusCircle className="h-3 w-3 mr-1" />
-                                    Add to supplier catalog
-                                  </Button>
-                                )}
-                              </div>
-                            )}
+                                    width="w-full"
+                                    className="border-0 focus:ring-0 text-sm text-neutral-text"
+                                  />
+                                </div>
+                              )}
+                            />
                           </td>
                           <td className="px-4 py-2 whitespace-nowrap text-center">
                             <FormField
