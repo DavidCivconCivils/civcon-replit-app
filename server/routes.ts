@@ -11,8 +11,8 @@ import * as XLSX from 'xlsx';
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots } from '@shared/schema';
-import { eq } from 'drizzle-orm';
+import { supplierDepots, emailLogs } from '@shared/schema';
+import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 
 // Utility function for date formatting
@@ -3796,6 +3796,56 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     } catch (error) {
       console.error("Error getting email logs for entity:", error);
       res.status(500).json({ message: "Failed to get email logs" });
+    }
+  });
+
+  // Get email delivery status for purchase orders
+  app.get('/api/purchase-orders/email-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations')) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Get all email logs for purchase orders
+      const emailLogsData = await db
+        .select({
+          entityId: emailLogs.entityId,
+          status: emailLogs.status,
+          to: emailLogs.to,
+          sentAt: emailLogs.sentAt,
+          messageId: emailLogs.messageId,
+          errorMessage: emailLogs.errorMessage
+        })
+        .from(emailLogs)
+        .where(eq(emailLogs.emailType, 'purchase_order'))
+        .orderBy(desc(emailLogs.sentAt));
+
+      // Group by entityId (purchase order ID) and get the latest status for each
+      const deliveryStatus: Record<number, {
+        status: 'sent' | 'failed' | 'pending';
+        lastSentAt?: Date;
+        recipient?: string;
+        messageId?: string;
+        errorMessage?: string;
+      }> = {};
+
+      for (const log of emailLogsData) {
+        if (log.entityId && !deliveryStatus[log.entityId]) {
+          deliveryStatus[log.entityId] = {
+            status: log.status as 'sent' | 'failed',
+            lastSentAt: log.sentAt,
+            recipient: log.to,
+            messageId: log.messageId || undefined,
+            errorMessage: log.errorMessage || undefined
+          };
+        }
+      }
+
+      res.json(deliveryStatus);
+    } catch (error) {
+      console.error("Error getting purchase order email status:", error);
+      res.status(500).json({ message: "Failed to get email delivery status" });
     }
   });
 

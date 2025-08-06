@@ -10,6 +10,7 @@ import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
 import PurchaseOrderDeleteConfirmation from "@/components/orders/PurchaseOrderDeleteConfirmation";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
 import RequisitionViewEdit from "@/components/requisitions/RequisitionViewEdit";
+import { EmailDeliveryIndicator } from "@/components/orders/EmailDeliveryIndicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -62,6 +63,10 @@ export default function Orders() {
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
     interval: 2 * 60 * 1000 // Reduced to 2 minutes for less frequent polling
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/purchase-orders/email-status', 
+    interval: 90000 // 90 seconds for email status updates
   });
 
   // Check if user is finance, admin, or operations (for viewing purchase orders)
@@ -124,6 +129,20 @@ export default function Orders() {
 
   const { data: suppliers = [] } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
+  });
+
+  // Fetch email delivery status for purchase orders (only for users who can view purchase orders)
+  const { data: emailStatus = {} } = useQuery<Record<number, {
+    status: 'sent' | 'failed' | 'pending';
+    lastSentAt?: Date;
+    recipient?: string;
+    messageId?: string;
+    errorMessage?: string;
+  }>>({
+    queryKey: ['/api/purchase-orders/email-status'],
+    enabled: canViewPurchaseOrders,
+    staleTime: 5 * 60 * 1000, // 5 minutes cache
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
   // Filter purchase orders
@@ -683,6 +702,7 @@ export default function Orders() {
                         <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Email Status</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
                       </ResponsiveTableRow>
@@ -720,6 +740,12 @@ export default function Orders() {
                               <StatusBadgeWithHelp 
                                 status={order.status} 
                                 type="purchase_order"
+                              />
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile>
+                              <EmailDeliveryIndicator 
+                                purchaseOrderId={order.id}
+                                emailStatus={emailStatus[order.id]}
                               />
                             </ResponsiveTableCell>
                             <ResponsiveTableCell hideOnTablet>
@@ -842,6 +868,14 @@ export default function Orders() {
                                 <PerformanceBadge performance={performance} />
                               </div>
                             )}
+                            <div className="col-span-2">
+                              <p className="text-muted-foreground">Email Status</p>
+                              <EmailDeliveryIndicator 
+                                purchaseOrderId={order.id}
+                                emailStatus={emailStatus[order.id]}
+                                className="text-xs"
+                              />
+                            </div>
                           </div>
 
                           <div className="flex justify-end">
