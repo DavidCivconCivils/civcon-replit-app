@@ -1,0 +1,86 @@
+
+> rest-express@1.0.0 dev
+Email configuration: Host=smtp.office365.com, Port=587, User=procurement@civconcivils.co.uk
+[2025-08-06 09:21:11] DEBUG Creating transport: nodemailer (7.0.3; +https://nodemailer.com/; SMTP/7.0.3[client:7.0.3])
+Email queue processor DISABLED - no automatic email processing
+✅ All security environment variables validated successfully
+Encryption service initialized successfully
+Email queue service initialized
+9:21:11 AM [express] serving on port 5000
+Browserslist: browsers data (caniuse-lite) is 10 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+9:21:19 AM [express] GET /api/user 401 in 4ms :: {"message":"Unauthorized"}
+Failed to log error to database: NeonDbError: Server error (HTTP status 500): {"message":"Control plane request failed","code":"","detail":null,"hint":null,"position":null,"internalPosition":null,"internalQuery":null,"severity":"","where":null,"table":null,"column":null,"schema":null,"dataType":null,"constraint":null,"file":null,"line":null,"routine":null}
+    at execute (file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1557:64)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Function.logError (/home/runner/workspace/server/errorLogger.ts:43:7) {
+  severity: undefined,
+  code: undefined,
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: undefined,
+  line: undefined,
+  routine: undefined,
+  sourceError: undefined
+}
+Original error: Unauthorized
+WebSocket client connected
+WebSocket client connected
+9:21:22 AM [express] GET /api/user 401 in 1ms :: {"message":"Unauthorized"}
+Failed to log error to database: NeonDbError: Server error (HTTP status 500): {"message":"Control plane request failed","code":"","detail":null,"hint":null,"position":null,"internalPosition":null,"internalQuery":null,"severity":"","where":null,"table":null,"column":null,"schema":null,"dataType":null,"constraint":null,"file":null,"line":null,"routine":null}
+    at execute (file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1557:64)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Function.logError (/home/runner/workspace/server/errorLogger.ts:43:7) {
+  severity: undefined,
+  code: undefined,
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: undefined,
+  line: undefined,
+  routine: undefined,
+  sourceError: undefined
+}
+Original error: Unauthorized
+Failed to log error to database: NeonDbError: Server error (HTTP status 500): {"message":"Control plane request failed","code":"","detail":null,"hint":null,"position":null,"internalPosition":null,"internalQuery":null,"severity":"","where":null,"table":null,"column":null,"schema":null,"dataType":null,"constraint":null,"file":null,"line":null,"routine":null}
+    at execute (file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1557:64)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Function.logError (/home/runner/workspace/server/errorLogger.ts:43:7) {
+  severity: undefined,
+  code: undefined,
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: undefined,
+  line: undefined,
+  routine: undefined,
+  sourceError: undefined
+}
+Original error: HTTP 401 Error
+WebSocket client disconnected
