@@ -99,7 +99,7 @@ export function Combobox({
           width
         )}
       >
-        <Command>
+        <Command shouldFilter={false}>
           <CommandInput 
             placeholder={placeholder} 
             value={inputValue}
@@ -148,7 +148,7 @@ export function Combobox({
                     setInputValue("")
                     setOpen(false)
                   }}
-                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer"
+                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
                 >
                   <Check
                     className={cn(
