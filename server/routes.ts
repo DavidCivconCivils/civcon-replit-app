@@ -1533,8 +1533,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Filter requisitions based on user role
       let filteredRequisitions;
       
-      if (req.user.role === 'admin' || req.user.role === 'finance') {
-        // Admin and finance see all requisitions
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
+        // Admin, finance, and operations see all requisitions
         filteredRequisitions = requisitions;
       } else {
         // Regular users only see their own requisitions
@@ -1562,8 +1562,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
@@ -1845,8 +1845,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
@@ -2105,7 +2105,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
 
-      // Check if user has permission to edit requisitions
+      // Check if user has permission to edit requisitions (operations has view-only access)
       const userRole = req.user.role;
       if (userRole !== 'admin' && userRole !== 'finance') {
         return res.status(403).json({ message: "Insufficient permissions to edit requisitions" });
@@ -2327,7 +2327,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Purchase Order routes - optimized for performance
-  app.get('/api/purchase-orders', isAuthenticated, async (_req, res) => {
+  app.get('/api/purchase-orders', isAuthenticated, async (req: any, res) => {
     try {
       const purchaseOrders = await storage.getPurchaseOrders();
       
@@ -2383,7 +2383,20 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         };
       });
       
-      res.json(enhancedOrders);
+      // Filter orders based on user role
+      let filteredOrders;
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
+        // Admin, finance, and operations see all purchase orders
+        filteredOrders = enhancedOrders;
+      } else {
+        // Regular users only see purchase orders for their own requisitions
+        filteredOrders = enhancedOrders.filter(order => {
+          const requisition = requisitionMap.get(order.requisitionId);
+          return requisition && requisition.requestedById === req.user.id;
+        });
+      }
+      
+      res.json(filteredOrders);
     } catch (error) {
       console.error("Error fetching purchase orders:", error);
       res.status(500).json({ message: "Failed to fetch purchase orders" });

@@ -583,7 +583,7 @@ export const changeLogs = pgTable("change_logs", {
   description: text("description").notNull(), // Detailed explanation of the change
   howToUse: text("how_to_use"), // Instructions on how to use new features
   impact: varchar("impact", { length: 50 }).default("low").notNull(), // 'low', 'medium', 'high'
-  affectedRoles: jsonb("affected_roles").default('["admin", "finance", "requester"]'), // Which user roles are affected
+  affectedRoles: jsonb("affected_roles").default('["admin", "finance", "operations", "requester"]'), // Which user roles are affected
   isVisible: boolean("is_visible").default(true).notNull(), // Whether to show in change log
   releaseDate: date("release_date").notNull(),
   createdBy: varchar("created_by").references(() => users.id).notNull(),
@@ -608,7 +608,7 @@ export const insertChangeLogSchema = createInsertSchema(changeLogs).omit({
   updatedAt: true,
 }).extend({
   releaseDate: z.union([z.string(), z.date()]).transform((val) => new Date(val)),
-  affectedRoles: z.array(z.string()).default(["admin", "finance", "requester"]),
+  affectedRoles: z.array(z.string()).default(["admin", "finance", "operations", "requester"]),
 });
 
 export const insertUserChangeLogReadSchema = createInsertSchema(userChangeLogReads).omit({
