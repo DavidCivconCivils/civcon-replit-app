@@ -1,77 +1,33 @@
-import React, { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/hooks/useAuth";
-import { useToast } from "@/hooks/use-toast";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
-import { formatCurrency, formatDate, apiRequest, getStatusConfig, getRequisitionStatusConfig, HELP_CONTENT } from "@/lib/utils";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
+import PurchaseOrderForm from "@/components/orders/PurchaseOrderForm";
+import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
+import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
+import PurchaseOrderDeleteConfirmation from "@/components/orders/PurchaseOrderDeleteConfirmation";
+import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
+import RequisitionViewEdit from "@/components/requisitions/RequisitionViewEdit";
+import { EmailDeliveryIndicator } from "@/components/orders/EmailDeliveryIndicator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
-} from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { 
-  ResponsiveTable, 
-  ResponsiveTableHeader, 
-  ResponsiveTableBody, 
-  ResponsiveTableRow, 
-  ResponsiveTableHead, 
-  ResponsiveTableCell,
-  ResponsiveTableActions
-} from "@/components/ui/responsive-table";
-import { 
-  AlertDialog, 
-  AlertDialogAction, 
-  AlertDialogCancel, 
-  AlertDialogContent, 
-  AlertDialogDescription, 
-  AlertDialogFooter, 
-  AlertDialogHeader, 
-  AlertDialogTitle 
-} from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
-import { EmailDeliveryIndicator } from "@/components/orders/EmailDeliveryIndicator";
-import { 
-  Plus, 
-  Search, 
-  Filter, 
-  Eye, 
-  Edit, 
-  Trash2, 
-  Mail, 
-  FileDown, 
-  Package, 
-  Calendar, 
-  Building2, 
-  User, 
-  ShoppingCart,
-  TrendingUp,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  FileText,
-  Layers,
-  RefreshCw,
-  X,
-  ArrowRight
-} from "lucide-react";
-import { PurchaseOrderForm } from "@/components/orders/PurchaseOrderForm";
-import { PurchaseOrderPreview } from "@/components/orders/PurchaseOrderPreview";
-import { RequisitionPreview } from "@/components/requisitions/RequisitionPreview";
-import { RequisitionApprovalDialog } from "@/components/requisitions/RequisitionApprovalDialog";
-import { PurchaseOrderEdit } from "@/components/orders/PurchaseOrderEdit";
-import { PurchaseOrderDeleteConfirmation } from "@/components/orders/PurchaseOrderDeleteConfirmation";
-import type { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
+import { calculateOrderPerformance } from "@/lib/orderPerformance";
+import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 
 export default function Orders() {
   const { user } = useAuth();
@@ -96,25 +52,78 @@ export default function Orders() {
   const [orderToDelete, setOrderToDelete] = useState<PurchaseOrder | null>(null);
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
+  const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  
+  // Add auto-refresh for real-time updates with reduced frequency
+  useAutoRefresh({ 
+    queryKey: '/api/purchase-orders', 
+    interval: 60000 // Reduced to 60 seconds for less frequent polling
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/requisitions', 
+    interval: 2 * 60 * 1000 // Reduced to 2 minutes for less frequent polling
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/purchase-orders/email-status', 
+    interval: 90000 // 90 seconds for email status updates
+  });
 
-  const queryClient = useQueryClient();
+  // Check if user is finance, admin, or operations (for viewing purchase orders)
+  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
+  const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
+  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
+  const canDeletePurchaseOrders = user?.role === 'admin'; // Only admin can delete
 
-  // Check user permissions
-  const isFinanceOrAdmin = user?.role === "finance" || user?.role === "admin";
-  const canViewPurchaseOrders = isFinanceOrAdmin;
-  const canCreatePurchaseOrders = isFinanceOrAdmin;
-  const canSendEmails = isFinanceOrAdmin;
+  // Check URL for project filter parameter
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const projectId = urlParams.get('projectId');
+    if (projectId && canViewPurchaseOrders) {
+      setProjectFilter(projectId);
+      setActiveTab("orders"); // Switch to purchase orders tab
+      setShowFilters(true); // Show filters to make project filter visible
+    }
+  }, [location, isFinanceOrAdmin]);
 
-  // Fetch data
-  const { data: purchaseOrders = [], isLoading: isLoadingOrders } = useQuery({
+  // Fetch purchase orders with optimized caching
+  const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    enabled: canViewPurchaseOrders,
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
 
-  const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery({
+  // Fetch all requisitions with optimized caching
+  const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
+    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
 
+  // Get pending requisitions - these are the ones with status 'pending' (case insensitive)
+  const pendingRequisitions = requisitions.filter(req => req.status.toLowerCase() === 'pending');
+  
+  // Get requisitions created by the current user
+  const userCreatedRequisitions = user ? requisitions.filter(req => 
+    req.requestedById === user.id && req.status.toLowerCase() === 'pending'
+  ) : [];
+
+  // Fetch order details for preview
+  const { data: orderDetails, isLoading: isLoadingDetails } = useQuery({
+    queryKey: ['/api/purchase-orders', selectedOrder],
+    queryFn: async () => {
+      if (!selectedOrder) return null;
+      const response = await fetch(`/api/purchase-orders/${selectedOrder}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch purchase order: ${response.statusText}`);
+      }
+      return response.json();
+    },
+    enabled: selectedOrder !== null,
+  });
+
+  // Fetch projects and suppliers for displaying names
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
   });
@@ -123,53 +132,57 @@ export default function Orders() {
     queryKey: ['/api/suppliers'],
   });
 
-  const { data: emailStatuses = {} } = useQuery({
+  // Fetch email delivery status for purchase orders (only for users who can view purchase orders)
+  const { data: emailStatus = {} } = useQuery<Record<number, {
+    status: 'sent' | 'failed' | 'pending';
+    lastSentAt?: Date;
+    recipient?: string;
+    messageId?: string;
+    errorMessage?: string;
+  }>>({
     queryKey: ['/api/purchase-orders/email-status'],
-    enabled: canSendEmails,
+    enabled: canViewPurchaseOrders,
+    staleTime: 5 * 60 * 1000, // 5 minutes cache
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
-  // Filter functions
-  const getFilteredPurchaseOrders = () => {
-    return purchaseOrders.filter((order: PurchaseOrder) => {
-      const matchesSearch = searchTerm === "" || 
-        order.poNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.project?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.supplier?.name?.toLowerCase().includes(searchTerm.toLowerCase());
-
-      const matchesStatus = statusFilter === "all" || order.status === statusFilter;
-      const matchesSupplier = supplierFilter === "all" || order.supplierId?.toString() === supplierFilter;
-      const matchesProject = projectFilter === "all" || order.projectId?.toString() === projectFilter;
-
-      return matchesSearch && matchesStatus && matchesSupplier && matchesProject;
-    });
-  };
-
-  const getFilteredRequisitions = () => {
-    return requisitions.filter((req: Requisition) => {
-      const matchesSearch = searchTerm === "" || 
-        req.requisitionNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        req.project?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        req.supplier?.name?.toLowerCase().includes(searchTerm.toLowerCase());
-
-      if (activeTab === "pending") {
-        return matchesSearch && req.status === "Pending";
-      } else if (activeTab === "approved") {
-        return matchesSearch && req.status === "approved";
-      } else if (activeTab === "my-requisitions") {
-        return matchesSearch && req.requestedById === user?.id;
-      }
-
-      return matchesSearch;
-    });
-  };
-
-  // Order details query
-  const { data: orderDetails, isLoading: isLoadingDetails } = useQuery({
-    queryKey: ['/api/purchase-orders', selectedOrder],
-    enabled: !!selectedOrder,
+  // Filter purchase orders
+  const filteredOrders = purchaseOrders.filter(order => {
+    // Search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch = (
+        order.poNumber.toLowerCase().includes(searchLower) ||
+        order.requisitionId.toString().includes(searchLower) ||
+        (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
+        (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
+        (order.project?.name || '').toLowerCase().includes(searchLower)
+      );
+      if (!matchesSearch) return false;
+    }
+    
+    // Status filter
+    if (statusFilter !== "all" && order.status !== statusFilter) {
+      return false;
+    }
+    
+    // Supplier filter
+    if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
+      return false;
+    }
+    
+    // Project filter
+    if (projectFilter !== "all" && order.project?.id.toString() !== projectFilter) {
+      return false;
+    }
+    
+    return true;
+  }).sort((a, b) => {
+    // Sort by date (newest first)
+    return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
   });
 
-  // Purchase order mutations
+  // Generate PDF mutation
   const generatePdfMutation = useMutation({
     mutationFn: async (orderId: number) => {
       const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/pdf`);
@@ -191,6 +204,7 @@ export default function Orders() {
     }
   });
 
+  // Generate WCS export mutation
   const generateWCSMutation = useMutation({
     mutationFn: async (orderId: number) => {
       const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/wcs-export`);
@@ -218,72 +232,121 @@ export default function Orders() {
     }
   });
 
+  // Email PO mutation (single) - with immediate feedback
   const emailPurchaseOrderMutation = useMutation({
-    mutationFn: async (orderId: number) => {
-      return await apiRequest("POST", `/api/purchase-orders/${orderId}/email`);
-    },
-    onSuccess: (_, orderId) => {
+    mutationFn: async (id: number) => {
+      // Show immediate feedback
       toast({
-        title: "Purchase Order Sent",
-        description: "Purchase order has been emailed to the supplier successfully.",
+        title: "Email queuing...",
+        description: "Purchase order is being queued for sending.",
+        variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Failed to send email",
-        description: error.message,
-        variant: "destructive"
-      });
-    }
-  });
-
-  const approveRequisitionMutation = useMutation({
-    mutationFn: async ({ id, notes }: { id: number; notes?: string }) => {
-      return await apiRequest("POST", `/api/requisitions/${id}/approve`, { notes });
+      
+      // Queue the email in background
+      setTimeout(async () => {
+        try {
+          const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
+          const data = await res.json();
+          
+          toast({
+            title: "Email queued",
+            description: "Purchase order has been queued for sending to the supplier.",
+          });
+        } catch (error) {
+          toast({
+            title: "Email failed",
+            description: error instanceof Error ? error.message : "Failed to queue purchase order email.",
+            variant: "destructive",
+          });
+        }
+      }, 100);
+      
+      return { success: true };
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      setShowApprovalDialog(false);
-      setRequisitionToApprove(null);
-      toast({
-        title: "Requisition Approved",
-        description: "The requisition has been approved successfully.",
-      });
+      // This will execute immediately since we return right away
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to approve requisition",
-        description: error.message,
-        variant: "destructive"
+        title: "Email failed",
+        description: error.message || "Failed to queue purchase order email.",
+        variant: "destructive",
       });
-    }
+    },
   });
 
+  // Delete purchase order mutation with audit trail
   const deletePurchaseOrderMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
-      return await apiRequest("DELETE", `/api/purchase-orders/${id}`, { reason });
+      return apiRequest("DELETE", `/api/purchase-orders/${id}`, { reason });
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      toast({
+        title: "Purchase order deleted",
+        description: `Purchase order has been deleted and the requisition has been reverted to pending status. Audit trail recorded.`,
+      });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      setIsDeleteConfirmationOpen(false);
       setOrderToDelete(null);
-      toast({
-        title: "Purchase Order Deleted",
-        description: "The purchase order has been deleted successfully.",
-      });
+      setIsDeleteConfirmationOpen(false);
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to delete purchase order",
-        description: error.message,
-        variant: "destructive"
+        title: "Delete failed",
+        description: error.message || "Failed to delete purchase order.",
+        variant: "destructive",
       });
-    }
+    },
   });
 
-  // Event handlers
+  // Bulk email PO mutation (multiple) - with immediate feedback
+  const bulkEmailMutation = useMutation({
+    mutationFn: async (orderIds: number[]) => {
+      // Show immediate feedback
+      toast({
+        title: "Emails queuing...",
+        description: `${orderIds.length} purchase orders are being queued for sending.`,
+        variant: "default",
+      });
+      
+      // Clear selection immediately
+      setSelectedOrders([]);
+      setIsMultiSelectMode(false);
+      
+      // Queue emails in background
+      setTimeout(async () => {
+        try {
+          const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, { orderIds });
+          const data = await res.json();
+          
+          toast({
+            title: "Emails queued",
+            description: `${data.queued} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
+          });
+        } catch (error) {
+          toast({
+            title: "Bulk email failed",
+            description: error instanceof Error ? error.message : "Failed to queue bulk emails.",
+            variant: "destructive",
+          });
+        }
+      }, 100);
+      
+      return { success: true };
+    },
+    onSuccess: () => {
+      // This executes immediately
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Bulk email failed",
+        description: error.message || "Failed to queue bulk emails.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle preview
   const handlePreview = (orderId: number) => {
     setSelectedOrder(orderId);
     setIsPreviewOpen(true);
@@ -294,7 +357,8 @@ export default function Orders() {
     setSelectedOrder(null);
   };
 
-  const handleRequisitionPreview = (requisitionId: number) => {
+  // Handle requisition preview
+  const handleViewRequisition = (requisitionId: number) => {
     setSelectedRequisition(requisitionId);
     setIsRequisitionPreviewOpen(true);
   };
@@ -304,227 +368,244 @@ export default function Orders() {
     setSelectedRequisition(null);
   };
 
+  // Handle approve requisition
   const handleApproveRequisition = (requisitionId: number) => {
     setRequisitionToApprove(requisitionId);
+    setShouldSendEmailAfterApproval(false);
     setShowApprovalDialog(true);
   };
 
+  // Handle approve requisition with email
+  const handleApproveRequisitionWithEmail = (requisitionId: number) => {
+    setRequisitionToApprove(requisitionId);
+    setShouldSendEmailAfterApproval(true);
+    setShowApprovalDialog(true);
+  };
+
+  const handleCloseApprovalDialog = () => {
+    setShowApprovalDialog(false);
+    setRequisitionToApprove(null);
+    setShouldSendEmailAfterApproval(false);
+  };
+
+  // Handle edit purchase order
   const handleEditPurchaseOrder = (orderId: number) => {
     setEditPurchaseOrderId(orderId);
     setIsPurchaseOrderEditOpen(true);
   };
 
+  const handleClosePurchaseOrderEdit = () => {
+    setIsPurchaseOrderEditOpen(false);
+    setEditPurchaseOrderId(null);
+  };
+
+  // Handle delete purchase order (for finance/admin only)
   const handleDeletePurchaseOrder = (order: PurchaseOrder) => {
     setOrderToDelete(order);
     setIsDeleteConfirmationOpen(true);
   };
 
-  const clearFilters = () => {
-    setSearchTerm("");
-    setStatusFilter("all");
-    setSupplierFilter("all");
-    setProjectFilter("all");
+  // Handle delete confirmation
+  const handleDeleteConfirmation = (reason: string) => {
+    if (orderToDelete) {
+      deletePurchaseOrderMutation.mutate({ id: orderToDelete.id, reason });
+    }
   };
 
-  // Statistics
-  const stats = {
-    totalOrders: purchaseOrders.length,
-    pendingRequisitions: requisitions.filter((req: Requisition) => req.status === "Pending").length,
-    approvedRequisitions: requisitions.filter((req: Requisition) => req.status === "approved").length,
-    totalValue: purchaseOrders.reduce((sum: number, order: PurchaseOrder) => 
-      sum + parseFloat(order.totalAmount || "0"), 0
-    )
+  // Handle delete cancellation
+  const handleDeleteCancel = () => {
+    setOrderToDelete(null);
+    setIsDeleteConfirmationOpen(false);
+  };
+
+  // Multi-select handlers
+  const handleSelectOrder = (orderId: number) => {
+    setSelectedOrders(prev => 
+      prev.includes(orderId) 
+        ? prev.filter(id => id !== orderId)
+        : [...prev, orderId]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedOrders(filteredOrders.map(order => order.id));
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedOrders([]);
+  };
+
+  const handleBulkEmail = () => {
+    if (selectedOrders.length > 0) {
+      bulkEmailMutation.mutate(selectedOrders);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
-      <div className="container mx-auto px-4 py-8 space-y-8">
-        {/* Header Section */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-3">
-                <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
-                  <ShoppingCart className="h-6 w-6 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-3xl font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
-                    Purchase Orders
-                  </h1>
-                  <p className="text-slate-600">Manage procurement and requisitions</p>
-                </div>
-                <HelpTooltip 
-                  content={HELP_CONTENT.processes.purchaseOrderFlow}
-                  side="right"
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+          <HelpTooltip 
+            content={HELP_CONTENT.processes.purchaseOrderFlow}
+            side="right"
+          />
+        </div>
+        {canCreatePurchaseOrders && (
+          <Button onClick={() => setIsFormOpen(true)} className="w-full sm:w-auto">
+            <Plus className="mr-2 h-4 w-4" />
+            Create Purchase Order
+          </Button>
+        )}
+      </div>
+      
+      {/* Procurement Process Overview */}
+      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
+        <div className="flex items-start gap-2">
+          <div className="flex-shrink-0">
+            <HelpTooltip 
+              content={HELP_CONTENT.processes.approvalWorkflow}
+              side="right"
+            />
+          </div>
+          <div>
+            <h3 className="text-xs sm:text-sm font-medium text-blue-900 mb-1">Procurement Process Overview</h3>
+            <p className="text-xs sm:text-sm text-blue-800">
+              {HELP_CONTENT.processes.requisitionFlow}
+            </p>
+          </div>
+        </div>
+      </div>
+      
+      <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
+          {/* Finance/Admin/Operations can see purchase orders */}
+          {canViewPurchaseOrders && (
+            <TabsTrigger value="orders" className="text-xs sm:text-sm py-2 sm:py-1.5">Purchase Orders</TabsTrigger>
+          )}
+          
+          {/* Finance/Admin can see all pending requisitions */}
+          {isFinanceOrAdmin && (
+            <TabsTrigger value="pending" className="text-xs sm:text-sm py-2 sm:py-1.5">
+              <span className="hidden sm:inline">Requisitions to Process</span>
+              <span className="sm:hidden">Requisitions</span>
+              <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+                {pendingRequisitions.length}
+              </span>
+            </TabsTrigger>
+          )}
+          
+          {/* All users can see their own pending requisitions */}
+          {userCreatedRequisitions.length > 0 && (
+            <TabsTrigger value="my-requisitions" className="text-xs sm:text-sm py-2 sm:py-1.5">
+              <span className="hidden sm:inline">My Pending Requisitions</span>
+              <span className="sm:hidden">My Requisitions</span>
+              <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+                {userCreatedRequisitions.length}
+              </span>
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        {/* Purchase Orders Tab - For Admin/Finance/Operations */}
+        {canViewPurchaseOrders && (
+          <TabsContent value="orders" className="space-y-3 sm:space-y-4">
+          {/* Purchase Orders Filters */}
+          <div className="bg-white rounded-lg shadow p-3 sm:p-4">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button 
+                  variant={showFilters ? "default" : "outline"} 
+                  className="flex items-center gap-2 text-xs sm:text-sm"
+                  onClick={() => setShowFilters(!showFilters)}
+                >
+                  <Filter className="h-3 w-3 sm:h-4 sm:w-4" />
+                  Filter
+                </Button>
+                
+                {canSendEmails && (
+                  <Button 
+                    variant={isMultiSelectMode ? "default" : "outline"} 
+                    className="flex items-center gap-2 text-xs sm:text-sm"
+                    onClick={() => {
+                      setIsMultiSelectMode(!isMultiSelectMode);
+                      if (!isMultiSelectMode) {
+                        setSelectedOrders([]);
+                      }
+                    }}
+                  >
+                    {isMultiSelectMode ? <CheckSquare className="h-3 w-3 sm:h-4 sm:w-4" /> : <Square className="h-3 w-3 sm:h-4 sm:w-4" />}
+                    <span className="hidden sm:inline">Multi-Select</span>
+                    <span className="sm:hidden">Multi</span>
+                  </Button>
+                )}
+                
+                {isMultiSelectMode && selectedOrders.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs sm:text-sm text-neutral-textLight">
+                      {selectedOrders.length} selected
+                    </span>
+                    <Button 
+                      size="sm" 
+                      className="flex items-center gap-2 text-xs sm:text-sm"
+                      onClick={handleBulkEmail}
+                      disabled={false}
+                    >
+                      <Send className="h-3 w-3 sm:h-4 sm:w-4" />
+                      <span className="hidden sm:inline">Email Selected</span>
+                      <span className="sm:hidden">Email</span>
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
+                      onClick={handleDeselectAll}
+                      className="text-xs sm:text-sm"
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                )}
+              </div>
+              
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+                <Input 
+                  placeholder="Search orders..." 
+                  className="pl-10"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
               </div>
             </div>
-
-            {canCreatePurchaseOrders && (
-              <Button 
-                onClick={() => setIsFormOpen(true)} 
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg hover:shadow-xl transition-all duration-200 px-6 py-3"
-                size="lg"
-              >
-                <Plus className="mr-2 h-5 w-5" />
-                Create Purchase Order
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Statistics Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 hover:shadow-lg transition-all duration-200">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-blue-700 font-medium text-sm">Total Orders</p>
-                  <p className="text-3xl font-bold text-blue-900">{stats.totalOrders}</p>
-                </div>
-                <div className="p-3 bg-blue-500 rounded-xl">
-                  <FileText className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-amber-50 to-amber-100 border-amber-200 hover:shadow-lg transition-all duration-200">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-amber-700 font-medium text-sm">Pending Requisitions</p>
-                  <p className="text-3xl font-bold text-amber-900">{stats.pendingRequisitions}</p>
-                </div>
-                <div className="p-3 bg-amber-500 rounded-xl">
-                  <Clock className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 hover:shadow-lg transition-all duration-200">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-green-700 font-medium text-sm">Approved Requisitions</p>
-                  <p className="text-3xl font-bold text-green-900">{stats.approvedRequisitions}</p>
-                </div>
-                <div className="p-3 bg-green-500 rounded-xl">
-                  <CheckCircle2 className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 hover:shadow-lg transition-all duration-200">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-2">
-                  <p className="text-purple-700 font-medium text-sm">Total Value</p>
-                  <p className="text-3xl font-bold text-purple-900">{formatCurrency(stats.totalValue)}</p>
-                </div>
-                <div className="p-3 bg-purple-500 rounded-xl">
-                  <TrendingUp className="h-6 w-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Process Overview */}
-        <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200">
-          <CardContent className="p-6">
-            <div className="flex items-start gap-3">
-              <div className="p-2 bg-blue-500 rounded-lg">
-                <Layers className="h-5 w-5 text-white" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="font-semibold text-blue-900">Procurement Process Overview</h3>
-                <p className="text-blue-800 text-sm leading-relaxed">
-                  {HELP_CONTENT.processes.requisitionFlow}
-                </p>
-                <div className="flex items-center gap-2 mt-3">
-                  <HelpTooltip 
-                    content={HELP_CONTENT.processes.approvalWorkflow}
-                    side="right"
-                  />
-                  <span className="text-xs text-blue-700">Need help with the approval workflow?</span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Search and Filters */}
-        <Card className="bg-white shadow-sm border border-slate-200">
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              <div className="flex flex-col lg:flex-row gap-4">
-                <div className="flex-1">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
-                    <Input
-                      placeholder="Search orders, requisitions, projects, or suppliers..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 bg-slate-50 border-slate-200 focus:bg-white transition-colors"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowFilters(!showFilters)}
-                    className="border-slate-200 hover:bg-slate-50"
-                  >
-                    <Filter className="mr-2 h-4 w-4" />
-                    Filters
-                    {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all") && (
-                      <Badge variant="secondary" className="ml-2 h-5 w-5 p-0 text-xs">
-                        {[statusFilter, supplierFilter, projectFilter].filter(f => f !== "all").length}
-                      </Badge>
-                    )}
-                  </Button>
-
-                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all") && (
-                    <Button
-                      variant="ghost"
-                      onClick={clearFilters}
-                      className="text-slate-600 hover:text-slate-900"
-                    >
-                      <X className="mr-2 h-4 w-4" />
-                      Clear
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {showFilters && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-slate-700">Status</Label>
+            
+            {/* Filter Controls */}
+            {showFilters && (
+              <div className="border-t pt-4 mt-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Status
+                    </label>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
-                      <SelectTrigger className="bg-white">
+                      <SelectTrigger>
                         <SelectValue placeholder="All statuses" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Statuses</SelectItem>
-                        <SelectItem value="draft">Draft</SelectItem>
                         <SelectItem value="issued">Issued</SelectItem>
-                        <SelectItem value="confirmed">Confirmed</SelectItem>
-                        <SelectItem value="delivered">Delivered</SelectItem>
+                        <SelectItem value="received">Received</SelectItem>
                         <SelectItem value="completed">Completed</SelectItem>
                         <SelectItem value="cancelled">Cancelled</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-slate-700">Supplier</Label>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Supplier
+                    </label>
                     <Select value={supplierFilter} onValueChange={setSupplierFilter}>
-                      <SelectTrigger className="bg-white">
+                      <SelectTrigger>
                         <SelectValue placeholder="All suppliers" />
                       </SelectTrigger>
                       <SelectContent>
@@ -537,11 +618,13 @@ export default function Orders() {
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-slate-700">Project</Label>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Project
+                    </label>
                     <Select value={projectFilter} onValueChange={setProjectFilter}>
-                      <SelectTrigger className="bg-white">
+                      <SelectTrigger>
                         <SelectValue placeholder="All projects" />
                       </SelectTrigger>
                       <SelectContent>
@@ -554,320 +637,479 @@ export default function Orders() {
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Main Content Tabs */}
-        <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="bg-white rounded-lg border border-slate-200 p-1">
-            <TabsList className="grid w-full grid-cols-4 bg-slate-100 rounded-lg">
-              {canViewPurchaseOrders && (
-                <TabsTrigger 
-                  value="orders" 
-                  className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-200"
-                >
-                  <Package className="mr-2 h-4 w-4" />
-                  Purchase Orders
-                </TabsTrigger>
-              )}
-              <TabsTrigger 
-                value="pending" 
-                className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-200"
-              >
-                <Clock className="mr-2 h-4 w-4" />
-                Pending
-                {stats.pendingRequisitions > 0 && (
-                  <Badge variant="secondary" className="ml-2 h-5 w-5 p-0 text-xs">
-                    {stats.pendingRequisitions}
-                  </Badge>
-                )}
-              </TabsTrigger>
-              <TabsTrigger 
-                value="approved" 
-                className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-200"
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-                Approved
-              </TabsTrigger>
-              <TabsTrigger 
-                value="my-requisitions" 
-                className="data-[state=active]:bg-white data-[state=active]:shadow-sm transition-all duration-200"
-              >
-                <User className="mr-2 h-4 w-4" />
-                My Requisitions
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          {/* Purchase Orders Tab */}
-          {canViewPurchaseOrders && (
-            <TabsContent value="orders" className="mt-6">
-              <Card className="bg-white shadow-sm border border-slate-200">
-                <CardHeader className="border-b border-slate-100 bg-slate-50/50">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="flex items-center gap-2 text-slate-900">
-                      <Package className="h-5 w-5 text-blue-600" />
-                      Purchase Orders
-                      <Badge variant="outline" className="ml-2">
-                        {getFilteredPurchaseOrders().length} orders
-                      </Badge>
-                    </CardTitle>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] })}
-                      className="text-slate-600 hover:text-slate-900"
+                  
+                  <div className="flex items-end">
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setStatusFilter("all");
+                        setSupplierFilter("all");
+                        setProjectFilter("all");
+                        setSearchTerm("");
+                      }}
                     >
-                      <RefreshCw className="h-4 w-4" />
+                      Clear Filters
                     </Button>
                   </div>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {isLoadingOrders ? (
-                    <div className="p-12 text-center">
-                      <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-r-transparent"></div>
-                      <p className="mt-4 text-slate-600">Loading purchase orders...</p>
-                    </div>
-                  ) : getFilteredPurchaseOrders().length === 0 ? (
-                    <div className="p-12 text-center">
-                      <Package className="h-12 w-12 text-slate-400 mx-auto mb-4" />
-                      <h3 className="text-lg font-medium text-slate-900 mb-2">No purchase orders found</h3>
-                      <p className="text-slate-600 mb-6">
-                        {searchTerm ? "Try adjusting your search or filters." : "Get started by creating your first purchase order."}
-                      </p>
-                      {canCreatePurchaseOrders && !searchTerm && (
-                        <Button onClick={() => setIsFormOpen(true)} className="bg-blue-600 hover:bg-blue-700">
-                          <Plus className="mr-2 h-4 w-4" />
-                          Create Purchase Order
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="overflow-hidden">
-                      <ResponsiveTable>
-                        <ResponsiveTableHeader>
-                          <ResponsiveTableRow className="bg-slate-50/50 hover:bg-slate-50/50">
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">PO Number</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Project</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Supplier</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">Amount</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Issue Date</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">Status</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="text-right font-semibold text-slate-700">Actions</ResponsiveTableHead>
-                          </ResponsiveTableRow>
-                        </ResponsiveTableHeader>
-                        <ResponsiveTableBody>
-                          {getFilteredPurchaseOrders().map((order: PurchaseOrder) => (
-                            <ResponsiveTableRow key={order.id} className="hover:bg-slate-50/50 transition-colors group">
-                              <ResponsiveTableCell essential className="font-mono font-medium text-slate-900">
-                                {order.poNumber}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional>
-                                <div className="space-y-1">
-                                  <div className="font-medium text-slate-900">{order.project?.name || "N/A"}</div>
-                                  {order.project?.contractNumber && (
-                                    <div className="text-xs text-slate-500 font-mono">{order.project.contractNumber}</div>
-                                  )}
-                                </div>
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional>
-                                <div className="font-medium text-slate-900">{order.supplier?.name || "N/A"}</div>
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="font-mono font-semibold text-slate-900">
-                                {formatCurrency(parseFloat(order.totalAmount || "0"))}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional className="text-slate-600">
-                                {order.issueDate ? formatDate(order.issueDate) : "N/A"}
-                              </ResponsiveTableCell>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          {/* Purchase Orders Table */}
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
+                <div className="flex items-center gap-2 text-sm text-neutral-textLight">
+                  <span>Showing {filteredOrders.length} of {purchaseOrders.length} orders</span>
+                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || searchTerm) && (
+                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
+                      Filtered
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            {isLoading ? (
+              <div className="p-8 text-center">
+                <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+                <p className="mt-2 text-neutral-textLight">Loading purchase orders...</p>
+              </div>
+            ) : filteredOrders.length > 0 ? (
+              <>
+                {/* Desktop Table */}
+                <div className="hidden sm:block">
+                  <ResponsiveTable>
+                    <ResponsiveTableHeader>
+                      <ResponsiveTableRow>
+                        {isMultiSelectMode && (
+                          <ResponsiveTableHeaderCell essential className="w-12">
+                            <button
+                              onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
+                              className="p-1 touch-target-44"
+                            >
+                              {selectedOrders.length === filteredOrders.length ? 
+                                <CheckSquare className="icon-responsive-sm" /> : 
+                                <Square className="icon-responsive-sm" />
+                              }
+                            </button>
+                          </ResponsiveTableHeaderCell>
+                        )}
+                        <ResponsiveTableHeaderCell essential>PO #</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Requisition #</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Email Status</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
+                      </ResponsiveTableRow>
+                    </ResponsiveTableHeader>
+                    <ResponsiveTableBody>
+                      {filteredOrders.map((order) => {
+                        // Find the related requisition to get delivery date and creation date
+                        const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
+                        const performance = relatedRequisition 
+                          ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
+                          : null;
+                        
+                        return (
+                          <ResponsiveTableRow key={order.id}>
+                            {isMultiSelectMode && (
                               <ResponsiveTableCell essential>
-                                <div className="flex items-center gap-2">
-                                  <StatusBadge status={order.status || "draft"} />
-                                  {canSendEmails && (
-                                    <EmailDeliveryIndicator 
-                                      emailStatus={emailStatuses[order.id]} 
-                                      size="sm"
-                                    />
-                                  )}
-                                </div>
+                                <button
+                                  onClick={() => handleSelectOrder(order.id)}
+                                  className="p-1 touch-target-44"
+                                >
+                                  {selectedOrders.includes(order.id) ? 
+                                    <CheckSquare className="icon-responsive-sm text-primary" /> : 
+                                    <Square className="icon-responsive-sm" />
+                                  }
+                                </button>
                               </ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="text-right">
-                                <ResponsiveTableActions>
+                            )}
+                            <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{order.poNumber}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile className="font-mono">{order.requisitionId}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="font-medium text-truncate-responsive">{order.supplier?.name || 'Unknown'}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnTablet className="font-mono">{order.project?.contractNumber || 'N/A'}</ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile>{formatDate(order.issueDate)}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</ResponsiveTableCell>
+                            <ResponsiveTableCell essential>
+                              <StatusBadgeWithHelp 
+                                status={order.status} 
+                                type="purchase_order"
+                              />
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile className="min-w-[140px]">
+                              <EmailDeliveryIndicator 
+                                purchaseOrderId={order.id}
+                                emailStatus={emailStatus[order.id]}
+                              />
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnTablet>
+                              {performance ? (
+                                <PerformanceBadge performance={performance} />
+                              ) : (
+                                <span className="text-xs text-gray-400">N/A</span>
+                              )}
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell essential className="text-right action-column-fixed">
+                              <ResponsiveTableActions>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon" 
+                                  className="btn-action"
+                                  onClick={() => handlePreview(order.id)}
+                                >
+                                  <Eye className="icon-responsive-sm" />
+                                </Button>
+                                {isFinanceOrAdmin && (
                                   <Button 
                                     variant="ghost" 
                                     size="icon" 
-                                    onClick={() => handlePreview(order.id)}
-                                    className="hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                                    className="btn-action"
+                                    onClick={() => handleEditPurchaseOrder(order.id)}
                                   >
-                                    <Eye className="h-4 w-4" />
+                                    <Edit className="icon-responsive-sm" />
                                   </Button>
-                                  {isFinanceOrAdmin && (
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      onClick={() => handleEditPurchaseOrder(order.id)}
-                                      className="hover:bg-amber-50 hover:text-amber-600 transition-colors"
-                                    >
-                                      <Edit className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                  {canSendEmails && (
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
-                                      disabled={emailPurchaseOrderMutation.isPending}
-                                      className="hover:bg-green-50 hover:text-green-600 transition-colors"
-                                    >
-                                      <Mail className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                  {isFinanceOrAdmin && (
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      onClick={() => handleDeletePurchaseOrder(order)}
-                                      className="hover:bg-red-50 hover:text-red-600 transition-colors"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                </ResponsiveTableActions>
-                              </ResponsiveTableCell>
-                            </ResponsiveTableRow>
-                          ))}
-                        </ResponsiveTableBody>
-                      </ResponsiveTable>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+                                )}
+                                {canSendEmails && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="btn-action"
+                                    onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
+                                    disabled={false}
+                                  >
+                                    <Mail className="icon-responsive-sm" />
+                                  </Button>
+                                )}
+                                {canDeletePurchaseOrders && (
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeletePurchaseOrder(order);
+                                    }}
+                                    disabled={deletePurchaseOrderMutation.isPending}
+                                  >
+                                    <Trash2 className="icon-responsive-sm" />
+                                  </Button>
+                                )}
+                              </ResponsiveTableActions>
+                            </ResponsiveTableCell>
+                          </ResponsiveTableRow>
+                        );
+                      })}
+                    </ResponsiveTableBody>
+                  </ResponsiveTable>
+                </div>
+
+                {/* Mobile Card View */}
+                <MobileCardList>
+                  {filteredOrders.map((order) => {
+                    const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
+                    const performance = relatedRequisition 
+                      ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
+                      : null;
+                    
+                    return (
+                      <MobileCardItem key={order.id} onClick={() => handlePreview(order.id)}>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>
+                              <p className="text-responsive-xs text-muted-foreground">
+                                {order.supplier?.name || 'Unknown Supplier'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {isMultiSelectMode && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSelectOrder(order.id);
+                                  }}
+                                  className="p-1 touch-target-44"
+                                >
+                                  {selectedOrders.includes(order.id) ? 
+                                    <CheckSquare className="icon-responsive-sm text-primary" /> : 
+                                    <Square className="icon-responsive-sm" />
+                                  }
+                                </button>
+                              )}
+                              <StatusBadgeWithHelp 
+                                status={order.status} 
+                                type="purchase_order"
+                              />
+                            </div>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-3 text-responsive-xs">
+                            <div>
+                              <p className="text-muted-foreground">Requisition #</p>
+                              <p className="font-mono">{order.requisitionId}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Total</p>
+                              <p className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</p>
+                            </div>
+                            <div>
+                              <p className="text-muted-foreground">Issue Date</p>
+                              <p>{formatDate(order.issueDate)}</p>
+                            </div>
+                            {performance && (
+                              <div>
+                                <p className="text-muted-foreground">Performance</p>
+                                <PerformanceBadge performance={performance} />
+                              </div>
+                            )}
+                            <div className="col-span-2">
+                              <p className="text-muted-foreground mb-1">Email Status</p>
+                              <EmailDeliveryIndicator 
+                                purchaseOrderId={order.id}
+                                emailStatus={emailStatus[order.id]}
+                                className="scale-90 origin-left"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <ResponsiveTableActions>
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="btn-action"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePreview(order.id);
+                                }}
+                              >
+                                <Eye className="icon-responsive-sm" />
+                              </Button>
+                              {isFinanceOrAdmin && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEditPurchaseOrder(order.id);
+                                  }}
+                                >
+                                  <Edit className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                              {canSendEmails && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    emailPurchaseOrderMutation.mutate(order.id);
+                                  }}
+                                >
+                                  <Mail className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                              {canDeletePurchaseOrders && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeletePurchaseOrder(order);
+                                  }}
+                                  disabled={deletePurchaseOrderMutation.isPending}
+                                >
+                                  <Trash2 className="icon-responsive-sm" />
+                                </Button>
+                              )}
+                            </ResponsiveTableActions>
+                          </div>
+                        </div>
+                      </MobileCardItem>
+                    );
+                  })}
+                </MobileCardList>
+              </>
+            ) : (
+              <div className="p-8 text-center">
+                <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>
+                <p className="text-neutral-textLight mb-4">
+                  {searchTerm
+                    ? "Try adjusting your search terms."
+                    : "No purchase orders have been created yet."}
+                </p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+        )}
+
+        {/* Finance/Admin Tab for pending requisitions */}
+        {isFinanceOrAdmin && (
+          <TabsContent value="pending" className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-bold">Pending Requisitions to Process</h2>
+            </div>
+
+            {isLoadingRequisitions ? (
+              <div className="text-center py-8">
+                <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+                <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
+              </div>
+            ) : pendingRequisitions.length > 0 ? (
+              <div className="bg-white rounded-lg shadow overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Requisition #</TableHead>
+                      <TableHead>Project</TableHead>
+                      <TableHead>Supplier</TableHead>
+                      <TableHead>Request Date</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingRequisitions.map((req) => (
+                      <TableRow key={req.id}>
+                        <TableCell className="font-medium">{req.requisitionNumber}</TableCell>
+                        <TableCell>
+                          {projects.find((p: Project) => p.id === req.projectId)?.name || `Project ${req.projectId}`}
+                        </TableCell>
+                        <TableCell>
+                          {suppliers.find((s: Supplier) => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}
+                        </TableCell>
+                        <TableCell>{formatDate(req.requestDate)}</TableCell>
+                        <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleViewRequisition(req.id)}
+                              className="flex items-center"
+                            >
+                              <Eye className="h-4 w-4 mr-1" />
+                              View
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleApproveRequisition(req.id)}
+                              className="flex items-center"
+                            >
+                              <CheckCircle className="h-4 w-4 mr-1" />
+                              Process
+                            </Button>
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => handleApproveRequisitionWithEmail(req.id)}
+                              className="flex items-center"
+                            >
+                              <Send className="h-4 w-4 mr-1" />
+                              Process & Email
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="text-center py-8 border rounded-md bg-white shadow">
+                <p className="text-neutral-textLight">No requisitions awaiting processing.</p>
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {/* My Pending Requisitions Tab - For non-finance/admin users */}
+        <TabsContent value="my-requisitions" className="space-y-4">
+          <div className="flex justify-between items-center">
+            <h2 className="text-xl font-bold">My Pending Requisitions</h2>
+          </div>
+
+          {isLoadingRequisitions ? (
+            <div className="text-center py-8">
+              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+              <p className="mt-2 text-neutral-textLight">Loading your requisitions...</p>
+            </div>
+          ) : userCreatedRequisitions.length > 0 ? (
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Requisition #</TableHead>
+                    <TableHead>Project</TableHead>
+                    <TableHead>Supplier</TableHead>
+                    <TableHead>Request Date</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {userCreatedRequisitions.map((req) => (
+                    <TableRow key={req.id}>
+                      <TableCell className="font-medium">{req.requisitionNumber}</TableCell>
+                      <TableCell>
+                        {projects.find((p: Project) => p.id === req.projectId)?.name || `Project ${req.projectId}`}
+                      </TableCell>
+                      <TableCell>
+                        {suppliers.find((s: Supplier) => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}
+                      </TableCell>
+                      <TableCell>{formatDate(req.requestDate)}</TableCell>
+                      <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => handleApproveRequisition(req.id)}
+                            className="flex items-center"
+                          >
+                            <CheckCircle className="h-4 w-4 mr-1" />
+                            Process
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <div className="text-center py-8 border rounded-md bg-white shadow">
+              <p className="text-neutral-textLight">You have no pending requisitions to process.</p>
+            </div>
           )}
+        </TabsContent>
+      </Tabs>
 
-          {/* Requisitions Tabs */}
-          {["pending", "approved", "my-requisitions"].map((tabValue) => (
-            <TabsContent key={tabValue} value={tabValue} className="mt-6">
-              <Card className="bg-white shadow-sm border border-slate-200">
-                <CardHeader className="border-b border-slate-100 bg-slate-50/50">
-                  <CardTitle className="flex items-center gap-2 text-slate-900">
-                    {tabValue === "pending" && <Clock className="h-5 w-5 text-amber-600" />}
-                    {tabValue === "approved" && <CheckCircle2 className="h-5 w-5 text-green-600" />}
-                    {tabValue === "my-requisitions" && <User className="h-5 w-5 text-blue-600" />}
-                    {tabValue === "pending" && "Pending Requisitions"}
-                    {tabValue === "approved" && "Approved Requisitions"}
-                    {tabValue === "my-requisitions" && "My Requisitions"}
-                    <Badge variant="outline" className="ml-2">
-                      {getFilteredRequisitions().length} requisitions
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  {isLoadingRequisitions ? (
-                    <div className="p-12 text-center">
-                      <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-blue-500 border-r-transparent"></div>
-                      <p className="mt-4 text-slate-600">Loading requisitions...</p>
-                    </div>
-                  ) : getFilteredRequisitions().length === 0 ? (
-                    <div className="p-12 text-center">
-                      <FileText className="h-12 w-12 text-slate-400 mx-auto mb-4" />
-                      <h3 className="text-lg font-medium text-slate-900 mb-2">No requisitions found</h3>
-                      <p className="text-slate-600">
-                        {searchTerm ? "Try adjusting your search terms." : `No ${tabValue.replace("-", " ")} at the moment.`}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="overflow-hidden">
-                      <ResponsiveTable>
-                        <ResponsiveTableHeader>
-                          <ResponsiveTableRow className="bg-slate-50/50 hover:bg-slate-50/50">
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">Requisition #</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Project</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Supplier</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">Amount</ResponsiveTableHead>
-                            <ResponsiveTableHead optional className="font-semibold text-slate-700">Request Date</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="font-semibold text-slate-700">Status</ResponsiveTableHead>
-                            <ResponsiveTableHead essential className="text-right font-semibold text-slate-700">Actions</ResponsiveTableHead>
-                          </ResponsiveTableRow>
-                        </ResponsiveTableHeader>
-                        <ResponsiveTableBody>
-                          {getFilteredRequisitions().map((requisition: Requisition) => (
-                            <ResponsiveTableRow key={requisition.id} className="hover:bg-slate-50/50 transition-colors group">
-                              <ResponsiveTableCell essential className="font-mono font-medium text-slate-900">
-                                {requisition.requisitionNumber}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional>
-                                <div className="space-y-1">
-                                  <div className="font-medium text-slate-900">{requisition.project?.name || "N/A"}</div>
-                                  {requisition.project?.contractNumber && (
-                                    <div className="text-xs text-slate-500 font-mono">{requisition.project.contractNumber}</div>
-                                  )}
-                                </div>
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional>
-                                <div className="font-medium text-slate-900">{requisition.supplier?.name || "N/A"}</div>
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="font-mono font-semibold text-slate-900">
-                                {formatCurrency(parseFloat(requisition.totalAmount || "0"))}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell optional className="text-slate-600">
-                                {requisition.requestDate ? formatDate(requisition.requestDate) : "N/A"}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell essential>
-                                <StatusBadge status={requisition.status || "pending"} />
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="text-right">
-                                <ResponsiveTableActions>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    onClick={() => handleRequisitionPreview(requisition.id)}
-                                    className="hover:bg-blue-50 hover:text-blue-600 transition-colors"
-                                  >
-                                    <Eye className="h-4 w-4" />
-                                  </Button>
-                                  {isFinanceOrAdmin && requisition.status === "Pending" && (
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      onClick={() => handleApproveRequisition(requisition.id)}
-                                      className="hover:bg-green-50 hover:text-green-600 transition-colors"
-                                    >
-                                      <CheckCircle2 className="h-4 w-4" />
-                                    </Button>
-                                  )}
-                                </ResponsiveTableActions>
-                              </ResponsiveTableCell>
-                            </ResponsiveTableRow>
-                          ))}
-                        </ResponsiveTableBody>
-                      </ResponsiveTable>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-          ))}
-        </Tabs>
-      </div>
-
-      {/* Dialogs */}
+      {/* Create Purchase Order Form */}
       <PurchaseOrderForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
-
+      
+      {/* Purchase Order Preview Dialog */}
       <Dialog open={isPreviewOpen} onOpenChange={handleClosePreview}>
-        <DialogContent className="sm:max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Package className="h-5 w-5" />
-              Purchase Order Preview
-            </DialogTitle>
+            <DialogTitle>Purchase Order Preview</DialogTitle>
           </DialogHeader>
           {isLoadingDetails ? (
             <div className="p-8 text-center">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-slate-600">Loading details...</p>
+              <p className="mt-2 text-neutral-textLight">Loading details...</p>
             </div>
           ) : orderDetails ? (
             <PurchaseOrderPreview 
@@ -883,69 +1125,57 @@ export default function Orders() {
               } : undefined}
             />
           ) : (
-            <p className="text-slate-600">Could not load purchase order details.</p>
+            <p className="text-neutral-textLight">Could not load purchase order details.</p>
           )}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isRequisitionPreviewOpen} onOpenChange={handleCloseRequisitionPreview}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+      {/* Approval Dialog */}
+      <RequisitionApprovalDialog 
+        isOpen={showApprovalDialog} 
+        onClose={handleCloseApprovalDialog} 
+        requisitionId={requisitionToApprove} 
+        shouldSendEmail={shouldSendEmailAfterApproval}
+      />
+
+      {/* Requisition Preview Dialog */}
+      <Dialog open={isRequisitionPreviewOpen} onOpenChange={setIsRequisitionPreviewOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileText className="h-5 w-5" />
-              Requisition Preview
-            </DialogTitle>
+            <DialogTitle>Requisition Details</DialogTitle>
           </DialogHeader>
           {selectedRequisition && (
-            <RequisitionPreview requisitionId={selectedRequisition} />
+            <RequisitionViewEdit 
+              requisitionId={selectedRequisition} 
+              onClose={handleCloseRequisitionPreview}
+              allowEdit={isFinanceOrAdmin}
+            />
           )}
         </DialogContent>
       </Dialog>
 
-      {requisitionToApprove && (
-        <RequisitionApprovalDialog
-          isOpen={showApprovalDialog}
-          onClose={() => {
-            setShowApprovalDialog(false);
-            setRequisitionToApprove(null);
-          }}
-          requisitionId={requisitionToApprove}
-          onApprove={(notes) => approveRequisitionMutation.mutate({ id: requisitionToApprove, notes })}
-          isApproving={approveRequisitionMutation.isPending}
-          shouldSendEmail={shouldSendEmailAfterApproval}
-          onSendEmailChange={setShouldSendEmailAfterApproval}
-        />
-      )}
-
-      {editPurchaseOrderId && (
-        <Dialog open={isPurchaseOrderEditOpen} onOpenChange={setIsPurchaseOrderEditOpen}>
-          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Edit className="h-5 w-5" />
-                Edit Purchase Order
-              </DialogTitle>
-            </DialogHeader>
-            <PurchaseOrderEdit
-              purchaseOrderId={editPurchaseOrderId}
-              onClose={() => {
-                setIsPurchaseOrderEditOpen(false);
-                setEditPurchaseOrderId(null);
-              }}
+      {/* Purchase Order Edit Dialog */}
+      <Dialog open={isPurchaseOrderEditOpen} onOpenChange={setIsPurchaseOrderEditOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Purchase Order</DialogTitle>
+          </DialogHeader>
+          {editPurchaseOrderId && (
+            <PurchaseOrderEdit 
+              purchaseOrderId={editPurchaseOrderId} 
+              onClose={handleClosePurchaseOrderEdit}
             />
-          </DialogContent>
-        </Dialog>
-      )}
+          )}
+        </DialogContent>
+      </Dialog>
 
+      {/* Smart Delete Confirmation Dialog */}
       {orderToDelete && (
         <PurchaseOrderDeleteConfirmation
           isOpen={isDeleteConfirmationOpen}
-          onClose={() => {
-            setIsDeleteConfirmationOpen(false);
-            setOrderToDelete(null);
-          }}
+          onClose={handleDeleteCancel}
+          onConfirm={handleDeleteConfirmation}
           purchaseOrder={orderToDelete}
-          onConfirm={(reason) => deletePurchaseOrderMutation.mutate({ id: orderToDelete.id, reason })}
           isDeleting={deletePurchaseOrderMutation.isPending}
         />
       )}
