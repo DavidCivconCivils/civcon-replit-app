@@ -1522,7 +1522,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               {addItemMutation.isPending ? "Adding..." : "Add to Catalog"}
             </Button>
           </DialogFooter>
-        </Dialog>
+        </DialogContent>
       </Dialog>
     </div>
   );
