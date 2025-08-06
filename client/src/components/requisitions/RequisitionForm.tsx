@@ -547,11 +547,29 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     onSuccess: (newItem) => {
       toast({
         title: "Item Added",
-        description: "The item has been added to the supplier catalog.",
+        description: "The item has been added to the supplier catalog and automatically selected.",
       });
 
       // Add the new item to the local state
       setSupplierItems(prevItems => [...prevItems, newItem]);
+
+      // Auto-populate the requisition line with the new item if we have itemToAdd context
+      if (itemToAdd) {
+        const index = itemToAdd.index;
+        
+        // Set the form values for the current line
+        form.setValue(`items.${index}.description`, newItem.itemName);
+        form.setValue(`items.${index}.unitPrice`, newItem.unitPrice?.toString() || "0", {
+          shouldValidate: true,
+        });
+        form.setValue(`items.${index}.unit`, newItem.unit || "Each", {
+          shouldValidate: true,
+        });
+        form.setValue(`items.${index}.vatType`, newItem.vatType || 'VAT 20%');
+        
+        // Recalculate totals
+        calculateTotals();
+      }
 
       // Close the dialog
       setShowAddItemDialog(false);
