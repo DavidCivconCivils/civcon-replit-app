@@ -2389,7 +2389,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         // Admin, finance, and operations see all purchase orders
         filteredOrders = enhancedOrders;
       } else {
-        // Regular users only see purchase orders for their own requisitions
+        // Regular users (requesters) only see purchase orders for their own requisitions
         filteredOrders = enhancedOrders.filter(order => {
           const requisition = requisitionMap.get(order.requisitionId);
           return requisition && requisition.requestedById === req.user.id;
