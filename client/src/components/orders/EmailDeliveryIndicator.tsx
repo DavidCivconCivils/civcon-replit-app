@@ -1,6 +1,7 @@
-import { CheckCircle, AlertCircle, Mail, Clock } from "lucide-react";
+import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX } from "lucide-react";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
 
 interface EmailDeliveryStatus {
   status: 'sent' | 'failed' | 'pending';
@@ -19,54 +20,57 @@ interface EmailDeliveryIndicatorProps {
 export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className = "" }: EmailDeliveryIndicatorProps) {
   if (!emailStatus) {
     return (
-      <div className={`flex items-center space-x-1 ${className}`}>
-        <Mail className="h-4 w-4 text-gray-400" />
-        <span className="text-sm text-gray-500">No email sent</span>
+      <div className={cn("inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200", className)}>
+        <Mail className="h-3.5 w-3.5 text-gray-400" />
+        <span className="text-xs font-medium text-gray-500">Not Sent</span>
       </div>
     );
   }
 
-  const getStatusIcon = () => {
+  const getStatusConfig = () => {
     switch (emailStatus.status) {
       case 'sent':
-        return <CheckCircle className="h-4 w-4 text-green-600" />;
+        return {
+          icon: <MailCheck className="h-3.5 w-3.5" />,
+          text: 'Delivered',
+          bgColor: 'bg-green-50',
+          textColor: 'text-green-700',
+          borderColor: 'border-green-200',
+          iconColor: 'text-green-600'
+        };
       case 'failed':
-        return <AlertCircle className="h-4 w-4 text-red-600" />;
+        return {
+          icon: <MailX className="h-3.5 w-3.5" />,
+          text: 'Failed',
+          bgColor: 'bg-red-50',
+          textColor: 'text-red-700',
+          borderColor: 'border-red-200',
+          iconColor: 'text-red-600'
+        };
       case 'pending':
-        return <Clock className="h-4 w-4 text-yellow-600" />;
+        return {
+          icon: <Clock className="h-3.5 w-3.5 animate-pulse" />,
+          text: 'Sending',
+          bgColor: 'bg-amber-50',
+          textColor: 'text-amber-700',
+          borderColor: 'border-amber-200',
+          iconColor: 'text-amber-600'
+        };
       default:
-        return <Mail className="h-4 w-4 text-gray-400" />;
-    }
-  };
-
-  const getStatusColor = () => {
-    switch (emailStatus.status) {
-      case 'sent':
-        return 'text-green-600';
-      case 'failed':
-        return 'text-red-600';
-      case 'pending':
-        return 'text-yellow-600';
-      default:
-        return 'text-gray-500';
-    }
-  };
-
-  const getStatusText = () => {
-    switch (emailStatus.status) {
-      case 'sent':
-        return 'Email delivered';
-      case 'failed':
-        return 'Email failed';
-      case 'pending':
-        return 'Email pending';
-      default:
-        return 'Unknown status';
+        return {
+          icon: <Mail className="h-3.5 w-3.5" />,
+          text: 'Unknown',
+          bgColor: 'bg-gray-50',
+          textColor: 'text-gray-700',
+          borderColor: 'border-gray-200',
+          iconColor: 'text-gray-600'
+        };
     }
   };
 
   const getTooltipContent = () => {
-    let content = `Status: ${getStatusText()}`;
+    const statusText = getStatusConfig().text;
+    let content = `Email Status: ${statusText}`;
     
     if (emailStatus.recipient) {
       content += `\nRecipient: ${emailStatus.recipient}`;
@@ -78,7 +82,7 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
     }
     
     if (emailStatus.messageId) {
-      content += `\nMessage ID: ${emailStatus.messageId}`;
+      content += `\nMessage ID: ${emailStatus.messageId.substring(0, 20)}...`;
     }
     
     if (emailStatus.errorMessage) {
@@ -88,13 +92,22 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
     return content;
   };
 
+  const statusConfig = getStatusConfig();
+
   return (
-    <div className={`flex items-center space-x-1 ${className}`}>
-      {getStatusIcon()}
-      <span className={`text-sm ${getStatusColor()}`}>
-        {getStatusText()}
-      </span>
-      <HelpTooltip content={getTooltipContent()} />
+    <div className={cn("group relative", className)}>
+      <div className={cn(
+        "inline-flex items-center gap-2 px-2.5 py-1 rounded-full border transition-all duration-200 hover:shadow-sm",
+        statusConfig.bgColor,
+        statusConfig.borderColor
+      )}>
+        <span className={cn(statusConfig.iconColor)}>
+          {statusConfig.icon}
+        </span>
+        <span className={cn("text-xs font-medium", statusConfig.textColor)}>
+          {statusConfig.text}
+        </span>
+      </div>
     </div>
   );
 }

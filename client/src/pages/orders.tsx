@@ -743,7 +743,7 @@ export default function Orders() {
                                 type="purchase_order"
                               />
                             </ResponsiveTableCell>
-                            <ResponsiveTableCell hideOnMobile>
+                            <ResponsiveTableCell hideOnMobile className="min-w-[140px]">
                               <EmailDeliveryIndicator 
                                 purchaseOrderId={order.id}
                                 emailStatus={emailStatus[order.id]}
@@ -870,11 +870,11 @@ export default function Orders() {
                               </div>
                             )}
                             <div className="col-span-2">
-                              <p className="text-muted-foreground">Email Status</p>
+                              <p className="text-muted-foreground mb-1">Email Status</p>
                               <EmailDeliveryIndicator 
                                 purchaseOrderId={order.id}
                                 emailStatus={emailStatus[order.id]}
-                                className="text-xs"
+                                className="scale-90 origin-left"
                               />
                             </div>
                           </div>

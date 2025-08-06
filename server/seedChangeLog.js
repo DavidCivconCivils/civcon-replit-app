@@ -4,6 +4,54 @@ import { changeLogs } from '../shared/schema.js';
 
 const initialChangeLogs = [
   {
+    version: "v2.5.1",
+    type: "bugfix",
+    title: "Critical React Component Export Fixes & Hook Optimization",
+    description: "Fixed critical React component export issues causing application crashes in Header and Sidebar components. Resolved 'Cannot read properties of null (reading useContext)' errors and invalid hook call warnings. Updated component exports to use proper ES6 default exports and optimized React hook usage patterns.",
+    howToUse: "No action required - all fixes are automatically applied. Users should experience improved application stability with no more component crashes during navigation. Page transitions and layout rendering are now more reliable.",
+    impact: "high",
+    affectedRoles: ["admin", "finance", "requester", "operations"],
+    releaseDate: new Date('2025-08-06'),
+    createdBy: "system",
+    isVisible: true
+  },
+  {
+    version: "v2.5.0",
+    type: "feature",
+    title: "Enhanced Purchase Order Management & Performance Optimization",
+    description: "Implemented advanced purchase order editing capabilities with real-time validation. Added comprehensive email delivery tracking with visual status indicators. Enhanced depot management system with supplier-specific delivery addresses. Optimized database queries for better performance on large datasets.",
+    howToUse: "Navigate to Purchase Orders page to access new editing features. Email status indicators appear automatically next to each order showing delivery confirmation. Use the new depot selection when creating requisitions for precise delivery addressing.",
+    impact: "medium",
+    affectedRoles: ["admin", "finance", "operations"],
+    releaseDate: new Date('2025-08-05'),
+    createdBy: "system",
+    isVisible: true
+  },
+  {
+    version: "v2.4.2",
+    type: "improvement",
+    title: "WebSocket Connection Stability & Error Logging Enhancement",
+    description: "Improved WebSocket connection handling for real-time updates with automatic reconnection logic. Enhanced client-side error logging system for better debugging and user experience tracking. Added comprehensive console error monitoring and reporting.",
+    howToUse: "Real-time updates now work more reliably across all pages. If connection is lost, the system will automatically attempt to reconnect. Error reporting helps our team identify and fix issues faster.",
+    impact: "low",
+    affectedRoles: ["admin", "finance", "requester", "operations"],
+    releaseDate: new Date('2025-08-04'),
+    createdBy: "system",
+    isVisible: true
+  },
+  {
+    version: "v2.4.1",
+    type: "bugfix",
+    title: "Dialog Component Accessibility & Form Validation Fixes",
+    description: "Fixed accessibility warnings for dialog components missing proper ARIA descriptions. Resolved form validation issues in requisition creation process. Enhanced tab navigation flow for better user experience in multi-step forms.",
+    howToUse: "Dialog boxes now have proper accessibility features for screen readers. Form validation provides clearer feedback during requisition creation. Tab navigation between form sections is more intuitive.",
+    impact: "low",
+    affectedRoles: ["admin", "finance", "requester"],
+    releaseDate: new Date('2025-08-03'),
+    createdBy: "system",
+    isVisible: true
+  },
+  {
     version: "v2.4.0",
     type: "security",
     title: "Enhanced Security & Email System Hardening",

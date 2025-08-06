@@ -1,9 +1,11 @@
+
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Project, Requisition } from "@shared/schema";
 import { formatDate, getStatusColor } from "@/lib/utils";
-import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { Eye, Edit, FileText } from "lucide-react";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Eye, Edit, FileText, Calendar, MapPin, Building2, Hash } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 interface ProjectCardProps {
   project: Project;
@@ -25,68 +27,97 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
   ).length || 0;
 
   return (
-    <Card className="overflow-hidden flex flex-col hover:shadow-lg transition-shadow cursor-pointer">
-      <div 
-        className="h-48 overflow-hidden"
+    <Card className="group overflow-hidden flex flex-col hover:shadow-lg hover:shadow-blue-50 transition-all duration-200 cursor-pointer border-l-4 border-l-blue-500 bg-gradient-to-br from-white to-gray-50/30">
+      <CardHeader 
+        className="pb-3 space-y-3"
         onClick={() => onClick?.(project)}
       >
-        <img 
-          src={getProjectImage(project.id)} 
-          alt={project.name}
-          className="w-full h-full object-cover"
-        />
-      </div>
-      <CardContent 
-        className="p-4 flex-grow"
-        onClick={() => onClick?.(project)}
-      >
-        <div className="flex justify-between items-start">
-          <h3 className="text-lg font-semibold text-neutral-text">{project.name}</h3>
-          <span className={`px-2 py-1 text-xs rounded-full ${bg} ${text}`}>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-2 text-blue-600">
+            <Building2 className="h-5 w-5" />
+            <span className="text-xs font-medium uppercase tracking-wide">Project</span>
+          </div>
+          <Badge className={`${bg} ${text} font-medium`}>
             {project.status.charAt(0).toUpperCase() + project.status.slice(1)}
-          </span>
+          </Badge>
         </div>
-        <p className="text-sm text-neutral-textLight mt-1 font-mono">{project.contractNumber}</p>
-        <div className="mt-4 space-y-2">
-          <div className="flex justify-between">
-            <span className="text-sm text-neutral-textLight">Start Date:</span>
-            <span className="text-sm font-medium">{formatDate(project.startDate)}</span>
+        
+        <div>
+          <h3 className="text-xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors">
+            {project.name}
+          </h3>
+          <div className="flex items-center gap-1 mt-1 text-sm text-gray-600">
+            <Hash className="h-3 w-3" />
+            <span className="font-mono">{project.contractNumber}</span>
           </div>
         </div>
+      </CardHeader>
+
+      <CardContent 
+        className="flex-grow space-y-4 px-6 pb-4"
+        onClick={() => onClick?.(project)}
+      >
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-sm text-gray-700">
+            <Calendar className="h-4 w-4 text-blue-500" />
+            <span className="font-medium">Started:</span>
+            <span>{formatDate(project.startDate)}</span>
+          </div>
+          
+          {project.address && (
+            <div className="flex items-start gap-2 text-sm text-gray-700">
+              <MapPin className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+              <div>
+                <span className="font-medium">Location:</span>
+                <p className="text-gray-600 mt-0.5 leading-relaxed">{project.address}</p>
+              </div>
+            </div>
+          )}
+
+          {project.what3words && (
+            <div className="bg-blue-50 px-3 py-2 rounded-lg">
+              <div className="text-xs font-medium text-blue-700 mb-1">What3Words</div>
+              <div className="font-mono text-sm text-blue-800">{project.what3words}</div>
+            </div>
+          )}
+        </div>
       </CardContent>
-      <CardFooter className="border-t border-neutral-secondary p-4 bg-neutral flex justify-between">
+
+      <CardFooter className="border-t bg-gray-50/50 p-4 flex items-center justify-between">
         <button
           onClick={(e) => {
             e.stopPropagation();
             onEdit(project);
           }}
-          className="text-primary text-sm hover:underline flex items-center"
+          className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 font-medium transition-colors"
         >
-          <Edit size={16} className="mr-1" />
+          <Edit size={14} />
           Edit
         </button>
+        
         <div className="flex items-center gap-4">
           <button
             onClick={(e) => {
               e.stopPropagation();
               onClick?.(project);
             }}
-            className="text-primary text-sm hover:underline flex items-center"
+            className="text-gray-600 text-sm hover:text-gray-800 hover:underline flex items-center gap-1 font-medium transition-colors"
           >
-            <Eye size={16} className="mr-1" />
+            <Eye size={14} />
             View Details
           </button>
+          
           <Link href={`/requisitions?projectId=${project.id}&status=pending`}>
             <div 
               onClick={(e) => e.stopPropagation()}
-              className="text-primary text-sm hover:underline flex items-center cursor-pointer"
+              className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium transition-colors"
             >
-              <FileText size={16} className="mr-1" />
+              <FileText size={14} />
               Requisitions
               {outstandingCount > 0 && (
-                <span className="ml-2 px-2 py-1 text-xs bg-red-100 text-red-800 rounded-full">
+                <Badge variant="destructive" className="ml-1 px-1.5 py-0.5 text-xs h-5">
                   {outstandingCount}
-                </span>
+                </Badge>
               )}
             </div>
           </Link>
@@ -94,16 +125,4 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
       </CardFooter>
     </Card>
   );
-}
-
-// Function to get a project image based on ID to show different images
-function getProjectImage(id: number): string {
-  const images = [
-    "https://images.unsplash.com/photo-1545630478-cf62cdd247d1?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=600&h=300",
-    "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=600&h=300",
-    "https://images.unsplash.com/photo-1530435460869-d13625c69bbf?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=600&h=300",
-    "https://images.unsplash.com/photo-1503594384566-461fe158e797?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=900&h=300"
-  ];
-  
-  return images[id % images.length];
 }

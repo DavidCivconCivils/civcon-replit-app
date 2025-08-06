@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +30,7 @@ export default function Suppliers() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
@@ -56,7 +57,7 @@ export default function Suppliers() {
     queryKey: ['/api/user'],
   });
 
-  // Filter suppliers based on debounced search term for better performance
+  // Filter and sort suppliers based on search term and sort order
   const filteredSuppliers = suppliers?.filter(supplier => {
     if (!debouncedSearchTerm) return true;
 
@@ -65,6 +66,15 @@ export default function Suppliers() {
       supplier.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
       (supplier.address && supplier.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
     );
+  }).sort((a, b) => {
+    const nameA = a.name.toLowerCase();
+    const nameB = b.name.toLowerCase();
+    
+    if (sortOrder === 'asc') {
+      return nameA.localeCompare(nameB);
+    } else {
+      return nameB.localeCompare(nameA);
+    }
   });
 
   // Delete supplier mutation
@@ -108,6 +118,10 @@ export default function Suppliers() {
     if (deleteSupplier) {
       deleteMutation.mutate(deleteSupplier.id);
     }
+  };
+
+  const toggleSortOrder = () => {
+    setSortOrder(current => current === 'asc' ? 'desc' : 'asc');
   };
 
   return (
@@ -156,7 +170,19 @@ export default function Suppliers() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs sm:text-sm min-w-[120px]">Supplier Name</TableHead>
+                  <TableHead 
+                    className="text-xs sm:text-sm min-w-[120px] cursor-pointer hover:bg-gray-50 select-none"
+                    onClick={toggleSortOrder}
+                  >
+                    <div className="flex items-center gap-1">
+                      Supplier Name
+                      {sortOrder === 'asc' ? (
+                        <ChevronUp className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </div>
+                  </TableHead>
                   <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">Address</TableHead>
                   <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
                   <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">Contact Person</TableHead>
