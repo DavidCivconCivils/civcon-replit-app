@@ -99,7 +99,7 @@ export function Combobox({
           width
         )}
       >
-        <Command shouldFilter={false}>
+        <Command>
           <CommandInput 
             placeholder={placeholder} 
             value={inputValue}
@@ -108,65 +108,55 @@ export function Combobox({
           />
           <CommandEmpty className="py-3 text-sm text-center text-neutral-500">
             {emptyText}
-            {showAddNew && inputValue && typeof inputValue.trim === 'function' && inputValue.trim() && (
+            {showAddNew && inputValue && inputValue.trim() && (
               <div 
                 className="flex items-center justify-center mt-2 p-2 rounded-lg hover:bg-neutral-50 cursor-pointer transition-colors"
                 onClick={() => {
-                  if (onAddNew && typeof inputValue.trim === 'function') {
+                  if (onAddNew) {
                     onAddNew(inputValue.trim());
                   }
+                  setInputValue("")
                   setOpen(false);
                 }}
               >
                 <Plus className="mr-2 h-4 w-4 text-primary" />
                 <span className="text-primary font-medium">
-                  Add "{typeof inputValue.trim === 'function' ? inputValue.trim() : inputValue}"
+                  Add "{inputValue.trim()}"
                 </span>
               </div>
             )}
           </CommandEmpty>
           <CommandGroup className="max-h-[200px] overflow-y-auto p-1">
-            {filteredOptions.map((option) => {
+            {safeOptions.map((option) => {
               if (!option) return null;
               return (
                 <CommandItem
-                  key={option.value ? option.value : `option-${Math.random()}`}
-                  value={option.value ? option.value : ""}
+                  key={option.value}
+                  value={option.value}
                   onSelect={(currentValue) => {
-                    console.log('CommandItem onSelect called with:', currentValue, 'option.value:', option.value);
-                    if (option.value) {
-                      onChange(option.value)
-                    }
+                    onChange(option.value)
                     setInputValue("")
                     setOpen(false)
                   }}
-                  onClick={() => {
-                    console.log('CommandItem onClick called, option.value:', option.value);
-                    if (option.value) {
-                      onChange(option.value)
-                    }
-                    setInputValue("")
-                    setOpen(false)
-                  }}
-                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50"
+                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer"
                 >
                   <Check
                     className={cn(
                       "mr-2 h-4 w-4",
-                      value && option.value && value === option.value 
+                      value === option.value 
                         ? "opacity-100 text-primary" 
                         : "opacity-0"
                     )}
                   />
-                  <span>{option.label || ""}</span>
+                  <span>{option.label}</span>
                 </CommandItem>
               );
             })}
-            {showAddNew && inputValue && typeof inputValue.trim === 'function' && inputValue.trim() && (
+            {showAddNew && inputValue && inputValue.trim() && !safeOptions.some(opt => opt.label.toLowerCase() === inputValue.trim().toLowerCase()) && (
               <CommandItem
                 value="add-new"
                 onSelect={() => {
-                  if (onAddNew && typeof inputValue.trim === 'function') {
+                  if (onAddNew) {
                     onAddNew(inputValue.trim());
                   }
                   setInputValue("")
