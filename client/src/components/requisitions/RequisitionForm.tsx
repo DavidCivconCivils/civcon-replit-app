@@ -560,29 +560,39 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         const index = itemToAdd.index;
         
         console.log("Auto-selecting item for index:", index);
-        console.log("New item details:", {
-          itemName: newItem.itemName,
-          unitPrice: newItem.unitPrice,
-          unit: newItem.unit,
-          vatType: newItem.vatType
-        });
+        console.log("New item details from API:", newItem);
+        console.log("Using itemToAdd data:", itemToAdd);
         
-        // Set the form values for the current line
-        form.setValue(`items.${index}.description`, newItem.itemName || itemToAdd.description);
-        form.setValue(`items.${index}.unitPrice`, newItem.unitPrice?.toString() || itemToAdd.unitPrice, {
+        // Use the data from itemToAdd since the API response might be incomplete
+        // Set the form values for the current line using our local data
+        form.setValue(`items.${index}.description`, itemToAdd.description, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.unit`, newItem.unit || itemToAdd.unit, {
+        form.setValue(`items.${index}.unitPrice`, itemToAdd.unitPrice, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.vatType`, newItem.vatType || 'VAT 20%');
+        form.setValue(`items.${index}.unit`, itemToAdd.unit, {
+          shouldValidate: true,
+        });
+        form.setValue(`items.${index}.vatType`, 'VAT 20%', {
+          shouldValidate: true,
+        });
         
-        // Force a form re-render to ensure the values are visible
+        console.log("Form values set:", {
+          description: itemToAdd.description,
+          unitPrice: itemToAdd.unitPrice,
+          unit: itemToAdd.unit,
+          vatType: 'VAT 20%'
+        });
+        
+        // Force a form re-render and recalculate totals
         setTimeout(() => {
           form.trigger(`items.${index}.description`);
           form.trigger(`items.${index}.unitPrice`);
           form.trigger(`items.${index}.unit`);
+          form.trigger(`items.${index}.vatType`);
           calculateTotals();
+          console.log("Form triggered and totals calculated");
         }, 100);
       }
 
