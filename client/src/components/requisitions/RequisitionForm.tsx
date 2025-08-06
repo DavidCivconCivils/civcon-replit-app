@@ -544,7 +544,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     mutationFn: async (data: AddItemFormValues & { supplierId: number }) => {
       return await apiRequest("POST", `/api/suppliers/${data.supplierId}/items`, data);
     },
-    onSuccess: (newItem) => {
+    onSuccess: (newItem: any) => {
+      console.log("New item response:", newItem);
+      
       toast({
         title: "Item Added",
         description: "The item has been added to the supplier catalog and automatically selected.",
@@ -554,21 +556,34 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       setSupplierItems(prevItems => [...prevItems, newItem]);
 
       // Auto-populate the requisition line with the new item if we have itemToAdd context
-      if (itemToAdd) {
+      if (itemToAdd && typeof itemToAdd.index === 'number') {
         const index = itemToAdd.index;
         
+        console.log("Auto-selecting item for index:", index);
+        console.log("New item details:", {
+          itemName: newItem.itemName,
+          unitPrice: newItem.unitPrice,
+          unit: newItem.unit,
+          vatType: newItem.vatType
+        });
+        
         // Set the form values for the current line
-        form.setValue(`items.${index}.description`, newItem.itemName);
-        form.setValue(`items.${index}.unitPrice`, newItem.unitPrice?.toString() || "0", {
+        form.setValue(`items.${index}.description`, newItem.itemName || itemToAdd.description);
+        form.setValue(`items.${index}.unitPrice`, newItem.unitPrice?.toString() || itemToAdd.unitPrice, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.unit`, newItem.unit || "Each", {
+        form.setValue(`items.${index}.unit`, newItem.unit || itemToAdd.unit, {
           shouldValidate: true,
         });
         form.setValue(`items.${index}.vatType`, newItem.vatType || 'VAT 20%');
         
-        // Recalculate totals
-        calculateTotals();
+        // Force a form re-render to ensure the values are visible
+        setTimeout(() => {
+          form.trigger(`items.${index}.description`);
+          form.trigger(`items.${index}.unitPrice`);
+          form.trigger(`items.${index}.unit`);
+          calculateTotals();
+        }, 100);
       }
 
       // Close the dialog
@@ -579,6 +594,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       queryClient.invalidateQueries({ queryKey: ['/api/suppliers', watchedSupplierId, 'items'] });
     },
     onError: (error: Error) => {
+      console.error("Failed to add item:", error);
       toast({
         title: "Failed to Add Item",
         description: error.message || "Failed to add item to the supplier catalog.",
@@ -610,7 +626,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       itemName: itemToAdd.description,
       description: itemToAdd.description,
       unit: itemToAdd.unit,
-      unitPrice: itemToAdd.unitPrice,
+      unitPrice: parseFloat(itemToAdd.unitPrice) || 0,
       vatType: 'VAT 20%'
     });
   };
