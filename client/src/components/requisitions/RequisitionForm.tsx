@@ -106,9 +106,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       items: [
         {
           description: "",
-          quantity: 1.0,
+          quantity: 1,
           unit: "Each",
-          unitPrice: "0",
+          unitPrice: 0,
           totalPrice: "0",
           vatType: "VAT 20%",
           vatAmount: "0",
@@ -228,7 +228,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Calculate totals for each line
       items.forEach((item, index) => {
         const quantity = parseFloat(item.quantity.toString());
-        const unitPrice = parseFloat(item.unitPrice);
+        const unitPrice = parseFloat(item.unitPrice.toString());
         const totalPrice = quantity * unitPrice;
         
         // Calculate VAT based on the selected type
@@ -258,9 +258,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const addItem = () => {
     append({
       description: "",
-      quantity: 1.0,
+      quantity: 1,
       unit: "Each",
-      unitPrice: "0",
+      unitPrice: 0,
       totalPrice: "0",
       vatType: "VAT 20%",
       vatAmount: "0",
@@ -823,9 +823,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     );
                                     
                                     if (matchingItem) {
-                                      console.log('Found matching item:', matchingItem);
-                                      // Update unit price for this item (unitPrice is already a string from DB)
-                                      form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice, {
+                                      // Update unit price for this item (convert string to number for form)
+                                      form.setValue(`items.${index}.unitPrice`, parseFloat(matchingItem.unitPrice), {
                                         shouldValidate: true,
                                       });
                                       
