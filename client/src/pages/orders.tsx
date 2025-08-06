@@ -506,8 +506,8 @@ export default function Orders() {
           )}
         </TabsList>
 
-        {/* Purchase Orders Tab - Only for Finance/Admin */}
-        {isFinanceOrAdmin && (
+        {/* Purchase Orders Tab - For Admin/Finance/Operations */}
+        {canViewPurchaseOrders && (
           <TabsContent value="orders" className="space-y-3 sm:space-y-4">
           {/* Purchase Orders Filters */}
           <div className="bg-white rounded-lg shadow p-3 sm:p-4">
