@@ -78,7 +78,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               </p>
               <p className="text-xs text-neutral-tertiary truncate">
                 {user?.role === 'admin' ? 'Administrator' : 
-                 user?.role === 'finance' ? 'Finance Team' : 'Project Manager'}
+                 user?.role === 'finance' ? 'Finance Team' : 
+                 user?.role === 'operations' ? 'Operations' : 'Project Manager'}
               </p>
             </div>
             <div className="ml-auto flex gap-1 flex-shrink-0">

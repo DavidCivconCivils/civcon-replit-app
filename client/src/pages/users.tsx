@@ -59,7 +59,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  role: z.enum(["admin", "finance", "requester"], {
+  role: z.enum(["admin", "finance", "operations", "requester"], {
     required_error: "Please select a role",
   }),
   password: z.string().optional(),
@@ -185,7 +185,7 @@ export default function UsersPage() {
       email: user.email,
       firstName: user.firstName || "",
       lastName: user.lastName || "",
-      role: user.role as "admin" | "finance" | "requester",
+      role: user.role as "admin" | "finance" | "operations" | "requester",
       password: "",
       confirmPassword: "",
     });
@@ -236,6 +236,7 @@ export default function UsersPage() {
     switch (role) {
       case "admin": return "Administrator";
       case "finance": return "Finance Team";
+      case "operations": return "Operations";
       case "requester": return "Project Manager";
       default: return role;
     }
@@ -326,6 +327,8 @@ export default function UsersPage() {
                               ? "bg-blue-100 text-blue-800" 
                               : user.role === "finance" 
                               ? "bg-purple-100 text-purple-800" 
+                              : user.role === "operations"
+                              ? "bg-orange-100 text-orange-800"
                               : "bg-green-100 text-green-800"
                           }`}>
                             {getRoleDisplay(user.role)}
@@ -473,6 +476,7 @@ export default function UsersPage() {
                       <SelectContent>
                         <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="finance">Finance Team</SelectItem>
+                        <SelectItem value="operations">Operations</SelectItem>
                         <SelectItem value="requester">Project Manager</SelectItem>
                       </SelectContent>
                     </Select>
