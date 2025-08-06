@@ -802,16 +802,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       {fields.map((field, index) => (
                         <tr key={field.id}>
                           <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">{index + 1}</td>
-                          <td className="px-4 py-2 whitespace-nowrap text-center">
+                          <td className="px-4 py-2 relative">
                             <FormField
                               control={form.control}
                               name={`items.${index}.description`}
                               render={({ field }) => (
                                 <div className="w-full">
                                   <Combobox
-                                    options={supplierItems.map((item) => ({
-                                      value: item.itemName,
-                                      label: item.itemName
+                                    options={(supplierItems || []).map((item) => ({
+                                      value: item?.itemName || "",
+                                      label: item?.itemName || ""
                                     }))}
                                     value={field.value || ""}
                                     onChange={(value) => {
@@ -819,18 +819,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       field.onChange(value);
 
                                       // Find matching item in catalog
-                                      const matchingItem = supplierItems.find(item => 
-                                        item.itemName === value
+                                      const matchingItem = (supplierItems || []).find(item => 
+                                        item?.itemName === value
                                       );
 
                                       if (matchingItem) {
                                         // Update unit price for this item
-                                        form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice.toString(), {
+                                        form.setValue(`items.${index}.unitPrice`, matchingItem.unitPrice?.toString() || "0", {
                                           shouldValidate: true,
                                         });
 
                                         // Update unit for this item
-                                        form.setValue(`items.${index}.unit`, matchingItem.unit, {
+                                        form.setValue(`items.${index}.unit`, matchingItem.unit || "Each", {
                                           shouldValidate: true,
                                         });
 
