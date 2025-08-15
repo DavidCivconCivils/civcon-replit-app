@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2 } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, ChevronDown, ArrowUpDown, ChevronUp } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -36,10 +36,12 @@ export default function Orders() {
   const [activeTab, setActiveTab] = useState("pending");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [supplierFilter, setSupplierFilter] = useState<string>("all");
-  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [supplierFilter, setSupplierFilter] = useState("all");
+  const [projectFilter, setProjectFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
+  const [sortField, setSortField] = useState<'poNumber' | 'issueDate' | 'totalAmount' | 'status'>('issueDate');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
@@ -54,7 +56,7 @@ export default function Orders() {
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
-  
+
   // Add auto-refresh for real-time updates with reduced frequency
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
@@ -103,7 +105,7 @@ export default function Orders() {
 
   // Get pending requisitions - these are the ones with status 'pending' (case insensitive)
   const pendingRequisitions = requisitions.filter(req => req.status.toLowerCase() === 'pending');
-  
+
   // Get requisitions created by the current user
   const userCreatedRequisitions = user ? requisitions.filter(req => 
     req.requestedById === user.id && req.status.toLowerCase() === 'pending'
@@ -146,41 +148,61 @@ export default function Orders() {
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
-  // Filter purchase orders
-  const filteredOrders = purchaseOrders.filter(order => {
-    // Search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      const matchesSearch = (
-        order.poNumber.toLowerCase().includes(searchLower) ||
-        order.requisitionId.toString().includes(searchLower) ||
-        (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
-        (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
-        (order.project?.name || '').toLowerCase().includes(searchLower)
-      );
-      if (!matchesSearch) return false;
+  // Filter and sort purchase orders based on all criteria
+  const filteredAndSortedOrders = purchaseOrders?.filter(order => {
+    const matchesStatus = statusFilter === "all" || order.status === statusFilter;
+    const matchesSupplier = supplierFilter === "all" || order.supplier?.id.toString() === supplierFilter;
+    const matchesProject = projectFilter === "all" || order.project?.id.toString() === projectFilter;
+    const matchesSearch = !searchTerm || 
+      order.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (order.supplier?.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (order.project?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
+
+    return matchesStatus && matchesSupplier && matchesProject && matchesSearch;
+  })?.sort((a, b) => {
+    let aValue: any = a[sortField];
+    let bValue: any = b[sortField];
+
+    if (sortField === 'totalAmount') {
+      aValue = parseFloat(a.totalAmount.toString());
+      bValue = parseFloat(b.totalAmount.toString());
+      return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
+    } else if (sortField === 'issueDate') {
+      aValue = new Date(a.issueDate);
+      bValue = new Date(b.issueDate);
+      return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
+    } else {
+      aValue = aValue?.toString().toLowerCase() || '';
+      bValue = bValue?.toString().toLowerCase() || '';
+      return sortDirection === 'asc' ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
     }
-    
-    // Status filter
-    if (statusFilter !== "all" && order.status !== statusFilter) {
-      return false;
+  }) || [];
+
+  const handleSort = (field: typeof sortField) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
     }
-    
-    // Supplier filter
-    if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
-      return false;
-    }
-    
-    // Project filter
-    if (projectFilter !== "all" && order.project?.id.toString() !== projectFilter) {
-      return false;
-    }
-    
-    return true;
-  }).sort((a, b) => {
-    // Sort by date (newest first)
-    return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
-  });
+  };
+
+  const SortButton = ({ field, children }: { field: typeof sortField; children: React.ReactNode }) => (
+    <Button
+      variant="ghost"
+      onClick={() => handleSort(field)}
+      className="h-auto p-0 font-medium text-left justify-start hover:bg-transparent"
+    >
+      <span className="flex items-center gap-1">
+        {children}
+        {sortField === field ? (
+          sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
+        ) : (
+          <ArrowUpDown className="h-3 w-3 opacity-50" />
+        )}
+      </span>
+    </Button>
+  );
 
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
@@ -241,13 +263,13 @@ export default function Orders() {
         description: "Purchase order is being queued for sending.",
         variant: "default",
       });
-      
+
       // Queue the email in background
       setTimeout(async () => {
         try {
           const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
           const data = await res.json();
-          
+
           toast({
             title: "Email queued",
             description: "Purchase order has been queued for sending to the supplier.",
@@ -260,7 +282,7 @@ export default function Orders() {
           });
         }
       }, 100);
-      
+
       return { success: true };
     },
     onSuccess: () => {
@@ -308,17 +330,17 @@ export default function Orders() {
         description: `${orderIds.length} purchase orders are being queued for sending.`,
         variant: "default",
       });
-      
+
       // Clear selection immediately
       setSelectedOrders([]);
       setIsMultiSelectMode(false);
-      
+
       // Queue emails in background
       setTimeout(async () => {
         try {
           const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, { orderIds });
           const data = await res.json();
-          
+
           toast({
             title: "Emails queued",
             description: `${data.queued} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
@@ -331,7 +353,7 @@ export default function Orders() {
           });
         }
       }, 100);
-      
+
       return { success: true };
     },
     onSuccess: () => {
@@ -428,7 +450,7 @@ export default function Orders() {
   };
 
   const handleSelectAll = () => {
-    setSelectedOrders(filteredOrders.map(order => order.id));
+    setSelectedOrders(filteredAndSortedOrders.map(order => order.id));
   };
 
   const handleDeselectAll = () => {
@@ -458,7 +480,7 @@ export default function Orders() {
           </Button>
         )}
       </div>
-      
+
       {/* Procurement Process Overview */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
         <div className="flex items-start gap-2">
@@ -476,14 +498,14 @@ export default function Orders() {
           </div>
         </div>
       </div>
-      
+
       <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
           {/* Finance/Admin/Operations can see purchase orders */}
           {canViewPurchaseOrders && (
             <TabsTrigger value="orders" className="text-xs sm:text-sm py-2 sm:py-1.5">Purchase Orders</TabsTrigger>
           )}
-          
+
           {/* Finance/Admin can see all pending requisitions */}
           {isFinanceOrAdmin && (
             <TabsTrigger value="pending" className="text-xs sm:text-sm py-2 sm:py-1.5">
@@ -494,7 +516,7 @@ export default function Orders() {
               </span>
             </TabsTrigger>
           )}
-          
+
           {/* All users can see their own pending requisitions */}
           {userCreatedRequisitions.length > 0 && (
             <TabsTrigger value="my-requisitions" className="text-xs sm:text-sm py-2 sm:py-1.5">
@@ -522,7 +544,7 @@ export default function Orders() {
                   <Filter className="h-3 w-3 sm:h-4 sm:w-4" />
                   Filter
                 </Button>
-                
+
                 {canSendEmails && (
                   <Button 
                     variant={isMultiSelectMode ? "default" : "outline"} 
@@ -539,7 +561,7 @@ export default function Orders() {
                     <span className="sm:hidden">Multi</span>
                   </Button>
                 )}
-                
+
                 {isMultiSelectMode && selectedOrders.length > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-xs sm:text-sm text-neutral-textLight">
@@ -566,7 +588,7 @@ export default function Orders() {
                   </div>
                 )}
               </div>
-              
+
               <div className="relative w-full sm:w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
                 <Input 
@@ -577,7 +599,7 @@ export default function Orders() {
                 />
               </div>
             </div>
-            
+
             {/* Filter Controls */}
             {showFilters && (
               <div className="border-t pt-4 mt-4">
@@ -599,7 +621,7 @@ export default function Orders() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Supplier
@@ -618,7 +640,7 @@ export default function Orders() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Project
@@ -637,7 +659,7 @@ export default function Orders() {
                       </SelectContent>
                     </Select>
                   </div>
-                  
+
                   <div className="flex items-end">
                     <Button 
                       variant="outline" 
@@ -655,14 +677,14 @@ export default function Orders() {
               </div>
             )}
           </div>
-          
+
           {/* Purchase Orders Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
             <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
                 <div className="flex items-center gap-2 text-sm text-neutral-textLight">
-                  <span>Showing {filteredOrders.length} of {purchaseOrders.length} orders</span>
+                  <span>Showing {filteredAndSortedOrders.length} of {purchaseOrders.length} orders</span>
                   {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
                       Filtered
@@ -676,7 +698,7 @@ export default function Orders() {
                 <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
                 <p className="mt-2 text-neutral-textLight">Loading purchase orders...</p>
               </div>
-            ) : filteredOrders.length > 0 ? (
+            ) : filteredAndSortedOrders.length > 0 ? (
               <>
                 {/* Desktop Table */}
                 <div className="hidden sm:block">
@@ -686,36 +708,44 @@ export default function Orders() {
                         {isMultiSelectMode && (
                           <ResponsiveTableHeaderCell essential className="w-12">
                             <button
-                              onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
+                              onClick={selectedOrders.length === filteredAndSortedOrders.length ? handleDeselectAll : handleSelectAll}
                               className="p-1 touch-target-44"
                             >
-                              {selectedOrders.length === filteredOrders.length ? 
+                              {selectedOrders.length === filteredAndSortedOrders.length ? 
                                 <CheckSquare className="icon-responsive-sm" /> : 
                                 <Square className="icon-responsive-sm" />
                               }
                             </button>
                           </ResponsiveTableHeaderCell>
                         )}
-                        <ResponsiveTableHeaderCell essential>PO #</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>
+                          <SortButton field="poNumber">PO #</SortButton>
+                        </ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnMobile>Requisition #</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>
+                          <SortButton field="issueDate">Issue Date</SortButton>
+                        </ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>
+                          <SortButton field="totalAmount">Total</SortButton>
+                        </ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>
+                          <SortButton field="status">Status</SortButton>
+                        </ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnMobile>Email Status</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
                       </ResponsiveTableRow>
                     </ResponsiveTableHeader>
                     <ResponsiveTableBody>
-                      {filteredOrders.map((order) => {
+                      {filteredAndSortedOrders.map((order) => {
                         // Find the related requisition to get delivery date and creation date
                         const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
                         const performance = relatedRequisition 
                           ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
                           : null;
-                        
+
                         return (
                           <ResponsiveTableRow key={order.id}>
                             {isMultiSelectMode && (
@@ -812,12 +842,12 @@ export default function Orders() {
 
                 {/* Mobile Card View */}
                 <MobileCardList>
-                  {filteredOrders.map((order) => {
+                  {filteredAndSortedOrders.map((order) => {
                     const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
                     const performance = relatedRequisition 
                       ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
                       : null;
-                    
+
                     return (
                       <MobileCardItem key={order.id} onClick={() => handlePreview(order.id)}>
                         <div className="space-y-3">
@@ -849,7 +879,7 @@ export default function Orders() {
                               />
                             </div>
                           </div>
-                          
+
                           <div className="grid grid-cols-2 gap-3 text-responsive-xs">
                             <div>
                               <p className="text-muted-foreground">Requisition #</p>
@@ -1099,7 +1129,7 @@ export default function Orders() {
 
       {/* Create Purchase Order Form */}
       <PurchaseOrderForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} />
-      
+
       {/* Purchase Order Preview Dialog */}
       <Dialog open={isPreviewOpen} onOpenChange={handleClosePreview}>
         <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
