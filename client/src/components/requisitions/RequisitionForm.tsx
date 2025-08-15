@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useForm, useFieldArray, useWatch } from "react-hook-form";
+import React, { useState, useEffect } from "react";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { z } from "zod";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertRequisitionSchema, insertRequisitionItemSchema, insertSupplierItemSchema, SupplierItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -24,7 +25,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Combobox } from "@/components/ui/combobox";
 import { BasicDropdown } from "@/components/ui/basic-dropdown";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
-import { useDebounce } from "@/hooks/useDebounce";
 
 // Combine the schemas for form validation
 const requisitionItemSchema = insertRequisitionItemSchema.extend({
@@ -78,9 +78,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     unitPrice: string;
   } | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState<number | string | null>(null);
-
-  const debouncedSearchValue = useDebounce(searchValue, 300);
-  const debouncedUnitSearchValue = useDebounce(unitSearchValue, 300);
 
   // Fetch projects and suppliers
   const { data: projects = [] } = useQuery({
@@ -162,60 +159,22 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     gcTime: 0, // Don't cache
   });
 
-  // Fetch supplier items when supplier changes with intelligent error handling
-  const { data: fetchedSupplierItems = [], isFetching } = useQuery<SupplierItem[]>({
+  // Fetch supplier items for the selected supplier
+  const { data: fetchedSupplierItems = [] } = useQuery({
     queryKey: ['/api/suppliers', watchedSupplierId, 'items'],
     queryFn: async () => {
       if (!watchedSupplierId) return [];
-      try {
-        const response = await fetch(`/api/suppliers/${watchedSupplierId}/items`);
-        if (!response.ok) {
-          if (response.status === 404) {
-            console.log('No items found for supplier, returning empty array');
-            return [];
-          }
-          throw new Error(`Failed to fetch supplier items: ${response.status}`);
-        }
-        const data = await response.json();
-        return data || [];
-      } catch (error) {
-        console.error('Error fetching supplier items:', error);
-        return [];
-      }
+      const response = await fetch(`/api/suppliers/${watchedSupplierId}/items`);
+      if (!response.ok) return [];
+      return response.json();
     },
     enabled: !!watchedSupplierId,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
   });
 
-  // Update local supplier items when data changes
+  // Update the local supplier items state when the fetched items change
   useEffect(() => {
-    if (fetchedSupplierItems) {
-      setSupplierItems(fetchedSupplierItems);
-    }
+    setSupplierItems(fetchedSupplierItems);
   }, [fetchedSupplierItems]);
-
-  // Memoize filtered items to prevent unnecessary re-filtering
-  const filteredItems = useMemo(() => {
-    if (!debouncedSearchValue.trim()) return supplierItems;
-
-    return supplierItems.filter(item => 
-      item.itemName.toLowerCase().includes(debouncedSearchValue.toLowerCase()) ||
-      (item.description && item.description.toLowerCase().includes(debouncedSearchValue.toLowerCase()))
-    );
-  }, [supplierItems, debouncedSearchValue]);
-
-  // Memoize unique units to prevent unnecessary re-filtering
-  const uniqueUnits = useMemo(() => {
-    const units = new Set(supplierItems.map(item => item.unit));
-    const unitsArray = Array.from(units);
-
-    if (!debouncedUnitSearchValue.trim()) return unitsArray;
-
-    return unitsArray.filter(unit =>
-      unit.toLowerCase().includes(debouncedUnitSearchValue.toLowerCase())
-    );
-  }, [supplierItems, debouncedUnitSearchValue]);
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -262,77 +221,39 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     return preferredSuppliers.some(ps => ps.supplier.id === supplierId && ps.isEnabled);
   };
 
-  // Optimize calculateTotals function with useCallback
-  const calculateTotals = useCallback(() => {
-    const watchedItems = form.getValues("items");
-
-    let subtotal = 0;
-    let vatTotal = 0;
-
-    watchedItems.forEach((item) => {
-      if (item.quantity && item.unitPrice) {
-        const lineTotal = parseFloat(item.quantity.toString()) * parseFloat(item.unitPrice.toString());
-        subtotal += lineTotal;
-
-        // Calculate VAT based on type
-        if (item.vatType === "VAT 20%") {
-          vatTotal += lineTotal * 0.2;
-        }
-        // VAT 0% and "20% RC CIS (0%)" add no VAT
-      }
-    });
-
-    const total = subtotal + vatTotal;
-
-    form.setValue("subtotal", subtotal.toFixed(2), { shouldTouch: false });
-    form.setValue("vatTotal", vatTotal.toFixed(2), { shouldTouch: false });
-    form.setValue("totalAmount", total.toFixed(2), { shouldTouch: false });
-  }, [form]);
-
   // This function will be called directly when quantity or price changes
-  useEffect(() => {
-    // Use requestAnimationFrame to batch updates and potentially improve performance
-    const timeoutId = setTimeout(() => calculateTotals(), 0);
-    return () => clearTimeout(timeoutId);
-  }, [watchedItems, calculateTotals]);
+  const calculateTotals = () => {
+    setTimeout(() => {
+      const items = form.getValues("items");
 
+      // Calculate totals for each line
+      items.forEach((item, index) => {
+        const quantity = parseFloat(item.quantity.toString());
+        const unitPrice = parseFloat(item.unitPrice);
+        const totalPrice = quantity * unitPrice;
 
-  // Optimize item selection with useCallback to prevent unnecessary re-renders
-  const handleItemSelect = useCallback((index: number, item: SupplierItem) => {
-    // Batch all form updates together for better performance
-    requestAnimationFrame(() => {
-      form.setValue(`items.${index}.description`, item.itemName, {
-        shouldValidate: true,
+        // Calculate VAT based on the selected type
+        let vatAmount = 0;
+        if (item.vatType === "VAT 20%") {
+          vatAmount = totalPrice * 0.2;
+        } else if (item.vatType === "20% RC CIS (0%)") {
+          // For RC CIS, we show the VAT amount in the display but it nets to zero
+          vatAmount = 0; // Net effect is zero
+        }
+
+        // Update the fields in the form
+        form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
+        form.setValue(`items.${index}.vatAmount`, vatAmount.toFixed(2));
       });
-      form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
-        shouldValidate: true,
-      });
-      form.setValue(`items.${index}.unit`, item.unit || "Each", {
-        shouldValidate: true,
-      });
-      form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
 
-      // Close the dropdown and clear search
-      setDropdownOpen(null);
-      setActiveItemCombobox(null);
-      setSearchValue("");
+      // Calculate grand total
+      const grandTotal = items.reduce((sum, item) => {
+        return sum + parseFloat(item.totalPrice);
+      }, 0);
 
-      // Recalculate totals after form update
-      setTimeout(() => calculateTotals(), 0);
-    });
-  }, [form, calculateTotals]);
-
-  // Optimize unit selection with useCallback
-  const handleUnitSelect = useCallback((index: number, unit: string) => {
-    requestAnimationFrame(() => {
-      form.setValue(`items.${index}.unit`, unit, {
-        shouldValidate: true,
-      });
-      setDropdownOpen(null);
-      setActiveUnitCombobox(null);
-      setUnitSearchValue("");
-    });
-  }, [form]);
+      form.setValue("totalAmount", grandTotal.toFixed(2));
+    }, 0);
+  };
 
   // Add a default new item
   const addItem = () => {
@@ -625,7 +546,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     },
     onSuccess: (newItem: any) => {
       console.log("New item response:", newItem);
-
+      
       toast({
         title: "Item Added",
         description: "The item has been added to the supplier catalog and automatically selected.",
@@ -637,11 +558,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Auto-populate the requisition line with the new item if we have itemToAdd context
       if (itemToAdd && typeof itemToAdd.index === 'number') {
         const index = itemToAdd.index;
-
+        
         console.log("Auto-selecting item for index:", index);
         console.log("New item details from API:", newItem);
         console.log("Using itemToAdd data:", itemToAdd);
-
+        
         // Use the data from itemToAdd since the API response might be incomplete
         // Set the form values for the current line using our local data
         form.setValue(`items.${index}.description`, itemToAdd.description, {
@@ -653,15 +574,17 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue(`items.${index}.unit`, itemToAdd.unit, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.vatType`, 'VAT 20%');
-
+        form.setValue(`items.${index}.vatType`, 'VAT 20%', {
+          shouldValidate: true,
+        });
+        
         console.log("Form values set:", {
           description: itemToAdd.description,
           unitPrice: itemToAdd.unitPrice,
           unit: itemToAdd.unit,
           vatType: 'VAT 20%'
         });
-
+        
         // Force a form re-render and recalculate totals
         setTimeout(() => {
           form.trigger(`items.${index}.description`);
@@ -931,13 +854,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               name={`items.${index}.description`}
                               render={({ field }) => (
                                 <div className="w-full relative" style={{ zIndex: dropdownOpen === index ? 1000 : 'auto' }}>
-                                  <Input
+                                  <input
                                     type="text"
                                     data-dropdown-trigger={index}
                                     value={field.value || ""}
                                     onChange={(e) => {
                                       field.onChange(e.target.value);
-                                      setSearchValue(e.target.value);
                                     }}
                                     onFocus={() => setDropdownOpen(index)}
                                     onBlur={() => {
@@ -946,28 +868,42 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     placeholder="Type to search items or add new..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                   />
-
-                                  {dropdownOpen === index && (
+                                  
+                                  {dropdownOpen === index && supplierItems && supplierItems.length > 0 && (
                                     <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full"
                                     >
-                                      {filteredItems.map((item) => (
+                                      {(supplierItems || [])
+                                        .filter(item => 
+                                          !field.value || 
+                                          item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                        )
+                                        .map((item) => (
                                           <div
                                             key={item.id}
                                             className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors"
                                             onMouseDown={(e) => {
                                               e.preventDefault();
-                                              handleItemSelect(index, item);
+                                              field.onChange(item.itemName);
+                                              form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                shouldValidate: true,
+                                              });
+                                              form.setValue(`items.${index}.unit`, item.unit || "Each", {
+                                                shouldValidate: true,
+                                              });
+                                              form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
+                                              calculateTotals();
+                                              setDropdownOpen(null);
                                             }}
                                           >
                                             <div className="font-medium text-neutral-900">{item.itemName}</div>
                                             <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
                                           </div>
                                         ))}
+                                      
 
 
-
-                                      {searchValue && searchValue.trim() && !filteredItems.some(item => 
-                                        item?.itemName?.toLowerCase() === searchValue.toLowerCase()
+                                      {field.value && field.value.trim() && !(supplierItems || []).some(item => 
+                                        item?.itemName?.toLowerCase() === field.value.toLowerCase()
                                       ) && (
                                         <div
                                           className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
@@ -975,7 +911,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                             e.preventDefault();
                                             setItemToAdd({
                                               index,
-                                              description: searchValue,
+                                              description: field.value,
                                               unit: form.getValues(`items.${index}.unit`) || "Each",
                                               unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
                                             });
@@ -984,7 +920,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                           }}
                                         >
                                           <Plus className="mr-2 h-4 w-4" />
-                                          Add "{searchValue}" to catalog
+                                          Add "{field.value}" to catalog
                                         </div>
                                       )}
                                     </div>
@@ -1019,13 +955,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               name={`items.${index}.unit`}
                               render={({ field }) => (
                                 <div className="w-full relative" style={{ zIndex: dropdownOpen === `unit-${index}` ? 1000 : 'auto' }}>
-                                  <Input
+                                  <input
                                     type="text"
                                     data-dropdown-trigger={`unit-${index}`}
                                     value={field.value || ""}
                                     onChange={(e) => {
                                       field.onChange(e.target.value);
-                                      setUnitSearchValue(e.target.value);
                                     }}
                                     onFocus={() => setDropdownOpen(`unit-${index}`)}
                                     onBlur={() => {
@@ -1034,33 +969,47 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     placeholder="Select or search unit..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
                                   />
-
+                                  
                                   {dropdownOpen === `unit-${index}` && (
                                     <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-60 overflow-y-auto w-full mt-1 left-0 top-full">
-                                      {uniqueUnits.map((unit) => (
+                                      {[
+                                        "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
+                                        "Pack", "Set", "Ton", "Week", "Month", "Square Meter", "Cubic Meter", "Linear Meter"
+                                      ]
+                                        .filter(unit => 
+                                          !field.value || 
+                                          unit.toLowerCase().includes(field.value.toLowerCase())
+                                        )
+                                        .map((unit) => (
                                           <div
                                             key={unit}
                                             className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors text-center"
                                             onMouseDown={(e) => {
                                               e.preventDefault();
-                                              handleUnitSelect(index, unit);
+                                              field.onChange(unit);
+                                              calculateTotals();
+                                              setDropdownOpen(null);
                                             }}
                                           >
                                             {unit}
                                           </div>
                                         ))}
-
-                                      {unitSearchValue && unitSearchValue.trim() && !uniqueUnits.some(unit => unit.toLowerCase() === unitSearchValue.toLowerCase()) && (
+                                      
+                                      {field.value && field.value.trim() && ![
+                                        "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
+                                        "Pack", "Set", "Ton", "Week", "Month", "Square Meter", "Cubic Meter", "Linear Meter"
+                                      ].some(unit => unit.toLowerCase() === field.value.toLowerCase()) && (
                                         <div
                                           className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center justify-center font-medium"
                                           onMouseDown={(e) => {
                                             e.preventDefault();
-                                            handleUnitSelect(index, unitSearchValue);
+                                            field.onChange(field.value);
+                                            calculateTotals();
                                             setDropdownOpen(null);
                                           }}
                                         >
                                           <Plus className="mr-2 h-4 w-4" />
-                                          Add "{unitSearchValue}" as unit
+                                          Add "{field.value}" as unit
                                         </div>
                                       )}
                                     </div>

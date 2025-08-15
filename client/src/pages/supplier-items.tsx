@@ -22,7 +22,7 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Edit, Trash2, Plus, ArrowLeft, Search, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react";
+import { Edit, Trash2, Plus, ArrowLeft, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -43,8 +43,6 @@ export default function SupplierItems() {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
-  const [sortField, setSortField] = useState<'itemName' | 'unitPrice' | 'unit' | 'vatType'>('itemName');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   // Get supplier ID from URL - check both wouter location and browser location
   let supplierId: string | null = null;
@@ -114,56 +112,16 @@ export default function SupplierItems() {
     placeholderData: [], // Show empty list immediately
   });
 
-  // Filter and sort items
-  const filteredAndSortedItems = items?.filter(item => {
+  // Filter items based on search term
+  const filteredItems = items?.filter(item => {
     if (!debouncedSearchTerm) return true;
     
     return (
       item.itemName.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
       (item.description && item.description.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
-      item.unit.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      item.vatType.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+      item.unit.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
     );
-  })?.sort((a, b) => {
-    let aValue: string | number = a[sortField];
-    let bValue: string | number = b[sortField];
-    
-    if (sortField === 'unitPrice') {
-      aValue = parseFloat(a.unitPrice.toString());
-      bValue = parseFloat(b.unitPrice.toString());
-      return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
-    } else {
-      aValue = aValue?.toString().toLowerCase() || '';
-      bValue = bValue?.toString().toLowerCase() || '';
-      return sortDirection === 'asc' ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
-    }
   });
-
-  const handleSort = (field: typeof sortField) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  const SortButton = ({ field, children }: { field: typeof sortField; children: React.ReactNode }) => (
-    <Button
-      variant="ghost"
-      onClick={() => handleSort(field)}
-      className="h-auto p-0 font-medium text-left justify-start hover:bg-transparent"
-    >
-      <span className="flex items-center gap-1">
-        {children}
-        {sortField === field ? (
-          sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-        ) : (
-          <ArrowUpDown className="h-3 w-3 opacity-50" />
-        )}
-      </span>
-    </Button>
-  );
 
   // Create item mutation
   const createItemMutation = useMutation({
@@ -332,51 +290,20 @@ export default function SupplierItems() {
       </div>
 
       {/* Search and Add */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
-            <Input 
-              placeholder="Search items..." 
-              className="pl-10"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <Button onClick={handleAddNew} className="flex items-center">
-            <Plus className="h-4 w-4 mr-2" />
-            Add New Item
-          </Button>
+      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+          <Input 
+            placeholder="Search items..." 
+            className="pl-10"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
         </div>
-        
-        <div className="flex gap-4">
-          <div className="w-48">
-            <Label className="block text-sm font-medium text-neutral-textLight mb-1">Sort By</Label>
-            <Select value={sortField} onValueChange={(value) => setSortField(value as typeof sortField)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="itemName">Item Name</SelectItem>
-                <SelectItem value="unitPrice">Price</SelectItem>
-                <SelectItem value="unit">Unit</SelectItem>
-                <SelectItem value="vatType">VAT Type</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="w-32">
-            <Label className="block text-sm font-medium text-neutral-textLight mb-1">Order</Label>
-            <Select value={sortDirection} onValueChange={(value) => setSortDirection(value as 'asc' | 'desc')}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="asc">{sortField === 'unitPrice' ? 'Low-High' : 'A-Z'}</SelectItem>
-                <SelectItem value="desc">{sortField === 'unitPrice' ? 'High-Low' : 'Z-A'}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        <Button onClick={handleAddNew} className="flex items-center">
+          <Plus className="h-4 w-4 mr-2" />
+          Add New Item
+        </Button>
       </div>
 
       {/* Form Card */}
@@ -495,7 +422,7 @@ export default function SupplierItems() {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span>
-              {filteredAndSortedItems?.length || 0} {(filteredAndSortedItems?.length || 0) === 1 ? "Item" : "Items"}
+              {filteredItems?.length || 0} {(filteredItems?.length || 0) === 1 ? "Item" : "Items"}
               {searchTerm && ` (filtered from ${items?.length || 0})`}
             </span>
           </CardTitle>
@@ -505,29 +432,21 @@ export default function SupplierItems() {
             <div className="flex justify-center p-8">
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
             </div>
-          ) : filteredAndSortedItems && filteredAndSortedItems.length > 0 ? (
+          ) : filteredItems && filteredItems.length > 0 ? (
             <div className="border rounded-md overflow-hidden">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>
-                      <SortButton field="itemName">Item Name</SortButton>
-                    </TableHead>
+                    <TableHead>Item Name</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead>
-                      <SortButton field="unit">Unit</SortButton>
-                    </TableHead>
-                    <TableHead>
-                      <SortButton field="unitPrice">Price</SortButton>
-                    </TableHead>
-                    <TableHead>
-                      <SortButton field="vatType">VAT Type</SortButton>
-                    </TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>VAT Type</TableHead>
                     <TableHead className="w-[100px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAndSortedItems.map((item) => (
+                  {filteredItems.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.itemName}</TableCell>
                       <TableCell>{item.description || "—"}</TableCell>
