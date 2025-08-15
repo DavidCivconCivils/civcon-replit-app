@@ -78,6 +78,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     unitPrice: string;
   } | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState<number | string | null>(null);
+  const [searchTerms, setSearchTerms] = useState<Record<string, string>>({});
 
   // Fetch projects and suppliers
   const { data: projects = [] } = useQuery({
@@ -859,49 +860,64 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     data-dropdown-trigger={index}
                                     value={field.value || ""}
                                     onChange={(e) => {
-                                      field.onChange(e.target.value);
+                                      const value = e.target.value;
+                                      field.onChange(value);
+                                      setSearchTerms(prev => ({ ...prev, [`desc-${index}`]: value }));
+                                      // Ensure dropdown opens on typing
+                                      if (!dropdownOpen && value.length > 0) {
+                                        setDropdownOpen(index);
+                                      }
                                     }}
-                                    onFocus={() => setDropdownOpen(index)}
+                                    onFocus={() => {
+                                      console.log(`Focusing description field ${index}`);
+                                      setDropdownOpen(index);
+                                    }}
                                     onBlur={() => {
-                                      setTimeout(() => setDropdownOpen(null), 150);
+                                      setTimeout(() => {
+                                        console.log(`Blurring description field ${index}`);
+                                        setDropdownOpen(null);
+                                      }, 200);
                                     }}
                                     placeholder="Type to search items or add new..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                   />
                                   
-                                  {dropdownOpen === index && supplierItems && supplierItems.length > 0 && (
-                                    <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full"
-                                    >
-                                      {(supplierItems || [])
-                                        .filter(item => 
-                                          !field.value || 
-                                          item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
-                                        )
-                                        .map((item) => (
-                                          <div
-                                            key={item.id}
-                                            className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors"
-                                            onMouseDown={(e) => {
-                                              e.preventDefault();
-                                              field.onChange(item.itemName);
-                                              form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
-                                                shouldValidate: true,
-                                              });
-                                              form.setValue(`items.${index}.unit`, item.unit || "Each", {
-                                                shouldValidate: true,
-                                              });
-                                              form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
-                                              calculateTotals();
-                                              setDropdownOpen(null);
-                                            }}
-                                          >
-                                            <div className="font-medium text-neutral-900">{item.itemName}</div>
-                                            <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
-                                          </div>
-                                        ))}
+                                  {dropdownOpen === index && (
+                                    <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full">
+                                      {supplierItems && supplierItems.length > 0 ? (
+                                        (supplierItems || [])
+                                          .filter(item => 
+                                            !field.value || 
+                                            item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                          )
+                                          .map((item) => (
+                                            <div
+                                              key={item.id}
+                                              className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors"
+                                              onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                field.onChange(item.itemName);
+                                                form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                  shouldValidate: true,
+                                                });
+                                                form.setValue(`items.${index}.unit`, item.unit || "Each", {
+                                                  shouldValidate: true,
+                                                });
+                                                form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
+                                                calculateTotals();
+                                                setDropdownOpen(null);
+                                              }}
+                                            >
+                                              <div className="font-medium text-neutral-900">{item.itemName}</div>
+                                              <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
+                                            </div>
+                                          ))
+                                      ) : (
+                                        <div className="px-4 py-3 text-sm text-neutral-500 text-center">
+                                          {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
+                                        </div>
+                                      )}
                                       
-
-
                                       {field.value && field.value.trim() && !(supplierItems || []).some(item => 
                                         item?.itemName?.toLowerCase() === field.value.toLowerCase()
                                       ) && (
@@ -925,6 +941,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       )}
                                     </div>
                                   )}
+
                                 </div>
                               )}
                             />
@@ -960,11 +977,22 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     data-dropdown-trigger={`unit-${index}`}
                                     value={field.value || ""}
                                     onChange={(e) => {
-                                      field.onChange(e.target.value);
+                                      const value = e.target.value;
+                                      field.onChange(value);
+                                      // Ensure dropdown opens on typing
+                                      if (!dropdownOpen && value.length > 0) {
+                                        setDropdownOpen(`unit-${index}`);
+                                      }
                                     }}
-                                    onFocus={() => setDropdownOpen(`unit-${index}`)}
+                                    onFocus={() => {
+                                      console.log(`Focusing unit field ${index}`);
+                                      setDropdownOpen(`unit-${index}`);
+                                    }}
                                     onBlur={() => {
-                                      setTimeout(() => setDropdownOpen(null), 150);
+                                      setTimeout(() => {
+                                        console.log(`Blurring unit field ${index}`);
+                                        setDropdownOpen(null);
+                                      }, 200);
                                     }}
                                     placeholder="Select or search unit..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
