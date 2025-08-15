@@ -10,10 +10,9 @@ import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,8 +33,6 @@ export default function Suppliers() {
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
-  const [sortField, setSortField] = useState<'name' | 'email' | 'address' | 'contactPerson'>('name');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -59,52 +56,16 @@ export default function Suppliers() {
     queryKey: ['/api/user'],
   });
 
-  // Filter and sort suppliers
-  const filteredAndSortedSuppliers = suppliers?.filter(supplier => {
+  // Filter suppliers based on debounced search term for better performance
+  const filteredSuppliers = suppliers?.filter(supplier => {
     if (!debouncedSearchTerm) return true;
 
     return (
       supplier.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
       supplier.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      (supplier.address && supplier.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase())) ||
-      (supplier.contactPerson && supplier.contactPerson.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
+      (supplier.address && supplier.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
     );
-  })?.sort((a, b) => {
-    const aValue = a[sortField]?.toLowerCase() || '';
-    const bValue = b[sortField]?.toLowerCase() || '';
-    
-    if (sortDirection === 'asc') {
-      return aValue.localeCompare(bValue);
-    } else {
-      return bValue.localeCompare(aValue);
-    }
   });
-
-  const handleSort = (field: typeof sortField) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection('asc');
-    }
-  };
-
-  const SortButton = ({ field, children }: { field: typeof sortField; children: React.ReactNode }) => (
-    <Button
-      variant="ghost"
-      onClick={() => handleSort(field)}
-      className="h-auto p-0 font-medium text-left justify-start hover:bg-transparent"
-    >
-      <span className="flex items-center gap-1">
-        {children}
-        {sortField === field ? (
-          sortDirection === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />
-        ) : (
-          <ArrowUpDown className="h-3 w-3 opacity-50" />
-        )}
-      </span>
-    </Button>
-  );
 
   // Delete supplier mutation
   const deleteMutation = useMutation({
@@ -167,7 +128,7 @@ export default function Suppliers() {
       {/* Supplier Filters */}
       <div className="bg-white rounded-lg shadow p-3 sm:p-4">
         <div className="flex flex-wrap gap-4">
-          <div className="w-full sm:w-auto flex-grow">
+          <div className="w-full flex-grow">
             <Label htmlFor="search-suppliers" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Search</Label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
@@ -180,32 +141,6 @@ export default function Suppliers() {
               />
             </div>
           </div>
-          <div className="w-full sm:w-48">
-            <Label className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Sort By</Label>
-            <Select value={sortField} onValueChange={(value) => setSortField(value as typeof sortField)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="name">Name</SelectItem>
-                <SelectItem value="email">Email</SelectItem>
-                <SelectItem value="address">Address</SelectItem>
-                <SelectItem value="contactPerson">Contact Person</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="w-full sm:w-32">
-            <Label className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Order</Label>
-            <Select value={sortDirection} onValueChange={(value) => setSortDirection(value as 'asc' | 'desc')}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="asc">A-Z</SelectItem>
-                <SelectItem value="desc">Z-A</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </div>
 
@@ -216,28 +151,20 @@ export default function Suppliers() {
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
             <p className="mt-2 text-sm sm:text-base text-neutral-textLight">Loading suppliers...</p>
           </div>
-        ) : filteredAndSortedSuppliers && filteredAndSortedSuppliers.length > 0 ? (
+        ) : filteredSuppliers && filteredSuppliers.length > 0 ? (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs sm:text-sm min-w-[120px]">
-                    <SortButton field="name">Supplier Name</SortButton>
-                  </TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">
-                    <SortButton field="address">Address</SortButton>
-                  </TableHead>
-                  <TableHead className="text-xs sm:text-sm min-w-[150px]">
-                    <SortButton field="email">Email</SortButton>
-                  </TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">
-                    <SortButton field="contactPerson">Contact Person</SortButton>
-                  </TableHead>
+                  <TableHead className="text-xs sm:text-sm min-w-[120px]">Supplier Name</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">Address</TableHead>
+                  <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">Contact Person</TableHead>
                   <TableHead className="text-xs sm:text-sm text-right min-w-[140px] sm:min-w-[160px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredAndSortedSuppliers.map((supplier) => (
+                {filteredSuppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium text-xs sm:text-sm min-w-[120px]">{supplier.name}</TableCell>
                     <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell min-w-[200px]">{supplier.address}</TableCell>
