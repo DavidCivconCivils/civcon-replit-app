@@ -225,7 +225,7 @@ export async function generatePDF(
   const poData = data as PurchaseOrderData;
   const useDepot = type === 'purchaseOrder' && poData.depot;
   
-  const supplierAddressLines = (useDepot ? poData.depot.address : data.supplier.address).split('\n').filter(line => line.trim());
+  const supplierAddressLines = (useDepot ? poData.depot.address : data.supplier.address).split('\n').filter((line: string) => line.trim());
   const supplierContactLines = [
     useDepot && poData.depot.email ? `Email: ${poData.depot.email}` : data.supplier.email ? `Email: ${data.supplier.email}` : ''
   ].filter(line => line);
@@ -246,10 +246,14 @@ export async function generatePDF(
   
   // Account for site contact information in delivery content height
   let siteContactHeight = 0;
-  if (data.project.siteContactName || data.project.siteContactPhone) {
+  // Use project site contact only (requisitions don't have per-delivery site contacts)
+  const hasSiteContact = data.project.siteContactName;
+  const hasSitePhone = data.project.siteContactPhone;
+  
+  if (hasSiteContact) {
     siteContactHeight = 8; // Header + spacing
-    if (data.project.siteContactName) siteContactHeight += 4;
-    if (data.project.siteContactPhone) siteContactHeight += 4;
+    siteContactHeight += 4; // Name line
+    if (hasSitePhone) siteContactHeight += 4; // Phone line
   }
   
   const deliveryContentHeight = 15 + (deliveryAddressLines.length * 4) + (deliveryInstructionLines.length * 4) + 8 + siteContactHeight;
@@ -357,22 +361,30 @@ export async function generatePDF(
     deliveryY += 6;
   }
 
-  // Site Contact Information (if available from project)
-  if (data.project.siteContactName || data.project.siteContactPhone) {
+  // Site Contact Information - Use project contact only (one site contact per PO)
+  // This ensures there's only one site contact displayed on the purchase order
+  let siteContactName = '';
+  let siteContactPhone = '';
+  
+  if (data.project.siteContactName) {
+    // Use project site contact - ensures only one contact is shown
+    siteContactName = data.project.siteContactName;
+    siteContactPhone = data.project.siteContactPhone || '';
+  }
+  
+  if (siteContactName) {
     doc.setFont('helvetica', 'bold');
     doc.text(`Site Contact:`, rightBoxX + 4, deliveryY);
     doc.setFont('helvetica', 'normal');
     deliveryY += 4;
     
-    if (data.project.siteContactName) {
-      autoScaleText(data.project.siteContactName, boxWidth - 12, 8);
-      doc.text(data.project.siteContactName, rightBoxX + 4, deliveryY);
-      deliveryY += 4;
-    }
+    autoScaleText(siteContactName, boxWidth - 12, 8);
+    doc.text(siteContactName, rightBoxX + 4, deliveryY);
+    deliveryY += 4;
     
-    if (data.project.siteContactPhone) {
-      autoScaleText(`Phone: ${data.project.siteContactPhone}`, boxWidth - 12, 8);
-      doc.text(`Phone: ${data.project.siteContactPhone}`, rightBoxX + 4, deliveryY);
+    if (siteContactPhone) {
+      autoScaleText(`Phone: ${siteContactPhone}`, boxWidth - 12, 8);
+      doc.text(`Phone: ${siteContactPhone}`, rightBoxX + 4, deliveryY);
       deliveryY += 4;
     }
     
@@ -419,11 +431,17 @@ export async function generatePDF(
   ];
 
   const tableRows = data.items.map((item, index) => {
+    // Truncate long descriptions to prevent overflow
+    let description = item.description || '';
+    if (description.length > 50) {
+      description = description.substring(0, 47) + '...';
+    }
+    
     return {
       index: (index + 1).toString(),
-      description: item.description,
+      description: description,
       quantity: item.quantity.toString(),
-      unit: item.unit,
+      unit: item.unit || 'Each',
       unitPrice: `£${parseFloat(item.unitPrice.toString()).toFixed(2)}`,
       vatType: item.vatType || 'VAT 20%',
       totalPrice: `£${parseFloat(item.totalPrice.toString()).toFixed(2)}`
@@ -472,8 +490,8 @@ export async function generatePDF(
 
   footerRows.push(['', '', '', '', '', 'Total:', `£${totalAmount}`]);
 
-  // Auto-scaling table with max 10 items per page
-  const itemsPerPage = 10;
+  // Auto-scaling table with max 8 items per page for better spacing
+  const itemsPerPage = 8;
   const totalItems = tableRows.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage);
 
@@ -488,11 +506,14 @@ export async function generatePDF(
       addPageHeader();
       currentY = 55;
 
-      // Add page title for continuation
+      // Add page title for continuation with page numbers
       doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
-      doc.text(`${type === 'requisition' ? 'Requisition' : 'Purchase Order'} Items (continued)`, margin, currentY);
-      currentY += 6;
+      doc.text(`${type === 'requisition' ? 'Requisition' : 'Purchase Order'} Items (continued - Page ${pageIndex + 1} of ${totalPages})`, margin, currentY);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.text(`${type === 'purchaseOrder' ? `PO: ${documentNumber}` : `Req: ${documentNumber}`}`, margin, currentY + 4);
+      currentY += 10;
     }
 
     // Determine if this is the last page to include footer rows
@@ -510,13 +531,28 @@ export async function generatePDF(
         fontSize: 8,
         cellPadding: 2,
         overflow: 'linebreak',
-        cellWidth: 'auto'
+        cellWidth: 'auto',
+        minCellHeight: 6
+      },
+      columnStyles: {
+        0: { cellWidth: 10 }, // # column
+        1: { cellWidth: 'auto', minCellWidth: 40 }, // Description
+        2: { cellWidth: 20 }, // Quantity
+        3: { cellWidth: 20 }, // Unit
+        4: { cellWidth: 25 }, // Unit Price
+        5: { cellWidth: 30 }, // VAT
+        6: { cellWidth: 25 }  // Total
       },
       headStyles: {
         fillColor: [26, 82, 118], // Civcon blue
         textColor: [255, 255, 255],
         fontStyle: 'bold',
-        fontSize: 8
+        fontSize: 8,
+        halign: 'center'
+      },
+      bodyStyles: {
+        fontSize: 7,
+        textColor: [0, 0, 0]
       },
       footStyles: {
         fillColor: [230, 240, 250], // Light Civcon blue
@@ -526,7 +562,18 @@ export async function generatePDF(
       },
       didDrawPage: (data) => {
         currentY = data.cursor?.y || currentY;
-      }
+        
+        // Add page numbers to all pages
+        const pageNumber = doc.getNumberOfPages();
+        doc.setFontSize(8);
+        doc.setTextColor(128);
+        doc.text(`Page ${pageNumber}`, pageWidth - margin - 20, pageHeight - 10);
+        doc.setTextColor(0);
+      },
+      // Ensure table doesn't overflow page
+      pageBreak: 'auto',
+      showHead: 'everyPage',
+      rowPageBreak: 'avoid'
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 6;
