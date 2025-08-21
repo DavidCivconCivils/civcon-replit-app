@@ -643,12 +643,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-neutral-text">Create Purchase Requisition</h2>
+    <div className="space-y-6 max-w-full overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <h2 className="text-xl sm:text-2xl font-bold text-neutral-text">Create Purchase Requisition</h2>
         <Button 
           variant="outline" 
           onClick={() => setPreviewVisible(true)}
+          className="w-full sm:w-auto"
         >
           Preview Requisition
         </Button>
@@ -656,11 +657,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-4 bg-neutral-secondary border">
-              <TabsTrigger value="basic-info">Basic Info</TabsTrigger>
-              <TabsTrigger value="items-info">Items & Delivery</TabsTrigger>
-              <TabsTrigger value="delivery-info">Review & Submit</TabsTrigger>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="mb-4 bg-neutral-secondary border w-full grid grid-cols-3 h-auto">
+              <TabsTrigger value="basic-info" className="text-xs sm:text-sm px-2 py-2">Basic Info</TabsTrigger>
+              <TabsTrigger value="items-info" className="text-xs sm:text-sm px-2 py-2">Items & Delivery</TabsTrigger>
+              <TabsTrigger value="delivery-info" className="text-xs sm:text-sm px-2 py-2">Review & Submit</TabsTrigger>
             </TabsList>
 
             {/* Basic Info Tab */}
@@ -816,6 +817,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     console.log("Continue to Items button clicked");
                     validateAndGoToNextTab();
                   }}
+                  className="w-full sm:w-auto"
                 >
                   Continue to Items
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -830,9 +832,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               {/* Items Table */}
               <div className="mt-4">
                 <h4 className="text-md font-medium text-neutral-text mb-2">Requisition Items</h4>
-                <div className="border rounded-md" style={{ overflow: 'visible' }}>
-                  <div className="overflow-x-auto" style={{ overflow: 'visible' }}>
-                    <table className="min-w-full divide-y divide-neutral-secondary" style={{ overflow: 'visible' }}>
+                
+                {/* Desktop Table View */}
+                <div className="hidden md:block border rounded-md">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-secondary">
                     <thead className="bg-neutral-secondary">
                       <tr>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider w-12">#</th>
@@ -1131,6 +1135,224 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   </table>
                   </div>
                 </div>
+                
+                {/* Mobile Card View */}
+                <div className="md:hidden space-y-4">
+                  {fields.map((field, index) => (
+                    <div key={field.id} className="bg-white border border-neutral-200 rounded-lg p-4">
+                      <div className="flex justify-between items-start mb-3">
+                        <span className="text-sm font-medium text-neutral-500">Item #{index + 1}</span>
+                        {fields.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => remove(index)}
+                            className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1 h-auto"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                      
+                      <div className="space-y-3">
+                        {/* Description Field */}
+                        <FormField
+                          control={form.control}
+                          name={`items.${index}.description`}
+                          render={({ field }) => (
+                            <div>
+                              <label className="text-sm font-medium text-neutral-700 mb-1 block">Description</label>
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  value={field.value || ""}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    field.onChange(value);
+                                    setSearchTerms(prev => ({ ...prev, [`desc-${index}`]: value }));
+                                    if (!dropdownOpen && value.length > 0) {
+                                      setDropdownOpen(index);
+                                    }
+                                  }}
+                                  onFocus={() => setDropdownOpen(index)}
+                                  onBlur={() => {
+                                    setTimeout(() => setDropdownOpen(null), 200);
+                                  }}
+                                  placeholder="Type to search items or add new..."
+                                  className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                />
+                                
+                                {dropdownOpen === index && (
+                                  <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full">
+                                    {supplierItems && supplierItems.length > 0 ? (
+                                      (supplierItems || [])
+                                        .filter(item => 
+                                          !field.value || 
+                                          item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
+                                        )
+                                        .map((item) => (
+                                          <div
+                                            key={item.id}
+                                            className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 transition-colors"
+                                            onMouseDown={(e) => {
+                                              e.preventDefault();
+                                              field.onChange(item.itemName);
+                                              form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", { shouldValidate: true });
+                                              form.setValue(`items.${index}.unit`, item.unit || "Each", { shouldValidate: true });
+                                              form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
+                                              calculateTotals();
+                                              setDropdownOpen(null);
+                                            }}
+                                          >
+                                            <div className="font-medium text-neutral-900">{item.itemName}</div>
+                                            <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
+                                          </div>
+                                        ))
+                                    ) : (
+                                      <div className="px-4 py-3 text-sm text-neutral-500 text-center">
+                                        {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
+                                      </div>
+                                    )}
+                                    
+                                    {field.value && field.value.trim() && !(supplierItems || []).some(item => 
+                                      item?.itemName?.toLowerCase() === field.value.toLowerCase()
+                                    ) && (
+                                      <div
+                                        className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
+                                        onMouseDown={(e) => {
+                                          e.preventDefault();
+                                          setItemToAdd({
+                                            index,
+                                            description: field.value,
+                                            unit: form.getValues(`items.${index}.unit`) || "Each",
+                                            unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                          });
+                                          setShowAddItemDialog(true);
+                                          setDropdownOpen(null);
+                                        }}
+                                      >
+                                        <Plus className="mr-2 h-4 w-4" />
+                                        Add "{field.value}" to catalog
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        />
+                        
+                        {/* Quantity and Unit Row */}
+                        <div className="grid grid-cols-2 gap-3">
+                          <FormField
+                            control={form.control}
+                            name={`items.${index}.quantity`}
+                            render={({ field }) => (
+                              <div>
+                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Quantity</label>
+                                <Input 
+                                  {...field} 
+                                  type="number" 
+                                  min="0.01"
+                                  step="0.01"
+                                  className="text-sm"
+                                  placeholder="Qty"
+                                  onChange={(e) => {
+                                    field.onChange(parseFloat(e.target.value) || 0);
+                                    calculateTotals();
+                                  }}
+                                />
+                              </div>
+                            )}
+                          />
+                          
+                          <FormField
+                            control={form.control}
+                            name={`items.${index}.unit`}
+                            render={({ field }) => (
+                              <div>
+                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit</label>
+                                <input
+                                  type="text"
+                                  value={field.value || ""}
+                                  onChange={(e) => field.onChange(e.target.value)}
+                                  placeholder="Unit"
+                                  className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                />
+                              </div>
+                            )}
+                          />
+                        </div>
+                        
+                        {/* Unit Price and VAT Row */}
+                        <div className="grid grid-cols-2 gap-3">
+                          <FormField
+                            control={form.control}
+                            name={`items.${index}.unitPrice`}
+                            render={({ field }) => (
+                              <div>
+                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit Price</label>
+                                <Input 
+                                  {...field} 
+                                  type="number" 
+                                  min="0"
+                                  step="0.01"
+                                  className="text-sm"
+                                  placeholder="0.00"
+                                  onChange={(e) => {
+                                    field.onChange(e.target.value);
+                                    calculateTotals();
+                                  }}
+                                />
+                              </div>
+                            )}
+                          />
+                          
+                          <FormField
+                            control={form.control}
+                            name={`items.${index}.vatType`}
+                            render={({ field }) => (
+                              <div>
+                                <label className="text-sm font-medium text-neutral-700 mb-1 block">VAT</label>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                  <SelectTrigger className="text-sm">
+                                    <SelectValue placeholder="VAT" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="VAT 20%">VAT 20%</SelectItem>
+                                    <SelectItem value="VAT 5%">VAT 5%</SelectItem>
+                                    <SelectItem value="VAT 0%">VAT 0%</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                          />
+                        </div>
+                        
+                        {/* Total Price Display */}
+                        <div className="pt-2 border-t border-neutral-100">
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="font-medium text-neutral-700">Item Total:</span>
+                            <span className="font-medium text-neutral-900">
+                              {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {/* Total for Mobile */}
+                  <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-semibold text-neutral-900">Total:</span>
+                      <span className="text-lg font-semibold text-neutral-900">
+                        {formatCurrency(parseFloat(form.watch("totalAmount")))}
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
                 <Button
                   type="button"
@@ -1345,11 +1567,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 </div>
               </div>
 
-              <div className="flex justify-between mt-6">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-3 mt-6">
                 <Button 
                   type="button" 
                   variant="outline" 
                   onClick={goToPrevTab}
+                  className="w-full sm:w-auto order-2 sm:order-1"
                 >
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Back to Basic Info
@@ -1360,6 +1583,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     console.log("Continue to Review button clicked");
                     validateAndGoToNextTab();
                   }}
+                  className="w-full sm:w-auto order-1 sm:order-2"
                 >
                   Continue to Review
                   <ArrowRight className="ml-2 h-4 w-4" />
@@ -1411,7 +1635,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
                   <div>
                     <h5 className="text-sm font-medium mb-1">Items</h5>
-                    <div className="overflow-x-auto">
+                    
+                    {/* Desktop Table View */}
+                    <div className="hidden sm:block overflow-x-auto">
                       <table className="min-w-full border border-neutral-secondary">
                         <thead className="bg-neutral-secondary">
                           <tr>
@@ -1445,6 +1671,35 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         </tbody>
                       </table>
                     </div>
+                    
+                    {/* Mobile Card View */}
+                    <div className="sm:hidden space-y-3">
+                      {form.getValues("items").map((item, idx) => (
+                        <div key={idx} className="bg-white border border-neutral-200 rounded-lg p-3">
+                          <div className="flex justify-between items-start mb-2">
+                            <span className="text-sm font-medium text-neutral-500">Item #{idx + 1}</span>
+                            <span className="text-sm font-medium text-neutral-900">
+                              {formatCurrency(parseFloat(item.totalPrice))}
+                            </span>
+                          </div>
+                          <div className="space-y-1">
+                            <div className="text-sm font-medium text-neutral-900">{item.description}</div>
+                            <div className="text-xs text-neutral-600">
+                              {item.quantity} × {item.unit} @ {formatCurrency(parseFloat(item.unitPrice))} ({item.vatType})
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      
+                      <div className="bg-neutral-100 border border-neutral-200 rounded-lg p-3">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm font-semibold text-neutral-900">Total:</span>
+                          <span className="text-sm font-semibold text-neutral-900">
+                            {formatCurrency(parseFloat(form.getValues("totalAmount")))}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1473,20 +1728,22 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 )}
               />
 
-              <div className="flex justify-between mt-6">
+              <div className="flex flex-col sm:flex-row sm:justify-between gap-3 mt-6">
                 <Button 
                   type="button" 
                   variant="outline" 
                   onClick={goToPrevTab}
+                  className="w-full sm:w-auto order-3 sm:order-1"
                 >
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Back to Items
                 </Button>
-                <div className="flex gap-3">
+                <div className="flex flex-col sm:flex-row gap-3 order-1 sm:order-2">
                   <Button 
                     type="submit" 
                     variant="outline"
                     disabled={mutation.isPending}
+                    className="w-full sm:w-auto"
                   >
                     {mutation.isPending ? (
                       <>Submitting...</>
@@ -1501,7 +1758,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     type="button" 
                     onClick={handleSubmitAndEmail}
                     disabled={mutation.isPending}
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto"
                   >
                     {mutation.isPending ? (
                       <>Submitting...</>
