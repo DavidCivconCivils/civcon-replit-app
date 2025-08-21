@@ -20,10 +20,9 @@ export function PerformanceBadge({
   const shortLabel = isLastMinute ? 'Last Min' : 'On Time';
   
   return (
-    <Badge
-      variant={isLastMinute ? "destructive" : "default"}
+    <div
       className={cn(
-        "inline-flex items-center gap-1 text-xs font-medium min-w-fit",
+        "inline-flex items-center justify-center p-1.5 rounded-full border transition-all duration-200 hover:shadow-sm cursor-help",
         isLastMinute 
           ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
           : "bg-green-50 text-green-700 border-green-200 hover:bg-green-100",
@@ -31,14 +30,11 @@ export function PerformanceBadge({
       )}
       title={performance.performanceLabel} // Full text in tooltip
     >
-      {showIcon && (
-        isLastMinute ? (
-          <Clock className="w-3 h-3 flex-shrink-0" />
-        ) : (
-          <CheckCircle className="w-3 h-3 flex-shrink-0" />
-        )
+      {isLastMinute ? (
+        <Clock className="w-4 h-4 flex-shrink-0" />
+      ) : (
+        <CheckCircle className="w-4 h-4 flex-shrink-0" />
       )}
-      <span className="truncate">{shortLabel}</span>
-    </Badge>
+    </div>
   );
 }

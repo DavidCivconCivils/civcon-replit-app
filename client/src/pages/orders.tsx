@@ -702,7 +702,7 @@ export default function Orders() {
                         <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+
                         <ResponsiveTableHeaderCell hideOnMobile>Email Status</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
@@ -737,12 +737,7 @@ export default function Orders() {
                             <ResponsiveTableCell hideOnTablet className="font-mono">{order.project?.contractNumber || 'N/A'}</ResponsiveTableCell>
                             <ResponsiveTableCell hideOnMobile>{formatDate(order.issueDate)}</ResponsiveTableCell>
                             <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</ResponsiveTableCell>
-                            <ResponsiveTableCell essential>
-                              <StatusBadgeWithHelp 
-                                status={order.status} 
-                                type="purchase_order"
-                              />
-                            </ResponsiveTableCell>
+
                             <ResponsiveTableCell hideOnMobile className="min-w-[140px]">
                               <EmailDeliveryIndicator 
                                 purchaseOrderId={order.id}
@@ -843,10 +838,6 @@ export default function Orders() {
                                   }
                                 </button>
                               )}
-                              <StatusBadgeWithHelp 
-                                status={order.status} 
-                                type="purchase_order"
-                              />
                             </div>
                           </div>
                           
