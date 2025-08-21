@@ -32,7 +32,7 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
     switch (emailStatus.status) {
       case 'sent':
         return {
-          icon: <MailCheck className="h-3.5 w-3.5" />,
+          icon: <Mail className="h-3.5 w-3.5" />,
           text: 'Delivered',
           bgColor: 'bg-green-50',
           textColor: 'text-green-700',
