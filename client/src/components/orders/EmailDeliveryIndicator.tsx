@@ -20,10 +20,11 @@ interface EmailDeliveryIndicatorProps {
 export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className = "" }: EmailDeliveryIndicatorProps) {
   if (!emailStatus) {
     return (
-      <div className={cn("inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-gray-50 border border-gray-200", className)}>
-        <Mail className="h-3.5 w-3.5 text-gray-400" />
-        <span className="text-xs font-medium text-gray-500">Not Sent</span>
-      </div>
+      <HelpTooltip content="Email not sent">
+        <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-gray-50 border border-gray-200", className)}>
+          <Mail className="h-4 w-4 text-gray-400" />
+        </div>
+      </HelpTooltip>
     );
   }
 
@@ -95,19 +96,17 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
   const statusConfig = getStatusConfig();
 
   return (
-    <div className={cn("group relative", className)}>
+    <HelpTooltip content={getTooltipContent()}>
       <div className={cn(
-        "inline-flex items-center gap-2 px-2.5 py-1 rounded-full border transition-all duration-200 hover:shadow-sm",
+        "inline-flex items-center justify-center p-1.5 rounded-full border transition-all duration-200 hover:shadow-sm cursor-help",
         statusConfig.bgColor,
-        statusConfig.borderColor
+        statusConfig.borderColor,
+        className
       )}>
         <span className={cn(statusConfig.iconColor)}>
           {statusConfig.icon}
         </span>
-        <span className={cn("text-xs font-medium", statusConfig.textColor)}>
-          {statusConfig.text}
-        </span>
       </div>
-    </div>
+    </HelpTooltip>
   );
 }
