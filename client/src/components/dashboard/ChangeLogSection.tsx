@@ -18,10 +18,12 @@ import {
   CheckCircle2,
   Clock,
   Bell,
-  ExternalLink
+  ExternalLink,
+  Mail
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 interface ChangeLog {
   id: number;
@@ -74,6 +76,13 @@ export default function ChangeLogSection() {
   const [selectedChangeLog, setSelectedChangeLog] = useState<ChangeLog | null>(null);
   const [showAll, setShowAll] = useState(false);
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  // Fetch user to check role
+  const { data: user } = useQuery({
+    queryKey: ['/api/user'],
+    staleTime: 10 * 60 * 1000, // Cache for 10 minutes
+  });
 
   // Fetch change logs
   const { data: changeLogs = [], isLoading } = useQuery<ChangeLog[]>({
@@ -112,6 +121,36 @@ export default function ChangeLogSection() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+    },
+  });
+
+  // Email changelog to users
+  const emailChangeLogMutation = useMutation({
+    mutationFn: async (changeLogId: number) => {
+      const response = await fetch(`/api/change-logs/${changeLogId}/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to email change log');
+      }
+      return response.json();
+    },
+    onSuccess: (result) => {
+      toast({
+        title: 'Email Sent',
+        description: result.message || 'Change log emailed to users successfully',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Email Error',
+        description: error instanceof Error ? error.message : 'Failed to email change log',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -203,13 +242,15 @@ export default function ChangeLogSection() {
               {displayedLogs.map((item) => (
                 <div
                   key={item.id}
-                  className={`p-3 border rounded-lg cursor-pointer transition-colors hover:bg-gray-50 ${
+                  className={`p-3 border rounded-lg transition-colors hover:bg-gray-50 ${
                     !item.isRead ? 'bg-blue-50 border-blue-200' : 'bg-white'
                   }`}
-                  onClick={() => handleItemClick(item)}
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
+                    <div 
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => handleItemClick(item)}
+                    >
                       <div className="flex items-center gap-2 mb-1">
                         <div className={`p-1 rounded ${getTypeColor(item.type)}`}>
                           {getTypeIcon(item.type)}
@@ -234,6 +275,24 @@ export default function ChangeLogSection() {
                         </span>
                       </div>
                     </div>
+                    {user?.role === 'admin' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          emailChangeLogMutation.mutate(item.id);
+                        }}
+                        disabled={emailChangeLogMutation.isPending}
+                        className="flex-shrink-0"
+                      >
+                        {emailChangeLogMutation.isPending ? (
+                          <Clock className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Mail className="h-3 w-3" />
+                        )}
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

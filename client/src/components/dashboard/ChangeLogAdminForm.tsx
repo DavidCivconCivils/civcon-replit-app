@@ -52,7 +52,7 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
   });
 
   const createChangeLogMutation = useMutation({
-    mutationFn: async (data: ChangeLogForm) => {
+    mutationFn: async (data: ChangeLogForm & { emailToUsers?: boolean }) => {
       const response = await fetch('/api/change-logs', {
         method: 'POST',
         headers: {
@@ -69,12 +69,18 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (result, variables) => {
       toast({
         title: 'Success',
         description: 'Change log entry created successfully',
       });
       queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+      
+      // If user wants to email users, send the email after creating
+      if (variables.emailToUsers && result.changeLog?.id) {
+        emailChangeLogMutation.mutate(result.changeLog.id);
+      }
+      
       form.reset();
       setIsOpen(false);
       onSuccess?.();
@@ -88,16 +94,94 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
     },
   });
 
+  const emailChangeLogMutation = useMutation({
+    mutationFn: async (changeLogId: number) => {
+      const response = await fetch(`/api/change-logs/${changeLogId}/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to email change log');
+      }
+      return response.json();
+    },
+    onSuccess: (result) => {
+      toast({
+        title: 'Email Sent',
+        description: result.message || 'Change log emailed to users successfully',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Email Error',
+        description: error instanceof Error ? error.message : 'Failed to email change log',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const emailAllChangeLogsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/change-logs/email-all', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to email change logs summary');
+      }
+      return response.json();
+    },
+    onSuccess: (result) => {
+      toast({
+        title: 'Summary Emailed',
+        description: result.message || 'Change logs summary emailed to all users successfully',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Email Error',
+        description: error instanceof Error ? error.message : 'Failed to email change logs summary',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const onSubmit = (data: ChangeLogForm) => {
-    createChangeLogMutation.mutate(data);
+    createChangeLogMutation.mutate({ ...data, emailToUsers: false });
+  };
+
+  const onSubmitAndEmail = (data: ChangeLogForm) => {
+    createChangeLogMutation.mutate({ ...data, emailToUsers: true });
   };
 
   if (!isOpen) {
     return (
-      <Button onClick={() => setIsOpen(true)} className="gap-2">
-        <Plus className="h-4 w-4" />
-        Add Change Log Entry
-      </Button>
+      <div className="flex gap-2">
+        <Button onClick={() => setIsOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Add Change Log Entry
+        </Button>
+        <Button 
+          onClick={() => emailAllChangeLogsMutation.mutate()} 
+          variant="outline" 
+          className="gap-2"
+          disabled={emailAllChangeLogsMutation.isPending}
+        >
+          {emailAllChangeLogsMutation.isPending ? (
+            <>Sending...</>
+          ) : (
+            <>
+              📧 Email All Changes
+            </>
+          )}
+        </Button>
+      </div>
     );
   }
 
@@ -313,9 +397,17 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
             <div className="flex gap-2 pt-4">
               <Button 
                 type="submit" 
-                disabled={createChangeLogMutation.isPending}
+                disabled={createChangeLogMutation.isPending || emailChangeLogMutation.isPending}
               >
                 {createChangeLogMutation.isPending ? 'Creating...' : 'Create Change Log'}
+              </Button>
+              <Button 
+                type="button" 
+                onClick={() => form.handleSubmit(onSubmitAndEmail)()} 
+                disabled={createChangeLogMutation.isPending || emailChangeLogMutation.isPending}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                {(createChangeLogMutation.isPending || emailChangeLogMutation.isPending) ? 'Processing...' : '📧 Create & Email Users'}
               </Button>
               <Button 
                 type="button" 

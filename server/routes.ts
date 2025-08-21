@@ -3546,6 +3546,385 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Email changelog to users (admin only)
+  app.post('/api/change-logs/:id/email', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can email change logs" });
+      }
+
+      const { changeLogs, users } = await import('@shared/schema');
+      const changeLogId = parseInt(req.params.id);
+      
+      if (isNaN(changeLogId)) {
+        return res.status(400).json({ message: "Invalid change log ID" });
+      }
+
+      // Get the change log
+      const [changeLog] = await db
+        .select()
+        .from(changeLogs)
+        .where(eq(changeLogs.id, changeLogId));
+
+      if (!changeLog) {
+        return res.status(404).json({ message: "Change log not found" });
+      }
+
+      // Parse affected roles
+      const affectedRoles = typeof changeLog.affectedRoles === 'string' 
+        ? JSON.parse(changeLog.affectedRoles) 
+        : changeLog.affectedRoles || ["admin", "finance", "requester"];
+
+      // Get all users with affected roles
+      const allUsers = await db.select().from(users);
+      const targetUsers = allUsers.filter(user => 
+        affectedRoles.includes(user.role) || affectedRoles.includes('all')
+      );
+
+      if (targetUsers.length === 0) {
+        return res.status(400).json({ message: "No users found with the affected roles" });
+      }
+
+      // Generate email content
+      const emailSubject = `System Update: ${changeLog.title} (${changeLog.version})`;
+      
+      const getTypeLabel = (type: string) => {
+        switch (type) {
+          case 'feature': return '🚀 New Feature';
+          case 'improvement': return '⚡ Improvement';
+          case 'bugfix': return '🐛 Bug Fix';
+          case 'security': return '🔒 Security Update';
+          default: return '📋 Update';
+        }
+      };
+
+      const getImpactLabel = (impact: string) => {
+        switch (impact) {
+          case 'high': return '🔴 High Impact';
+          case 'medium': return '🟡 Medium Impact';
+          case 'low': return '🟢 Low Impact';
+          default: return 'Impact';
+        }
+      };
+
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <title>System Update Notification</title>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
+            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+            .content { background: #f8f9fa; padding: 30px; border: 1px solid #e9ecef; }
+            .footer { background: #6c757d; color: white; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 14px; }
+            .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; margin: 4px; }
+            .type-feature { background: #e3f2fd; color: #1976d2; }
+            .type-improvement { background: #e8f5e8; color: #388e3c; }
+            .type-bugfix { background: #fff3e0; color: #f57c00; }
+            .type-security { background: #ffebee; color: #d32f2f; }
+            .impact-high { background: #ffebee; color: #d32f2f; }
+            .impact-medium { background: #fff8e1; color: #f57c00; }
+            .impact-low { background: #e8f5e8; color: #388e3c; }
+            .section { margin: 20px 0; padding: 20px; background: white; border-radius: 6px; border-left: 4px solid #667eea; }
+            .highlight { background: #e3f2fd; padding: 15px; border-radius: 6px; margin: 15px 0; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>🔔 System Update Notification</h1>
+            <h2>${changeLog.title}</h2>
+            <p>Version ${changeLog.version} • Released ${new Date(changeLog.releaseDate).toLocaleDateString('en-GB')}</p>
+          </div>
+          
+          <div class="content">
+            <div style="text-align: center; margin-bottom: 25px;">
+              <span class="badge type-${changeLog.type}">${getTypeLabel(changeLog.type)}</span>
+              <span class="badge impact-${changeLog.impact}">${getImpactLabel(changeLog.impact)}</span>
+            </div>
+            
+            <div class="section">
+              <h3>📋 What's Changed</h3>
+              <p>${changeLog.description}</p>
+            </div>
+            
+            ${changeLog.howToUse ? `
+            <div class="section">
+              <h3>🚀 How to Use</h3>
+              <div class="highlight">
+                <p>${changeLog.howToUse}</p>
+              </div>
+            </div>
+            ` : ''}
+            
+            <div class="section">
+              <h3>👥 Affected Roles</h3>
+              <p>This update affects users with the following roles: <strong>${affectedRoles.join(', ')}</strong></p>
+            </div>
+            
+            <div style="text-align: center; margin-top: 30px;">
+              <p><em>This update is now active in your Civcon Office system.</em></p>
+            </div>
+          </div>
+          
+          <div class="footer">
+            <p>This email was sent to you because your role is affected by this system update.</p>
+            <p>Civcon Office - Procurement Management System</p>
+          </div>
+        </body>
+        </html>
+      `;
+
+      const emailText = `
+System Update: ${changeLog.title} (${changeLog.version})
+
+${getTypeLabel(changeLog.type)} • ${getImpactLabel(changeLog.impact)}
+Released: ${new Date(changeLog.releaseDate).toLocaleDateString('en-GB')}
+
+What's Changed:
+${changeLog.description}
+
+${changeLog.howToUse ? `How to Use:\n${changeLog.howToUse}\n` : ''}
+
+Affected Roles: ${affectedRoles.join(', ')}
+
+This update is now active in your Civcon Office system.
+      `;
+
+      // Send emails to all target users
+      const emailPromises = targetUsers.map(async (user) => {
+        try {
+          await sendEmail({
+            to: user.email,
+            subject: emailSubject,
+            text: emailText,
+            html: emailHtml,
+            emailType: 'changelog_notification',
+            entityId: changeLogId,
+            createdBy: req.user.id
+          });
+          return { success: true, email: user.email };
+        } catch (error) {
+          console.error(`Failed to send changelog email to ${user.email}:`, error);
+          return { success: false, email: user.email, error: error.message };
+        }
+      });
+
+      const results = await Promise.allSettled(emailPromises);
+      const successes = results.filter(r => r.status === 'fulfilled' && r.value.success).length;
+      const failures = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value.success)).length;
+
+      res.json({
+        success: true,
+        message: `Changelog emailed to ${successes} users`,
+        details: {
+          totalUsers: targetUsers.length,
+          successful: successes,
+          failed: failures,
+          affectedRoles: affectedRoles
+        }
+      });
+
+    } catch (error) {
+      console.error("Failed to email changelog:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to email changelog" });
+    }
+  });
+
+  // Email all changelogs to users (admin only)
+  app.post('/api/change-logs/email-all', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can email change logs" });
+      }
+
+      const { changeLogs, users } = await import('@shared/schema');
+      
+      // Get all visible change logs from the last 30 days or the latest 10
+      const recentChangeLogs = await db
+        .select()
+        .from(changeLogs)
+        .where(eq(changeLogs.isVisible, true))
+        .orderBy(desc(changeLogs.releaseDate), desc(changeLogs.createdAt))
+        .limit(10);
+
+      if (recentChangeLogs.length === 0) {
+        return res.status(400).json({ message: "No recent change logs found" });
+      }
+
+      // Get all users
+      const allUsers = await db.select().from(users);
+      
+      if (allUsers.length === 0) {
+        return res.status(400).json({ message: "No users found" });
+      }
+
+      // Generate comprehensive email content
+      const emailSubject = `Civcon Office - Recent System Updates Summary`;
+      
+      const changelogs = recentChangeLogs.map(log => {
+        const affectedRoles = typeof log.affectedRoles === 'string' 
+          ? JSON.parse(log.affectedRoles) 
+          : log.affectedRoles || ["admin", "finance", "requester"];
+
+        return { ...log, affectedRoles };
+      });
+
+      const emailHtml = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <title>System Updates Summary</title>
+          <style>
+            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 700px; margin: 0 auto; padding: 20px; }
+            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+            .content { background: #f8f9fa; padding: 30px; border: 1px solid #e9ecef; }
+            .footer { background: #6c757d; color: white; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 14px; }
+            .changelog-item { background: white; margin: 20px 0; padding: 20px; border-radius: 8px; border-left: 4px solid #667eea; }
+            .changelog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+            .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; margin: 2px; }
+            .type-feature { background: #e3f2fd; color: #1976d2; }
+            .type-improvement { background: #e8f5e8; color: #388e3c; }
+            .type-bugfix { background: #fff3e0; color: #f57c00; }
+            .type-security { background: #ffebee; color: #d32f2f; }
+            .impact-high { background: #ffebee; color: #d32f2f; }
+            .impact-medium { background: #fff8e1; color: #f57c00; }
+            .impact-low { background: #e8f5e8; color: #388e3c; }
+            .version { font-weight: bold; color: #667eea; }
+            .date { color: #6c757d; font-size: 14px; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>📊 System Updates Summary</h1>
+            <p>Recent changes and improvements to your Civcon Office system</p>
+            <p>Generated on ${new Date().toLocaleDateString('en-GB')}</p>
+          </div>
+          
+          <div class="content">
+            <h2>Recent Updates (${changelogs.length} items)</h2>
+            
+            ${changelogs.map(log => {
+              const getTypeLabel = (type: string) => {
+                switch (type) {
+                  case 'feature': return '🚀 New Feature';
+                  case 'improvement': return '⚡ Improvement';
+                  case 'bugfix': return '🐛 Bug Fix';
+                  case 'security': return '🔒 Security Update';
+                  default: return '📋 Update';
+                }
+              };
+
+              return `
+              <div class="changelog-item">
+                <div class="changelog-header">
+                  <h3>${log.title}</h3>
+                  <div>
+                    <span class="version">${log.version}</span>
+                    <div class="date">${new Date(log.releaseDate).toLocaleDateString('en-GB')}</div>
+                  </div>
+                </div>
+                
+                <div style="margin-bottom: 15px;">
+                  <span class="badge type-${log.type}">${getTypeLabel(log.type)}</span>
+                  <span class="badge impact-${log.impact}">${log.impact.toUpperCase()} IMPACT</span>
+                </div>
+                
+                <p><strong>What's Changed:</strong><br>${log.description}</p>
+                
+                ${log.howToUse ? `
+                <div style="background: #f1f3f4; padding: 15px; border-radius: 6px; margin: 15px 0;">
+                  <strong>🚀 How to Use:</strong><br>${log.howToUse}
+                </div>
+                ` : ''}
+                
+                <p><strong>Affected Roles:</strong> ${log.affectedRoles.join(', ')}</p>
+              </div>
+              `;
+            }).join('')}
+          </div>
+          
+          <div class="footer">
+            <p>All updates are now active in your Civcon Office system.</p>
+            <p>Questions? Contact your system administrator.</p>
+            <p>Civcon Office - Procurement Management System</p>
+          </div>
+        </body>
+        </html>
+      `;
+
+      const emailText = `
+Civcon Office - Recent System Updates Summary
+Generated on ${new Date().toLocaleDateString('en-GB')}
+
+Recent Updates (${changelogs.length} items):
+
+${changelogs.map((log, index) => `
+${index + 1}. ${log.title} (${log.version})
+   Released: ${new Date(log.releaseDate).toLocaleDateString('en-GB')}
+   Type: ${log.type.toUpperCase()} | Impact: ${log.impact.toUpperCase()}
+   
+   What's Changed:
+   ${log.description}
+   
+   ${log.howToUse ? `How to Use:\n   ${log.howToUse}\n` : ''}
+   
+   Affected Roles: ${log.affectedRoles.join(', ')}
+`).join('\n---\n')}
+
+All updates are now active in your Civcon Office system.
+      `;
+
+      // Send emails to all users
+      const emailPromises = allUsers.map(async (user) => {
+        try {
+          await sendEmail({
+            to: user.email,
+            subject: emailSubject,
+            text: emailText,
+            html: emailHtml,
+            emailType: 'changelog_summary',
+            createdBy: req.user.id
+          });
+          return { success: true, email: user.email };
+        } catch (error) {
+          console.error(`Failed to send changelog summary to ${user.email}:`, error);
+          return { success: false, email: user.email, error: error.message };
+        }
+      });
+
+      const results = await Promise.allSettled(emailPromises);
+      const successes = results.filter(r => r.status === 'fulfilled' && r.value.success).length;
+      const failures = results.filter(r => r.status === 'rejected' || (r.status === 'fulfilled' && !r.value.success)).length;
+
+      res.json({
+        success: true,
+        message: `Changelog summary emailed to ${successes} users`,
+        details: {
+          totalUsers: allUsers.length,
+          successful: successes,
+          failed: failures,
+          changelogsIncluded: changelogs.length
+        }
+      });
+
+    } catch (error) {
+      console.error("Failed to email changelog summary:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to email changelog summary" });
+    }
+  });
+
   // Dashboard stats route
   app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
     try {
