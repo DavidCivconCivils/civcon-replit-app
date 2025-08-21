@@ -2211,7 +2211,21 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             poNumber // Use the provided PO number instead of generating one
           };
           
-          const purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+          let purchaseOrder;
+          try {
+            purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+          } catch (error: any) {
+            // If PO creation fails due to duplicate number, return error without modifying requisition
+            if (error.message && error.message.includes('already exists')) {
+              // Revert the requisition status back to pending since PO creation failed
+              await storage.updateRequisition(id, { status: 'pending' });
+              return res.status(400).json({ 
+                message: error.message,
+                error: 'DUPLICATE_PO_NUMBER'
+              });
+            }
+            throw error; // Re-throw other errors
+          }
           
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
@@ -3045,9 +3059,22 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "This requisition already has a purchase order" });
       }
       
-      // Create the purchase order
-      const purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+      // Create the purchase order (will throw error if duplicate PO number)
+      let purchaseOrder;
+      try {
+        purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+      } catch (error: any) {
+        // If PO creation fails due to duplicate number, return error without modifying requisition
+        if (error.message && error.message.includes('already exists')) {
+          return res.status(400).json({ 
+            message: error.message,
+            error: 'DUPLICATE_PO_NUMBER'
+          });
+        }
+        throw error; // Re-throw other errors
+      }
       
+      // Only proceed with email and requisition update if PO was successfully created
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId);
