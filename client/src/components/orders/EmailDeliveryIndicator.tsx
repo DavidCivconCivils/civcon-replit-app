@@ -1,5 +1,5 @@
 import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX } from "lucide-react";
-import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -20,11 +20,18 @@ interface EmailDeliveryIndicatorProps {
 export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className = "" }: EmailDeliveryIndicatorProps) {
   if (!emailStatus) {
     return (
-      <HelpTooltip content="Email not sent">
-        <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-gray-50 border border-gray-200", className)}>
-          <Mail className="h-4 w-4 text-gray-400" />
-        </div>
-      </HelpTooltip>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-gray-50 border border-gray-200 cursor-help", className)}>
+              <Mail className="h-4 w-4 text-gray-400" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Email not sent</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     );
   }
 
@@ -96,17 +103,24 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
   const statusConfig = getStatusConfig();
 
   return (
-    <HelpTooltip content={getTooltipContent()}>
-      <div className={cn(
-        "inline-flex items-center justify-center p-1.5 rounded-full border transition-all duration-200 hover:shadow-sm cursor-help",
-        statusConfig.bgColor,
-        statusConfig.borderColor,
-        className
-      )}>
-        <span className={cn(statusConfig.iconColor)}>
-          {statusConfig.icon}
-        </span>
-      </div>
-    </HelpTooltip>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className={cn(
+            "inline-flex items-center justify-center p-1.5 rounded-full border transition-all duration-200 hover:shadow-sm cursor-help",
+            statusConfig.bgColor,
+            statusConfig.borderColor,
+            className
+          )}>
+            <span className={cn(statusConfig.iconColor)}>
+              {statusConfig.icon}
+            </span>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p className="text-sm whitespace-pre-line">{getTooltipContent()}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
