@@ -72,7 +72,18 @@ export default function RequisitionApprovalDialog({
           poNumber
         }
       );
-      return await response.json();
+      
+      const data = await response.json();
+      
+      // Check if there was an error with duplicate PO number
+      if (!response.ok) {
+        if (data.error === 'DUPLICATE_PO_NUMBER' || (data.message && data.message.includes('already exists'))) {
+          throw new Error(`PO number ${poNumber} is already in use. Please use a different PO number.`);
+        }
+        throw new Error(data.message || 'Failed to approve requisition');
+      }
+      
+      return data;
     },
     onSuccess: (data) => {
       toast({
@@ -115,11 +126,19 @@ export default function RequisitionApprovalDialog({
       }
     },
     onError: (error: Error) => {
+      // Highlight duplicate PO errors specifically
+      const isDuplicatePO = error.message.includes('already in use') || error.message.includes('already exists');
+      
       toast({
-        title: "Approval failed",
+        title: isDuplicatePO ? "Duplicate PO Number" : "Approval failed",
         description: error.message,
         variant: "destructive",
       });
+      
+      // If it's a duplicate PO error, keep the dialog open and clear the PO field
+      if (isDuplicatePO) {
+        setPoNumber("");
+      }
     },
   });
 

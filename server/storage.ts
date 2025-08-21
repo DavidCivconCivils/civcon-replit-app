@@ -130,6 +130,7 @@ export interface IStorage {
   // Purchase Order operations
   getPurchaseOrders(): Promise<PurchaseOrder[]>;
   getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
+  getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined>;
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined>;
@@ -368,11 +369,6 @@ export class DatabaseStorage implements IStorage {
   async deleteProject(id: number): Promise<boolean> {
     const result = await db.delete(projects).where(eq(projects.id, id));
     return result.rowCount > 0;
-  }
-
-  async getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined> {
-    const [deliveryAddress] = await db.select().from(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.id, id));
-    return deliveryAddress;
   }
 
   // Project Delivery Address operations
@@ -914,6 +910,11 @@ export class DatabaseStorage implements IStorage {
     return purchaseOrder;
   }
 
+  async getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined> {
+    const [purchaseOrder] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.poNumber, poNumber));
+    return purchaseOrder;
+  }
+
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
 
@@ -927,6 +928,12 @@ export class DatabaseStorage implements IStorage {
 
       const sequence = max ? parseInt(max) + 1 : 1;
       poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
+    }
+
+    // Check if PO number already exists
+    const existingPO = await this.getPurchaseOrderByNumber(poNumber);
+    if (existingPO) {
+      throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
     }
 
     const [newPurchaseOrder] = await db
@@ -1411,7 +1418,7 @@ export class DatabaseStorage implements IStorage {
         userAgent: supplierAuditTrail.userAgent,
         timestamp: supplierAuditTrail.timestamp,
         user: {
-          name: users.name,
+          name: sql<string>`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
           email: users.email
         },
         supplier: {
