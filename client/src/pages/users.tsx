@@ -51,6 +51,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import EmailLogsDialog from "@/components/users/EmailLogsDialog";
 import { ErrorLogsManager } from "@/components/ErrorLogsManager";
+import ChangelogManager from "@/components/admin/ChangelogManager";
+import ChangeLogAdminForm from "@/components/dashboard/ChangeLogAdminForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
@@ -379,19 +381,18 @@ export default function UsersPage() {
           </TabsContent>
 
           <TabsContent value="change-logs" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>System Updates Management</CardTitle>
-                <CardDescription>Create and manage system update announcements for users</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8 text-muted-foreground">
-                  <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p>Change log management coming soon...</p>
-                  <p className="text-sm mt-2">For now, system updates are managed through the dashboard view.</p>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Create New Change Log Entry</CardTitle>
+                  <CardDescription>Create individual changelog entries with manual control</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ChangeLogAdminForm />
+                </CardContent>
+              </Card>
+              <ChangelogManager />
+            </div>
           </TabsContent>
 
           <TabsContent value="error-logs" className="mt-6">
