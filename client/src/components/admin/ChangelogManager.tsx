@@ -19,11 +19,13 @@ import {
 } from 'lucide-react';
 
 interface PendingChange {
+  id: number;
   type: 'feature' | 'improvement' | 'bugfix' | 'security';
   title: string;
   description: string;
   impact: 'low' | 'medium' | 'high';
   affectedRoles: string[];
+  status: 'pending' | 'released';
 }
 
 export default function ChangelogManager() {
@@ -31,8 +33,8 @@ export default function ChangelogManager() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Fetch pending changes
-  const { data: pendingChanges = [], isLoading: pendingLoading } = useQuery<PendingChange[]>({
+  // Fetch pending changes (single object)
+  const { data: pendingChanges = null, isLoading: pendingLoading } = useQuery<PendingChange | null>({
     queryKey: ['/api/change-logs/pending'],
     staleTime: 30 * 1000, // Cache for 30 seconds
   });
@@ -43,35 +45,34 @@ export default function ChangelogManager() {
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
 
-  // Commit pending changes mutation
-  const commitChangesMutation = useMutation({
-    mutationFn: async ({ version, emailUsers }: { version: string; emailUsers: boolean }) => {
-      const response = await fetch('/api/change-logs/auto-track', {
+  // Send email to all users (releases pending changes)
+  const sendEmailToAll = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/change-logs/email-all', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ version, emailUsers }),
       });
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to commit changes');
+        throw new Error(error.message || 'Failed to release changes');
       }
       return response.json();
     },
     onSuccess: () => {
       toast({
         title: 'Success',
-        description: 'Changes committed to changelog successfully',
+        description: 'Pending changes released and emailed to all users',
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+      // Refresh both pending and released changelogs
       queryClient.invalidateQueries({ queryKey: ['/api/change-logs/pending'] });
-      setVersion('');
+      queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
     },
     onError: (error) => {
       toast({
         title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to commit changes',
+        description: error instanceof Error ? error.message : 'Failed to release changes',
         variant: 'destructive',
       });
     },
@@ -122,13 +123,13 @@ export default function ChangelogManager() {
           <CardTitle className="flex items-center gap-2">
             <GitCommit className="h-5 w-5" />
             Pending Changes
-            {pendingChanges.length > 0 && (
-              <Badge variant="secondary">{pendingChanges.length} pending</Badge>
+            {pendingChanges && (
+              <Badge variant="secondary">1 pending</Badge>
             )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {pendingChanges.length === 0 ? (
+          {!pendingChanges ? (
             <div className="text-center py-8 text-gray-500">
               <GitCommit className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No pending changes to track</p>
@@ -136,63 +137,46 @@ export default function ChangelogManager() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="grid gap-3">
-                {pendingChanges.map((change, index) => (
-                  <div key={index} className="p-4 border rounded-lg bg-gray-50">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Badge className={getTypeColor(change.type)}>
-                            {change.type}
-                          </Badge>
-                          <Badge className={getImpactColor(change.impact)}>
-                            {change.impact} impact
-                          </Badge>
-                        </div>
-                        <h4 className="font-medium mb-1">{change.title}</h4>
-                        <p className="text-sm text-gray-600 mb-2">{change.description}</p>
-                        <div className="flex items-center gap-1 text-xs text-gray-500">
-                          <Users className="h-3 w-3" />
-                          Affects: {change.affectedRoles.join(', ')}
-                        </div>
-                      </div>
+              <div className="p-4 border rounded-lg bg-orange-50">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Badge className="bg-orange-100 text-orange-800 border-orange-200">
+                        {pendingChanges.type}
+                      </Badge>
+                      <Badge className={getImpactColor(pendingChanges.impact)}>
+                        {pendingChanges.impact} impact
+                      </Badge>
+                    </div>
+                    <h4 className="font-medium mb-1">{pendingChanges.title}</h4>
+                    <p className="text-sm text-gray-700 whitespace-pre-wrap">{pendingChanges.description}</p>
+                    <div className="flex items-center gap-1 text-xs text-gray-500 mt-2">
+                      <Users className="h-3 w-3" />
+                      Affects: {pendingChanges.affectedRoles?.join(', ') || 'All users'}
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
 
               <Separator />
 
               <div className="space-y-4">
-                <div>
-                  <Label htmlFor="version">Version Number</Label>
-                  <Input
-                    id="version"
-                    placeholder="e.g., v2.7.0, 2025.08.21"
-                    value={version}
-                    onChange={(e) => setVersion(e.target.value)}
-                    className="max-w-xs"
-                  />
-                </div>
-
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => commitChangesMutation.mutate({ version, emailUsers: false })}
-                    disabled={!version || commitChangesMutation.isPending}
-                    className="gap-2"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    {commitChangesMutation.isPending ? 'Creating...' : 'Create Changelog'}
-                  </Button>
-                  <Button
-                    onClick={() => commitChangesMutation.mutate({ version, emailUsers: true })}
-                    disabled={!version || commitChangesMutation.isPending}
-                    className="gap-2 bg-blue-600 hover:bg-blue-700"
-                  >
-                    <Send className="h-4 w-4" />
-                    {commitChangesMutation.isPending ? 'Processing...' : 'Create & Email Users'}
-                  </Button>
-                </div>
+                <p className="text-sm text-gray-600">
+                  Release these pending changes and notify all users about the system updates.
+                </p>
+                
+                <Button
+                  onClick={() => sendEmailToAll.mutate()}
+                  disabled={sendEmailToAll.isPending}
+                  className="gap-2 bg-green-600 hover:bg-green-700"
+                >
+                  <Send className="h-4 w-4" />
+                  {sendEmailToAll.isPending ? 'Releasing & Sending...' : 'Release & Email All Users'}
+                </Button>
+                
+                <p className="text-xs text-gray-500">
+                  This will convert pending changes to a versioned release and email all affected users
+                </p>
               </div>
             </div>
           )}
