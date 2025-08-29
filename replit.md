@@ -31,7 +31,7 @@ Preferred communication style: Simple, everyday language.
 - **Real-time Updates**: WebSocket server for broadcasting all data changes, including email queue operations, notifications, and status updates.
 
 ### Core Features
-- **User Management**: Multi-role system (Admin, Finance, Requester), registration, profile management, and email-based identification.
+- **User Management**: Multi-role system (Admin, Finance, Operations & Project Management, Requester), registration, profile management, and email-based identification. Note: Operations role consolidated with project manager permissions (August 2025).
 - **Project Management**: Tracking projects by contract numbers, dates, status, and budget.
 - **Supplier Management**: Database with contact info, item catalogs, performance tracking, automatic depot creation/management with cascading information updates, and account number tracking for client identification.
 - **Requisition System**: Multi-item requisitions, approval workflow, status tracking, PDF generation, email notifications, and support for decimal quantities. Includes contextual help tooltips.
