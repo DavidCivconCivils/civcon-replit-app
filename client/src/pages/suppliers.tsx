@@ -157,9 +157,10 @@ export default function Suppliers() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-xs sm:text-sm min-w-[120px]">Supplier Name</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[200px]">Address</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[100px]">Account No.</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[200px]">Address</TableHead>
                   <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">Contact Person</TableHead>
+                  <TableHead className="text-xs sm:text-sm hidden xl:table-cell min-w-[120px]">Contact Person</TableHead>
                   <TableHead className="text-xs sm:text-sm text-right min-w-[140px] sm:min-w-[160px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -167,9 +168,10 @@ export default function Suppliers() {
                 {filteredSuppliers.map((supplier) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium text-xs sm:text-sm min-w-[120px]">{supplier.name}</TableCell>
-                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden md:table-cell min-w-[200px]">{supplier.address}</TableCell>
+                    <TableCell className="text-xs sm:text-sm hidden md:table-cell min-w-[100px] font-medium">{supplier.accountNumber || "-"}</TableCell>
+                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden lg:table-cell min-w-[200px]">{supplier.address}</TableCell>
                     <TableCell className="text-xs sm:text-sm min-w-[120px] sm:min-w-[150px] truncate max-w-[120px] sm:max-w-none">{supplier.email}</TableCell>
-                    <TableCell className="text-xs sm:text-sm hidden lg:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
+                    <TableCell className="text-xs sm:text-sm hidden xl:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
                     <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
                       <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
                         <Button 
