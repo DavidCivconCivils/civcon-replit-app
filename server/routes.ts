@@ -11,9 +11,67 @@ import * as XLSX from 'xlsx';
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots, emailLogs } from '@shared/schema';
+import { supplierDepots, emailLogs, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
+
+// Comprehensive change tracking
+async function trackChange(
+  type: 'data' | 'feature' | 'bugfix' | 'security',
+  entity: string,
+  action: string,
+  details: string,
+  userId?: string
+) {
+  try {
+    // Check if there's a pending changelog entry
+    const existingPending = await db
+      .select()
+      .from(changeLogs)
+      .where(eq(changeLogs.status, 'pending'))
+      .limit(1);
+
+    if (existingPending.length > 0) {
+      // Update existing pending entry
+      const current = existingPending[0];
+      const currentDetails = current.description || '';
+      const newDetail = `• ${details}`;
+      
+      // Append new change to description
+      const updatedDescription = currentDetails 
+        ? `${currentDetails}\n${newDetail}`
+        : newDetail;
+
+      await db
+        .update(changeLogs)
+        .set({
+          description: updatedDescription,
+          updatedAt: new Date()
+        })
+        .where(eq(changeLogs.id, current.id));
+    } else {
+      // Create new pending entry
+      const pendingEntry = {
+        version: `pending-${Date.now()}`,
+        type: 'improvement' as const,
+        title: 'Pending System Changes',
+        description: `• ${details}`,
+        impact: 'medium' as const,
+        affectedRoles: ['admin', 'finance'] as any,
+        isVisible: false,
+        status: 'pending' as const,
+        releaseDate: new Date().toISOString().split('T')[0],
+        createdBy: userId || 'system'
+      };
+
+      await db.insert(changeLogs).values(pendingEntry);
+    }
+    
+    console.log(`[CHANGE-TRACKED] ${entity} - ${action}: ${details}`);
+  } catch (error) {
+    console.error('[CHANGE-TRACKING] Failed to track change:', error);
+  }
+}
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
@@ -641,6 +699,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const supplier = await storage.createSupplier(supplierData);
       
+      // Track the change
+      await trackChange(
+        'data',
+        'supplier',
+        'created',
+        `Created new supplier: ${supplier.name}`,
+        req.user?.id
+      );
+      
       // Create initial depot using supplier's contact details as main depot
       const initialDepotData = {
         supplierId: supplier.id,
@@ -694,6 +761,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!updatedSupplier) {
         return res.status(404).json({ message: "Supplier not found" });
       }
+      
+      // Track the change
+      await trackChange(
+        'data',
+        'supplier',
+        'updated',
+        `Updated supplier: ${updatedSupplier.name}`,
+        req.user?.id
+      );
       
       // Check if supplier has a main depot, if not create one with updated details
       const existingDepots = await storage.getSupplierDepots(id);
@@ -2009,6 +2085,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
+      // Track the change
+      await trackChange(
+        'data',
+        'requisition',
+        'created',
+        `Created requisition ${requisition.requisitionNumber}`,
+        userId
+      );
+      
       // If email flag is set, send email to procurement and CC the creator
       if (emailToFinance) {
         try {
@@ -2129,6 +2214,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       if (!updatedRequisition) {
         return res.status(404).json({ message: "Failed to update requisition" });
       }
+      
+      // Track the change
+      await trackChange(
+        'data',
+        'requisition',
+        'updated',
+        `Updated requisition ${existingRequisition.requisitionNumber}`,
+        req.user?.id
+      );
 
       // Delete existing items and insert new ones
       await storage.deleteRequisitionItems(id);
@@ -3063,6 +3157,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       let purchaseOrder;
       try {
         purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+        
+        // Track the change
+        await trackChange(
+          'data',
+          'purchase_order',
+          'created',
+          `Created purchase order ${purchaseOrder.poNumber} from requisition ${requisition.requisitionNumber}`,
+          userId
+        );
       } catch (error: any) {
         // If PO creation fails due to duplicate number, return error without modifying requisition
         if (error.message && error.message.includes('already exists')) {
@@ -3746,11 +3849,41 @@ This update is now active in your Civcon Office system.
 
       const { changeLogs, users } = await import('@shared/schema');
       
+      // First, check if there are pending changes to convert to released
+      const pendingChanges = await db
+        .select()
+        .from(changeLogs)
+        .where(eq(changeLogs.status, 'pending'))
+        .limit(1);
+
+      if (pendingChanges.length > 0) {
+        // Convert pending to released with a proper version number
+        const currentDate = new Date();
+        const version = `v${currentDate.getFullYear()}.${(currentDate.getMonth() + 1).toString().padStart(2, '0')}.${currentDate.getDate().toString().padStart(2, '0')}`;
+        
+        await db
+          .update(changeLogs)
+          .set({
+            status: 'released',
+            version: version,
+            title: 'System Updates and Improvements',
+            isVisible: true,
+            releaseDate: currentDate.toISOString().split('T')[0],
+            updatedAt: currentDate
+          })
+          .where(eq(changeLogs.id, pendingChanges[0].id));
+      }
+      
       // Get all visible change logs from the last 30 days or the latest 10
       const recentChangeLogs = await db
         .select()
         .from(changeLogs)
-        .where(eq(changeLogs.isVisible, true))
+        .where(
+          and(
+            eq(changeLogs.isVisible, true),
+            eq(changeLogs.status, 'released')
+          )
+        )
         .orderBy(desc(changeLogs.releaseDate), desc(changeLogs.createdAt))
         .limit(10);
 
@@ -3922,6 +4055,26 @@ All updates are now active in your Civcon Office system.
         endpoint: req.path, method: req.method, statusCode: 500 
       });
       res.status(500).json({ message: "Failed to email changelog summary" });
+    }
+  });
+
+  // Get pending changes route
+  app.get('/api/change-logs/pending', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can view pending changes" });
+      }
+
+      const pendingChanges = await db
+        .select()
+        .from(changeLogs)
+        .where(eq(changeLogs.status, 'pending'))
+        .limit(1);
+
+      res.json(pendingChanges[0] || null);
+    } catch (error) {
+      console.error("Failed to fetch pending changes:", error);
+      res.status(500).json({ message: "Failed to fetch pending changes" });
     }
   });
 

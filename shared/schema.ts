@@ -584,8 +584,9 @@ export const changeLogs = pgTable("change_logs", {
   description: text("description").notNull(), // Detailed explanation of the change
   howToUse: text("how_to_use"), // Instructions on how to use new features
   impact: varchar("impact", { length: 50 }).default("low").notNull(), // 'low', 'medium', 'high'
-  affectedRoles: jsonb("affected_roles").default('["admin", "finance", "operations", "requester"]'), // Which user roles are affected
+  affectedRoles: jsonb("affected_roles").default('["admin", "finance"]'), // Which user roles are affected
   isVisible: boolean("is_visible").default(true).notNull(), // Whether to show in change log
+  status: varchar("status", { length: 50 }).default("released").notNull(), // 'pending', 'released'
   releaseDate: date("release_date").notNull(),
   createdBy: varchar("created_by").references(() => users.id).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
