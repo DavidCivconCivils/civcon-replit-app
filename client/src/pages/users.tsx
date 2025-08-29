@@ -238,8 +238,8 @@ export default function UsersPage() {
     switch (role) {
       case "admin": return "Administrator";
       case "finance": return "Finance Team";
-      case "operations": return "Operations";
-      case "requester": return "Project Manager";
+      case "operations": return "Operations & Project Management";
+      case "requester": return "Requester";
       default: return role;
     }
   };
@@ -477,8 +477,8 @@ export default function UsersPage() {
                       <SelectContent>
                         <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="finance">Finance Team</SelectItem>
-                        <SelectItem value="operations">Operations</SelectItem>
-                        <SelectItem value="requester">Project Manager</SelectItem>
+                        <SelectItem value="operations">Operations & Project Management</SelectItem>
+                        <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />

@@ -1610,7 +1610,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       let filteredRequisitions;
       
       if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
-        // Admin, finance, and operations see all requisitions
+        // Admin, finance, and operations (includes former project manager permissions) see all requisitions
         filteredRequisitions = requisitions;
       } else {
         // Regular users only see their own requisitions
