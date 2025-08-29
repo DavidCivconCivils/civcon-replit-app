@@ -234,7 +234,22 @@ export async function generatePDF(
   let deliveryInstructionLines: string[] = [];
 
   if (deliveryData.deliveryAddress) {
-    deliveryAddressLines = deliveryData.deliveryAddress.split(',').map(line => line.trim()).filter(line => line);
+    // Split delivery address and filter out contact information
+    const allAddressParts = deliveryData.deliveryAddress.split(',').map(line => line.trim()).filter(line => line);
+    
+    // Filter out contact name and phone number parts from the address
+    deliveryAddressLines = allAddressParts.filter(part => {
+      const lowerPart = part.toLowerCase();
+      // Exclude parts that contain contact information
+      return !lowerPart.includes('contact:') && 
+             !lowerPart.includes('phone:') && 
+             !lowerPart.includes('tel:') &&
+             !lowerPart.startsWith('contact ') &&
+             !lowerPart.startsWith('phone ') &&
+             !lowerPart.startsWith('tel ') &&
+             !/^\d{5,}$/.test(part.replace(/\s/g, '')) && // Exclude standalone phone numbers
+             !/^[0-9\s\-\+\(\)]{8,}$/.test(part); // Exclude phone number patterns
+    });
   }
 
   if (deliveryData.deliveryInstructions && deliveryData.deliveryInstructions.trim()) {
