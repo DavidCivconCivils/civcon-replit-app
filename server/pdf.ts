@@ -296,9 +296,9 @@ export async function generatePDF(
 
   let supplierY = currentY + 12;
 
-  // Supplier name with auto-scaling and text wrapping
+  // Supplier name with auto-scaling and text wrapping (no depot name in display)
   doc.setFont('helvetica', 'bold');
-  const displayName = useDepot ? `${data.supplier.name} - ${poData.depot.name}` : data.supplier.name;
+  const displayName = data.supplier.name; // Only show supplier name, not depot
   const supplierNameSize = autoScaleText(displayName, boxWidth - 8, 9);
   doc.setFontSize(supplierNameSize);
   const supplierNameLines = doc.splitTextToSize(displayName, boxWidth - 8);
@@ -308,12 +308,13 @@ export async function generatePDF(
   supplierY += supplierNameLines.length * 4 + 2;
   doc.setFont('helvetica', 'normal');
   
-  // Add depot indicator if using depot
-  if (useDepot) {
-    doc.setFontSize(7);
-    doc.setTextColor(26, 82, 118); // Civcon blue
-    doc.text('(Depot Location)', leftBoxX + 4, supplierY);
-    doc.setTextColor(0, 0, 0);
+  // Add account number if available
+  if (data.supplier.accountNumber) {
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Account No:', leftBoxX + 4, supplierY);
+    doc.setFont('helvetica', 'normal');
+    doc.text(data.supplier.accountNumber, leftBoxX + 28, supplierY);
     supplierY += 4;
   }
 

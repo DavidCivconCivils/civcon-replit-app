@@ -33,7 +33,7 @@ Preferred communication style: Simple, everyday language.
 ### Core Features
 - **User Management**: Multi-role system (Admin, Finance, Requester), registration, profile management, and email-based identification.
 - **Project Management**: Tracking projects by contract numbers, dates, status, and budget.
-- **Supplier Management**: Database with contact info, item catalogs, performance tracking, and automatic depot creation/management with cascading information updates.
+- **Supplier Management**: Database with contact info, item catalogs, performance tracking, automatic depot creation/management with cascading information updates, and account number tracking for client identification.
 - **Requisition System**: Multi-item requisitions, approval workflow, status tracking, PDF generation, email notifications, and support for decimal quantities. Includes contextual help tooltips.
 - **Purchase Order Management**: Creation from approved requisitions, PDF generation, tracking, and integration with supplier/project data.
 - **Performance Tracking**: Calculates days between requisition creation and delivery, displaying performance metrics and badges.

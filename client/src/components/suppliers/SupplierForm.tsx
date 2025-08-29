@@ -32,6 +32,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
       email: supplier?.email || "",
       phone: supplier?.phone || "",
       contactPerson: supplier?.contactPerson || "",
+      accountNumber: supplier?.accountNumber || "",
     },
   });
 
@@ -161,7 +162,20 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Contact Person</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter contact person name" {...field} />
+                    <Input placeholder="Enter contact person name" {...field} value={field.value || ''} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="accountNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Our Account Number</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter your account number with this supplier" {...field} value={field.value || ''} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
