@@ -15,63 +15,7 @@ import { supplierDepots, emailLogs, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 
-// Comprehensive change tracking
-async function trackChange(
-  type: 'data' | 'feature' | 'bugfix' | 'security',
-  entity: string,
-  action: string,
-  details: string,
-  userId?: string
-) {
-  try {
-    // Check if there's a pending changelog entry
-    const existingPending = await db
-      .select()
-      .from(changeLogs)
-      .where(eq(changeLogs.status, 'pending'))
-      .limit(1);
-
-    if (existingPending.length > 0) {
-      // Update existing pending entry
-      const current = existingPending[0];
-      const currentDetails = current.description || '';
-      const newDetail = `• ${details}`;
-      
-      // Append new change to description
-      const updatedDescription = currentDetails 
-        ? `${currentDetails}\n${newDetail}`
-        : newDetail;
-
-      await db
-        .update(changeLogs)
-        .set({
-          description: updatedDescription,
-          updatedAt: new Date()
-        })
-        .where(eq(changeLogs.id, current.id));
-    } else {
-      // Create new pending entry
-      const pendingEntry = {
-        version: `pending-${Date.now()}`,
-        type: 'improvement' as const,
-        title: 'Pending System Changes',
-        description: `• ${details}`,
-        impact: 'medium' as const,
-        affectedRoles: ['admin', 'finance'] as any,
-        isVisible: false,
-        status: 'pending' as const,
-        releaseDate: new Date().toISOString().split('T')[0],
-        createdBy: userId || 'system'
-      };
-
-      await db.insert(changeLogs).values(pendingEntry);
-    }
-    
-    console.log(`[CHANGE-TRACKED] ${entity} - ${action}: ${details}`);
-  } catch (error) {
-    console.error('[CHANGE-TRACKING] Failed to track change:', error);
-  }
-}
+// Note: Automatic change tracking removed - only track actual system updates, not business operations
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
@@ -699,14 +643,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const supplier = await storage.createSupplier(supplierData);
       
-      // Track the change
-      await trackChange(
-        'data',
-        'supplier',
-        'created',
-        `Created new supplier: ${supplier.name}`,
-        req.user?.id
-      );
+      // Note: Removed automatic change tracking for business operations
+      // Only system changes (features, bug fixes, etc.) should be tracked
       
       // Create initial depot using supplier's contact details as main depot
       const initialDepotData = {
@@ -2085,14 +2023,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
-      // Track the change
-      await trackChange(
-        'data',
-        'requisition',
-        'created',
-        `Created requisition ${requisition.requisitionNumber}`,
-        userId
-      );
+      // Note: Removed automatic change tracking for business operations
       
       // If email flag is set, send email to procurement and CC the creator
       if (emailToFinance) {
@@ -2216,13 +2147,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Track the change
-      await trackChange(
-        'data',
-        'requisition',
-        'updated',
-        `Updated requisition ${existingRequisition.requisitionNumber}`,
-        req.user?.id
-      );
+      // Note: Removed automatic change tracking for business operations
 
       // Delete existing items and insert new ones
       await storage.deleteRequisitionItems(id);
@@ -3158,14 +3083,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       try {
         purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
         
-        // Track the change
-        await trackChange(
-          'data',
-          'purchase_order',
-          'created',
-          `Created purchase order ${purchaseOrder.poNumber} from requisition ${requisition.requisitionNumber}`,
-          userId
-        );
+        // Note: Removed automatic change tracking for business operations
       } catch (error: any) {
         // If PO creation fails due to duplicate number, return error without modifying requisition
         if (error.message && error.message.includes('already exists')) {
