@@ -5,6 +5,8 @@ import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
 import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
+import { FloatingActionButton } from "@/components/ui/floating-action-button";
+import { AnimatedCard, AnimatedCardContent, AnimatedCardHeader, AnimatedCardTitle } from "@/components/ui/animated-card";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
@@ -14,7 +16,8 @@ import {
   Building2, 
   FileText,
   PoundSterling,
-  ArrowRight
+  ArrowRight,
+  Plus
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -114,54 +117,56 @@ export default function Dashboard() {
       <div className="grid-responsive-2">
         <OrderPerformanceStats />
         
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-responsive-lg">Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <AnimatedCard variant="elevated" hover={true}>
+          <AnimatedCardHeader>
+            <AnimatedCardTitle className="text-responsive-lg">Quick Actions</AnimatedCardTitle>
+          </AnimatedCardHeader>
+          <AnimatedCardContent className="space-y-3">
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
               onClick={() => handleNavigation('/requisitions')}
             >
               <div className="flex items-center gap-2 sm:gap-3">
-                <FileText className="icon-responsive-md text-blue-600 flex-shrink-0" />
+                <FileText className="icon-responsive-md text-blue-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
                 <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium">Create Requisition</p>
+                  <p className="text-responsive-sm font-medium group-hover:text-blue-600 transition-colors">Create Requisition</p>
                   <p className="text-responsive-xs text-muted-foreground">Submit new purchase request</p>
                 </div>
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-blue-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
 
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
+              style={{ animationDelay: '100ms' }}
               onClick={() => handleNavigation('/projects')}
             >
               <div className="flex items-center gap-2 sm:gap-3">
-                <Building2 className="icon-responsive-md text-green-600 flex-shrink-0" />
+                <Building2 className="icon-responsive-md text-green-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
                 <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium">Manage Projects</p>
+                  <p className="text-responsive-sm font-medium group-hover:text-green-600 transition-colors">Manage Projects</p>
                   <p className="text-responsive-xs text-muted-foreground">View and edit projects</p>
                 </div>
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-green-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
 
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-colors cursor-pointer touch-target-48"
+              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
+              style={{ animationDelay: '200ms' }}
               onClick={() => handleNavigation('/suppliers')}
             >
               <div className="flex items-center gap-2 sm:gap-3">
-                <Package className="icon-responsive-md text-orange-600 flex-shrink-0" />
+                <Package className="icon-responsive-md text-orange-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
                 <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium">Supplier Management</p>
+                  <p className="text-responsive-sm font-medium group-hover:text-orange-600 transition-colors">Supplier Management</p>
                   <p className="text-responsive-xs text-muted-foreground">Add and manage suppliers</p>
                 </div>
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground" />
+              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-orange-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
-          </CardContent>
-        </Card>
+          </AnimatedCardContent>
+        </AnimatedCard>
       </div>
 
       {/* Recent Activity */}
@@ -172,6 +177,16 @@ export default function Dashboard() {
 
       {/* System Updates - Bottom of Dashboard */}
       <ChangeLogSection />
+
+      {/* Floating Action Button */}
+      <FloatingActionButton 
+        icon={Plus}
+        label="Create New Requisition"
+        onClick={() => handleNavigation('/requisitions')}
+        size="lg"
+        pulsing={true}
+        variant="primary"
+      />
     </div>
   );
 }

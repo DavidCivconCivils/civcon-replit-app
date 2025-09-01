@@ -11,6 +11,7 @@ import { Bell, Check, CheckCheck, Trash2, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { AnimatedButton } from "@/components/ui/animated-button";
 
 export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
@@ -133,17 +134,17 @@ export function NotificationCenter() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <AnimatedButton variant="ghost" size="icon" className="relative interactive-scale gentle-bounce" ripple={false}>
           <Bell className="h-5 w-5" />
           {unreadCount > 0 && (
             <Badge 
               variant="destructive" 
-              className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs"
+              className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs animate-pulse-soft"
             >
               {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>
           )}
-        </Button>
+        </AnimatedButton>
       </PopoverTrigger>
       <PopoverContent className="w-96 p-0" align="end">
         <Card className="border-0 shadow-none">
@@ -152,23 +153,26 @@ export function NotificationCenter() {
               <CardTitle className="text-lg">Notifications</CardTitle>
               <div className="flex gap-2">
                 {unreadCount > 0 && (
-                  <Button
+                  <AnimatedButton
                     variant="ghost"
                     size="sm"
                     onClick={() => markAllAsReadMutation.mutate()}
-                    disabled={markAllAsReadMutation.isPending}
+                    loading={markAllAsReadMutation.isPending}
+                    className="interactive-scale"
                   >
                     <CheckCheck className="h-4 w-4 mr-1" />
                     Mark all read
-                  </Button>
+                  </AnimatedButton>
                 )}
-                <Button
+                <AnimatedButton
                   variant="ghost"
                   size="icon"
                   onClick={() => setIsOpen(false)}
+                  className="interactive-scale"
+                  ripple={false}
                 >
                   <X className="h-4 w-4" />
-                </Button>
+                </AnimatedButton>
               </div>
             </div>
           </CardHeader>
@@ -185,14 +189,15 @@ export function NotificationCenter() {
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {notifications.map((notification) => (
+                  {notifications.map((notification, index) => (
                     <div
                       key={notification.id}
-                      className={`p-3 hover:bg-gray-50 cursor-pointer border-l-4 ${
+                      className={`p-3 hover:bg-gray-50 cursor-pointer border-l-4 transition-all duration-200 hover:translate-x-1 animate-slide-up ${
                         notification.isRead 
                           ? 'border-gray-200 opacity-75' 
                           : 'border-blue-500 bg-blue-50/30'
                       }`}
+                      style={{ animationDelay: `${index * 50}ms` }}
                       onClick={() => handleNotificationClick(notification)}
                     >
                       <div className="flex items-start justify-between gap-2">
