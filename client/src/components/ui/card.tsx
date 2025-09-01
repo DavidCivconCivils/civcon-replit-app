@@ -4,13 +4,16 @@ import { cn } from "@/lib/utils"
 
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
+  React.HTMLAttributes<HTMLDivElement> & { hover?: boolean; interactive?: boolean }
+>(({ className, hover = true, interactive = false, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "rounded-xl border border-neutral-100 bg-card text-card-foreground transition-ios",
+      "rounded-xl border border-neutral-100 bg-card text-card-foreground transition-all duration-300 ease-out",
       "shadow-[0_2px_10px_rgba(0,0,0,0.04),_0_0_1px_rgba(0,0,0,0.1)]",
+      hover && "hover:shadow-[0_8px_30px_rgba(0,0,0,0.08),_0_0_1px_rgba(0,0,0,0.1)] hover:-translate-y-1",
+      interactive && "cursor-pointer hover:bg-neutral-50/50 active:scale-[0.98] active:translate-y-0",
+      "animate-fade-in",
       className
     )}
     {...props}

@@ -47,10 +47,13 @@ export function StatsCard({
   };
 
   return (
-    <Card className={cn("status-card-compact border-l-4", getTrendBgColor(), className)}>
+    <Card 
+      className={cn("status-card-compact border-l-4 card-hover", getTrendBgColor(), className)}
+      hover={true}
+    >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
         <CardTitle className="text-responsive-xs font-medium truncate pr-2">{title}</CardTitle>
-        <div className={cn("p-1.5 sm:p-2 rounded-lg bg-white/80 flex-shrink-0", getTrendColor())}>
+        <div className={cn("p-1.5 sm:p-2 rounded-lg bg-white/80 flex-shrink-0 interactive-scale", getTrendColor())}>
           <Icon className="icon-responsive-sm" />
         </div>
       </CardHeader>

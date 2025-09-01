@@ -27,7 +27,11 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
   ).length || 0;
 
   return (
-    <Card className="group overflow-hidden flex flex-col hover:shadow-lg hover:shadow-blue-50 transition-all duration-200 cursor-pointer border-l-4 border-l-blue-500 bg-gradient-to-br from-white to-gray-50/30">
+    <Card 
+      className="group overflow-hidden flex flex-col cursor-pointer border-l-4 border-l-blue-500 bg-gradient-to-br from-white to-gray-50/30 card-hover"
+      hover={true}
+      interactive={true}
+    >
       <CardHeader 
         className="pb-3 space-y-3"
         onClick={() => onClick?.(project)}

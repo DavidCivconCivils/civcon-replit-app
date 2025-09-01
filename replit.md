@@ -13,7 +13,7 @@ Preferred communication style: Simple, everyday language.
 ### Frontend
 - **Framework**: React 18 with TypeScript
 - **Build Tool**: Vite
-- **UI/UX**: shadcn/ui on Radix UI, Tailwind CSS for styling, responsive design with mobile-first approach, iOS-inspired components, and touch-optimized interfaces.
+- **UI/UX**: shadcn/ui on Radix UI, Tailwind CSS for styling, responsive design with mobile-first approach, iOS-inspired components, touch-optimized interfaces, and comprehensive micro-interactions with delightful animations (hover lifts, click scales, shimmer effects, bounces, glows, and interactive feedback throughout the system).
 - **State Management**: TanStack Query (React Query)
 - **Routing**: Wouter
 - **Forms**: React Hook Form with Zod validation
@@ -39,6 +39,7 @@ Preferred communication style: Simple, everyday language.
 - **Performance Tracking**: Calculates days between requisition creation and delivery, displaying performance metrics and badges.
 - **Notification System**: Database-backed notification center with real-time updates, user assignments, priorities, and automated generation for approvals and tasks.
 - **Contextual Help**: Integrated tooltip system providing procurement-specific explanations for form fields and statuses.
+- **Micro-interactions**: Comprehensive delightful hover and click animations throughout the system including animated cards, buttons, navigation elements, and form controls. Features shimmer effects, bounce animations, scale transitions, and interactive feedback.
 
 ## External Dependencies
 

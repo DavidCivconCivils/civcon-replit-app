@@ -73,6 +73,64 @@
   --gradient-subtle: linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background-subtle)) 100%);
 }
 
+/* Micro-interaction utility classes */
+@layer utilities {
+  .hover-lift {
+    @apply transform transition-all duration-200 ease-out;
+  }
+  .hover-lift:hover {
+    @apply -translate-y-1 shadow-lg scale-105;
+  }
+  
+  .button-press {
+    @apply transform transition-all duration-100 ease-in-out;
+  }
+  .button-press:active {
+    @apply scale-95;
+  }
+  
+  .card-hover {
+    @apply transform transition-all duration-300 ease-out hover:shadow-xl hover:-translate-y-1;
+  }
+  
+  .gentle-bounce:hover {
+    @apply animate-bounce-gentle;
+  }
+  
+  .shimmer-effect {
+    @apply bg-gradient-to-r from-transparent via-white/20 to-transparent;
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+  
+  .interactive-scale {
+    @apply transform transition-transform duration-150 ease-out;
+  }
+  .interactive-scale:hover {
+    @apply scale-110;
+  }
+  .interactive-scale:active {
+    @apply scale-95;
+  }
+  
+  .focus-glow {
+    @apply transition-shadow duration-200;
+  }
+  .focus-glow:focus {
+    @apply outline-none ring-2 ring-blue-500 ring-opacity-50 shadow-lg;
+  }
+  
+  .status-pulse {
+    @apply relative overflow-hidden;
+  }
+  .status-pulse::before {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent;
+    transform: translateX(-100%);
+    animation: shimmer 3s infinite;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
