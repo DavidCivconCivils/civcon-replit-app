@@ -1093,7 +1093,7 @@ export default function Orders() {
       
       {/* Purchase Order Preview Dialog */}
       <Dialog open={isPreviewOpen} onOpenChange={handleClosePreview}>
-        <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[800px] bg-white border-0 shadow-lg" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
           <DialogHeader>
             <DialogTitle>Purchase Order Preview</DialogTitle>
           </DialogHeader>
@@ -1131,7 +1131,7 @@ export default function Orders() {
 
       {/* Requisition Preview Dialog */}
       <Dialog open={isRequisitionPreviewOpen} onOpenChange={setIsRequisitionPreviewOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white border-0 shadow-lg">
+        <DialogContent className="max-w-4xl bg-white border-0 shadow-lg" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
           <DialogHeader>
             <DialogTitle>Requisition Details</DialogTitle>
           </DialogHeader>
@@ -1147,7 +1147,7 @@ export default function Orders() {
 
       {/* Purchase Order Edit Dialog */}
       <Dialog open={isPurchaseOrderEditOpen} onOpenChange={setIsPurchaseOrderEditOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white border-0 shadow-lg">
+        <DialogContent className="max-w-4xl bg-white border-0 shadow-lg" style={{ maxHeight: '90vh', overflowY: 'auto' }}>
           <DialogHeader>
             <DialogTitle>Edit Purchase Order</DialogTitle>
           </DialogHeader>
