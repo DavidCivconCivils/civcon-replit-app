@@ -242,28 +242,25 @@ export default function RequisitionViewEditLightweight({
     return <div style={{ padding: '20px', textAlign: 'center' }}>Not found</div>;
   }
 
-  // Responsive container optimized for 70% browser size
+  // Pre-computed static styles to avoid recalculation
   const containerStyle = {
     fontFamily: 'system-ui, -apple-system, sans-serif',
     fontSize: '13px',
     lineHeight: '1.3',
     color: '#1f2937',
     backgroundColor: '#ffffff',
-    padding: '8px',
+    padding: '12px',
     height: '100%',
-    overflow: 'auto',
-    maxWidth: '100%'
+    overflow: 'auto'
   };
 
   const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '12px',
-    paddingBottom: '6px',
-    borderBottom: '1px solid #e5e7eb',
-    flexWrap: 'wrap' as const,
-    gap: '8px'
+    marginBottom: '16px',
+    paddingBottom: '8px',
+    borderBottom: '1px solid #e5e7eb'
   };
 
   const buttonStyle = {
@@ -346,7 +343,7 @@ export default function RequisitionViewEditLightweight({
 
       {isEditing ? (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
             <div>
               <label style={{ display: 'block', marginBottom: '2px', fontWeight: '500', fontSize: '12px' }}>Project</label>
               <select 
@@ -373,9 +370,9 @@ export default function RequisitionViewEditLightweight({
             </div>
           </div>
 
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: '4px', padding: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <h3 style={{ margin: 0, fontSize: '13px', fontWeight: '600' }}>Items ({items.length})</h3>
+          <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <h3 style={{ margin: 0, fontSize: '14px', fontWeight: '600' }}>Items ({items.length})</h3>
               <button 
                 onClick={addItem}
                 style={{ ...buttonStyle, backgroundColor: '#3b82f6', color: 'white' }}
@@ -409,30 +406,30 @@ export default function RequisitionViewEditLightweight({
             </table>
             
             <div style={{ 
-              marginTop: '8px', 
-              paddingTop: '8px', 
+              marginTop: '12px', 
+              paddingTop: '12px', 
               borderTop: '1px solid #e5e7eb',
               textAlign: 'right'
             }}>
-              <strong style={{ fontSize: '14px' }}>Total: £{total.toFixed(2)}</strong>
+              <strong style={{ fontSize: '16px' }}>Total: £{total.toFixed(2)}</strong>
             </div>
           </div>
         </div>
       ) : (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: '4px', padding: '8px' }}>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '12px', fontWeight: '600' }}>Project</h3>
-              <p style={{ margin: 0, fontSize: '13px' }}>{requisition.project?.name}</p>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+            <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '600' }}>Project</h3>
+              <p style={{ margin: 0 }}>{requisition.project?.name}</p>
             </div>
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: '4px', padding: '8px' }}>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '12px', fontWeight: '600' }}>Supplier</h3>
-              <p style={{ margin: 0, fontSize: '13px' }}>{requisition.supplier?.name}</p>
+            <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '600' }}>Supplier</h3>
+              <p style={{ margin: 0 }}>{requisition.supplier?.name}</p>
             </div>
           </div>
 
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: '4px', padding: '8px' }}>
-            <h3 style={{ margin: '0 0 6px 0', fontSize: '13px', fontWeight: '600' }}>
+          <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '600' }}>
               Items ({rawItems.length})
             </h3>
             <table style={tableStyle}>
@@ -458,12 +455,12 @@ export default function RequisitionViewEditLightweight({
               </tbody>
             </table>
             <div style={{ 
-              marginTop: '8px', 
-              paddingTop: '8px', 
+              marginTop: '12px', 
+              paddingTop: '12px', 
               borderTop: '1px solid #e5e7eb',
               textAlign: 'right'
             }}>
-              <strong style={{ fontSize: '14px' }}>Total: £{requisition.totalAmount}</strong>
+              <strong style={{ fontSize: '16px' }}>Total: £{requisition.totalAmount}</strong>
             </div>
           </div>
         </div>
