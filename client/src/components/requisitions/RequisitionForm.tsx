@@ -547,7 +547,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     },
     onSuccess: (newItem: any) => {
       console.log("New item response:", newItem);
-      
+
       toast({
         title: "Item Added",
         description: "The item has been added to the supplier catalog and automatically selected.",
@@ -559,11 +559,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Auto-populate the requisition line with the new item if we have itemToAdd context
       if (itemToAdd && typeof itemToAdd.index === 'number') {
         const index = itemToAdd.index;
-        
+
         console.log("Auto-selecting item for index:", index);
         console.log("New item details from API:", newItem);
         console.log("Using itemToAdd data:", itemToAdd);
-        
+
         // Use the data from itemToAdd since the API response might be incomplete
         // Set the form values for the current line using our local data
         form.setValue(`items.${index}.description`, itemToAdd.description, {
@@ -578,14 +578,14 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue(`items.${index}.vatType`, 'VAT 20%', {
           shouldValidate: true,
         });
-        
+
         console.log("Form values set:", {
           description: itemToAdd.description,
           unitPrice: itemToAdd.unitPrice,
           unit: itemToAdd.unit,
           vatType: 'VAT 20%'
         });
-        
+
         // Force a form re-render and recalculate totals
         setTimeout(() => {
           form.trigger(`items.${index}.description`);
@@ -640,6 +640,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       unitPrice: parseFloat(itemToAdd.unitPrice) || 0,
       vatType: 'VAT 20%'
     });
+  };
+
+  // This function will be called directly when quantity or price changes
+  const removeItem = (index: number) => {
+    remove(index);
+    calculateTotals();
   };
 
   return (
@@ -832,7 +838,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               {/* Items Table */}
               <div className="mt-4">
                 <h4 className="text-md font-medium text-neutral-text mb-2">Requisition Items</h4>
-                
+
                 {/* Desktop Table View */}
                 <div className="hidden md:block border rounded-md">
                   <div className="overflow-x-auto">
@@ -885,7 +891,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     placeholder="Type to search items or add new..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                   />
-                                  
+
                                   {dropdownOpen === index && (
                                     <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full">
                                       {supplierItems && supplierItems.length > 0 ? (
@@ -921,7 +927,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                           {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
                                         </div>
                                       )}
-                                      
+
                                       {field.value && field.value.trim() && !(supplierItems || []).some(item => 
                                         item?.itemName?.toLowerCase() === field.value.toLowerCase()
                                       ) && (
@@ -1001,7 +1007,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     placeholder="Select or search unit..."
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
                                   />
-                                  
+
                                   {dropdownOpen === `unit-${index}` && (
                                     <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-60 overflow-y-auto w-full mt-1 left-0 top-full">
                                       {[
@@ -1026,7 +1032,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                             {unit}
                                           </div>
                                         ))}
-                                      
+
                                       {field.value && field.value.trim() && ![
                                         "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
                                         "Pack", "Set", "Ton", "Week", "Month", "Square Meter", "Cubic Meter", "Linear Meter"
@@ -1106,8 +1112,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               className="h-8 w-8 p-0"
                               onClick={() => {
                                 if (fields.length > 1) {
-                                  remove(index);
-                                  calculateTotals();
+                                  removeItem(index);
                                 } else {
                                   toast({
                                     title: "Cannot Remove",
@@ -1135,7 +1140,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   </table>
                   </div>
                 </div>
-                
+
                 {/* Mobile Card View */}
                 <div className="md:hidden space-y-4">
                   {fields.map((field, index) => (
@@ -1147,14 +1152,14 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => remove(index)}
+                            onClick={() => removeItem(index)}
                             className="text-red-600 hover:text-red-700 hover:bg-red-50 p-1 h-auto"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         )}
                       </div>
-                      
+
                       <div className="space-y-3">
                         {/* Description Field */}
                         <FormField
@@ -1182,7 +1187,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   placeholder="Type to search items or add new..."
                                   className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
-                                
+
                                 {dropdownOpen === index && (
                                   <div className="absolute z-[10000] bg-white border border-neutral-200 rounded-lg shadow-xl max-h-72 overflow-y-auto w-full mt-1 left-0 top-full">
                                     {supplierItems && supplierItems.length > 0 ? (
@@ -1214,7 +1219,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                         {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
                                       </div>
                                     )}
-                                    
+
                                     {field.value && field.value.trim() && !(supplierItems || []).some(item => 
                                       item?.itemName?.toLowerCase() === field.value.toLowerCase()
                                     ) && (
@@ -1242,7 +1247,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             </div>
                           )}
                         />
-                        
+
                         {/* Quantity and Unit Row */}
                         <div className="grid grid-cols-2 gap-3">
                           <FormField
@@ -1266,7 +1271,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               </div>
                             )}
                           />
-                          
+
                           <FormField
                             control={form.control}
                             name={`items.${index}.unit`}
@@ -1284,7 +1289,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             )}
                           />
                         </div>
-                        
+
                         {/* Unit Price and VAT Row */}
                         <div className="grid grid-cols-2 gap-3">
                           <FormField
@@ -1308,7 +1313,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               </div>
                             )}
                           />
-                          
+
                           <FormField
                             control={form.control}
                             name={`items.${index}.vatType`}
@@ -1329,7 +1334,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             )}
                           />
                         </div>
-                        
+
                         {/* Total Price Display */}
                         <div className="pt-2 border-t border-neutral-100">
                           <div className="flex justify-between items-center text-sm">
@@ -1342,7 +1347,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       </div>
                     </div>
                   ))}
-                  
+
                   {/* Total for Mobile */}
                   <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                     <div className="flex justify-between items-center">
@@ -1635,7 +1640,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
                   <div>
                     <h5 className="text-sm font-medium mb-1">Items</h5>
-                    
+
                     {/* Desktop Table View */}
                     <div className="hidden sm:block overflow-x-auto">
                       <table className="min-w-full border border-neutral-secondary">
@@ -1671,7 +1676,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         </tbody>
                       </table>
                     </div>
-                    
+
                     {/* Mobile Card View */}
                     <div className="sm:hidden space-y-3">
                       {form.getValues("items").map((item, idx) => (
@@ -1690,7 +1695,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           </div>
                         </div>
                       ))}
-                      
+
                       <div className="bg-neutral-100 border border-neutral-200 rounded-lg p-3">
                         <div className="flex justify-between items-center">
                           <span className="text-sm font-semibold text-neutral-900">Total:</span>
