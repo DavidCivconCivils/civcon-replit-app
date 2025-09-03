@@ -498,7 +498,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {form.watch("items").map((item, index) => (
+                    {form.getValues("items").map((item, index) => (
                       <TableRow key={item.id || (item as any).tempId || `item-${index}`}>
                         <TableCell>
                           <FormField
@@ -520,8 +520,6 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                                 {...field} 
                                 onChange={(e) => {
                                   field.onChange(parseFloat(e.target.value) || 0);
-                                  // Debounce the calculation to improve performance
-                                  setTimeout(calculateTotals, 100);
                                 }}
                                 className="w-20"
                               />
@@ -548,7 +546,6 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                               {...field} 
                               onChange={(e) => {
                                 field.onChange(parseFloat(e.target.value) || 0);
-                                setTimeout(calculateTotals, 100);
                               }}
                               className="w-24" 
                             />
@@ -579,11 +576,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 <div className="mt-4 pt-4 border-t">
                   <div className="flex justify-end">
                     <div className="text-lg font-semibold">
-                      Total: £{form.watch("items").reduce((sum, item) => {
-                        const quantity = parseFloat(item?.quantity?.toString() || "0");
-                        const unitPrice = parseFloat(item?.unitPrice?.toString() || "0");
-                        return sum + (quantity * unitPrice);
-                      }, 0).toFixed(2)}
+                      Total: £{form.watch("totalAmount") || "0.00"}
                     </div>
                   </div>
                 </div>
