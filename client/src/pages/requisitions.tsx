@@ -7,7 +7,7 @@ import RequisitionForm from "@/components/requisitions/RequisitionForm";
 import RequisitionPreview from "@/components/requisitions/RequisitionPreview";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
 import RequisitionEdit from "@/components/requisitions/RequisitionEdit";
-import RequisitionViewEditUltraOptimized from "@/components/requisitions/RequisitionViewEditUltraOptimized";
+import RequisitionViewEditMinimal from "@/components/requisitions/RequisitionViewEditMinimal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,19 +30,19 @@ export default function Requisitions() {
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   
-  // Add auto-refresh with reduced frequency for better performance
-  useAutoRefresh({ 
-    queryKey: '/api/requisitions', 
-    interval: 60000 // Reduced to 60 seconds
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/projects', 
-    interval: 2 * 60 * 1000 // Reduced to 2 minutes
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/suppliers', 
-    interval: 2 * 60 * 1000 // Reduced to 2 minutes
-  });
+  // Disable auto-refresh for better performance
+  // useAutoRefresh({ 
+  //   queryKey: '/api/requisitions', 
+  //   interval: 60000
+  // });
+  // useAutoRefresh({ 
+  //   queryKey: '/api/projects', 
+  //   interval: 2 * 60 * 1000
+  // });
+  // useAutoRefresh({ 
+  //   queryKey: '/api/suppliers', 
+  //   interval: 2 * 60 * 1000
+  // });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -88,14 +88,18 @@ export default function Requisitions() {
     gcTime: 5 * 60 * 1000, // 5 minutes in memory
   });
   
-  // Fetch projects data
+  // Fetch projects data with aggressive caching
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    gcTime: 20 * 60 * 1000, // 20 minutes
   });
 
-  // Fetch suppliers data
+  // Fetch suppliers data with aggressive caching
   const { data: suppliers = [] } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
+    staleTime: 10 * 60 * 1000, // 10 minutes
+    gcTime: 20 * 60 * 1000, // 20 minutes
   });
 
   // Mutation for cancelling requisitions
@@ -664,7 +668,7 @@ export default function Requisitions() {
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
             <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto">
               {editingRequisition && (
-                <RequisitionViewEditUltraOptimized 
+                <RequisitionViewEditMinimal 
                   requisitionId={editingRequisition} 
                   onClose={() => setEditingRequisition(null)} 
                   allowEdit={true}
