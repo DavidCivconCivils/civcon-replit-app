@@ -101,32 +101,36 @@
     min-height: 100vh;
   }
 
-  /* Enhanced iOS-style transitions */
+  /* PERFORMANCE OPTIMIZATION - All animations disabled for 60+ FPS */
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    transform: none !important;
+  }
+  
+  /* Disable all iOS transitions for performance */
   .transition-ios {
-    @apply transition-all duration-300 ease-out;
+    /* disabled for performance */
   }
 
   .transition-smooth {
-    @apply transition-all duration-500 ease-in-out;
+    /* disabled for performance */
   }
 
-  /* Enhanced iOS-style spring animations */
+  /* Disable spring animations */
   .animate-spring {
-    transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    /* disabled for performance */
   }
 
   .animate-bounce-subtle {
-    animation: bounce-subtle 0.6s ease-in-out;
+    /* disabled for performance */
   }
 
-  @keyframes bounce-subtle {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-4px); }
-  }
-
-  /* Enhanced iOS-style tap effect for buttons */
+  /* Disable tap effects */
   .tap-effect {
-    @apply active:scale-95 transition-transform duration-150;
+    /* disabled for performance */
   }
 
   /* Removed performance-heavy hover effects */
@@ -145,33 +149,30 @@
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   }
 
-  /* Floating effect for special cards */
+  /* Simplified floating cards - NO backdrop blur for performance */
   .card-float {
-    @apply rounded-2xl border border-neutral-100/20 backdrop-blur-lg;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 32px 64px rgba(0, 0, 0, 0.12),
-      0 16px 32px rgba(0, 0, 0, 0.08),
-      0 8px 16px rgba(0, 0, 0, 0.04),
-      0 0 1px rgba(0, 0, 0, 0.1);
+    @apply rounded-2xl border border-neutral-100/20;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   }
 
-  /* Enhanced iOS-style buttons */
+  /* Simplified buttons - NO animations for performance */
   .btn-ios {
-    @apply rounded-full font-medium transition-all duration-200 active:scale-95 hover:shadow-md;
-    background: var(--gradient-primary);
+    @apply rounded-full font-medium;
+    background: hsl(var(--primary));
+    color: white;
   }
 
   .btn-ios-secondary {
-    @apply rounded-xl font-medium transition-all duration-200 active:scale-95 hover:shadow-sm;
-    background: var(--gradient-card);
+    @apply rounded-xl font-medium border;
+    background: #ffffff;
     border: 1px solid hsl(var(--border));
   }
 
-  /* Enhanced iOS-style inputs */
+  /* Simplified inputs - NO blur effects for performance */
   .input-ios {
-    @apply rounded-xl border border-neutral-200/80 transition-all duration-200 focus:ring-2 focus:ring-primary/20 focus:border-primary backdrop-blur-sm;
-    background: rgba(255, 255, 255, 0.8);
+    @apply rounded-xl border border-neutral-200;
+    background: #ffffff;
   }
 
   .input-ios:focus {
