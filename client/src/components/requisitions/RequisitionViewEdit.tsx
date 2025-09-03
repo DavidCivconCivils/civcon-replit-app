@@ -257,7 +257,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         description: "",
         quantity: 1,
         unit: "Each",
-        unitPrice: 0
+        unitPrice: 0,
+        tempId: Date.now() + Math.random() // Add temporary ID for new items
       }
     ]);
     calculateTotals();
@@ -265,7 +266,15 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
 
   const removeItem = (index: number) => {
     const currentItems = form.getValues("items");
-    form.setValue("items", currentItems.filter((_, i) => i !== index));
+    console.log('Removing item at index:', index);
+    console.log('Current items before removal:', currentItems);
+    console.log('Item being removed:', currentItems[index]);
+    
+    // Create a new array without the item at the specified index
+    const newItems = currentItems.filter((_, i) => i !== index);
+    console.log('Items after removal:', newItems);
+    
+    form.setValue("items", newItems);
     calculateTotals();
   };
 
@@ -485,8 +494,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {form.watch("items").map((_, index) => (
-                      <TableRow key={index}>
+                    {form.watch("items").map((item, index) => (
+                      <TableRow key={item.id || item.tempId || `item-${index}`}>
                         <TableCell>
                           <FormField
                             control={form.control}
