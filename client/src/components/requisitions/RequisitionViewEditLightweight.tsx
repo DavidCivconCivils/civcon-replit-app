@@ -19,7 +19,7 @@ interface ItemData {
   unitPrice: number;
 }
 
-// Ultra-lightweight item row with direct DOM manipulation
+// Hyper-optimized item row with minimal re-renders
 const ItemRowLightweight = React.memo(({ 
   item, 
   index, 
@@ -33,93 +33,83 @@ const ItemRowLightweight = React.memo(({
 }) => {
   const total = (item.quantity || 0) * (item.unitPrice || 0);
   
+  // Shared input style object to reduce object creation
+  const inputStyle = {
+    width: '100%', 
+    height: '28px',
+    padding: '2px 4px', 
+    border: '1px solid #ccc', 
+    borderRadius: '0',
+    fontSize: '13px',
+    outline: 'none',
+    backgroundColor: '#fff'
+  };
+  
   return (
-    <tr style={{ height: '40px' }}>
-      <td style={{ padding: '4px', width: '40%' }}>
+    <tr style={{ height: '32px' }}>
+      <td style={{ padding: '2px', width: '40%' }}>
         <input 
           value={item.description || ""} 
           onChange={(e) => onUpdate(index, 'description', e.target.value)}
-          style={{ 
-            width: '100%', 
-            height: '32px',
-            padding: '4px', 
-            border: '1px solid #ccc', 
-            borderRadius: '2px',
-            fontSize: '14px',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
       </td>
-      <td style={{ padding: '4px', width: '10%' }}>
+      <td style={{ padding: '2px', width: '10%' }}>
         <input 
           type="number" 
           step="0.001"
           value={item.quantity || 0}
           onChange={(e) => onUpdate(index, 'quantity', parseFloat(e.target.value) || 0)}
-          style={{ 
-            width: '100%', 
-            height: '32px',
-            padding: '4px', 
-            border: '1px solid #ccc', 
-            borderRadius: '2px',
-            fontSize: '14px',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
       </td>
-      <td style={{ padding: '4px', width: '10%' }}>
+      <td style={{ padding: '2px', width: '10%' }}>
         <input 
           value={item.unit || ""} 
           onChange={(e) => onUpdate(index, 'unit', e.target.value)}
-          style={{ 
-            width: '100%', 
-            height: '32px',
-            padding: '4px', 
-            border: '1px solid #ccc', 
-            borderRadius: '2px',
-            fontSize: '14px',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
       </td>
-      <td style={{ padding: '4px', width: '15%' }}>
+      <td style={{ padding: '2px', width: '15%' }}>
         <input 
           type="number"
           step="0.01"
           value={item.unitPrice || 0}
           onChange={(e) => onUpdate(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-          style={{ 
-            width: '100%', 
-            height: '32px',
-            padding: '4px', 
-            border: '1px solid #ccc', 
-            borderRadius: '2px',
-            fontSize: '14px',
-            outline: 'none'
-          }}
+          style={inputStyle}
         />
       </td>
-      <td style={{ padding: '4px', width: '15%', textAlign: 'right', fontSize: '14px' }}>
+      <td style={{ padding: '2px 4px', width: '15%', textAlign: 'right', fontSize: '13px', backgroundColor: '#f8f9fa' }}>
         £{total.toFixed(2)}
       </td>
-      <td style={{ padding: '4px', width: '10%', textAlign: 'center' }}>
+      <td style={{ padding: '2px', width: '10%', textAlign: 'center' }}>
         <button
           onClick={() => onDelete(index)}
           style={{
-            width: '32px',
-            height: '32px',
+            width: '24px',
+            height: '24px',
             backgroundColor: '#dc2626',
             color: 'white',
             border: 'none',
-            borderRadius: '2px',
+            borderRadius: '0',
             cursor: 'pointer',
-            fontSize: '12px'
+            fontSize: '14px',
+            lineHeight: '1'
           }}
         >
           ×
         </button>
       </td>
     </tr>
+  );
+}, (prevProps, nextProps) => {
+  // Custom comparison for better memoization
+  return (
+    prevProps.item.description === nextProps.item.description &&
+    prevProps.item.quantity === nextProps.item.quantity &&
+    prevProps.item.unit === nextProps.item.unit &&
+    prevProps.item.unitPrice === nextProps.item.unitPrice &&
+    prevProps.index === nextProps.index
   );
 });
 
@@ -189,9 +179,12 @@ export default function RequisitionViewEditLightweight({
     }
   }, [rawItems, items.length]);
 
-  // Optimized handlers with minimal state updates
+  // Hyper-optimized handlers with batched updates
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
     setItems(prev => {
+      // Early return if value hasn't changed
+      if (prev[index] && prev[index][field] === value) return prev;
+      
       const newItems = [...prev];
       newItems[index] = { ...newItems[index], [field]: value };
       return newItems;
@@ -203,13 +196,14 @@ export default function RequisitionViewEditLightweight({
   }, []);
 
   const addItem = useCallback(() => {
-    setItems(prev => [...prev, {
+    const newItem = {
       description: "",
       quantity: 1,
       unit: "Each",
       unitPrice: 0,
-      tempId: Date.now()
-    }]);
+      tempId: Date.now() + Math.random()
+    };
+    setItems(prev => [...prev, newItem]);
   }, []);
 
   const total = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
@@ -246,64 +240,66 @@ export default function RequisitionViewEditLightweight({
     return <div style={{ padding: '20px', textAlign: 'center' }}>Not found</div>;
   }
 
-  const containerStyle: React.CSSProperties = {
+  // Pre-computed static styles to avoid recalculation
+  const containerStyle = {
     fontFamily: 'system-ui, -apple-system, sans-serif',
-    fontSize: '14px',
-    lineHeight: '1.4',
+    fontSize: '13px',
+    lineHeight: '1.3',
     color: '#1f2937',
     backgroundColor: '#ffffff',
-    padding: '16px',
+    padding: '12px',
     height: '100%',
     overflow: 'auto'
   };
 
-  const headerStyle: React.CSSProperties = {
+  const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: '20px',
-    paddingBottom: '12px',
+    marginBottom: '16px',
+    paddingBottom: '8px',
     borderBottom: '1px solid #e5e7eb'
   };
 
-  const buttonStyle: React.CSSProperties = {
-    padding: '8px 16px',
-    margin: '0 4px',
+  const buttonStyle = {
+    padding: '6px 12px',
+    margin: '0 2px',
     border: 'none',
-    borderRadius: '4px',
+    borderRadius: '2px',
     cursor: 'pointer',
-    fontSize: '14px',
+    fontSize: '13px',
     fontWeight: '500'
   };
 
-  const tableStyle: React.CSSProperties = {
+  const tableStyle = {
     width: '100%',
-    borderCollapse: 'collapse',
-    marginTop: '12px'
+    borderCollapse: 'collapse' as const,
+    marginTop: '8px'
   };
 
-  const thStyle: React.CSSProperties = {
-    padding: '8px 4px',
+  const thStyle = {
+    padding: '4px 2px',
     backgroundColor: '#f9fafb',
     border: '1px solid #e5e7eb',
-    textAlign: 'left',
+    textAlign: 'left' as const,
     fontWeight: '600',
-    fontSize: '13px'
+    fontSize: '12px',
+    height: '24px'
   };
 
   return (
     <div style={containerStyle}>
       <div style={headerStyle}>
         <div>
-          <h2 style={{ margin: '0 0 8px 0', fontSize: '20px', fontWeight: '700' }}>
+          <h2 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '700' }}>
             {requisition.requisitionNumber}
           </h2>
           <span style={{ 
-            padding: '2px 8px', 
+            padding: '1px 6px', 
             backgroundColor: requisition.status === 'approved' ? '#10b981' : '#f59e0b',
             color: 'white',
-            borderRadius: '12px',
-            fontSize: '12px'
+            borderRadius: '2px',
+            fontSize: '11px'
           }}>
             {requisition.status}
           </span>
@@ -345,13 +341,13 @@ export default function RequisitionViewEditLightweight({
 
       {isEditing ? (
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Project</label>
+              <label style={{ display: 'block', marginBottom: '2px', fontWeight: '500', fontSize: '12px' }}>Project</label>
               <select 
                 value={projectId} 
                 onChange={(e) => setProjectId(Number(e.target.value))}
-                style={{ width: '100%', padding: '8px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+                style={{ width: '100%', padding: '4px', border: '1px solid #d1d5db', borderRadius: '2px', fontSize: '13px', height: '28px' }}
               >
                 {projects.map((p: Project) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
@@ -359,11 +355,11 @@ export default function RequisitionViewEditLightweight({
               </select>
             </div>
             <div>
-              <label style={{ display: 'block', marginBottom: '4px', fontWeight: '500' }}>Supplier</label>
+              <label style={{ display: 'block', marginBottom: '2px', fontWeight: '500', fontSize: '12px' }}>Supplier</label>
               <select 
                 value={supplierId}
                 onChange={(e) => setSupplierId(Number(e.target.value))}
-                style={{ width: '100%', padding: '8px', border: '1px solid #d1d5db', borderRadius: '4px' }}
+                style={{ width: '100%', padding: '4px', border: '1px solid #d1d5db', borderRadius: '2px', fontSize: '13px', height: '28px' }}
               >
                 {suppliers.map((s: Supplier) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
@@ -373,13 +369,13 @@ export default function RequisitionViewEditLightweight({
           </div>
 
           <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '600' }}>Items ({items.length})</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <h3 style={{ margin: 0, fontSize: '14px', fontWeight: '600' }}>Items ({items.length})</h3>
               <button 
                 onClick={addItem}
                 style={{ ...buttonStyle, backgroundColor: '#3b82f6', color: 'white' }}
               >
-                Add Item
+                Add
               </button>
             </div>
             
