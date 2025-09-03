@@ -10,10 +10,12 @@ export interface AutoChange {
 class AutoChangelogTracker {
   private changes: AutoChange[] = [];
 
-  // Track a new change
+  // Track a new change - DISABLED for business operations, only manual entries
   trackChange(change: AutoChange) {
-    this.changes.push(change);
-    console.log(`[AUTO-CHANGELOG] Tracked: ${change.title}`);
+    // Disabled automatic tracking to prevent business operations from appearing in changelog
+    // Only actual system updates should be tracked manually
+    console.log(`[AUTO-CHANGELOG] Tracking disabled: ${change.title}`);
+    return;
   }
 
   // Get all tracked changes
