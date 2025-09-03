@@ -15,7 +15,8 @@ import { supplierDepots, emailLogs, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 
-// Note: Automatic change tracking removed - only track actual system updates, not business operations
+// Note: Automatic change tracking disabled - only manual system updates should appear in changelog
+// Business operations (creating requisitions, suppliers, etc) should not be tracked
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
