@@ -102,12 +102,11 @@
   }
 
   /* PERFORMANCE OPTIMIZATION - All animations disabled for 60+ FPS */
-  *, *::before, *::after {
+  .disable-animations *, .disable-animations *::before, .disable-animations *::after {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
-    transform: none !important;
   }
   
   /* Disable all iOS transitions for performance */
