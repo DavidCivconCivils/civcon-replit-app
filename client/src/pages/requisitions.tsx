@@ -7,7 +7,7 @@ import RequisitionForm from "@/components/requisitions/RequisitionForm";
 import RequisitionPreview from "@/components/requisitions/RequisitionPreview";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
 import RequisitionEdit from "@/components/requisitions/RequisitionEdit";
-import RequisitionViewEditOptimized from "@/components/requisitions/RequisitionViewEditOptimized";
+import RequisitionViewEditUltraOptimized from "@/components/requisitions/RequisitionViewEditUltraOptimized";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -664,7 +664,7 @@ export default function Requisitions() {
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
             <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
               {editingRequisition && (
-                <RequisitionViewEditOptimized 
+                <RequisitionViewEditUltraOptimized 
                   requisitionId={editingRequisition} 
                   onClose={() => setEditingRequisition(null)} 
                   allowEdit={true}
