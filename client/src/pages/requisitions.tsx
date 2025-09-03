@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
@@ -30,18 +30,10 @@ export default function Requisitions() {
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   
-  // Smart auto-refresh for collaboration - longer intervals to reduce load
+  // Optimized auto-refresh for live collaboration without performance impact
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 2 * 60 * 1000 // 2 minutes for collaboration
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/projects', 
-    interval: 5 * 60 * 1000 // 5 minutes - less frequently changed
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/suppliers', 
-    interval: 5 * 60 * 1000 // 5 minutes - less frequently changed
+    interval: 3 * 60 * 1000 // 3 minutes - balanced for collaboration
   });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -81,25 +73,30 @@ export default function Requisitions() {
     }
   }, [location, setLocation]);
 
-  // Fetch requisitions with optimized caching
+  // Fast loading with smart caching for live collaboration
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 2 * 60 * 1000, // 2 minutes cache
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 90 * 1000, // 90 seconds for quick live updates
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
+    refetchOnWindowFocus: false, // Prevent unnecessary refetches
+    refetchOnMount: false, // Use cached data on remount
   });
   
-  // Fetch projects data with aggressive caching
+  // Long-term caching for static data that rarely changes
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
-    staleTime: 10 * 60 * 1000, // 10 minutes
-    gcTime: 20 * 60 * 1000, // 20 minutes
+    staleTime: 15 * 60 * 1000, // 15 minutes - projects change infrequently
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
-  // Fetch suppliers data with aggressive caching
   const { data: suppliers = [] } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
-    staleTime: 10 * 60 * 1000, // 10 minutes
-    gcTime: 20 * 60 * 1000, // 20 minutes
+    staleTime: 15 * 60 * 1000, // 15 minutes - suppliers change infrequently  
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   // Mutation for cancelling requisitions
@@ -126,7 +123,7 @@ export default function Requisitions() {
     }
   });
 
-  // Fetch requisition details for preview
+  // Optimized requisition details with smart caching
   const { data: requisitionDetails, isLoading: isLoadingDetails } = useQuery<any>({
     queryKey: ['/api/requisitions', selectedRequisition],
     queryFn: async () => {
@@ -154,35 +151,39 @@ export default function Requisitions() {
     enabled: selectedRequisition !== null
   });
 
-  // Filter and sort requisitions
-  const filteredRequisitions = requisitions?.filter(req => {
-    // Filter by project if specified
-    if (projectFilter && req.projectId !== parseInt(projectFilter)) {
-      return false;
-    }
+  // Memoized filtering and sorting to prevent unnecessary recalculations
+  const filteredRequisitions = useMemo(() => {
+    if (!requisitions) return [];
     
-    // Filter by status tab
-    if (activeTab !== "all") {
-      // Special handling for each tab to ensure correct filtering (case insensitive)
-      if (activeTab === "pending" && req.status.toLowerCase() !== "pending") {
-        return false;
-      } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved") {
-        return false;
-      } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
+    return requisitions.filter(req => {
+      // Filter by project if specified
+      if (projectFilter && req.projectId !== parseInt(projectFilter)) {
         return false;
       }
-    }
-    
-    // Filter by search term
-    if (searchTerm && !req.requisitionNumber.toLowerCase().includes(searchTerm.toLowerCase())) {
-      return false;
-    }
-    
-    return true;
-  }).sort((a, b) => {
-    // Sort by date (newest first)
-    return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime();
-  });
+      
+      // Filter by status tab
+      if (activeTab !== "all") {
+        // Special handling for each tab to ensure correct filtering (case insensitive)
+        if (activeTab === "pending" && req.status.toLowerCase() !== "pending") {
+          return false;
+        } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved") {
+          return false;
+        } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
+          return false;
+        }
+      }
+      
+      // Filter by search term
+      if (searchTerm && !req.requisitionNumber.toLowerCase().includes(searchTerm.toLowerCase())) {
+        return false;
+      }
+      
+      return true;
+    }).sort((a, b) => {
+      // Sort by date (newest first)
+      return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime();
+    });
+  }, [requisitions, projectFilter, activeTab, searchTerm]);
 
   const handleShowForm = () => {
     setShowForm(true);

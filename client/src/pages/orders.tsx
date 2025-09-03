@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
@@ -55,18 +55,14 @@ export default function Orders() {
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   
-  // Add auto-refresh for real-time updates with reduced frequency
+  // Balanced auto-refresh for live collaboration without performance impact
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
-    interval: 60000 // Reduced to 60 seconds for less frequent polling
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/requisitions', 
-    interval: 2 * 60 * 1000 // Reduced to 2 minutes for less frequent polling
+    interval: 3 * 60 * 1000 // 3 minutes - balanced for live updates
   });
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders/email-status', 
-    interval: 90000 // 90 seconds for email status updates
+    interval: 5 * 60 * 1000 // 5 minutes for email status - less critical
   });
 
   // Check if user is finance, admin, or operations (for viewing purchase orders)
@@ -87,27 +83,36 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Fetch purchase orders with optimized caching
+  // Fast loading with enhanced caching and reduced refetches
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    staleTime: 2 * 60 * 1000, // 2 minutes cache
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 90 * 1000, // 90 seconds for quick updates
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
+    refetchOnWindowFocus: false, // Prevent unnecessary refetches
+    refetchOnMount: false, // Use cached data on remount
   });
 
-  // Fetch all requisitions with optimized caching
+  // Optimized requisitions loading with smart caching
   const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 2 * 60 * 1000, // 2 minutes cache
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 90 * 1000, // 90 seconds for live collaboration
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
+    refetchOnWindowFocus: false, // Prevent unnecessary refetches
+    refetchOnMount: false, // Use cached data on remount
   });
 
-  // Get pending requisitions - these are the ones with status 'pending' (case insensitive)
-  const pendingRequisitions = requisitions.filter(req => req.status.toLowerCase() === 'pending');
+  // Memoized filtered requisitions to prevent unnecessary recalculations
+  const pendingRequisitions = useMemo(
+    () => requisitions.filter(req => req.status.toLowerCase() === 'pending'),
+    [requisitions]
+  );
   
-  // Get requisitions created by the current user
-  const userCreatedRequisitions = user ? requisitions.filter(req => 
-    req.requestedById === user.id && req.status.toLowerCase() === 'pending'
-  ) : [];
+  const userCreatedRequisitions = useMemo(
+    () => user ? requisitions.filter(req => 
+      req.requestedById === user.id && req.status.toLowerCase() === 'pending'
+    ) : [],
+    [requisitions, user]
+  );
 
   // Fetch order details for preview
   const { data: orderDetails, isLoading: isLoadingDetails } = useQuery({
@@ -123,13 +128,21 @@ export default function Orders() {
     enabled: selectedOrder !== null,
   });
 
-  // Fetch projects and suppliers for displaying names
+  // Long-term caching for static data - projects and suppliers change infrequently
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
+    staleTime: 15 * 60 * 1000, // 15 minutes
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   const { data: suppliers = [] } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
+    staleTime: 15 * 60 * 1000, // 15 minutes
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   // Fetch email delivery status for purchase orders (only for users who can view purchase orders)
@@ -146,41 +159,43 @@ export default function Orders() {
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
 
-  // Filter purchase orders
-  const filteredOrders = purchaseOrders.filter(order => {
-    // Search filter
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      const matchesSearch = (
-        order.poNumber.toLowerCase().includes(searchLower) ||
-        order.requisitionId.toString().includes(searchLower) ||
-        (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
-        (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
-        (order.project?.name || '').toLowerCase().includes(searchLower)
-      );
-      if (!matchesSearch) return false;
-    }
-    
-    // Status filter
-    if (statusFilter !== "all" && order.status !== statusFilter) {
-      return false;
-    }
-    
-    // Supplier filter
-    if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
-      return false;
-    }
-    
-    // Project filter
-    if (projectFilter !== "all" && order.project?.id.toString() !== projectFilter) {
-      return false;
-    }
-    
-    return true;
-  }).sort((a, b) => {
-    // Sort by date (newest first)
-    return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
-  });
+  // Memoized purchase order filtering to prevent unnecessary recalculations
+  const filteredOrders = useMemo(() => {
+    return purchaseOrders.filter(order => {
+      // Search filter using debounced search term
+      if (debouncedSearchTerm) {
+        const searchLower = debouncedSearchTerm.toLowerCase();
+        const matchesSearch = (
+          order.poNumber.toLowerCase().includes(searchLower) ||
+          order.requisitionId.toString().includes(searchLower) ||
+          (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
+          (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
+          (order.project?.name || '').toLowerCase().includes(searchLower)
+        );
+        if (!matchesSearch) return false;
+      }
+      
+      // Status filter
+      if (statusFilter !== "all" && order.status !== statusFilter) {
+        return false;
+      }
+      
+      // Supplier filter
+      if (supplierFilter !== "all" && order.supplier?.id.toString() !== supplierFilter) {
+        return false;
+      }
+      
+      // Project filter
+      if (projectFilter !== "all" && order.project?.id.toString() !== projectFilter) {
+        return false;
+      }
+      
+      return true;
+    }).sort((a, b) => {
+      // Sort by date (newest first)
+      return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
+    });
+  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
 
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
