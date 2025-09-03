@@ -131,25 +131,18 @@
 
   /* Removed performance-heavy hover effects */
 
-  /* Enhanced iOS-style cards with gradients and better shadows */
+  /* Simplified cards for performance */
   .card-ios {
-    @apply rounded-2xl border border-neutral-100/50 backdrop-blur-sm;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 4px 16px rgba(0, 0, 0, 0.04),
-      0 2px 4px rgba(0, 0, 0, 0.02),
-      0 0 1px rgba(0, 0, 0, 0.1);
+    @apply rounded-2xl border border-neutral-100/50;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   }
 
-  /* Enhanced iOS-style larger cards with deeper shadows */
+  /* Simplified large cards for performance */
   .card-ios-lg {
-    @apply rounded-2xl border border-neutral-100/30 backdrop-blur-sm;
-    background: var(--gradient-card);
-    box-shadow: 
-      0 20px 40px rgba(0, 0, 0, 0.08),
-      0 10px 20px rgba(0, 0, 0, 0.04),
-      0 4px 8px rgba(0, 0, 0, 0.02),
-      0 0 1px rgba(0, 0, 0, 0.1);
+    @apply rounded-2xl border border-neutral-100/30;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   }
 
   /* Floating effect for special cards */
@@ -188,10 +181,9 @@
       0 4px 8px rgba(0, 0, 0, 0.04);
   }
 
-  /* Enhanced iOS blur effect backgrounds */
+  /* Simplified backgrounds for performance */
   .blur-bg-ios {
-    @apply backdrop-blur-xl;
-    background: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.95);
     border: 1px solid rgba(255, 255, 255, 0.2);
   }
 

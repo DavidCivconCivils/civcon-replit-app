@@ -30,19 +30,19 @@ export default function Requisitions() {
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   
-  // Disable auto-refresh for better performance
-  // useAutoRefresh({ 
-  //   queryKey: '/api/requisitions', 
-  //   interval: 60000
-  // });
-  // useAutoRefresh({ 
-  //   queryKey: '/api/projects', 
-  //   interval: 2 * 60 * 1000
-  // });
-  // useAutoRefresh({ 
-  //   queryKey: '/api/suppliers', 
-  //   interval: 2 * 60 * 1000
-  // });
+  // Smart auto-refresh for collaboration - longer intervals to reduce load
+  useAutoRefresh({ 
+    queryKey: '/api/requisitions', 
+    interval: 2 * 60 * 1000 // 2 minutes for collaboration
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/projects', 
+    interval: 5 * 60 * 1000 // 5 minutes - less frequently changed
+  });
+  useAutoRefresh({ 
+    queryKey: '/api/suppliers', 
+    interval: 5 * 60 * 1000 // 5 minutes - less frequently changed
+  });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -666,7 +666,7 @@ export default function Requisitions() {
 
           {/* Requisition Edit Dialog */}
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
-            <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto bg-white border-0 shadow-lg" style={{ backdropFilter: 'none' }}>
               {editingRequisition && (
                 <RequisitionViewEditLightweight 
                   requisitionId={editingRequisition} 

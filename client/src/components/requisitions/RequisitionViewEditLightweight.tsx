@@ -126,14 +126,15 @@ export default function RequisitionViewEditLightweight({
   const [supplierId, setSupplierId] = useState(0);
   const { toast } = useToast();
 
-  // Fetch with minimal re-renders
+  // Smart caching for collaboration - balance between performance and live updates
   const { data: requisition, isLoading } = useQuery({
     queryKey: [`req-${requisitionId}`],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}`);
       return res.json();
     },
-    staleTime: Infinity,
+    staleTime: 30 * 1000, // 30 seconds for collaboration
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
     enabled: !!requisitionId,
   });
 
@@ -143,7 +144,8 @@ export default function RequisitionViewEditLightweight({
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
       return res.json();
     },
-    staleTime: Infinity,
+    staleTime: 30 * 1000, // 30 seconds for collaboration
+    gcTime: 5 * 60 * 1000, // 5 minutes in memory
     enabled: !!requisitionId,
   });
 
