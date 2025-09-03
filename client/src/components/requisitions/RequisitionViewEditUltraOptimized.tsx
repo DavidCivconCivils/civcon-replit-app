@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,10 @@ import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { StatusBadge } from "@/components/ui/status-badge";
+
+// Smart caching for form data
+const formDataCache = new Map<number, FormData>();
+const itemsCache = new Map<number, ItemData[]>();
 
 interface RequisitionViewEditUltraOptimizedProps {
   requisitionId: number;
@@ -36,7 +40,7 @@ interface ItemData {
   unitPrice: number;
 }
 
-// Ultra-optimized item row with no external dependencies
+// Ultra-optimized item row with no animations or hover effects
 const ItemRow = React.memo(({ 
   item, 
   index, 
@@ -56,7 +60,8 @@ const ItemRow = React.memo(({
         <Input 
           value={item.description || ""} 
           onChange={(e) => onUpdate(index, 'description', e.target.value)}
-          placeholder="Item description" 
+          placeholder="Item description"
+          className="border-gray-300 focus:border-blue-500 focus:ring-0"
         />
       </TableCell>
       <TableCell>
@@ -65,14 +70,14 @@ const ItemRow = React.memo(({
           step="0.001"
           value={item.quantity || 0}
           onChange={(e) => onUpdate(index, 'quantity', parseFloat(e.target.value) || 0)}
-          className="w-20"
+          className="w-20 border-gray-300 focus:border-blue-500 focus:ring-0"
         />
       </TableCell>
       <TableCell>
         <Input 
           value={item.unit || ""} 
           onChange={(e) => onUpdate(index, 'unit', e.target.value)}
-          className="w-20" 
+          className="w-20 border-gray-300 focus:border-blue-500 focus:ring-0" 
         />
       </TableCell>
       <TableCell>
@@ -81,11 +86,11 @@ const ItemRow = React.memo(({
           step="0.01"
           value={item.unitPrice || 0}
           onChange={(e) => onUpdate(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-          className="w-24" 
+          className="w-24 border-gray-300 focus:border-blue-500 focus:ring-0" 
         />
       </TableCell>
       <TableCell>
-        <div className="w-24 px-3 py-2 bg-gray-50 border rounded text-sm">
+        <div className="w-24 px-3 py-2 bg-gray-50 border border-gray-300 rounded text-sm">
           £{totalPrice.toFixed(2)}
         </div>
       </TableCell>
@@ -95,6 +100,7 @@ const ItemRow = React.memo(({
           variant="ghost"
           size="sm"
           onClick={() => onDelete(index)}
+          className="text-red-600 border-0 shadow-none p-1"
         >
           <Trash2 className="h-4 w-4" />
         </Button>
@@ -121,6 +127,32 @@ export default function RequisitionViewEditUltraOptimized({
     deliveryInstructions: ""
   });
   const { toast } = useToast();
+  const cacheTimeoutRef = useRef<NodeJS.Timeout>();
+
+  // Save to cache with debounce
+  const saveToCache = useCallback((reqId: number, form: FormData, itemList: ItemData[]) => {
+    if (cacheTimeoutRef.current) {
+      clearTimeout(cacheTimeoutRef.current);
+    }
+    
+    cacheTimeoutRef.current = setTimeout(() => {
+      formDataCache.set(reqId, { ...form });
+      itemsCache.set(reqId, [...itemList]);
+    }, 500);
+  }, []);
+
+  // Load from cache
+  const loadFromCache = useCallback((reqId: number) => {
+    const cachedForm = formDataCache.get(reqId);
+    const cachedItems = itemsCache.get(reqId);
+    
+    if (cachedForm && cachedItems) {
+      setFormData(cachedForm);
+      setItems(cachedItems);
+      return true;
+    }
+    return false;
+  }, []);
 
   // Fetch requisition details
   const { data: requisition, isLoading } = useQuery<Requisition & {
@@ -169,22 +201,23 @@ export default function RequisitionViewEditUltraOptimized({
     return [...suppliers].sort((a, b) => a.name.localeCompare(b.name));
   }, [suppliers]);
 
-  // Initialize data when loaded
+  // Initialize data with smart caching
   useEffect(() => {
-    if (requisition) {
-      setFormData({
+    if (requisition && !loadFromCache(requisitionId)) {
+      const newFormData = {
         projectId: requisition.projectId,
         supplierId: requisition.supplierId,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
         deliveryAddress: requisition.deliveryAddress,
         deliveryInstructions: requisition.deliveryInstructions || ""
-      });
+      };
+      setFormData(newFormData);
     }
-  }, [requisition]);
+  }, [requisition, requisitionId, loadFromCache]);
 
   useEffect(() => {
-    if (rawItems.length > 0) {
+    if (rawItems.length > 0 && !itemsCache.has(requisitionId)) {
       const formattedItems = rawItems.map(item => ({
         id: item.id,
         description: item.description,
@@ -194,7 +227,7 @@ export default function RequisitionViewEditUltraOptimized({
       }));
       setItems(formattedItems);
     }
-  }, [rawItems]);
+  }, [rawItems, requisitionId]);
 
   // Calculate total - memoized
   const totalAmount = useMemo(() => {
@@ -203,24 +236,32 @@ export default function RequisitionViewEditUltraOptimized({
     }, 0);
   }, [items]);
 
-  // Form data handlers
+  // Form data handlers with caching
   const updateFormField = useCallback((field: keyof FormData, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-  }, []);
+    setFormData(prev => {
+      const newData = { ...prev, [field]: value };
+      saveToCache(requisitionId, newData, items);
+      return newData;
+    });
+  }, [requisitionId, items, saveToCache]);
 
-  // Item handlers - all optimized
+  // Item handlers with caching
   const handleItemUpdate = useCallback((index: number, field: keyof ItemData, value: any) => {
     setItems(prev => {
       const newItems = [...prev];
       newItems[index] = { ...newItems[index], [field]: value };
+      saveToCache(requisitionId, formData, newItems);
       return newItems;
     });
-  }, []);
+  }, [requisitionId, formData, saveToCache]);
 
   const handleItemDelete = useCallback((index: number) => {
-    console.log('Deleting item at index:', index);
-    setItems(prev => prev.filter((_, i) => i !== index));
-  }, []);
+    setItems(prev => {
+      const newItems = prev.filter((_, i) => i !== index);
+      saveToCache(requisitionId, formData, newItems);
+      return newItems;
+    });
+  }, [requisitionId, formData, saveToCache]);
 
   const handleAddItem = useCallback(() => {
     const newItem: ItemData = {
@@ -230,8 +271,12 @@ export default function RequisitionViewEditUltraOptimized({
       unitPrice: 0,
       tempId: Date.now() + Math.random()
     };
-    setItems(prev => [...prev, newItem]);
-  }, []);
+    setItems(prev => {
+      const newItems = [...prev, newItem];
+      saveToCache(requisitionId, formData, newItems);
+      return newItems;
+    });
+  }, [requisitionId, formData, saveToCache]);
 
   // Save mutation
   const updateRequisitionMutation = useMutation({
@@ -296,27 +341,28 @@ export default function RequisitionViewEditUltraOptimized({
         </div>
         <div className="flex gap-2">
           {allowEdit && !isEditing && (
-            <Button onClick={() => setIsEditing(true)} variant="outline">
+            <Button onClick={() => setIsEditing(true)} variant="outline" className="border-gray-300 text-gray-700">
               <Edit2 className="h-4 w-4 mr-2" />
               Edit
             </Button>
           )}
           {isEditing && (
             <>
-              <Button onClick={() => setIsEditing(false)} variant="outline">
+              <Button onClick={() => setIsEditing(false)} variant="outline" className="border-gray-300 text-gray-700">
                 <X className="h-4 w-4 mr-2" />
                 Cancel
               </Button>
               <Button 
                 onClick={() => updateRequisitionMutation.mutate()} 
                 disabled={updateRequisitionMutation.isPending}
+                className="bg-blue-600 text-white border-0"
               >
                 <Save className="h-4 w-4 mr-2" />
                 Save
               </Button>
             </>
           )}
-          <Button onClick={onClose} variant="outline">
+          <Button onClick={onClose} variant="outline" className="border-gray-300 text-gray-700">
             Close
           </Button>
         </div>
@@ -407,7 +453,7 @@ export default function RequisitionViewEditUltraOptimized({
             <CardHeader>
               <div className="flex justify-between items-center">
                 <CardTitle>Items ({items.length})</CardTitle>
-                <Button type="button" onClick={handleAddItem} variant="outline" size="sm">
+                <Button type="button" onClick={handleAddItem} variant="outline" size="sm" className="border-blue-300 text-blue-700">
                   <Plus className="h-4 w-4 mr-2" />
                   Add Item
                 </Button>

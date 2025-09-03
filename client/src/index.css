@@ -75,59 +75,13 @@
 
 /* Micro-interaction utility classes */
 @layer utilities {
-  .hover-lift {
-    @apply transform transition-all duration-200 ease-out;
-  }
-  .hover-lift:hover {
-    @apply -translate-y-1 shadow-lg scale-105;
-  }
-  
-  .button-press {
-    @apply transform transition-all duration-100 ease-in-out;
-  }
+  /* Simplified interactions for better performance */
   .button-press:active {
     @apply scale-95;
   }
   
-  .card-hover {
-    @apply transform transition-all duration-300 ease-out hover:shadow-xl hover:-translate-y-1;
-  }
-  
-  .gentle-bounce:hover {
-    @apply animate-bounce-gentle;
-  }
-  
-  .shimmer-effect {
-    @apply bg-gradient-to-r from-transparent via-white/20 to-transparent;
-    background-size: 200% 100%;
-    animation: shimmer 2s infinite;
-  }
-  
-  .interactive-scale {
-    @apply transform transition-transform duration-150 ease-out;
-  }
-  .interactive-scale:hover {
-    @apply scale-110;
-  }
-  .interactive-scale:active {
-    @apply scale-95;
-  }
-  
-  .focus-glow {
-    @apply transition-shadow duration-200;
-  }
-  .focus-glow:focus {
-    @apply outline-none ring-2 ring-blue-500 ring-opacity-50 shadow-lg;
-  }
-  
-  .status-pulse {
-    @apply relative overflow-hidden;
-  }
-  .status-pulse::before {
-    content: '';
-    @apply absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent;
-    transform: translateX(-100%);
-    animation: shimmer 3s infinite;
+  .focus-simple:focus {
+    @apply outline-none ring-2 ring-blue-500 ring-opacity-50;
   }
 }
 
@@ -175,9 +129,7 @@
     @apply active:scale-95 transition-transform duration-150;
   }
 
-  .hover-lift {
-    @apply hover:-translate-y-1 hover:shadow-lg transition-all duration-200;
-  }
+  /* Removed performance-heavy hover effects */
 
   /* Enhanced iOS-style cards with gradients and better shadows */
   .card-ios {
@@ -281,9 +233,7 @@
   }
 
   /* Smooth hover states */
-  .hover-scale {
-    @apply hover:scale-105 transition-transform duration-200;
-  }
+  /* Removed performance-heavy scale effects */
 
   /* Status indicators */
   .status-dot {
@@ -541,7 +491,7 @@
   }
 
   .table-modern tbody tr {
-    @apply hover:bg-neutral-50/50 transition-colors duration-150;
+    @apply hover:bg-neutral-50/50;
   }
 
   /* Action column specific styles */
