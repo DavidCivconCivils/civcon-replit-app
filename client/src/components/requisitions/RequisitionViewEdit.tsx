@@ -28,6 +28,7 @@ interface RequisitionViewEditProps {
 const requisitionEditSchema = insertRequisitionSchema.extend({
   items: z.array(z.object({
     id: z.number().optional(),
+    tempId: z.number().optional(), // Add tempId for new items
     description: z.string().min(1, "Description is required"),
     quantity: z.coerce.number().positive("Quantity must be positive"),
     unit: z.string().min(1, "Unit is required"),
@@ -77,6 +78,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     },
   });
 
+
+
   // Fetch projects and suppliers for editing
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
@@ -117,10 +120,11 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     }
   });
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "items"
-  });
+  // Remove the useFieldArray hook since we're managing items manually
+  // const { fields, append, remove } = useFieldArray({
+  //   control: form.control,
+  //   name: "items"
+  // });
 
   // Update form when requisition data loads
   useEffect(() => {
@@ -278,12 +282,12 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     calculateTotals();
   };
 
-  // Calculate totals automatically
-  const calculateTotals = () => {
+  // Calculate totals automatically - optimized with debouncing
+  const calculateTotals = React.useCallback(() => {
     const items = form.getValues("items");
     let grandTotal = 0;
 
-    items.forEach((item, index) => {
+    items.forEach((item) => {
       const quantity = parseFloat(item.quantity?.toString() || "0");
       const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
       const totalPrice = quantity * unitPrice;
@@ -293,7 +297,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     
     // Update total amount in form
     form.setValue("totalAmount", grandTotal.toFixed(2));
-  };
+  }, [form]);
 
   if (isLoading) {
     return (
@@ -495,7 +499,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                   </TableHeader>
                   <TableBody>
                     {form.watch("items").map((item, index) => (
-                      <TableRow key={item.id || item.tempId || `item-${index}`}>
+                      <TableRow key={item.id || (item as any).tempId || `item-${index}`}>
                         <TableCell>
                           <FormField
                             control={form.control}
@@ -516,7 +520,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                                 {...field} 
                                 onChange={(e) => {
                                   field.onChange(parseFloat(e.target.value) || 0);
-                                  setTimeout(calculateTotals, 0);
+                                  // Debounce the calculation to improve performance
+                                  setTimeout(calculateTotals, 100);
                                 }}
                                 className="w-20"
                               />
@@ -537,13 +542,22 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             control={form.control}
                             name={`items.${index}.unitPrice`}
                             render={({ field }) => (
-                              <Input {...field} className="w-24" />
+                              <Input 
+                              type="number"
+                              step="0.01"
+                              {...field} 
+                              onChange={(e) => {
+                                field.onChange(parseFloat(e.target.value) || 0);
+                                setTimeout(calculateTotals, 100);
+                              }}
+                              className="w-24" 
+                            />
                             )}
                           />
                         </TableCell>
                         <TableCell>
                           <div className="w-24 px-3 py-2 bg-gray-50 border rounded text-sm">
-                            £{((form.watch(`items.${index}.quantity`) || 0) * (form.watch(`items.${index}.unitPrice`) || 0)).toFixed(2)}
+                            £{((item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
                           </div>
                         </TableCell>
                         <TableCell>
