@@ -38,10 +38,12 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg",
+        "fixed z-50 grid w-full max-w-lg gap-4 border bg-background p-6 shadow-lg",
         className
       )}
       style={{ 
+        left: '50%',
+        top: '50%',
         transform: 'translate(-50%, -50%)',
         maxHeight: '90vh',
         overflowY: 'auto'
