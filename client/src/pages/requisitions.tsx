@@ -666,7 +666,7 @@ export default function Requisitions() {
 
           {/* Requisition Edit Dialog */}
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
-            <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto bg-white border-0 shadow-lg" style={{ backdropFilter: 'none' }}>
+            <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto bg-white border-0 shadow-lg">
               {editingRequisition && (
                 <RequisitionViewEditLightweight 
                   requisitionId={editingRequisition} 
