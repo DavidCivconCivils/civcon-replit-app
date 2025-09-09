@@ -2941,10 +2941,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
           
-          // Send email immediately using the new email queue service
-          console.log(`Bulk email - IMMEDIATE SEND for order ID ${orderId}`);
+          // Queue email for background processing - faster bulk operations
+          console.log(`Bulk email - BACKGROUND QUEUE for order ID ${orderId}`);
           const { emailQueueService } = await import('./emailQueue');
-          const emailResult = await emailQueueService.sendEmailImmediately({
+          const queueId = await emailQueueService.queueEmail({
             to: recipientEmail,
             cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -2975,21 +2975,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             createdBy: req.user.id
           });
           
-          if (emailResult.success) {
-            console.log(`Bulk email - IMMEDIATE SUCCESS for order ID ${orderId} to ${recipientEmail} (${depot ? 'depot' : 'supplier'}) - Message ID: ${emailResult.messageId}`);
-            queued++;
-            results.push({ 
-              orderId, 
-              status: 'sent', 
-              messageId: emailResult.messageId,
-              recipientType: depot ? 'depot' : 'supplier',
-              recipientEmail: recipientEmail
-            });
-          } else {
-            console.log(`Bulk email - IMMEDIATE FAILED for order ID ${orderId}: ${emailResult.error}`);
-            failed++;
-            results.push({ orderId, status: 'failed', error: emailResult.error });
-          }
+          console.log(`Bulk email - QUEUE SUCCESS for order ID ${orderId} to ${recipientEmail} (${depot ? 'depot' : 'supplier'}) - Queue ID: ${queueId}`);
+          queued++;
+          results.push({ 
+            orderId, 
+            status: 'queued', 
+            queueId: queueId,
+            recipientType: depot ? 'depot' : 'supplier',
+            recipientEmail: recipientEmail
+          });
           
         } catch (error) {
           console.error(`Error processing order ${orderId}:`, error);
@@ -2998,7 +2992,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
-      console.log(`Bulk email processing complete: ${queued} sent immediately, ${failed} failed`);
+      console.log(`Bulk email processing complete: ${queued} queued for background sending, ${failed} failed`);
       
       // Create summary notification for bulk email operation
       if (queued > 0 || failed > 0) {
@@ -3008,13 +3002,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           let notificationType = 'info';
           
           if (failed === 0) {
-            notificationMessage = `Successfully sent ${queued} purchase order emails immediately`;
+            notificationMessage = `Successfully queued ${queued} purchase order emails for background sending`;
             notificationType = 'success';
           } else if (queued === 0) {
-            notificationMessage = `Failed to send ${failed} purchase order emails`;
+            notificationMessage = `Failed to queue ${failed} purchase order emails`;
             notificationType = 'error';
           } else {
-            notificationMessage = `Sent ${queued} emails immediately, ${failed} failed`;
+            notificationMessage = `Queued ${queued} emails for background sending, ${failed} failed`;
             notificationType = 'warning';
           }
           
@@ -3030,7 +3024,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       res.json({
-        message: `Bulk email processing complete - emails sent immediately`,
+        message: `Bulk email processing complete - emails queued for background sending`,
         sent: queued,
         failed,
         total: orderIds.length,
