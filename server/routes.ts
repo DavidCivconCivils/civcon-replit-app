@@ -1726,11 +1726,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
       const requesterEmail = user.email;
       
-      console.log(`IMMEDIATE SEND: Requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
+      console.log(`BACKGROUND QUEUE: Requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
       
-      // Send email immediately using the new email queue service
+      // Queue email for background processing - frontend responds immediately
       const { emailQueueService } = await import('./emailQueue');
-      const emailResult = await emailQueueService.sendEmailImmediately({
+      const queueId = await emailQueueService.queueEmail({
         to: procurementEmail,
         cc: requesterEmail,
         subject: `New Purchase Requisition: ${requisition.requisitionNumber}`,
@@ -1759,22 +1759,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         createdBy: req.user.id
       });
       
-      if (emailResult.success) {
-        console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${emailResult.messageId}`);
-        res.json({ 
-          success: true, 
-          message: "Requisition email sent successfully",
-          recipients: [procurementEmail, requesterEmail].filter(Boolean),
-          messageId: emailResult.messageId
-        });
-      } else {
-        console.log(`IMMEDIATE EMAIL FAILED: ${emailResult.error}`);
-        res.status(500).json({ 
-          success: false, 
-          message: "Failed to send requisition email", 
-          error: emailResult.error 
-        });
-      }
+      console.log(`BACKGROUND QUEUE SUCCESS - Queue ID: ${queueId}`);
+      res.json({ 
+        success: true, 
+        message: "Requisition email queued successfully and will be sent in the background",
+        recipients: [procurementEmail, requesterEmail].filter(Boolean),
+        queueId: queueId
+      });
     } catch (error) {
       console.error("Error sending requisition email:", error);
       res.status(500).json({ success: false, message: "Failed to send email", error: String(error) });
