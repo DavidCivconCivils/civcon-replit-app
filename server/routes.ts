@@ -701,14 +701,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Supplier not found" });
       }
       
-      // Track the change
-      await trackChange(
-        'data',
-        'supplier',
-        'updated',
-        `Updated supplier: ${updatedSupplier.name}`,
-        req.user?.id
-      );
+      // Change tracking disabled - trackChange function not available
       
       // Check if supplier has a main depot, if not create one with updated details
       const existingDepots = await storage.getSupplierDepots(id);
@@ -756,20 +749,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
       
-      const deleted = await storage.deleteSupplier(id);
+      const confirmed = req.query.confirmed === 'true';
+      const result = await storage.deleteSupplier(id, confirmed);
       
-      if (!deleted) {
+      if (result.requiresConfirmation) {
+        return res.status(400).json({ 
+          message: result.message,
+          requiresConfirmation: true
+        });
+      }
+      
+      if (!result.success) {
         return res.status(404).json({ message: "Supplier not found" });
       }
       
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting supplier:", error);
-      if (error instanceof Error && error.message.includes("Cannot delete supplier")) {
-        res.status(400).json({ message: error.message });
-      } else {
-        res.status(500).json({ message: "Failed to delete supplier" });
-      }
+      res.status(500).json({ message: "Failed to delete supplier" });
     }
   });
 

@@ -59,7 +59,7 @@ import type {
   InsertPurchaseOrderAuditTrail
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, sql, count, sum, gte, lte } from "drizzle-orm";
+import { eq, and, or, desc, sql, count, sum, gte, lte, inArray } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 import ErrorLogger from "./errorLogger";
@@ -551,16 +551,50 @@ export class DatabaseStorage implements IStorage {
     return updatedSupplier;
   }
 
-  async deleteSupplier(id: number): Promise<boolean> {
+  async deleteSupplier(id: number, confirmed: boolean = false): Promise<{success: boolean, requiresConfirmation?: boolean, message?: string}> {
     // Check if supplier has any requisitions or purchase orders
     const existingRequisitions = await db.select().from(requisitions).where(eq(requisitions.supplierId, id));
+    const existingPurchaseOrders = await db.select({ count: sql<number>`count(*)` })
+      .from(purchaseOrders)
+      .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
+      .where(eq(requisitions.supplierId, id));
     
-    if (existingRequisitions.length > 0) {
-      throw new Error(`Cannot delete supplier: ${existingRequisitions.length} requisitions are linked to this supplier. Please remove or reassign these requisitions first.`);
+    const totalRequisitions = existingRequisitions.length;
+    const totalPurchaseOrders = existingPurchaseOrders[0]?.count || 0;
+    
+    // If there are linked records and not confirmed, require confirmation
+    if ((totalRequisitions > 0 || totalPurchaseOrders > 0) && !confirmed) {
+      const items = [];
+      if (totalRequisitions > 0) items.push(`${totalRequisitions} requisition${totalRequisitions > 1 ? 's' : ''}`);
+      if (totalPurchaseOrders > 0) items.push(`${totalPurchaseOrders} purchase order${totalPurchaseOrders > 1 ? 's' : ''}`);
+      
+      return {
+        success: false,
+        requiresConfirmation: true,
+        message: `Deleting this supplier will also delete ${items.join(' and ')}. Are you sure you want to continue?`
+      };
     }
     
+    // If confirmed or no linked records, proceed with cascade deletion
+    if (confirmed && totalRequisitions > 0) {
+      // Delete purchase orders first (they reference requisitions)
+      const requisitionIds = existingRequisitions.map(r => r.id);
+      await db.delete(purchaseOrders).where(inArray(purchaseOrders.requisitionId, requisitionIds));
+      
+      // Delete requisition items
+      await db.delete(requisitionItems).where(inArray(requisitionItems.requisitionId, requisitionIds));
+      
+      // Delete requisitions
+      await db.delete(requisitions).where(eq(requisitions.supplierId, id));
+    }
+    
+    // Delete supplier items and depots
+    await db.delete(supplierItems).where(eq(supplierItems.supplierId, id));
+    await db.delete(supplierDepots).where(eq(supplierDepots.supplierId, id));
+    
+    // Finally delete the supplier
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
-    return result.rowCount > 0;
+    return { success: result.rowCount > 0 };
   }
 
   // Supplier merge operations
