@@ -622,7 +622,7 @@ export const insertUserChangeLogReadSchema = createInsertSchema(userChangeLogRea
 export const emailTracking = pgTable("email_tracking", {
   id: serial("id").primaryKey(),
   emailLogId: integer("email_log_id").references(() => emailLogs.id, { onDelete: 'cascade' }).notNull(),
-  trackingToken: varchar("tracking_token", { length: 100 }).notNull().unique(), // Unique token for this email
+  trackingToken: varchar("tracking_token", { length: 100 }).notNull(), // Token for this email (allows multiple events)
   eventType: varchar("event_type", { length: 50 }).notNull(), // 'opened', 'pdf_downloaded'
   entityType: varchar("entity_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order' 
   entityId: integer("entity_id").notNull(), // ID of the related entity
