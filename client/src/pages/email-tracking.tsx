@@ -1,9 +1,6 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,299 +8,168 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import { 
   Mail, 
-  Clock, 
-  CheckCircle, 
-  XCircle, 
-  AlertCircle, 
-  RefreshCw, 
   Eye,
-  Filter,
   Download,
-  History,
-  Trash2,
-  Eraser
+  TrendingUp,
+  Users,
+  FileText,
+  Calendar,
+  Activity,
+  BarChart3
 } from "lucide-react";
-import { format } from "date-fns";
-import SupplierAuditTrail from "@/components/tracking/SupplierAuditTrail";
+import { format, formatDistanceToNow } from "date-fns";
 
-interface EmailQueueItem {
-  id: number;
-  to: string;
-  cc?: string;
-  bcc?: string;
-  subject: string;
-  emailType: string;
-  entityId?: number;
-  status: 'pending' | 'processing' | 'sent' | 'failed';
-  attempts: number;
-  maxRetries: number;
-  scheduledAt: string;
-  processedAt?: string;
-  errorMessage?: string;
-  createdAt: string;
-  createdBy?: string;
+interface TrackingStats {
+  totalEmails: number;
+  totalOpens: number;
+  totalDownloads: number;
+  openRate: number;
+  downloadRate: number;
+  uniqueOpens: number;
+  uniqueDownloads: number;
 }
 
-interface EmailLog {
-  id: number;
-  to: string;
-  cc?: string;
-  bcc?: string;
+interface EmailTrackingData {
+  emailLogId: number;
+  trackingToken: string;
   subject: string;
-  emailType: string;
-  entityId?: number;
-  status: 'sent' | 'failed' | 'queued';
-  errorMessage?: string;
-  sentAt: string;
-  sentBy?: string;
-  queueId?: number;
-}
-
-interface QueueStats {
-  pending: number;
-  processing: number;
-  sent: number;
-  failed: number;
-  totalInQueue: number;
-  avgProcessingTime: number;
-  successRate: number;
+  recipientEmail: string;
+  sentAt: Date;
+  opens: Array<{
+    timestamp: Date;
+    ipAddress?: string;
+    userAgent?: string;
+  }>;
+  downloads: Array<{
+    timestamp: Date;
+    ipAddress?: string;
+    userAgent?: string;
+    filename?: string;
+  }>;
 }
 
 export default function EmailTracking() {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const [selectedFilter, setSelectedFilter] = useState<string>('all');
+  const [selectedEntityType, setSelectedEntityType] = useState<string>('all');
   
-  // Add auto-refresh for real-time updates with reduced frequency
+  // Add auto-refresh for real-time updates
   useAutoRefresh({ 
-    queryKey: '/api/email-queue/stats', 
-    interval: 60000 
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/email-queue', 
-    interval: 60000 
+    queryKey: '/api/tracking/stats', 
+    interval: 30000 
   });
   useAutoRefresh({ 
-    queryKey: '/api/email-logs', 
-    interval: 2 * 60 * 1000 
-  });
-  const [selectedEmailType, setSelectedEmailType] = useState<string>('all');
-
-  // Fetch queue statistics
-  const { data: queueStats, isLoading: statsLoading } = useQuery<QueueStats>({
-    queryKey: ['/api/email-queue/stats'],
-    refetchInterval: 60000, // Reduced frequency to 60 seconds
-    staleTime: 30000, // 30 seconds cache
+    queryKey: '/api/tracking/emails', 
+    interval: 30000 
   });
 
-  // Fetch email queue items
-  const { data: queueItems, isLoading: queueLoading } = useQuery<EmailQueueItem[]>({
-    queryKey: ['/api/email-queue'],
-    refetchInterval: 60000, // Reduced frequency to 60 seconds
-    staleTime: 30000, // 30 seconds cache
+  // Fetch overall tracking statistics
+  const { data: overallStats, isLoading: statsLoading } = useQuery<TrackingStats>({
+    queryKey: ['/api/tracking/stats'],
+    refetchInterval: 30000,
+    staleTime: 15000,
   });
 
-  // Fetch email logs
-  const { data: emailLogs, isLoading: logsLoading } = useQuery<EmailLog[]>({
-    queryKey: ['/api/email-logs'],
-    refetchInterval: 30000, // Reduced frequency to 30 seconds
-    staleTime: 20000, // 20 seconds cache
+  // Fetch email tracking data
+  const { data: emailTrackingData, isLoading: trackingLoading } = useQuery<EmailTrackingData[]>({
+    queryKey: ['/api/tracking/emails'],
+    refetchInterval: 30000,
+    staleTime: 15000,
   });
 
-  // Retry failed email mutation
-  const retryEmailMutation = useMutation({
-    mutationFn: async (queueId: number) => {
-      const response = await apiRequest("POST", `/api/email-queue/${queueId}/retry`);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
-      toast({
-        title: "Email Retry Scheduled",
-        description: "Email has been scheduled for retry",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Retry Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Delete email from queue mutation
-  const deleteEmailMutation = useMutation({
-    mutationFn: async (queueId: number) => {
-      const response = await apiRequest("DELETE", `/api/email-queue/${queueId}`);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
-      toast({
-        title: "Email Deleted",
-        description: "Email has been removed from the queue",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Delete Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Manual queue processing trigger
-  const processQueueMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/email-queue/process");
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/email-logs'] });
-      toast({
-        title: "Queue Processing Triggered",
-        description: "Manual queue processing has been initiated",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Processing Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Manual cleanup of sent emails
-  const cleanupSentEmailsMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", "/api/email-queue/cleanup");
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/email-queue/stats'] });
-      toast({
-        title: "Cleanup Complete",
-        description: data.message,
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Cleanup Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  });
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return <Clock className="h-4 w-4 text-yellow-500" />;
-      case 'processing':
-        return <RefreshCw className="h-4 w-4 text-blue-500 animate-spin" />;
-      case 'sent':
-        return <CheckCircle className="h-4 w-4 text-green-500" />;
-      case 'failed':
-        return <XCircle className="h-4 w-4 text-red-500" />;
-      default:
-        return <AlertCircle className="h-4 w-4 text-gray-500" />;
-    }
+  const getEngagementLevel = (opens: number, downloads: number): { level: string; color: string } => {
+    const totalEngagement = opens + downloads;
+    if (totalEngagement === 0) return { level: "No Activity", color: "bg-gray-100 text-gray-800" };
+    if (totalEngagement >= 5) return { level: "High", color: "bg-green-100 text-green-800" };
+    if (totalEngagement >= 2) return { level: "Medium", color: "bg-yellow-100 text-yellow-800" };
+    return { level: "Low", color: "bg-red-100 text-red-800" };
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'processing':
-        return 'bg-blue-100 text-blue-800';
-      case 'sent':
-        return 'bg-green-100 text-green-800';
-      case 'failed':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+  const filteredTrackingData = emailTrackingData?.filter(email => {
+    if (selectedEntityType !== 'all') {
+      // We could add entity type filtering here if we expose that data
+      return true;
     }
-  };
-
-  const getRetryProgress = (attempts: number, maxRetries: number) => {
-    return (attempts / maxRetries) * 100;
-  };
-
-  const filteredQueueItems = queueItems?.filter(item => {
-    if (selectedFilter !== 'all' && item.status !== selectedFilter) return false;
-    if (selectedEmailType !== 'all' && item.emailType !== selectedEmailType) return false;
     return true;
   });
 
-  const filteredEmailLogs = emailLogs?.filter(log => {
-    if (selectedEmailType !== 'all' && log.emailType !== selectedEmailType) return false;
-    return true;
-  });
-
-  const emailTypes = ['all', 'purchase_order', 'requisition', 'subcontractor', 'bulk_email'];
+  const entityTypes = ['all', 'purchase_order', 'requisition', 'subcontractor'];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-testid="email-tracking-dashboard">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Tracking & Management</h1>
-        <div className="flex space-x-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => processQueueMutation.mutate()}
-            disabled={processQueueMutation.isPending}
-          >
-            <RefreshCw className="h-4 w-4 mr-2" />
-            Process Queue
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => cleanupSentEmailsMutation.mutate()}
-            disabled={cleanupSentEmailsMutation.isPending}
-          >
-            <Eraser className="h-4 w-4 mr-2" />
-            Cleanup Sent
-          </Button>
-        </div>
+        <h1 className="text-2xl font-bold text-neutral-text">Email Tracking Dashboard</h1>
+        <Badge variant="outline" className="flex items-center gap-2">
+          <Activity className="h-4 w-4" />
+          Real-time Tracking
+        </Badge>
       </div>
 
+      {/* Overall Statistics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card data-testid="stat-total-emails">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Emails</CardTitle>
+            <Mail className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{overallStats?.totalEmails || 0}</div>
+            <p className="text-xs text-muted-foreground">Emails sent with tracking</p>
+          </CardContent>
+        </Card>
 
+        <Card data-testid="stat-total-opens">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Email Opens</CardTitle>
+            <Eye className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{overallStats?.totalOpens || 0}</div>
+            <p className="text-xs text-muted-foreground">
+              {overallStats?.openRate?.toFixed(1) || 0}% open rate
+            </p>
+            <Progress value={overallStats?.openRate || 0} className="mt-2" />
+          </CardContent>
+        </Card>
+
+        <Card data-testid="stat-total-downloads">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">PDF Downloads</CardTitle>
+            <Download className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{overallStats?.totalDownloads || 0}</div>
+            <p className="text-xs text-muted-foreground">
+              {overallStats?.downloadRate?.toFixed(1) || 0}% download rate
+            </p>
+            <Progress value={overallStats?.downloadRate || 0} className="mt-2" />
+          </CardContent>
+        </Card>
+
+        <Card data-testid="stat-engagement-score">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Engagement Score</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {overallStats ? Math.round((overallStats.openRate + overallStats.downloadRate) / 2) : 0}%
+            </div>
+            <p className="text-xs text-muted-foreground">Combined engagement metric</p>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2">
         <div className="flex items-center space-x-2">
-          <Filter className="h-4 w-4" />
-          <span className="text-sm font-medium">Status:</span>
+          <BarChart3 className="h-4 w-4" />
+          <span className="text-sm font-medium">Filter by type:</span>
           <select 
-            value={selectedFilter} 
-            onChange={(e) => setSelectedFilter(e.target.value)}
+            value={selectedEntityType} 
+            onChange={(e) => setSelectedEntityType(e.target.value)}
             className="px-3 py-1 border rounded-md text-sm"
+            data-testid="filter-entity-type"
           >
-            <option value="all">All</option>
-            <option value="pending">Pending</option>
-            <option value="processing">Processing</option>
-            <option value="sent">Sent</option>
-            <option value="failed">Failed</option>
-          </select>
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <span className="text-sm font-medium">Type:</span>
-          <select 
-            value={selectedEmailType} 
-            onChange={(e) => setSelectedEmailType(e.target.value)}
-            className="px-3 py-1 border rounded-md text-sm"
-          >
-            {emailTypes.map(type => (
+            {entityTypes.map(type => (
               <option key={type} value={type}>
                 {type.charAt(0).toUpperCase() + type.slice(1).replace('_', ' ')}
               </option>
@@ -313,104 +179,113 @@ export default function EmailTracking() {
       </div>
 
       {/* Main Content */}
-      <Tabs defaultValue="queue" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="queue">
-            <Mail className="h-4 w-4 mr-2" />
-            Email Queue
+      <Tabs defaultValue="tracking" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="tracking" data-testid="tab-tracking">
+            <Eye className="h-4 w-4 mr-2" />
+            Email Tracking
           </TabsTrigger>
-          <TabsTrigger value="logs">
-            <CheckCircle className="h-4 w-4 mr-2" />
-            Email Logs
-          </TabsTrigger>
-          <TabsTrigger value="audit">
-            <History className="h-4 w-4 mr-2" />
-            Supplier Audit
+          <TabsTrigger value="analytics" data-testid="tab-analytics">
+            <BarChart3 className="h-4 w-4 mr-2" />
+            Analytics
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="queue" className="space-y-4">
+        <TabsContent value="tracking" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Email Queue ({filteredQueueItems?.length || 0})</CardTitle>
+              <CardTitle>Recent Email Activity ({filteredTrackingData?.length || 0} emails)</CardTitle>
             </CardHeader>
             <CardContent>
-              <ScrollArea className="h-[600px]">
-                {queueLoading ? (
+              <ScrollArea className="h-[600px]" data-testid="email-tracking-list">
+                {trackingLoading ? (
                   <div className="flex items-center justify-center py-8">
-                    <RefreshCw className="h-6 w-6 animate-spin" />
+                    <Activity className="h-6 w-6 animate-spin" />
                   </div>
-                ) : filteredQueueItems?.length === 0 ? (
+                ) : filteredTrackingData?.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
-                    No emails in queue matching your filters
+                    No email tracking data found
                   </div>
                 ) : (
-                  <div className="space-y-3">
-                    {filteredQueueItems?.map((item) => (
-                      <div key={item.id} className="border rounded-lg p-4 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            {getStatusIcon(item.status)}
-                            <Badge className={getStatusColor(item.status)}>
-                              {item.status}
-                            </Badge>
-                            <span className="text-sm font-medium">{item.emailType}</span>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            {item.status === 'failed' && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => retryEmailMutation.mutate(item.id)}
-                                disabled={retryEmailMutation.isPending}
-                              >
-                                <RefreshCw className="h-3 w-3 mr-1" />
-                                Retry
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => deleteEmailMutation.mutate(item.id)}
-                              disabled={deleteEmailMutation.isPending}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3 w-3 mr-1" />
-                              Delete
-                            </Button>
-                            <span className="text-xs text-gray-500">
-                              {format(new Date(item.createdAt), 'MMM dd, HH:mm')}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <div className="text-sm">
-                            <strong>To:</strong> {item.to}
-                            {item.cc && <span className="ml-2"><strong>CC:</strong> {item.cc}</span>}
-                          </div>
-                          <div className="text-sm">
-                            <strong>Subject:</strong> {item.subject}
-                          </div>
-                          
-                          {item.attempts > 0 && (
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between text-xs">
-                                <span>Retry Progress ({item.attempts}/{item.maxRetries})</span>
-                                <span>{getRetryProgress(item.attempts, item.maxRetries).toFixed(0)}%</span>
+                  <div className="space-y-4">
+                    {filteredTrackingData?.map((email) => {
+                      const engagement = getEngagementLevel(email.opens.length, email.downloads.length);
+                      const latestActivity = [...email.opens, ...email.downloads]
+                        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
+                      
+                      return (
+                        <div key={email.emailLogId} className="border rounded-lg p-4 space-y-3" data-testid={`email-tracking-${email.emailLogId}`}>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-3">
+                              <FileText className="h-4 w-4 text-blue-500" />
+                              <div>
+                                <p className="font-medium text-sm">{email.subject}</p>
+                                <p className="text-xs text-gray-500">{email.recipientEmail}</p>
                               </div>
-                              <Progress value={getRetryProgress(item.attempts, item.maxRetries)} className="h-2" />
                             </div>
-                          )}
+                            <div className="flex items-center space-x-2">
+                              <Badge className={engagement.color}>
+                                {engagement.level}
+                              </Badge>
+                              <span className="text-xs text-gray-500">
+                                {formatDistanceToNow(new Date(email.sentAt), { addSuffix: true })}
+                              </span>
+                            </div>
+                          </div>
 
-                          {item.errorMessage && (
-                            <div className="text-xs text-red-600 bg-red-50 p-2 rounded">
-                              <strong>Error:</strong> {item.errorMessage}
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center space-x-2">
+                                <Mail className="h-3 w-3 text-blue-500" />
+                                <span className="text-xs font-medium">Sent</span>
+                              </div>
+                              <p className="text-xs text-gray-600">
+                                {format(new Date(email.sentAt), 'MMM dd, HH:mm')}
+                              </p>
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center space-x-2">
+                                <Eye className="h-3 w-3 text-green-500" />
+                                <span className="text-xs font-medium">Opens ({email.opens.length})</span>
+                              </div>
+                              {email.opens.length > 0 ? (
+                                <p className="text-xs text-gray-600">
+                                  Last: {format(new Date(email.opens[0].timestamp), 'MMM dd, HH:mm')}
+                                </p>
+                              ) : (
+                                <p className="text-xs text-gray-500">Not opened</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-2">
+                              <div className="flex items-center space-x-2">
+                                <Download className="h-3 w-3 text-purple-500" />
+                                <span className="text-xs font-medium">Downloads ({email.downloads.length})</span>
+                              </div>
+                              {email.downloads.length > 0 ? (
+                                <p className="text-xs text-gray-600">
+                                  Last: {format(new Date(email.downloads[0].timestamp), 'MMM dd, HH:mm')}
+                                </p>
+                              ) : (
+                                <p className="text-xs text-gray-500">No downloads</p>
+                              )}
+                            </div>
+                          </div>
+
+                          {latestActivity && (
+                            <div className="bg-gray-50 rounded p-2">
+                              <div className="flex items-center space-x-2">
+                                <Calendar className="h-3 w-3 text-gray-400" />
+                                <span className="text-xs text-gray-600">
+                                  Latest activity: {formatDistanceToNow(new Date(latestActivity.timestamp), { addSuffix: true })}
+                                </span>
+                              </div>
                             </div>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </ScrollArea>
@@ -418,71 +293,76 @@ export default function EmailTracking() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="logs" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Email Logs ({filteredEmailLogs?.length || 0})</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ScrollArea className="h-[600px]">
-                {logsLoading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <RefreshCw className="h-6 w-6 animate-spin" />
+        <TabsContent value="analytics" className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Engagement Metrics</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4" data-testid="engagement-metrics">
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Email Open Rate</span>
+                    <span className="font-medium">{overallStats?.openRate?.toFixed(1) || 0}%</span>
                   </div>
-                ) : filteredEmailLogs?.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
-                    No email logs found matching your filters
+                  <Progress value={overallStats?.openRate || 0} />
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>PDF Download Rate</span>
+                    <span className="font-medium">{overallStats?.downloadRate?.toFixed(1) || 0}%</span>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    {filteredEmailLogs?.map((log) => (
-                      <div key={log.id} className="border rounded-lg p-4 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            {getStatusIcon(log.status)}
-                            <Badge className={getStatusColor(log.status)}>
-                              {log.status}
-                            </Badge>
-                            <span className="text-sm font-medium">{log.emailType}</span>
-                          </div>
-                          <span className="text-xs text-gray-500">
-                            {format(new Date(log.sentAt), 'MMM dd, HH:mm:ss')}
-                          </span>
-                        </div>
+                  <Progress value={overallStats?.downloadRate || 0} />
+                </div>
 
-                        <div className="space-y-1">
-                          <div className="text-sm">
-                            <strong>To:</strong> {log.to}
-                            {log.cc && <span className="ml-2"><strong>CC:</strong> {log.cc}</span>}
-                          </div>
-                          <div className="text-sm">
-                            <strong>Subject:</strong> {log.subject}
-                          </div>
-                          
-                          {log.errorMessage && (
-                            <div className="text-xs text-red-600 bg-red-50 p-2 rounded">
-                              <strong>Error:</strong> {log.errorMessage}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                <div className="pt-4 border-t">
+                  <div className="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                      <p className="text-2xl font-bold text-green-600">{overallStats?.uniqueOpens || 0}</p>
+                      <p className="text-xs text-gray-500">Unique Opens</p>
+                    </div>
+                    <div>
+                      <p className="text-2xl font-bold text-purple-600">{overallStats?.uniqueDownloads || 0}</p>
+                      <p className="text-xs text-gray-500">Unique Downloads</p>
+                    </div>
                   </div>
-                )}
-              </ScrollArea>
-            </CardContent>
-          </Card>
-        </TabsContent>
+                </div>
+              </CardContent>
+            </Card>
 
-        <TabsContent value="audit" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Supplier Audit Trail</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SupplierAuditTrail />
-            </CardContent>
-          </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Performance Summary</CardTitle>
+              </CardHeader>
+              <CardContent data-testid="performance-summary">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Total Communications</span>
+                    <Badge variant="outline">{overallStats?.totalEmails || 0}</Badge>
+                  </div>
+                  
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Engagement Events</span>
+                    <Badge variant="outline">{(overallStats?.totalOpens || 0) + (overallStats?.totalDownloads || 0)}</Badge>
+                  </div>
+                  
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm">Average Engagement</span>
+                    <Badge variant="outline">
+                      {overallStats ? Math.round((overallStats.openRate + overallStats.downloadRate) / 2) : 0}%
+                    </Badge>
+                  </div>
+
+                  <div className="pt-4 border-t">
+                    <p className="text-xs text-gray-500 text-center">
+                      Tracking helps improve communication effectiveness with suppliers and stakeholders.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
