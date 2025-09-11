@@ -196,8 +196,8 @@ export default function EmailTracking() {
                 ) : (
                   <div className="space-y-4">
                     {filteredTrackingData?.map((email) => {
-                      const engagement = getEngagementLevel(email.opens.length, email.downloads.length);
-                      const latestActivity = [...email.opens, ...email.downloads]
+                      const engagement = getEngagementLevel(email.opens.length);
+                      const latestActivity = [...email.opens]
                         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
                       
                       return (
@@ -282,23 +282,12 @@ export default function EmailTracking() {
                   <Progress value={overallStats?.openRate || 0} />
                 </div>
                 
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span>PDF Download Rate</span>
-                    <span className="font-medium">{overallStats?.downloadRate?.toFixed(1) || 0}%</span>
-                  </div>
-                  <Progress value={overallStats?.downloadRate || 0} />
-                </div>
 
                 <div className="pt-4 border-t">
                   <div className="grid grid-cols-2 gap-4 text-center">
                     <div>
                       <p className="text-2xl font-bold text-green-600">{overallStats?.uniqueOpens || 0}</p>
                       <p className="text-xs text-gray-500">Unique Opens</p>
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-purple-600">{overallStats?.uniqueDownloads || 0}</p>
-                      <p className="text-xs text-gray-500">Unique Downloads</p>
                     </div>
                   </div>
                 </div>
@@ -318,13 +307,13 @@ export default function EmailTracking() {
                   
                   <div className="flex items-center justify-between">
                     <span className="text-sm">Engagement Events</span>
-                    <Badge variant="outline">{(overallStats?.totalOpens || 0) + (overallStats?.totalDownloads || 0)}</Badge>
+                    <Badge variant="outline">{overallStats?.totalOpens || 0}</Badge>
                   </div>
                   
                   <div className="flex items-center justify-between">
                     <span className="text-sm">Average Engagement</span>
                     <Badge variant="outline">
-                      {overallStats ? Math.round((overallStats.openRate + overallStats.downloadRate) / 2) : 0}%
+                      {overallStats?.openRate?.toFixed(1) || 0}%
                     </Badge>
                   </div>
 
