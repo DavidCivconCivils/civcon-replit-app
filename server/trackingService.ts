@@ -59,12 +59,6 @@ export class TrackingService {
     return `${baseUrl}/api/track/pixel/${trackingToken}`;
   }
 
-  /**
-   * Create tracked PDF download URL
-   */
-  static createTrackedPdfUrl(baseUrl: string, trackingToken: string, filename: string): string {
-    return `${baseUrl}/api/track/pdf/${trackingToken}/${encodeURIComponent(filename)}`;
-  }
 
   /**
    * Log a tracking event (email open or PDF download)
@@ -359,39 +353,6 @@ export class TrackingService {
     }
   }
 
-  /**
-   * Replace PDF attachment references with tracked URLs in HTML content
-   */
-  static replaceAttachmentUrlsWithTracked(
-    htmlContent: string,
-    trackingToken: string,
-    baseUrl: string,
-    attachments: Array<{ filename: string }>
-  ): string {
-    let modifiedContent = htmlContent;
-
-    // Replace any mentions of PDF attachments with tracked download links
-    attachments.forEach(attachment => {
-      if (attachment.filename.toLowerCase().endsWith('.pdf')) {
-        const trackedUrl = this.createTrackedPdfUrl(baseUrl, trackingToken, attachment.filename);
-        
-        // Look for patterns that might reference the attachment
-        const attachmentPatterns = [
-          new RegExp(`\\b${attachment.filename}\\b`, 'gi'),
-          /\bdownload\s+(?:the\s+)?(?:attached\s+)?(?:pdf|document|file)\b/gi,
-          /\bview\s+(?:the\s+)?(?:attached\s+)?(?:pdf|document|file)\b/gi
-        ];
-
-        attachmentPatterns.forEach(pattern => {
-          modifiedContent = modifiedContent.replace(pattern, 
-            `<a href="${trackedUrl}" style="color: #0066cc; text-decoration: underline;">Download ${attachment.filename}</a>`
-          );
-        });
-      }
-    });
-
-    return modifiedContent;
-  }
 }
 
 export default TrackingService;
