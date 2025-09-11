@@ -31,7 +31,9 @@ export default function Suppliers() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
-  const [deleteSupplier, setDeleteSupplier] = useState<(Supplier & { confirmationMessage?: string }) | null>(null);
+  const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
+  const [confirmationMessage, setConfirmationMessage] = useState<string>("");
+  const [showingConfirmation, setShowingConfirmation] = useState(false);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
 
   // Check if there's a new query param indicating we should open the form
@@ -67,27 +69,17 @@ export default function Suppliers() {
     );
   });
 
-  // Delete supplier mutation
+  // Delete supplier mutation for confirmed deletion
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, confirmed = false }: { id: number; confirmed?: boolean }) => {
-      const url = confirmed ? `/api/suppliers/${id}?confirmed=true` : `/api/suppliers/${id}`;
-      const response = await fetch(url, {
+    mutationFn: async (id: number) => {
+      const response = await fetch(`/api/suppliers/${id}?confirmed=true`, {
         method: 'DELETE',
         credentials: 'include',
       });
 
       if (!response.ok) {
-        if (response.status === 400) {
-          // Parse JSON error response for confirmation
-          const errorData = await response.json();
-          const error = new Error(errorData.message) as any;
-          error.status = 400;
-          error.requiresConfirmation = errorData.requiresConfirmation;
-          throw error;
-        } else {
-          const text = await response.text();
-          throw new Error(`${response.status}: ${text}`);
-        }
+        const text = await response.text();
+        throw new Error(`${response.status}: ${text}`);
       }
       
       return response;
@@ -99,33 +91,60 @@ export default function Suppliers() {
         description: "Supplier deleted successfully",
       });
       setDeleteSupplier(null);
+      setConfirmationMessage("");
+      setShowingConfirmation(false);
     },
     onError: (error: any) => {
-      console.log('Delete mutation error:', error);
-      console.log('Error status:', error?.status);
-      console.log('Error requiresConfirmation:', error?.requiresConfirmation);
-      console.log('Error message:', error?.message);
-      console.log('Current deleteSupplier:', deleteSupplier);
-      
-      // Check if this is a confirmation required error
-      if (error?.status === 400 && error?.requiresConfirmation) {
-        // Update the confirmation message for the dialog
-        if (deleteSupplier) {
-          console.log('Updating deleteSupplier with confirmation message');
-          setDeleteSupplier({
-            ...deleteSupplier,
-            confirmationMessage: error.message
-          });
-        }
-      } else {
-        toast({
-          title: "Error",
-          description: error.message || "Failed to delete supplier",
-          variant: "destructive",
-        });
-      }
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete supplier",
+        variant: "destructive",
+      });
     },
   });
+
+  // Function to check if confirmation is needed
+  const checkDeleteConfirmation = async (supplier: Supplier) => {
+    try {
+      const response = await fetch(`/api/suppliers/${supplier.id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (response.status === 400) {
+        const errorData = await response.json();
+        if (errorData.requiresConfirmation) {
+          setConfirmationMessage(errorData.message);
+          setShowingConfirmation(true);
+          setDeleteSupplier(supplier);
+          return;
+        }
+      }
+
+      if (!response.ok) {
+        const text = await response.text();
+        toast({
+          title: "Error",
+          description: text || "Failed to delete supplier",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // If we get here, deletion was successful (no confirmation needed)
+      queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
+      toast({
+        title: "Success",
+        description: "Supplier deleted successfully",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete supplier",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleOpenForm = () => {
     setEditingSupplier(null);
@@ -143,18 +162,15 @@ export default function Suppliers() {
   };
 
   const handleDeleteConfirm = () => {
-    console.log('handleDeleteConfirm called');
-    console.log('deleteSupplier:', deleteSupplier);
-    console.log('deleteSupplier.confirmationMessage:', deleteSupplier?.confirmationMessage);
-    
     if (deleteSupplier) {
-      // If there's a confirmation message, this is the second attempt (confirmed deletion)
-      const isConfirmed = !!deleteSupplier.confirmationMessage;
-      console.log('isConfirmed:', isConfirmed);
-      console.log('Calling deleteMutation.mutate with:', { id: deleteSupplier.id, confirmed: isConfirmed });
-      
-      deleteMutation.mutate({ id: deleteSupplier.id, confirmed: isConfirmed });
+      deleteMutation.mutate(deleteSupplier.id);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteSupplier(null);
+    setConfirmationMessage("");
+    setShowingConfirmation(false);
   };
 
   return (
@@ -256,12 +272,9 @@ export default function Suppliers() {
                           variant="ghost" 
                           size="icon" 
                           className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => {
-                            console.log('Delete button clicked for supplier:', supplier);
-                            alert('Delete button clicked for: ' + supplier.name);
-                            setDeleteSupplier(supplier);
-                          }}
+                          onClick={() => checkDeleteConfirmation(supplier)}
                           title="Delete Supplier"
+                          data-testid="delete-supplier-button"
                         >
                           <Trash2 size={14} />
                         </Button>
@@ -298,24 +311,24 @@ export default function Suppliers() {
       )}
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!deleteSupplier} onOpenChange={(open) => !open && setDeleteSupplier(null)}>
+      <AlertDialog open={showingConfirmation} onOpenChange={(open) => !open && handleDeleteCancel()}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleteSupplier?.confirmationMessage || 
+              {confirmationMessage || 
                 `This will permanently delete the supplier "${deleteSupplier?.name}". This action cannot be undone.`
               }
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={handleDeleteCancel}>Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDeleteConfirm}
               className="bg-status-error hover:bg-status-error/90"
               data-testid="confirm-delete-supplier"
             >
-              {deleteSupplier?.confirmationMessage ? 'Yes, Delete All' : 'Delete'}
+              {confirmationMessage ? 'Yes, Delete All' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
