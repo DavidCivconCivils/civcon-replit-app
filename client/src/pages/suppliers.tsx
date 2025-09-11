@@ -105,15 +105,21 @@ export default function Suppliers() {
 
   // Function to check if confirmation is needed
   const checkDeleteConfirmation = async (supplier: Supplier) => {
+    console.log('checkDeleteConfirmation called for supplier:', supplier.name);
     try {
       const response = await fetch(`/api/suppliers/${supplier.id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
 
+      console.log('Response status:', response.status);
+      
       if (response.status === 400) {
         const errorData = await response.json();
+        console.log('Error data:', errorData);
+        
         if (errorData.requiresConfirmation) {
+          console.log('Setting confirmation message:', errorData.message);
           setConfirmationMessage(errorData.message);
           setShowingConfirmation(true);
           setDeleteSupplier(supplier);
