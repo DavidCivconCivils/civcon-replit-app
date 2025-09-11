@@ -121,13 +121,19 @@ export class TrackingService {
    * Embed tracking pixel HTML into email content
    */
   static embedTrackingPixel(htmlContent: string, pixelUrl: string): string {
-    // Add tracking pixel at the end of the HTML body
-    const trackingPixel = `<img src="${pixelUrl}" alt="" width="1" height="1" style="display:none;" />`;
+    // Add Civcon logo as branded tracking image
+    const trackingLogo = `
+      <div style="text-align: center; margin: 20px 0; padding: 20px; border-top: 1px solid #e0e0e0;">
+        <img src="${pixelUrl}" alt="Civcon Civil Engineering Ltd" width="150" height="auto" style="max-width: 150px; height: auto;" />
+        <p style="margin: 10px 0 0 0; font-size: 12px; color: #666; font-family: Arial, sans-serif;">
+          Civcon Civil Engineering Ltd
+        </p>
+      </div>`;
     
     if (htmlContent.includes('</body>')) {
-      return htmlContent.replace('</body>', `${trackingPixel}</body>`);
+      return htmlContent.replace('</body>', `${trackingLogo}</body>`);
     } else {
-      return htmlContent + trackingPixel;
+      return htmlContent + trackingLogo;
     }
   }
 
