@@ -1745,6 +1745,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <li><strong>Requested By:</strong> ${user.firstName || ''} ${user.lastName || ''} (${user.email})</li>
             <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
           </ul>
+          <p>Please download the attached PDF for complete requisition details: <strong>${requisition.requisitionNumber}.pdf</strong></p>
           <p>Please review this requisition for procurement processing.</p>
           <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
         `,
@@ -2776,7 +2777,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
             ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
           </ul>
-          <p>Please review the attached purchase order for complete details.</p>
+          <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
           <p>For any questions, please contact us at ${procurementEmail}.</p>
           <p>Regards,<br>Civcon Civil Engineering Ltd</p>
         `,
