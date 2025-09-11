@@ -5,7 +5,7 @@ import * as crypto from "crypto";
 
 interface TrackingEvent {
   trackingToken: string;
-  eventType: 'opened' | 'pdf_downloaded';
+  eventType: 'opened';
   entityType: string;
   entityId: number;
   recipientEmail: string;
@@ -17,11 +17,8 @@ interface TrackingEvent {
 interface TrackingStats {
   totalEmails: number;
   totalOpens: number;
-  totalPdfDownloads: number;
   openRate: number;
-  downloadRate: number;
   uniqueOpens: number;
-  uniqueDownloads: number;
 }
 
 interface EmailTrackingData {
@@ -34,12 +31,6 @@ interface EmailTrackingData {
     timestamp: Date;
     ipAddress?: string;
     userAgent?: string;
-  }>;
-  downloads: Array<{
-    timestamp: Date;
-    ipAddress?: string;
-    userAgent?: string;
-    filename?: string;
   }>;
 }
 
@@ -61,7 +52,7 @@ export class TrackingService {
 
 
   /**
-   * Log a tracking event (email open or PDF download)
+   * Log a tracking event (email open)
    */
   static async logTrackingEvent(event: TrackingEvent): Promise<void> {
     try {
@@ -152,11 +143,8 @@ export class TrackingService {
         return {
           totalEmails: 0,
           totalOpens: 0,
-          totalPdfDownloads: 0,
           openRate: 0,
-          downloadRate: 0,
-          uniqueOpens: 0,
-          uniqueDownloads: 0
+          uniqueOpens: 0
         };
       }
 
@@ -174,20 +162,15 @@ export class TrackingService {
       const opens = trackingEvents.filter(e => 
         e.eventType === 'opened' && e.userAgent !== 'tracking-initialization'
       );
-      const downloads = trackingEvents.filter(e => e.eventType === 'pdf_downloaded');
 
-      // Calculate unique opens and downloads by recipient email
+      // Calculate unique opens by recipient email
       const uniqueOpensSet = new Set(opens.map(e => e.recipientEmail));
-      const uniqueDownloadsSet = new Set(downloads.map(e => e.recipientEmail));
 
       return {
         totalEmails: emails.length,
         totalOpens: opens.length,
-        totalPdfDownloads: downloads.length,
         openRate: emails.length > 0 ? (uniqueOpensSet.size / emails.length) * 100 : 0,
-        downloadRate: emails.length > 0 ? (uniqueDownloadsSet.size / emails.length) * 100 : 0,
-        uniqueOpens: uniqueOpensSet.size,
-        uniqueDownloads: uniqueDownloadsSet.size
+        uniqueOpens: uniqueOpensSet.size
       };
     } catch (error) {
       console.error('Failed to get entity tracking stats:', error);
@@ -212,12 +195,7 @@ export class TrackingService {
           ne(emailTracking.userAgent, 'tracking-initialization') // Exclude fake initialization events
         ));
 
-      const [downloadCount] = await db
-        .select({ count: count() })
-        .from(emailTracking)
-        .where(eq(emailTracking.eventType, 'pdf_downloaded'));
-
-      // Get unique opens and downloads (excluding fake events)
+      // Get unique opens (excluding fake events)
       const uniqueOpens = await db
         .selectDistinct({ email: emailTracking.recipientEmail })
         .from(emailTracking)
@@ -226,23 +204,14 @@ export class TrackingService {
           ne(emailTracking.userAgent, 'tracking-initialization')
         ));
 
-      const uniqueDownloads = await db
-        .selectDistinct({ email: emailTracking.recipientEmail })
-        .from(emailTracking)
-        .where(eq(emailTracking.eventType, 'pdf_downloaded'));
-
       const totalEmails = emailCount.count;
       const totalOpens = openCount.count;
-      const totalDownloads = downloadCount.count;
 
       return {
         totalEmails,
         totalOpens,
-        totalPdfDownloads: totalDownloads,
         openRate: totalEmails > 0 ? (uniqueOpens.length / totalEmails) * 100 : 0,
-        downloadRate: totalEmails > 0 ? (uniqueDownloads.length / totalEmails) * 100 : 0,
-        uniqueOpens: uniqueOpens.length,
-        uniqueDownloads: uniqueDownloads.length
+        uniqueOpens: uniqueOpens.length
       };
     } catch (error) {
       console.error('Failed to get overall tracking stats:', error);
@@ -291,23 +260,13 @@ export class TrackingService {
             userAgent: e.userAgent
           }));
 
-        const downloads = trackingEvents
-          .filter(e => e.eventType === 'pdf_downloaded')
-          .map(e => ({
-            timestamp: e.timestamp,
-            ipAddress: e.ipAddress,
-            userAgent: e.userAgent,
-            filename: 'PDF' // We could store filename in additionalData if needed
-          }));
-
         result.push({
           emailLogId: email.id,
           trackingToken,
           subject: email.subject,
           recipientEmail: email.to,
           sentAt: email.sentAt || new Date(),
-          opens,
-          downloads
+          opens
         });
       }
 
