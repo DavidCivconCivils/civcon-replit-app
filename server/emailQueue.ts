@@ -86,20 +86,13 @@ class EmailQueueService {
         htmlContent = TrackingService.embedTrackingPixel(htmlContent, pixelUrl);
       }
       
-      // Prepare attachments and replace PDF references with tracked URLs
+      // Prepare attachments
       let attachments: any[] = [];
       if (options.attachments) {
         attachments = options.attachments.map(att => ({
           filename: att.filename,
           content: att.content
         }));
-        
-        // Replace PDF attachment URLs in HTML with tracked URLs
-        if (htmlContent) {
-          htmlContent = TrackingService.replaceAttachmentUrlsWithTracked(
-            htmlContent, trackingToken, baseUrl, options.attachments
-          );
-        }
       }
 
       // Send the email immediately with tracking
@@ -207,18 +200,11 @@ class EmailQueueService {
         htmlContent = TrackingService.embedTrackingPixel(htmlContent, pixelUrl);
       }
       
-      // Convert attachments to base64 for JSON storage and add tracking
+      // Convert attachments to base64 for JSON storage
       const attachmentsJson = options.attachments?.map(att => ({
         filename: att.filename,
         content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
       }));
-      
-      // Replace PDF attachment URLs in HTML with tracked URLs
-      if (htmlContent && options.attachments) {
-        htmlContent = TrackingService.replaceAttachmentUrlsWithTracked(
-          htmlContent, trackingToken, baseUrl, options.attachments
-        );
-      }
 
       const [queueItem] = await db
         .insert(emailQueue)
