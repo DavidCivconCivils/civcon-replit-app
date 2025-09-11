@@ -224,7 +224,7 @@ export class TrackingService {
    */
   static async getEmailTrackingData(limit: number = 50): Promise<EmailTrackingData[]> {
     try {
-      // Get recent emails with their tracking events
+      // Get recent emails with their tracking events, properly handling null dates
       const emails = await db
         .select({
           id: emailLogs.id,
@@ -235,6 +235,7 @@ export class TrackingService {
           entityId: emailLogs.entityId
         })
         .from(emailLogs)
+        .where(emailLogs.sentAt !== null) // Filter out emails with null sentAt
         .orderBy(desc(emailLogs.sentAt))
         .limit(limit);
 
