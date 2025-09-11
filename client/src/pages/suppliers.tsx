@@ -143,9 +143,16 @@ export default function Suppliers() {
   };
 
   const handleDeleteConfirm = () => {
+    console.log('handleDeleteConfirm called');
+    console.log('deleteSupplier:', deleteSupplier);
+    console.log('deleteSupplier.confirmationMessage:', deleteSupplier?.confirmationMessage);
+    
     if (deleteSupplier) {
       // If there's a confirmation message, this is the second attempt (confirmed deletion)
       const isConfirmed = !!deleteSupplier.confirmationMessage;
+      console.log('isConfirmed:', isConfirmed);
+      console.log('Calling deleteMutation.mutate with:', { id: deleteSupplier.id, confirmed: isConfirmed });
+      
       deleteMutation.mutate({ id: deleteSupplier.id, confirmed: isConfirmed });
     }
   };
@@ -249,7 +256,11 @@ export default function Suppliers() {
                           variant="ghost" 
                           size="icon" 
                           className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => setDeleteSupplier(supplier)}
+                          onClick={() => {
+                            console.log('Delete button clicked for supplier:', supplier);
+                            alert('Delete button clicked for: ' + supplier.name);
+                            setDeleteSupplier(supplier);
+                          }}
                           title="Delete Supplier"
                         >
                           <Trash2 size={14} />
