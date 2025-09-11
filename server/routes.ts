@@ -4689,8 +4689,7 @@ All updates are now active in your Civcon Office system.
           recipientEmail: emailLogs.to
         })
         .from(emailLogs)
-        .innerJoin(emailTracking, eq(emailLogs.id, emailTracking.emailLogId))
-        .where(eq(emailTracking.trackingToken, token))
+        .where(eq(emailLogs.trackingToken, token))
         .limit(1);
       
       if (emailLog.length > 0) {
