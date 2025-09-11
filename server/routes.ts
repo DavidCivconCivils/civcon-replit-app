@@ -4690,6 +4690,71 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Get email tracking status for a specific purchase order
+  app.get('/api/purchase-orders/:id/email-tracking', isAuthenticated, async (req: any, res) => {
+    try {
+      const purchaseOrderId = parseInt(req.params.id);
+      if (isNaN(purchaseOrderId)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      // Get emails sent for this purchase order
+      const emails = await db
+        .select({
+          id: emailLogs.id,
+          to: emailLogs.to,
+          cc: emailLogs.cc,
+          sentAt: emailLogs.sentAt,
+          trackingToken: emailLogs.trackingToken
+        })
+        .from(emailLogs)
+        .where(and(
+          eq(emailLogs.emailType, 'purchase_order'),
+          eq(emailLogs.entityId, purchaseOrderId)
+        ))
+        .orderBy(desc(emailLogs.sentAt));
+
+      if (emails.length === 0) {
+        return res.json({ hasEmails: false });
+      }
+
+      // Get tracking events for these emails (only for primary recipients - TO field)
+      const emailIds = emails.map(e => e.id);
+      const trackingEvents = await db
+        .select()
+        .from(emailTracking)
+        .where(and(
+          eq(emailTracking.entityType, 'purchase_order'),
+          eq(emailTracking.entityId, purchaseOrderId),
+          eq(emailTracking.eventType, 'opened')
+        ))
+        .orderBy(desc(emailTracking.timestamp));
+
+      // Filter tracking events to only include primary recipients (TO field, not CC)
+      const primaryRecipientOpens = trackingEvents.filter(event => {
+        const email = emails.find(e => e.id === event.emailLogId);
+        return email && event.recipientEmail === email.to; // Only track primary recipient
+      });
+
+      const latestEmail = emails[0];
+      const hasBeenViewed = primaryRecipientOpens.length > 0;
+      const viewedAt = hasBeenViewed ? primaryRecipientOpens[0].timestamp : null;
+
+      res.json({
+        hasEmails: true,
+        latestEmailSentAt: latestEmail.sentAt,
+        hasBeenViewed,
+        viewedAt,
+        primaryRecipient: latestEmail.to,
+        viewCount: primaryRecipientOpens.length
+      });
+
+    } catch (error) {
+      console.error('Error fetching purchase order email tracking:', error);
+      res.status(500).json({ message: 'Failed to fetch email tracking data' });
+    }
+  });
+
   const httpServer = createServer(app);
   
   // Add WebSocket server for real-time updates

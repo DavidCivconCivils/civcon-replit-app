@@ -1,7 +1,8 @@
-import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX } from "lucide-react";
+import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX, Eye } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
 
 interface EmailDeliveryStatus {
   status: 'sent' | 'failed' | 'pending';
@@ -11,6 +12,15 @@ interface EmailDeliveryStatus {
   errorMessage?: string;
 }
 
+interface EmailTrackingData {
+  hasEmails: boolean;
+  latestEmailSentAt?: Date;
+  hasBeenViewed?: boolean;
+  viewedAt?: Date;
+  primaryRecipient?: string;
+  viewCount?: number;
+}
+
 interface EmailDeliveryIndicatorProps {
   purchaseOrderId: number;
   emailStatus?: EmailDeliveryStatus;
@@ -18,6 +28,13 @@ interface EmailDeliveryIndicatorProps {
 }
 
 export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className = "" }: EmailDeliveryIndicatorProps) {
+  // Get email tracking data for this purchase order
+  const { data: trackingData } = useQuery<EmailTrackingData>({
+    queryKey: [`/api/purchase-orders/${purchaseOrderId}/email-tracking`],
+    enabled: !!emailStatus && emailStatus.status === 'sent', // Only fetch if email was sent
+    refetchInterval: 30000, // Refresh every 30 seconds for real-time updates
+  });
+
   if (!emailStatus) {
     return (
       <TooltipProvider>
@@ -36,16 +53,29 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
   }
 
   const getStatusConfig = () => {
+    const hasBeenViewed = trackingData?.hasBeenViewed || false;
+    
     switch (emailStatus.status) {
       case 'sent':
-        return {
-          icon: <Mail className="h-3.5 w-3.5" />,
-          text: 'Delivered',
-          bgColor: 'bg-green-50',
-          textColor: 'text-green-700',
-          borderColor: 'border-green-200',
-          iconColor: 'text-green-600'
-        };
+        if (hasBeenViewed) {
+          return {
+            icon: <Eye className="h-3.5 w-3.5" />,
+            text: 'Viewed',
+            bgColor: 'bg-blue-50',
+            textColor: 'text-blue-700',
+            borderColor: 'border-blue-200',
+            iconColor: 'text-blue-600'
+          };
+        } else {
+          return {
+            icon: <Mail className="h-3.5 w-3.5" />,
+            text: 'Delivered',
+            bgColor: 'bg-green-50',
+            textColor: 'text-green-700',
+            borderColor: 'border-green-200',
+            iconColor: 'text-green-600'
+          };
+        }
       case 'failed':
         return {
           icon: <MailX className="h-3.5 w-3.5" />,
@@ -80,13 +110,30 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
     const statusText = getStatusConfig().text;
     let content = `Email Status: ${statusText}`;
     
-    if (emailStatus.recipient) {
-      content += `\nRecipient: ${emailStatus.recipient}`;
+    if (emailStatus.recipient || trackingData?.primaryRecipient) {
+      const recipient = emailStatus.recipient || trackingData?.primaryRecipient;
+      content += `\nRecipient: ${recipient}`;
     }
     
-    if (emailStatus.lastSentAt) {
-      const timeAgo = formatDistanceToNow(new Date(emailStatus.lastSentAt), { addSuffix: true });
-      content += `\nSent: ${timeAgo}`;
+    if (emailStatus.lastSentAt || trackingData?.latestEmailSentAt) {
+      const sentAt = emailStatus.lastSentAt || trackingData?.latestEmailSentAt;
+      if (sentAt) {
+        const timeAgo = formatDistanceToNow(new Date(sentAt), { addSuffix: true });
+        content += `\nSent: ${timeAgo}`;
+      }
+    }
+    
+    // Add viewed information for sent emails
+    if (emailStatus.status === 'sent' && trackingData?.hasBeenViewed) {
+      if (trackingData.viewedAt) {
+        const viewedTimeAgo = formatDistanceToNow(new Date(trackingData.viewedAt), { addSuffix: true });
+        content += `\nViewed: ${viewedTimeAgo}`;
+      }
+      if (trackingData.viewCount && trackingData.viewCount > 1) {
+        content += ` (${trackingData.viewCount} times)`;
+      }
+    } else if (emailStatus.status === 'sent' && trackingData?.hasEmails) {
+      content += '\nNot yet viewed';
     }
     
     if (emailStatus.messageId) {
