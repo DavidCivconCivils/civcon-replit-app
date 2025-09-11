@@ -138,16 +138,6 @@ export class TrackingService {
   }
 
   /**
-   * Replace attachment URLs with tracked URLs in HTML content
-   */
-  static replaceAttachmentUrlsWithTracked(htmlContent: string, trackingToken: string, baseUrl: string, attachments: any[]): string {
-    // This is a placeholder - in a real implementation, you'd scan for PDF links and replace them
-    // For now, just return the original content
-    return htmlContent;
-  }
-
-
-  /**
    * Get tracking statistics for a specific entity (e.g., purchase order)
    */
   static async getEntityTrackingStats(
