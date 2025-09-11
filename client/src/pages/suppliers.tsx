@@ -31,7 +31,7 @@ export default function Suppliers() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
-  const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
+  const [deleteSupplier, setDeleteSupplier] = useState<(Supplier & { confirmationMessage?: string }) | null>(null);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
 
   // Check if there's a new query param indicating we should open the form
@@ -69,8 +69,9 @@ export default function Suppliers() {
 
   // Delete supplier mutation
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      await apiRequest("DELETE", `/api/suppliers/${id}`);
+    mutationFn: async ({ id, confirmed = false }: { id: number; confirmed?: boolean }) => {
+      const url = confirmed ? `/api/suppliers/${id}?confirmed=true` : `/api/suppliers/${id}`;
+      await apiRequest("DELETE", url);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
@@ -80,12 +81,23 @@ export default function Suppliers() {
       });
       setDeleteSupplier(null);
     },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete supplier",
-        variant: "destructive",
-      });
+    onError: (error: any) => {
+      // Check if this is a confirmation required error
+      if (error?.status === 400 && error?.requiresConfirmation) {
+        // Update the confirmation message for the dialog
+        if (deleteSupplier) {
+          setDeleteSupplier({
+            ...deleteSupplier,
+            confirmationMessage: error.message
+          });
+        }
+      } else {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to delete supplier",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -106,7 +118,9 @@ export default function Suppliers() {
 
   const handleDeleteConfirm = () => {
     if (deleteSupplier) {
-      deleteMutation.mutate(deleteSupplier.id);
+      // If there's a confirmation message, this is the second attempt (confirmed deletion)
+      const isConfirmed = !!deleteSupplier.confirmationMessage;
+      deleteMutation.mutate({ id: deleteSupplier.id, confirmed: isConfirmed });
     }
   };
 
@@ -252,7 +266,9 @@ export default function Suppliers() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the supplier "{deleteSupplier?.name}". This action cannot be undone.
+              {deleteSupplier?.confirmationMessage || 
+                `This will permanently delete the supplier "${deleteSupplier?.name}". This action cannot be undone.`
+              }
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -260,8 +276,9 @@ export default function Suppliers() {
             <AlertDialogAction 
               onClick={handleDeleteConfirm}
               className="bg-status-error hover:bg-status-error/90"
+              data-testid="confirm-delete-supplier"
             >
-              Delete
+              {deleteSupplier?.confirmationMessage ? 'Yes, Delete All' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
