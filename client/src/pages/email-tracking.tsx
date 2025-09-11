@@ -9,7 +9,6 @@ import { Progress } from "@/components/ui/progress";
 import { 
   Mail, 
   Eye,
-  Download,
   TrendingUp,
   Users,
   FileText,
@@ -22,11 +21,8 @@ import { format, formatDistanceToNow } from "date-fns";
 interface TrackingStats {
   totalEmails: number;
   totalOpens: number;
-  totalDownloads: number;
   openRate: number;
-  downloadRate: number;
   uniqueOpens: number;
-  uniqueDownloads: number;
 }
 
 interface EmailTrackingData {
@@ -39,12 +35,6 @@ interface EmailTrackingData {
     timestamp: Date;
     ipAddress?: string;
     userAgent?: string;
-  }>;
-  downloads: Array<{
-    timestamp: Date;
-    ipAddress?: string;
-    userAgent?: string;
-    filename?: string;
   }>;
 }
 
@@ -75,8 +65,8 @@ export default function EmailTracking() {
     staleTime: 15000,
   });
 
-  const getEngagementLevel = (opens: number, downloads: number): { level: string; color: string } => {
-    const totalEngagement = opens + downloads;
+  const getEngagementLevel = (opens: number): { level: string; color: string } => {
+    const totalEngagement = opens;
     if (totalEngagement === 0) return { level: "No Activity", color: "bg-gray-100 text-gray-800" };
     if (totalEngagement >= 5) return { level: "High", color: "bg-green-100 text-green-800" };
     if (totalEngagement >= 2) return { level: "Medium", color: "bg-yellow-100 text-yellow-800" };
@@ -130,17 +120,14 @@ export default function EmailTracking() {
           </CardContent>
         </Card>
 
-        <Card data-testid="stat-total-downloads">
+        <Card data-testid="stat-unique-opens">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">PDF Downloads</CardTitle>
-            <Download className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Unique Opens</CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{overallStats?.totalDownloads || 0}</div>
-            <p className="text-xs text-muted-foreground">
-              {overallStats?.downloadRate?.toFixed(1) || 0}% download rate
-            </p>
-            <Progress value={overallStats?.downloadRate || 0} className="mt-2" />
+            <div className="text-2xl font-bold">{overallStats?.uniqueOpens || 0}</div>
+            <p className="text-xs text-muted-foreground">Individual recipients</p>
           </CardContent>
         </Card>
 
@@ -151,9 +138,9 @@ export default function EmailTracking() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {overallStats ? Math.round((overallStats.openRate + overallStats.downloadRate) / 2) : 0}%
+              {overallStats?.openRate?.toFixed(1) || 0}%
             </div>
-            <p className="text-xs text-muted-foreground">Combined engagement metric</p>
+            <p className="text-xs text-muted-foreground">Email open rate</p>
           </CardContent>
         </Card>
       </div>
@@ -258,19 +245,6 @@ export default function EmailTracking() {
                               )}
                             </div>
 
-                            <div className="space-y-2">
-                              <div className="flex items-center space-x-2">
-                                <Download className="h-3 w-3 text-purple-500" />
-                                <span className="text-xs font-medium">Downloads ({email.downloads.length})</span>
-                              </div>
-                              {email.downloads.length > 0 ? (
-                                <p className="text-xs text-gray-600">
-                                  Last: {format(new Date(email.downloads[0].timestamp), 'MMM dd, HH:mm')}
-                                </p>
-                              ) : (
-                                <p className="text-xs text-gray-500">No downloads</p>
-                              )}
-                            </div>
                           </div>
 
                           {latestActivity && (
