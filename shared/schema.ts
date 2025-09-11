@@ -617,6 +617,28 @@ export const insertUserChangeLogReadSchema = createInsertSchema(userChangeLogRea
   readAt: true,
 });
 
+// Email tracking for read receipts and engagement metrics
+export const emailTracking = pgTable("email_tracking", {
+  id: serial("id").primaryKey(),
+  emailLogId: integer("email_log_id").references(() => emailLogs.id, { onDelete: 'cascade' }).notNull(),
+  trackingToken: varchar("tracking_token", { length: 100 }).notNull().unique(), // Unique token for this email
+  eventType: varchar("event_type", { length: 50 }).notNull(), // 'opened', 'pdf_downloaded'
+  entityType: varchar("entity_type", { length: 50 }).notNull(), // 'requisition', 'purchase_order' 
+  entityId: integer("entity_id").notNull(), // ID of the related entity
+  recipientEmail: varchar("recipient_email", { length: 255 }).notNull(),
+  userAgent: text("user_agent"), // Browser/client info
+  ipAddress: varchar("ip_address", { length: 45 }), // IPv4/IPv6 address
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+export const insertEmailTrackingSchema = createInsertSchema(emailTracking).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type EmailTracking = typeof emailTracking.$inferSelect;
+export type InsertEmailTracking = z.infer<typeof insertEmailTrackingSchema>;
+
 export type ChangeLog = typeof changeLogs.$inferSelect;
 export type InsertChangeLog = z.infer<typeof insertChangeLogSchema>;
 export type UserChangeLogRead = typeof userChangeLogReads.$inferSelect;
