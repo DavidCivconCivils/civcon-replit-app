@@ -11,7 +11,7 @@ import * as XLSX from 'xlsx';
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots, emailLogs, changeLogs } from '@shared/schema';
+import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 
@@ -4555,7 +4555,209 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-
+  // Email Tracking Routes
+  app.get('/api/track/pixel/:token', async (req, res) => {
+    try {
+      const { token } = req.params;
+      const userAgent = req.get('User-Agent');
+      const ipAddress = req.ip || req.connection.remoteAddress;
+      
+      // Security validation: Validate token format
+      if (!token || !/^[a-fA-F0-9-]{36}$/.test(token)) {
+        console.error(`Invalid tracking token format: ${token}`);
+        // Still return pixel even for invalid tokens to avoid suspicion
+        const TrackingService = (await import('./trackingService')).default;
+        const pixelBuffer = TrackingService.generatePixelBuffer();
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        return res.send(pixelBuffer);
+      }
+      
+      console.log(`Tracking pixel accessed for token: ${token}`);
+      
+      // Import tracking service
+      const TrackingService = (await import('./trackingService')).default;
+      
+      // Find the email log for this tracking token
+      const emailLog = await db
+        .select({
+          id: emailLogs.id,
+          entityType: emailLogs.emailType,
+          entityId: emailLogs.entityId,
+          recipientEmail: emailLogs.to
+        })
+        .from(emailLogs)
+        .innerJoin(emailTracking, eq(emailLogs.id, emailTracking.emailLogId))
+        .where(eq(emailTracking.trackingToken, token))
+        .limit(1);
+      
+      if (emailLog.length > 0) {
+        const log = emailLog[0];
+        
+        try {
+          // Log the tracking event (don't fail if this fails)
+          await TrackingService.logTrackingEvent({
+            trackingToken: token,
+            eventType: 'opened',
+            entityType: log.entityType,
+            entityId: log.entityId,
+            recipientEmail: log.recipientEmail,
+            userAgent,
+            ipAddress
+          });
+          
+          console.log(`Email opened: ${log.recipientEmail} - ${log.entityType} ${log.entityId}`);
+        } catch (trackingError) {
+          console.error('Failed to log tracking event:', trackingError);
+          // Continue to serve pixel even if tracking fails
+        }
+      } else {
+        console.warn(`No email log found for tracking token: ${token}`);
+      }
+      
+      // Always return 1x1 transparent PNG pixel regardless of tracking success
+      const pixelBuffer = TrackingService.generatePixelBuffer();
+      
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Length', pixelBuffer.length);
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      
+      res.send(pixelBuffer);
+    } catch (error) {
+      console.error('Error tracking pixel:', error);
+      // Always return a pixel even if everything fails - critical for email display
+      try {
+        const TrackingService = (await import('./trackingService')).default;
+        const pixelBuffer = TrackingService.generatePixelBuffer();
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.send(pixelBuffer);
+      } catch (fallbackError) {
+        console.error('Failed to generate fallback pixel:', fallbackError);
+        // Last resort: return empty response with proper headers
+        res.setHeader('Content-Type', 'image/png');
+        res.status(200).end();
+      }
+    }
+  });
+  
+  app.get('/api/track/pdf/:token/:filename', async (req, res) => {
+    try {
+      const { token, filename } = req.params;
+      const userAgent = req.get('User-Agent');
+      const ipAddress = req.ip || req.connection.remoteAddress;
+      
+      // Security validation: Validate token format
+      if (!token || !/^[a-fA-F0-9-]{36}$/.test(token)) {
+        console.error(`Invalid tracking token format: ${token}`);
+        return res.status(400).json({ message: 'Invalid tracking token' });
+      }
+      
+      // Security validation: Validate filename format (only allow safe PDF filenames)
+      if (!filename || !filename.toLowerCase().endsWith('.pdf') || filename.includes('../') || filename.includes('..\\') || /[<>"|*?]/.test(filename)) {
+        console.error(`Invalid filename: ${filename}`);
+        return res.status(400).json({ message: 'Invalid filename' });
+      }
+      
+      console.log(`PDF download tracked for token: ${token}, file: ${filename}`);
+      
+      // Import tracking service
+      const TrackingService = (await import('./trackingService')).default;
+      
+      // Find the email log for this tracking token
+      const emailLog = await db
+        .select({
+          id: emailLogs.id,
+          entityType: emailLogs.emailType,
+          entityId: emailLogs.entityId,
+          recipientEmail: emailLogs.to
+        })
+        .from(emailLogs)
+        .innerJoin(emailTracking, eq(emailLogs.id, emailTracking.emailLogId))
+        .where(eq(emailTracking.trackingToken, token))
+        .limit(1);
+      
+      if (emailLog.length > 0) {
+        const log = emailLog[0];
+        
+        // Security validation: Only allow PDF downloads for valid entity types
+        if (!['purchase_order', 'requisition'].includes(log.entityType)) {
+          console.error(`Invalid entity type for PDF download: ${log.entityType}`);
+          return res.status(404).json({ message: 'PDF not available for this entity type' });
+        }
+        
+        // Log the PDF download tracking event
+        await TrackingService.logTrackingEvent({
+          trackingToken: token,
+          eventType: 'pdf_downloaded',
+          entityType: log.entityType,
+          entityId: log.entityId,
+          recipientEmail: log.recipientEmail,
+          userAgent,
+          ipAddress,
+          additionalData: { filename }
+        });
+        
+        console.log(`PDF downloaded: ${filename} by ${log.recipientEmail} - ${log.entityType} ${log.entityId}`);
+        
+        // Redirect to actual PDF generation endpoint (safe redirect)
+        if (log.entityType === 'purchase_order') {
+          res.redirect(`/api/purchase-orders/${log.entityId}/pdf`);
+        } else if (log.entityType === 'requisition') {
+          res.redirect(`/api/requisitions/${log.entityId}/pdf`);
+        } else {
+          res.status(404).json({ message: 'PDF not found' });
+        }
+      } else {
+        console.error(`Tracking token not found: ${token}`);
+        res.status(404).json({ message: 'Tracking token not found' });
+      }
+    } catch (error) {
+      console.error('Error tracking PDF download:', error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        undefined, undefined, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500,
+        token: req.params.token, filename: req.params.filename 
+      });
+      res.status(500).json({ message: 'Error processing PDF download' });
+    }
+  });
+  
+  // Tracking statistics API
+  app.get('/api/tracking/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const { entityType, entityId } = req.query;
+      
+      const TrackingService = (await import('./trackingService')).default;
+      
+      if (entityType && entityId) {
+        const stats = await TrackingService.getEntityTrackingStats(entityType, parseInt(entityId));
+        res.json(stats);
+      } else {
+        const stats = await TrackingService.getOverallTrackingStats();
+        res.json(stats);
+      }
+    } catch (error) {
+      console.error('Error fetching tracking stats:', error);
+      res.status(500).json({ message: 'Failed to fetch tracking stats' });
+    }
+  });
+  
+  app.get('/api/tracking/emails', isAuthenticated, async (req: any, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const TrackingService = (await import('./trackingService')).default;
+      const trackingData = await TrackingService.getEmailTrackingData(limit);
+      
+      res.json(trackingData);
+    } catch (error) {
+      console.error('Error fetching email tracking data:', error);
+      res.status(500).json({ message: 'Failed to fetch email tracking data' });
+    }
+  });
 
   const httpServer = createServer(app);
   

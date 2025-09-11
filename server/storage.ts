@@ -11,6 +11,7 @@ import {
   supplierItems,
   emailLogs,
   emailQueue,
+  emailTracking,
   notifications,
   subcontractors,
   subcontractorCertifications,
@@ -28,6 +29,7 @@ import {
   type PurchaseOrder,
   type SupplierItem,
   type EmailLog,
+  type EmailTracking,
   type Notification,
   type Subcontractor,
   type SubcontractorCertification,
@@ -47,6 +49,7 @@ import type {
   InsertPurchaseOrder,
   InsertSupplierItem,
   InsertEmailLog,
+  InsertEmailTracking,
   InsertNotification,
   InsertSubcontractor,
   InsertSubcontractorCertification,
@@ -195,6 +198,19 @@ export interface IStorage {
   createErrorLog(errorLogData: InsertErrorLog): Promise<ErrorLog>;
   deleteErrorLog(id: number): Promise<boolean>;
   clearErrorLogs(): Promise<void>;
+
+  // Email Tracking operations
+  createEmailTracking(trackingData: InsertEmailTracking): Promise<EmailTracking>;
+  getEmailTrackingByToken(trackingToken: string): Promise<EmailTracking | undefined>;
+  getEmailTrackingEvents(emailLogId?: number, limit?: number): Promise<EmailTracking[]>;
+  getTrackingStats(entityType?: string, entityId?: number): Promise<{
+    totalEmails: number;
+    totalOpens: number;
+    totalDownloads: number;
+    openRate: number;
+    downloadRate: number;
+  }>;
+  createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1475,6 +1491,123 @@ export class DatabaseStorage implements IStorage {
       await db.delete(errorLogs);
     } catch (error) {
       console.error("Error clearing error logs:", error);
+      throw error;
+    }
+  }
+
+  // Email Tracking operations
+  async createEmailTracking(trackingData: InsertEmailTracking): Promise<EmailTracking> {
+    try {
+      const [tracking] = await db.insert(emailTracking).values(trackingData).returning();
+      return tracking;
+    } catch (error) {
+      console.error("Error creating email tracking:", error);
+      throw error;
+    }
+  }
+
+  async getEmailTrackingByToken(trackingToken: string): Promise<EmailTracking | undefined> {
+    try {
+      const [tracking] = await db
+        .select()
+        .from(emailTracking)
+        .where(eq(emailTracking.trackingToken, trackingToken))
+        .limit(1);
+      return tracking;
+    } catch (error) {
+      console.error("Error fetching email tracking by token:", error);
+      throw error;
+    }
+  }
+
+  async getEmailTrackingEvents(emailLogId?: number, limit: number = 100): Promise<EmailTracking[]> {
+    try {
+      let query = db
+        .select()
+        .from(emailTracking)
+        .orderBy(desc(emailTracking.timestamp))
+        .limit(limit);
+      
+      if (emailLogId) {
+        query = query.where(eq(emailTracking.emailLogId, emailLogId));
+      }
+      
+      return await query;
+    } catch (error) {
+      console.error("Error fetching email tracking events:", error);
+      throw error;
+    }
+  }
+
+  async getTrackingStats(entityType?: string, entityId?: number): Promise<{
+    totalEmails: number;
+    totalOpens: number;
+    totalDownloads: number;
+    openRate: number;
+    downloadRate: number;
+  }> {
+    try {
+      // Build base query for emails
+      let emailQuery = db.select({ count: count() }).from(emailLogs);
+      
+      if (entityType && entityId) {
+        emailQuery = emailQuery.where(and(
+          eq(emailLogs.emailType, entityType),
+          eq(emailLogs.entityId, entityId)
+        ));
+      }
+      
+      const [emailCount] = await emailQuery;
+      const totalEmails = emailCount.count;
+      
+      // Build query for tracking events
+      let trackingQuery = db.select({ 
+        eventType: emailTracking.eventType,
+        count: count() 
+      }).from(emailTracking);
+      
+      if (entityType && entityId) {
+        trackingQuery = trackingQuery.where(and(
+          eq(emailTracking.entityType, entityType),
+          eq(emailTracking.entityId, entityId)
+        ));
+      }
+      
+      const trackingCounts = await trackingQuery.groupBy(emailTracking.eventType);
+      
+      const totalOpens = trackingCounts.find(t => t.eventType === 'opened')?.count || 0;
+      const totalDownloads = trackingCounts.find(t => t.eventType === 'pdf_downloaded')?.count || 0;
+      
+      return {
+        totalEmails,
+        totalOpens,
+        totalDownloads,
+        openRate: totalEmails > 0 ? (totalOpens / totalEmails) * 100 : 0,
+        downloadRate: totalEmails > 0 ? (totalDownloads / totalEmails) * 100 : 0
+      };
+    } catch (error) {
+      console.error("Error fetching tracking stats:", error);
+      throw error;
+    }
+  }
+
+  async createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string> {
+    try {
+      const trackingToken = crypto.randomUUID();
+      
+      // Create a placeholder tracking record to link the token to the email log
+      await db.insert(emailTracking).values({
+        emailLogId,
+        trackingToken,
+        eventType: 'opened', // This will be the event type when an actual tracking event occurs
+        entityType,
+        entityId,
+        recipientEmail
+      });
+      
+      return trackingToken;
+    } catch (error) {
+      console.error("Error creating tracking token:", error);
       throw error;
     }
   }

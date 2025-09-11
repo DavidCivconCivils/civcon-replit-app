@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { emailQueue, emailLogs, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
+import { emailQueue, emailLogs, emailTracking, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
 import { eq, and, lte, sql, inArray } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
@@ -70,16 +70,39 @@ class EmailQueueService {
       console.log(`IMMEDIATE EMAIL SEND: ${options.subject} to ${options.to}`);
       console.log(`EMAIL TYPE: ${options.emailType}, ENTITY ID: ${options.entityId}, CREATED BY: ${options.createdBy}`);
       
-      // Prepare attachments
+      // Generate tracking token and add tracking to emails
+      const TrackingService = (await import('./trackingService')).default;
+      const trackingToken = TrackingService.generateTrackingToken();
+      
+      // Get base URL for tracking
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN ? 
+        `https://${process.env.REPLIT_DEV_DOMAIN}` : 
+        'http://localhost:5000';
+      
+      // Embed tracking pixel in HTML content
+      let htmlContent = options.html;
+      if (htmlContent) {
+        const pixelUrl = TrackingService.createPixelUrl(baseUrl, trackingToken);
+        htmlContent = TrackingService.embedTrackingPixel(htmlContent, pixelUrl);
+      }
+      
+      // Prepare attachments and replace PDF references with tracked URLs
       let attachments: any[] = [];
       if (options.attachments) {
         attachments = options.attachments.map(att => ({
           filename: att.filename,
           content: att.content
         }));
+        
+        // Replace PDF attachment URLs in HTML with tracked URLs
+        if (htmlContent) {
+          htmlContent = TrackingService.replaceAttachmentUrlsWithTracked(
+            htmlContent, trackingToken, baseUrl, options.attachments
+          );
+        }
       }
 
-      // Send the email immediately
+      // Send the email immediately with tracking
       const result = await this.transporter.sendMail({
         from: process.env.EMAIL_USER,
         to: options.to,
@@ -87,14 +110,14 @@ class EmailQueueService {
         bcc: options.bcc,
         subject: options.subject,
         text: options.text,
-        html: options.html,
+        html: htmlContent, // Use modified HTML with tracking
         attachments: attachments
       });
 
       console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${result.messageId} to ${options.to}`);
       
-      // Log the email immediately
-      await this.logEmail({
+      // Log the email immediately with tracking token
+      const emailLogId = await this.logEmail({
         to: options.to,
         cc: options.cc,
         bcc: options.bcc,
@@ -103,7 +126,8 @@ class EmailQueueService {
         entityId: options.entityId,
         userId: options.createdBy,
         status: 'sent',
-        messageId: result.messageId
+        messageId: result.messageId,
+        trackingToken: trackingToken
       });
       
       // Broadcast real-time update for immediate email sent
@@ -167,11 +191,34 @@ class EmailQueueService {
     try {
       console.log(`Queueing email: ${options.subject} to ${options.to}`);
       
-      // Convert attachments to base64 for JSON storage
+      // Generate tracking token for queued emails
+      const TrackingService = (await import('./trackingService')).default;
+      const trackingToken = TrackingService.generateTrackingToken();
+      
+      // Get base URL for tracking
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN ? 
+        `https://${process.env.REPLIT_DEV_DOMAIN}` : 
+        'http://localhost:5000';
+      
+      // Embed tracking pixel in HTML content
+      let htmlContent = options.html;
+      if (htmlContent) {
+        const pixelUrl = TrackingService.createPixelUrl(baseUrl, trackingToken);
+        htmlContent = TrackingService.embedTrackingPixel(htmlContent, pixelUrl);
+      }
+      
+      // Convert attachments to base64 for JSON storage and add tracking
       const attachmentsJson = options.attachments?.map(att => ({
         filename: att.filename,
         content: Buffer.isBuffer(att.content) ? att.content.toString('base64') : att.content
       }));
+      
+      // Replace PDF attachment URLs in HTML with tracked URLs
+      if (htmlContent && options.attachments) {
+        htmlContent = TrackingService.replaceAttachmentUrlsWithTracked(
+          htmlContent, trackingToken, baseUrl, options.attachments
+        );
+      }
 
       const [queueItem] = await db
         .insert(emailQueue)
@@ -181,16 +228,36 @@ class EmailQueueService {
           bcc: options.bcc,
           subject: options.subject,
           text: options.text,
-          html: options.html,
+          html: htmlContent, // Use modified HTML with tracking
           attachments: attachmentsJson ? JSON.stringify(attachmentsJson) : null,
           emailType: options.emailType,
           entityId: options.entityId,
           createdBy: options.createdBy,
           status: 'pending'
+          // Note: trackingToken will be stored separately in tracking table
         })
         .returning();
 
       console.log(`Email queued with ID: ${queueItem.id}`);
+      
+      // Store tracking token reference for when email is processed
+      // We'll create a temporary tracking record to link the queue item
+      if (options.entityId && options.emailType) {
+        try {
+          await db.insert(emailTracking).values({
+            emailLogId: 0, // Will be updated when email is actually sent
+            trackingToken,
+            eventType: 'opened', // Placeholder
+            entityType: options.emailType,
+            entityId: options.entityId,
+            recipientEmail: options.to,
+            // Store queue reference in a custom field or just keep it simple
+          });
+          console.log(`Tracking token ${trackingToken} prepared for queue item ${queueItem.id}`);
+        } catch (error) {
+          console.error('Failed to prepare tracking token:', error);
+        }
+      }
       
       // Broadcast real-time update for email queued
       const broadcast = (global as any).broadcast;
@@ -243,9 +310,10 @@ class EmailQueueService {
     status: 'sent' | 'failed';
     messageId?: string;
     errorMessage?: string;
+    trackingToken?: string;
   }) {
     try {
-      await db.insert(emailLogs).values({
+      const [emailLog] = await db.insert(emailLogs).values({
         to: data.to,
         cc: data.cc,
         bcc: data.bcc,
@@ -256,14 +324,19 @@ class EmailQueueService {
         status: data.status,
         messageId: data.messageId,
         errorMessage: data.errorMessage,
+        trackingToken: data.trackingToken, // Store tracking token directly
         sentAt: data.status === 'sent' ? new Date() : null
-      });
+      }).returning({ id: emailLogs.id });
       
-      console.log(`EMAIL LOG CREATED: ${data.status.toUpperCase()} - ${data.subject} to ${data.to}`);
+      console.log(`EMAIL LOG CREATED: ${data.status.toUpperCase()} - ${data.subject} to ${data.to}${data.trackingToken ? ` [TRACKING: ${data.trackingToken}]` : ''}`);
+      return emailLog.id;
     } catch (error) {
       console.error('Failed to log email:', error);
+      throw error;
     }
   }
+
+  // NOTE: logEmailWithTracking removed - trackingToken now stored directly in emailLogs
 
   // Process pending emails in the queue
   private async processQueue() {

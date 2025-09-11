@@ -44,4 +44,8 @@ args = "redis-server --daemonize yes --port 6379 --bind 0.0.0.0"
 localPort = 5000
 externalPort = 80
 
+[[ports]]
+localPort = 36149
+externalPort = 3000
+
 [agent]
