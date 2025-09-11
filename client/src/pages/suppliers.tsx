@@ -71,7 +71,26 @@ export default function Suppliers() {
   const deleteMutation = useMutation({
     mutationFn: async ({ id, confirmed = false }: { id: number; confirmed?: boolean }) => {
       const url = confirmed ? `/api/suppliers/${id}?confirmed=true` : `/api/suppliers/${id}`;
-      await apiRequest("DELETE", url);
+      const response = await fetch(url, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        if (response.status === 400) {
+          // Parse JSON error response for confirmation
+          const errorData = await response.json();
+          const error = new Error(errorData.message) as any;
+          error.status = 400;
+          error.requiresConfirmation = errorData.requiresConfirmation;
+          throw error;
+        } else {
+          const text = await response.text();
+          throw new Error(`${response.status}: ${text}`);
+        }
+      }
+      
+      return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
@@ -82,10 +101,17 @@ export default function Suppliers() {
       setDeleteSupplier(null);
     },
     onError: (error: any) => {
+      console.log('Delete mutation error:', error);
+      console.log('Error status:', error?.status);
+      console.log('Error requiresConfirmation:', error?.requiresConfirmation);
+      console.log('Error message:', error?.message);
+      console.log('Current deleteSupplier:', deleteSupplier);
+      
       // Check if this is a confirmation required error
       if (error?.status === 400 && error?.requiresConfirmation) {
         // Update the confirmation message for the dialog
         if (deleteSupplier) {
+          console.log('Updating deleteSupplier with confirmation message');
           setDeleteSupplier({
             ...deleteSupplier,
             confirmationMessage: error.message
