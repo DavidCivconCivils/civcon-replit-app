@@ -7,7 +7,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { clientErrorLogger } from "@/lib/errorLogger";
 
-import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
 import Suppliers from "@/pages/suppliers";
@@ -114,12 +113,9 @@ function Router() {
 
 
 
-      {/* 404 route */}
-      <Route path="/404" component={NotFound} />
-
-      {/* Not found route */}
+      {/* Catch-all route redirects to login */}
       <Route>
-        <NotFound />
+        <Redirect to="/login" />
       </Route>
     </Switch>
   );
