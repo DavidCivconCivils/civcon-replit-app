@@ -19,6 +19,8 @@ export default function Header() {
   const [_, setLocation] = useLocation();
 
   const handleLogout = () => {
+    console.log("handleLogout clicked!");
+    console.log("logoutMutation:", logoutMutation);
     logoutMutation.mutate();
   };
 
