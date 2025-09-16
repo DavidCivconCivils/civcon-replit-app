@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
@@ -23,7 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2 } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -53,7 +53,10 @@ export default function Orders() {
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] = useState(false);
   const [selectedOrders, setSelectedOrders] = useState<number[]>([]);
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
+  const [displayedCount, setDisplayedCount] = useState(100);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
   
   // Balanced auto-refresh for live collaboration without performance impact
   useAutoRefresh({ 
@@ -196,6 +199,58 @@ export default function Orders() {
       return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
     });
   }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
+
+  // Reset displayedCount when filters change
+  useEffect(() => {
+    setDisplayedCount(100);
+  }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
+
+  // Memoized displayed orders for infinite loading
+  const displayedOrders = useMemo(() => {
+    return filteredOrders.slice(0, displayedCount);
+  }, [filteredOrders, displayedCount]);
+
+  // Load more function
+  const loadMore = useCallback(() => {
+    if (isLoadingMore || displayedCount >= filteredOrders.length) {
+      return;
+    }
+
+    setIsLoadingMore(true);
+    
+    // Simulate async loading with small delay for smooth UX
+    setTimeout(() => {
+      const remainingOrders = filteredOrders.length - displayedCount;
+      const nextBatch = Math.min(100, remainingOrders);
+      setDisplayedCount(prev => prev + nextBatch);
+      setIsLoadingMore(false);
+    }, 300);
+  }, [isLoadingMore, displayedCount, filteredOrders.length]);
+
+  // Scroll detection for infinite loading
+  useEffect(() => {
+    const handleScroll = () => {
+      if (!tableContainerRef.current || isLoadingMore || displayedCount >= filteredOrders.length) {
+        return;
+      }
+
+      const container = tableContainerRef.current;
+      const scrollTop = container.scrollTop;
+      const scrollHeight = container.scrollHeight;
+      const clientHeight = container.clientHeight;
+
+      // Trigger load more when within 200px of bottom
+      if (scrollTop + clientHeight >= scrollHeight - 200) {
+        loadMore();
+      }
+    };
+
+    const container = tableContainerRef.current;
+    if (container) {
+      container.addEventListener('scroll', handleScroll);
+      return () => container.removeEventListener('scroll', handleScroll);
+    }
+  }, [loadMore, isLoadingMore, displayedCount, filteredOrders.length]);
 
   // Memoized sorted arrays for filter dropdowns to provide alphabetical ordering
   const sortedSuppliers = useMemo(() => {
@@ -460,7 +515,7 @@ export default function Orders() {
   };
 
   const handleSelectAll = () => {
-    setSelectedOrders(filteredOrders.map(order => order.id));
+    setSelectedOrders(displayedOrders.map(order => order.id));
   };
 
   const handleDeselectAll = () => {
@@ -690,11 +745,16 @@ export default function Orders() {
           
           {/* Purchase Orders Table */}
           <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div 
+              ref={tableContainerRef} 
+              className="max-h-[70vh] overflow-y-auto"
+              style={{ scrollbarWidth: 'thin' }}
+            >
             <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
                 <div className="flex items-center gap-2 text-sm text-neutral-textLight">
-                  <span>Showing {filteredOrders.length} of {purchaseOrders.length} orders</span>
+                  <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
                   {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
                       Filtered
@@ -718,10 +778,10 @@ export default function Orders() {
                         {isMultiSelectMode && (
                           <ResponsiveTableHeaderCell essential className="w-12">
                             <button
-                              onClick={selectedOrders.length === filteredOrders.length ? handleDeselectAll : handleSelectAll}
+                              onClick={selectedOrders.length === displayedOrders.length ? handleDeselectAll : handleSelectAll}
                               className="p-1 touch-target-44"
                             >
-                              {selectedOrders.length === filteredOrders.length ? 
+                              {selectedOrders.length === displayedOrders.length ? 
                                 <CheckSquare className="icon-responsive-sm" /> : 
                                 <Square className="icon-responsive-sm" />
                               }
@@ -741,7 +801,7 @@ export default function Orders() {
                       </ResponsiveTableRow>
                     </ResponsiveTableHeader>
                     <ResponsiveTableBody>
-                      {filteredOrders.map((order) => {
+                      {displayedOrders.map((order) => {
                         // Find the related requisition to get delivery date and creation date
                         const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
                         const performance = relatedRequisition 
@@ -839,7 +899,7 @@ export default function Orders() {
 
                 {/* Mobile Card View */}
                 <MobileCardList>
-                  {filteredOrders.map((order) => {
+                  {displayedOrders.map((order) => {
                     const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
                     const performance = relatedRequisition 
                       ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
@@ -963,6 +1023,29 @@ export default function Orders() {
                   })}
                 </MobileCardList>
               </>
+              
+              {/* Loading indicator for more items */}
+              {isLoadingMore && (
+                <div className="p-4 text-center border-t">
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-sm text-neutral-textLight">Loading more orders...</span>
+                  </div>
+                </div>
+              )}
+              
+              {/* Load More Button - fallback */}
+              {!isLoadingMore && displayedCount < filteredOrders.length && (
+                <div className="p-4 text-center border-t">
+                  <Button 
+                    variant="outline" 
+                    onClick={loadMore}
+                    className="w-full sm:w-auto"
+                  >
+                    Load More Orders ({filteredOrders.length - displayedCount} remaining)
+                  </Button>
+                </div>
+              )}
             ) : (
               <div className="p-8 text-center">
                 <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>
@@ -973,6 +1056,7 @@ export default function Orders() {
                 </p>
               </div>
             )}
+            </div>
           </div>
         </TabsContent>
         )}
