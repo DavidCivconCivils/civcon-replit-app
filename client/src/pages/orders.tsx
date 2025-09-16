@@ -197,6 +197,23 @@ export default function Orders() {
     });
   }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
 
+  // Memoized sorted arrays for filter dropdowns to provide alphabetical ordering
+  const sortedSuppliers = useMemo(() => {
+    return [...suppliers].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [suppliers]);
+
+  const sortedProjects = useMemo(() => {
+    return [...projects].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [projects]);
+
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
     mutationFn: async (orderId: number) => {
@@ -625,7 +642,7 @@ export default function Orders() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Suppliers</SelectItem>
-                        {suppliers.map((supplier) => (
+                        {sortedSuppliers.map((supplier) => (
                           <SelectItem key={supplier.id} value={supplier.id.toString()}>
                             {supplier.name}
                           </SelectItem>
@@ -644,7 +661,7 @@ export default function Orders() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Projects</SelectItem>
-                        {projects.map((project) => (
+                        {sortedProjects.map((project) => (
                           <SelectItem key={project.id} value={project.id.toString()}>
                             {project.name}
                           </SelectItem>
