@@ -917,8 +917,8 @@ export class DatabaseStorage implements IStorage {
   // Purchase Order operations
   async getPurchaseOrders(): Promise<PurchaseOrder[]> {
     const poList = await db.select().from(purchaseOrders)
-      .orderBy(desc(purchaseOrders.createdAt))
-      .limit(100); // Limit to recent 100 orders for performance
+      .orderBy(desc(purchaseOrders.createdAt));
+      // Removed limit to show all purchase orders
     
     // Add depot information to each purchase order
     const enrichedPurchaseOrders = await Promise.all(
