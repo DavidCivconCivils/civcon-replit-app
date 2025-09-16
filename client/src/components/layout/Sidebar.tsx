@@ -25,7 +25,7 @@ interface SidebarProps {
 
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
-  const { user } = useAuth();
+  const { user, logoutMutation } = useAuth();
 
   return (
     <div className={cn(
@@ -85,9 +85,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             <div className="ml-auto flex gap-1 flex-shrink-0">
               <button
                 onClick={() => {
-                  window.location.href = "/api/logout";
+                  console.log("Sidebar logout clicked!");
+                  logoutMutation.mutate();
                 }}
-                className="p-1.5 rounded-md hover:bg-primary-light button-press"
+                disabled={logoutMutation.isPending}
+                className="p-1.5 rounded-md hover:bg-primary-light button-press disabled:opacity-50"
                 aria-label="Logout"
               >
                 <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
