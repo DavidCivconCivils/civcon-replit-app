@@ -26,7 +26,7 @@ type AuthContextType = {
   error: Error | null;
   isAuthenticated: boolean;
   loginMutation: UseMutationResult<User, Error, LoginData>;
-  logoutMutation: UseMutationResult<void, Error, void>;
+  logoutMutation: UseMutationResult<{ success: boolean }, Error, void>;
   registerMutation: UseMutationResult<User, Error, RegisterData>;
 };
 
@@ -47,19 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refetchOnWindowFocus: false,
     staleTime: 0, // Always check authentication status
     gcTime: 0, // Don't cache auth data
-    // Using onSuccess/onError as these have proper typings
-    onSuccess: (data) => {
-      if (data) {
-        console.log("Auth success:", data?.email);
-      } else {
-        console.log("Not authenticated");
-      }
-    },
-    onError: (err) => {
-      console.error("Auth error:", err.message);
-      // Clear any stale auth data
-      queryClient.setQueryData(["/api/user"], null);
-    }
   });
 
   const loginMutation = useMutation({
@@ -106,18 +93,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("POST", "/api/logout");
-      return { success: true };
+      console.log("Starting logout process...");
+      const response = await apiRequest("POST", "/api/logout");
+      const result = await response.json();
+      console.log("Logout API response:", result);
+      return result;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      console.log("Logout successful, clearing cache and redirecting...");
+      
       // Clear user data from the client-side cache
       queryClient.setQueryData(["/api/user"], null);
       
       // Force clear all queries in cache
       queryClient.clear();
       
-      // Force immediate redirect to homepage (login page)
-      window.location.replace("/");
+      // Add a small delay to ensure cache clearing completes
+      setTimeout(() => {
+        console.log("Redirecting to login page...");
+        // Force immediate redirect to homepage (login page)
+        window.location.href = "/";
+      }, 100);
       
       toast({
         title: "Logged out",
@@ -125,9 +121,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     },
     onError: (error: Error) => {
+      console.error("Logout error:", error);
       // Even on error, try to clear the user data and redirect
       queryClient.setQueryData(["/api/user"], null);
-      window.location.replace("/");
+      queryClient.clear();
+      
+      setTimeout(() => {
+        console.log("Redirecting after error...");
+        window.location.href = "/";
+      }, 100);
       
       toast({
         title: "Logout completed",
