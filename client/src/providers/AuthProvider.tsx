@@ -116,8 +116,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Force clear all queries in cache
       queryClient.clear();
       
-      // Force redirect to login page (replace prevents back button issues)
-      window.location.replace("/login");
+      // Force complete page reload to login (ensures proper redirect)
+      window.location.href = "/login";
+      window.location.reload();
       
       toast({
         title: "Logged out",
@@ -127,7 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onError: (error: Error) => {
       // Even on error, try to clear the user data and redirect
       queryClient.setQueryData(["/api/user"], null);
-      window.location.replace("/login");
+      window.location.href = "/login";
+      window.location.reload();
       
       toast({
         title: "Logout completed",
