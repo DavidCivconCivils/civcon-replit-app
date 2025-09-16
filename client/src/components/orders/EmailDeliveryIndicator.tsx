@@ -32,7 +32,7 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
   const { data: trackingData } = useQuery<EmailTrackingData>({
     queryKey: [`/api/purchase-orders/${purchaseOrderId}/email-tracking`],
     enabled: !!emailStatus && emailStatus.status === 'sent', // Only fetch if email was sent
-    refetchInterval: trackingData?.hasBeenViewed ? false : 120000, // Stop polling once viewed, else every 2 minutes
+    refetchInterval: (data) => data?.hasBeenViewed ? false : 120000, // Stop polling once viewed, else every 2 minutes
     staleTime: 60000, // Consider data fresh for 1 minute
     gcTime: 300000, // Keep in cache for 5 minutes
   });
