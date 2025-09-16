@@ -29,7 +29,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
 
   return (
     <div className={cn(
-      "w-56 sm:w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform transition-transform duration-300 ease-in-out",
+      "w-56 sm:w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform",
       isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
     )}>
       <div className="flex flex-col h-full">
@@ -87,7 +87,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 onClick={() => {
                   window.location.href = "/api/logout";
                 }}
-                className="p-1.5 rounded-md hover:bg-primary-light transition-all duration-200 button-press interactive-scale gentle-bounce"
+                className="p-1.5 rounded-md hover:bg-primary-light button-press"
                 aria-label="Logout"
               >
                 <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -111,20 +111,20 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
   return (
     <Link href={href}>
       <div className={cn(
-        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md transition-all duration-200 cursor-pointer touch-target-48 button-press group",
+        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group",
         active 
           ? "bg-primary-light text-white shadow-lg" 
-          : "hover:bg-primary-light text-white/90 hover:text-white hover:translate-x-1 hover:shadow-md"
+          : "hover:bg-primary-light text-white/90 hover:text-white"
       )}>
         <span className={cn(
-          "mr-2 sm:mr-3 flex-shrink-0 transition-transform duration-200",
-          active ? "scale-110" : "group-hover:scale-110 group-hover:animate-bounce-gentle"
+          "mr-2 sm:mr-3 flex-shrink-0",
+          active ? "" : ""
         )}>
           {icon}
         </span>
         <span className="truncate font-medium">{text}</span>
         {active && (
-          <div className="ml-auto w-1 h-4 bg-white/50 rounded-full animate-pulse" />
+          <div className="ml-auto w-1 h-4 bg-white/50 rounded-full" />
         )}
       </div>
     </Link>
