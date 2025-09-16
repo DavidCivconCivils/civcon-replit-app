@@ -28,11 +28,22 @@ Preferred communication style: Simple, everyday language.
 - **Simplified Styling**: Removed complex gradients, shadow effects, and rounded corners that trigger expensive paint operations
 - **Live Collaboration Balance**: Maintained real-time features with smart caching (2-5 minute intervals) to preserve team collaboration while optimizing performance
 
+### Latest Memory/CPU Performance Optimizations (September 2025)
+- **Page Transition Elimination**: Completely removed Framer Motion from PageTransition component for instant page switches
+- **Sidebar Animation Removal**: Eliminated all hover animations, scale transforms, and duration-based transitions from navigation
+- **API Polling Optimization**: Reduced EmailDeliveryIndicator polling from 30 seconds to 2 minutes with intelligent caching
+- **Global Query Optimization**: Enhanced TanStack Query client with reduced cache times, disabled automatic refetching, and improved memory management
+- **Auto-refresh Intelligence**: Modified auto-refresh hook to only invalidate stale data (older than 2 minutes)
+- **Button Animation Removal**: Disabled all remaining scale animations and micro-interactions for maximum performance
+
 ### Results Achieved
 - Eliminated FPS lag when editing large requisitions (22+ items)
 - Fixed dialog positioning issues across the entire application
 - Maintained live collaboration features for team work
 - Achieved smooth 60+ FPS performance across all views and interactions
+- **NEW**: Instant page transitions with zero animation overhead
+- **NEW**: Reduced memory usage through intelligent caching and query cleanup
+- **NEW**: 75% reduction in API polling frequency while maintaining real-time features
 
 ## System Architecture
 

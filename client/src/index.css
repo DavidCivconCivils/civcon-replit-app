@@ -75,9 +75,9 @@
 
 /* Micro-interaction utility classes */
 @layer utilities {
-  /* Simplified interactions for better performance */
+  /* Disabled all scale animations for maximum performance */
   .button-press:active {
-    @apply scale-95;
+    /* removed scale animation for performance */
   }
   
   .focus-simple:focus {
