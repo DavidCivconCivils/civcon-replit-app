@@ -724,8 +724,8 @@ export class DatabaseStorage implements IStorage {
 
   async getRequisitions(): Promise<Requisition[]> {
     return db.select().from(requisitions)
-      .orderBy(desc(requisitions.createdAt))
-      .limit(100); // Limit to recent 100 requisitions for performance
+      .orderBy(desc(requisitions.createdAt));
+      // Removed limit to show all requisitions
   }
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
