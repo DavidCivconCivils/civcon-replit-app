@@ -31,22 +31,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-neutral px-4">
-        <div className="bg-white p-6 sm:p-8 rounded-lg shadow-md max-w-md w-full">
-          <h2 className="text-xl sm:text-2xl font-bold mb-4">Authentication Required</h2>
-          <p className="mb-4 text-sm sm:text-base">You need to be logged in to access this page.</p>
-          <a 
-            href="/api/login"
-            className="inline-flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-md w-full sm:w-auto"
-          >
-            Log In
-          </a>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-screen overflow-hidden">
