@@ -1022,7 +1022,6 @@ export default function Orders() {
                     );
                   })}
                 </MobileCardList>
-              </>
               
               {/* Loading indicator for more items */}
               {isLoadingMore && (
@@ -1046,6 +1045,7 @@ export default function Orders() {
                   </Button>
                 </div>
               )}
+              </>
             ) : (
               <div className="p-8 text-center">
                 <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>
