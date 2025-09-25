@@ -49,11 +49,11 @@ localPort = 36149
 externalPort = 3000
 
 [[ports]]
-localPort = 41835
-externalPort = 3002
-
-[[ports]]
 localPort = 45919
 externalPort = 3001
+
+[[ports]]
+localPort = 45951
+externalPort = 3002
 
 [agent]
