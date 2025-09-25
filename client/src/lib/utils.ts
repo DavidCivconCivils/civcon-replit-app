@@ -116,6 +116,14 @@ export function getRequisitionStatusConfig(status: string): {
         borderColor: "border-blue-200",
         icon: "🔄"
       };
+    case "processed":
+      return {
+        label: "Processed",
+        bgColor: "bg-blue-100",
+        textColor: "text-blue-800",
+        borderColor: "border-blue-200",
+        icon: "✅"
+      };
     case "completed":
       return {
         label: "Completed",
