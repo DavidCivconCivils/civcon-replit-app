@@ -2528,7 +2528,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/email-status', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations')) {
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester')) {
         return res.status(403).json({ message: "Access denied" });
       }
 
