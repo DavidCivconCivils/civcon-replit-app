@@ -402,7 +402,7 @@ export default function Requisitions() {
                                   <Eye size={16} />
                                 </Button>
                                 {/* Only allow creators or admin/finance/contracts_manager to edit pending requisitions */}
-                                {req.status === "pending" && (
+                                {req.status.toLowerCase() === "pending" && (
                                   req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                 ) && (
                                   <Button 
@@ -429,7 +429,7 @@ export default function Requisitions() {
                                   </Button>
                                 )}
                                 {/* Only allow creators or admin/finance/contracts_manager to cancel pending requisitions */}
-                                {req.status === "pending" && (
+                                {req.status.toLowerCase() === "pending" && (
                                   req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                 ) && (
                                   <Button 
@@ -445,7 +445,7 @@ export default function Requisitions() {
                                   </Button>
                                 )}
                                 {/* Debug info for approval button */}
-                                {req.status === "pending" && (user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
+                                {req.status.toLowerCase() === "pending" && (user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                   <>
                                     <Button 
                                       variant="ghost" 
@@ -534,7 +534,7 @@ export default function Requisitions() {
                                   >
                                     <Eye className="icon-responsive-sm" />
                                   </Button>
-                                  {req.status === "pending" && (
+                                  {req.status.toLowerCase() === "pending" && (
                                     req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                   ) && (
                                     <Button 
