@@ -105,8 +105,8 @@ export default function Orders() {
   });
 
   // Memoized filtered requisitions to prevent unnecessary recalculations
-  const pendingRequisitions = useMemo(
-    () => requisitions.filter(req => req.status.toLowerCase() === 'pending'),
+  const approvedRequisitions = useMemo(
+    () => requisitions.filter(req => req.status.toLowerCase() === 'approved'),
     [requisitions]
   );
   
@@ -574,10 +574,10 @@ export default function Orders() {
           {/* Finance/Admin can see all pending requisitions */}
           {isFinanceOrAdmin && (
             <TabsTrigger value="pending" className="text-xs sm:text-sm py-2 sm:py-1.5">
-              <span className="hidden sm:inline">Requisitions to Process</span>
-              <span className="sm:hidden">Requisitions</span>
+              <span className="hidden sm:inline">Ready for PO</span>
+              <span className="sm:hidden">Ready for PO</span>
               <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
-                {pendingRequisitions.length}
+                {approvedRequisitions.length}
               </span>
             </TabsTrigger>
           )}
@@ -1073,7 +1073,7 @@ export default function Orders() {
                 <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
                 <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
               </div>
-            ) : pendingRequisitions.length > 0 ? (
+            ) : approvedRequisitions.length > 0 ? (
               <div className="bg-white rounded-lg shadow overflow-hidden">
                 <Table>
                   <TableHeader>
@@ -1087,7 +1087,7 @@ export default function Orders() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {pendingRequisitions.map((req) => (
+                    {approvedRequisitions.map((req) => (
                       <TableRow key={req.id}>
                         <TableCell className="font-medium">{req.requisitionNumber}</TableCell>
                         <TableCell>
