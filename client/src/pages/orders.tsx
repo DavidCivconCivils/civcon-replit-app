@@ -68,11 +68,11 @@ export default function Orders() {
     interval: 5 * 60 * 1000 // 5 minutes for email status - less critical
   });
 
-  // Check if user is finance, admin, or operations (for viewing purchase orders)
+  // Check if user is finance, admin, or requester (for viewing purchase orders)
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
-  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
+  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'requester';
   const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
-  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'operations';
+  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'requester';
   const canDeletePurchaseOrders = user?.role === 'admin'; // Only admin can delete
 
   // Check URL for project filter parameter

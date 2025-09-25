@@ -61,7 +61,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  role: z.enum(["admin", "finance", "operations", "requester"], {
+  role: z.enum(["admin", "finance", "contracts_manager", "requester"], {
     required_error: "Please select a role",
   }),
   password: z.string().optional(),
@@ -187,7 +187,7 @@ export default function UsersPage() {
       email: user.email,
       firstName: user.firstName || "",
       lastName: user.lastName || "",
-      role: user.role as "admin" | "finance" | "operations" | "requester",
+      role: user.role as "admin" | "finance" | "contracts_manager" | "requester",
       password: "",
       confirmPassword: "",
     });
@@ -238,7 +238,7 @@ export default function UsersPage() {
     switch (role) {
       case "admin": return "Administrator";
       case "finance": return "Finance Team";
-      case "operations": return "Operations & Project Management";
+      case "contracts_manager": return "Contracts Manager";
       case "requester": return "Requester";
       default: return role;
     }
@@ -477,7 +477,7 @@ export default function UsersPage() {
                       <SelectContent>
                         <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="finance">Finance Team</SelectItem>
-                        <SelectItem value="operations">Operations & Project Management</SelectItem>
+                        <SelectItem value="contracts_manager">Contracts Manager</SelectItem>
                         <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>
                     </Select>
