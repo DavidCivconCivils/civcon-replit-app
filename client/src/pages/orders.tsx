@@ -58,14 +58,14 @@ export default function Orders() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const tableContainerRef = useRef<HTMLDivElement>(null);
   
-  // Balanced auto-refresh for live collaboration without performance impact
+  // Live auto-refresh for instant collaboration updates
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
-    interval: 3 * 60 * 1000 // 3 minutes - balanced for live updates
+    interval: 15 * 1000 // 15 seconds - live updates
   });
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders/email-status', 
-    interval: 5 * 60 * 1000 // 5 minutes for email status - less critical
+    interval: 30 * 1000 // 30 seconds for email status - frequent updates
   });
 
   // Check if user is finance, admin, or contracts manager (for extended permissions)
@@ -86,22 +86,24 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Fast loading with enhanced caching and reduced refetches
+  // Live loading with instant updates for real-time collaboration
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    staleTime: 90 * 1000, // 90 seconds for quick updates
-    gcTime: 15 * 60 * 1000, // 15 minutes in memory
-    refetchOnWindowFocus: false, // Prevent unnecessary refetches
-    refetchOnMount: false, // Use cached data on remount
+    staleTime: 5 * 1000, // 5 seconds for live updates
+    gcTime: 60 * 1000, // 1 minute in memory for performance
+    refetchOnWindowFocus: true, // Refetch when window gets focus
+    refetchOnMount: true, // Always refetch on mount for fresh data
+    refetchOnReconnect: true, // Refetch when network reconnects
   });
 
-  // Optimized requisitions loading with smart caching
+  // Live requisitions loading with instant updates
   const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 90 * 1000, // 90 seconds for live collaboration
-    gcTime: 15 * 60 * 1000, // 15 minutes in memory
-    refetchOnWindowFocus: false, // Prevent unnecessary refetches
-    refetchOnMount: false, // Use cached data on remount
+    staleTime: 5 * 1000, // 5 seconds for live updates
+    gcTime: 60 * 1000, // 1 minute in memory for performance
+    refetchOnWindowFocus: true, // Refetch when window gets focus
+    refetchOnMount: true, // Always refetch on mount for fresh data
+    refetchOnReconnect: true, // Refetch when network reconnects
   });
 
   // Memoized filtered requisitions to prevent unnecessary recalculations

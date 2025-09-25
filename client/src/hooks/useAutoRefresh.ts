@@ -9,7 +9,7 @@ interface UseAutoRefreshOptions {
 
 export function useAutoRefresh({ 
   queryKey, 
-  interval = 180000, // Increased default to 3 minutes for better performance
+  interval = 15000, // 15 seconds for live updates
   enabled = true 
 }: UseAutoRefreshOptions) {
   const queryClient = useQueryClient();
@@ -20,7 +20,7 @@ export function useAutoRefresh({
     const intervalId = setInterval(() => {
       // Only invalidate if data is stale to reduce unnecessary requests
       const query = queryClient.getQueryState(Array.isArray(queryKey) ? queryKey : [queryKey]);
-      if (!query || Date.now() - (query.dataUpdatedAt || 0) > 120000) { // Only if older than 2 minutes
+      if (!query || Date.now() - (query.dataUpdatedAt || 0) > 10000) { // Only if older than 10 seconds
         queryClient.invalidateQueries({ 
           queryKey: Array.isArray(queryKey) ? queryKey : [queryKey] 
         });

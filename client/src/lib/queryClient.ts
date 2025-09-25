@@ -75,14 +75,14 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: false,
-      staleTime: 2 * 60 * 1000, // 2 minutes cache (reduced for better performance)
-      gcTime: 3 * 60 * 1000, // 3 minutes garbage collection (reduced to free memory faster)
+      refetchOnWindowFocus: true, // Enable for instant updates when switching tabs
+      staleTime: 10 * 1000, // 10 seconds - very fresh data for live updates
+      gcTime: 60 * 1000, // 1 minute garbage collection for frequent updates
       retry: 1, // Single retry for failed requests
       retryDelay: 1000, // 1 second delay between retries
-      // Additional performance optimizations
-      refetchOnMount: false, // Don't automatically refetch on component mount
-      refetchOnReconnect: false, // Don't refetch when connection is restored
+      // Live update optimizations
+      refetchOnMount: true, // Always get fresh data on component mount
+      refetchOnReconnect: true, // Refetch when connection is restored
     },
     mutations: {
       retry: false,
