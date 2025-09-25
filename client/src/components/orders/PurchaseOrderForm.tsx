@@ -50,7 +50,6 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
     queryKey: ['/api/requisitions', requisitionId],
     enabled: !!requisitionId,
     onSuccess: (data) => {
-      console.log('Requisition details loaded:', data); // Debug log
       // Update form total amount
       if (data && data.totalAmount) {
         form.setValue("totalAmount", data.totalAmount);
@@ -159,14 +158,11 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                         {isLoading ? (
                           <SelectItem value="loading" disabled>Loading...</SelectItem>
                         ) : requisitions && requisitions.length > 0 ? (
-                          requisitions.map((req: any) => {
-                            console.log('Requisition for dropdown:', req); // Debug log
-                            return (
-                              <SelectItem key={req.id} value={req.id.toString()}>
-                                {req.requisitionNumber} - £{parseFloat(req.totalAmount || "0").toFixed(2)}
-                              </SelectItem>
-                            );
-                          })
+                          requisitions.map((req: any) => (
+                            <SelectItem key={req.id} value={req.id.toString()}>
+                              {req.requisitionNumber} - £{parseFloat(req.totalAmount || "0").toFixed(2)}
+                            </SelectItem>
+                          ))
                         ) : (
                           <SelectItem value="none" disabled>No requisitions ready for PO</SelectItem>
                         )}
