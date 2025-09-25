@@ -45,7 +45,7 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
       description: '',
       howToUse: '',
       impact: 'low',
-      affectedRoles: ['admin', 'finance', 'requester'],
+      affectedRoles: ['admin', 'finance', 'contracts_manager', 'requester'],
       releaseDate: new Date().toISOString().split('T')[0],
       isVisible: true,
     },
@@ -332,7 +332,7 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
                 <FormItem>
                   <FormLabel>Affected User Roles</FormLabel>
                   <div className="flex flex-wrap gap-4">
-                    {['admin', 'finance', 'requester'].map((role) => (
+                    {['admin', 'finance', 'contracts_manager', 'requester'].map((role) => (
                       <FormField
                         key={role}
                         control={form.control}
