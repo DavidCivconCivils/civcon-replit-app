@@ -391,11 +391,13 @@ export default function Requisitions() {
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-right action-column-fixed">
                                   <ResponsiveTableActions>
+                                {/* Debug: Always show preview button */}
                                 <Button 
                                   variant="ghost" 
                                   size="icon" 
                                   className="h-8 w-8 text-primary hover:text-primary-dark"
                                   onClick={() => handlePreviewRequisition(req.id)}
+                                  data-testid={`button-preview-${req.id}`}
                                 >
                                   <Eye size={16} />
                                 </Button>
@@ -442,6 +444,7 @@ export default function Requisitions() {
                                     <XCircle size={16} />
                                   </Button>
                                 )}
+                                {/* Debug info for approval button */}
                                 {req.status === "pending" && (user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                   <>
                                     <Button 
@@ -449,6 +452,8 @@ export default function Requisitions() {
                                       size="icon" 
                                       className="h-8 w-8 text-success hover:text-success/80"
                                       onClick={() => handleApproveRequisition(req.id)}
+                                      data-testid={`button-approve-${req.id}`}
+                                      title={`Approve as ${user?.role}`}
                                     >
                                       <CheckCircle size={16} />
                                     </Button>
