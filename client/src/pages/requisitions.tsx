@@ -33,7 +33,7 @@ export default function Requisitions() {
   // Optimized auto-refresh for live collaboration without performance impact
   useAutoRefresh({ 
     queryKey: '/api/requisitions', 
-    interval: 3 * 60 * 1000 // 3 minutes - balanced for collaboration
+    interval: 60 * 1000 // 1 minute - frequent updates for pending requisitions
   });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -76,10 +76,10 @@ export default function Requisitions() {
   // Fast loading with smart caching for live collaboration
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 90 * 1000, // 90 seconds for quick live updates
+    staleTime: 30 * 1000, // 30 seconds for frequent updates
     gcTime: 15 * 60 * 1000, // 15 minutes in memory
-    refetchOnWindowFocus: false, // Prevent unnecessary refetches
-    refetchOnMount: false, // Use cached data on remount
+    refetchOnWindowFocus: true, // Refetch when window gets focus to catch new requisitions
+    refetchOnMount: true, // Always refetch on mount for fresh data
   });
   
   // Long-term caching for static data that rarely changes
