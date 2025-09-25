@@ -166,6 +166,8 @@ export default function Requisitions() {
         // Special handling for each tab to ensure correct filtering (case insensitive)
         if (activeTab === "pending" && req.status.toLowerCase() !== "pending") {
           return false;
+        } else if (activeTab === "ready_for_po" && req.status.toLowerCase() !== "contracts_approved") {
+          return false;
         } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved" && req.status.toLowerCase() !== "processed") {
           return false;
         } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
@@ -283,7 +285,7 @@ export default function Requisitions() {
   // Get the filtered project details if filtering by project
   const filteredProject = projectFilter ? projects.find(p => p.id === parseInt(projectFilter)) : null;
   
-  // Count outstanding (pending) requisitions for the current filter
+  // Count outstanding (pending) requisitions for the current filter (case insensitive)
   const outstandingCount = filteredRequisitions?.filter(req => req.status.toLowerCase() === "pending").length || 0;
 
   return (
@@ -335,6 +337,17 @@ export default function Requisitions() {
                       {outstandingCount > 0 && (
                         <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
                           {outstandingCount}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  )}
+                  {/* Finance and admin can see requisitions ready for PO creation */}
+                  {(user?.role === 'admin' || user?.role === 'finance') && (
+                    <TabsTrigger value="ready_for_po">
+                      Ready for PO
+                      {filteredRequisitions?.filter(req => req.status.toLowerCase() === "contracts_approved").length > 0 && (
+                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-xs text-white">
+                          {filteredRequisitions?.filter(req => req.status.toLowerCase() === "contracts_approved").length}
                         </span>
                       )}
                     </TabsTrigger>
