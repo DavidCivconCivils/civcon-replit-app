@@ -37,8 +37,10 @@ export default function RequisitionApprovalDialog({
   const { toast } = useToast();
   const { user } = useAuth();
   
-  // Check if user is finance or admin
+  // Check user permissions for the new workflow
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+  const isContractsManager = user?.role === 'contracts_manager';
+  const canApprove = isFinanceOrAdmin || isContractsManager;
   
   // Fetch requisition data to check if current user is the requester
   const { data: requisition } = useQuery<Requisition>({
@@ -57,20 +59,69 @@ export default function RequisitionApprovalDialog({
   // Determine if current user is the requester
   const isRequester = user && requisition ? requisition.requestedById === user.id : false;
   
-  // Set dialog title based on user role
-  const dialogTitle = isFinanceOrAdmin 
-    ? "Process Requisition as Finance/Admin" 
-    : "Process Your Requisition";
+  // Set dialog title based on user role and requisition status
+  const getDialogTitle = () => {
+    if (isFinanceOrAdmin) {
+      return requisition?.status === 'contracts_approved' 
+        ? "Final Approval - Finance/Admin" 
+        : "Process Requisition - Finance/Admin";
+    } else if (isContractsManager) {
+      return "Contracts Manager Approval";
+    } else {
+      return "Process Your Requisition";
+    }
+  };
+  
+  const dialogTitle = getDialogTitle();
+  
+  // Helper function for approval description
+  const getApprovalDescription = () => {
+    if (isContractsManager && requisition?.status === 'pending') {
+      return "As Contracts Manager, approve this requisition to send it to Finance for final approval.";
+    } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+      return "As Finance/Admin, provide a PO number to give final approval and create the purchase order.";
+    } else {
+      return "Review this requisition and take appropriate action.";
+    }
+  };
+  
+  // Helper function for approval button text
+  const getApprovalButtonText = () => {
+    if (isContractsManager && requisition?.status === 'pending') {
+      return "Approve (Send to Finance)";
+    } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+      return "Final Approval & Create PO";
+    } else {
+      return "Approve";
+    }
+  };
   
   const approveMutation = useMutation({
-    mutationFn: async ({ requisitionId, poNumber }: { requisitionId: number, poNumber: string }) => {
+    mutationFn: async ({ requisitionId, poNumber }: { requisitionId: number, poNumber?: string }) => {
+      // Determine the next status based on user role and current status
+      let nextStatus: string;
+      const requestBody: any = {};
+      
+      if (isContractsManager && requisition?.status === 'pending') {
+        // Contracts manager approving pending requisition
+        nextStatus = 'contracts_approved';
+      } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+        // Finance approving contracts-approved requisition
+        nextStatus = 'approved';
+        if (!poNumber) {
+          throw new Error('Purchase Order number is required for final approval');
+        }
+        requestBody.poNumber = poNumber;
+      } else {
+        throw new Error('Invalid approval workflow state');
+      }
+      
+      requestBody.status = nextStatus;
+      
       const response = await apiRequest(
         "PUT",
         `/api/requisitions/${requisitionId}/status`,
-        {
-          status: "approved",
-          poNumber
-        }
+        requestBody
       );
       
       const data = await response.json();
@@ -86,9 +137,14 @@ export default function RequisitionApprovalDialog({
       return data;
     },
     onSuccess: (data) => {
+      const isContractsApproval = data.requisition?.status === 'contracts_approved';
+      const isFinalApproval = data.requisition?.status === 'approved';
+      
       toast({
-        title: "Requisition approved",
-        description: "Purchase order has been created successfully.",
+        title: isContractsApproval ? "Contracts Approval Completed" : "Requisition Approved",
+        description: isContractsApproval 
+          ? "Requisition approved by Contracts and sent to Finance for final approval." 
+          : "Purchase order has been created successfully.",
         variant: "default",
       });
       
@@ -175,16 +231,19 @@ export default function RequisitionApprovalDialog({
   const handleApprove = () => {
     if (!requisitionId) return;
     
-    if (!poNumber.trim()) {
+    // Check if PO number is required (only for final finance approval)
+    const needsPONumber = isFinanceOrAdmin && requisition?.status === 'contracts_approved';
+    
+    if (needsPONumber && !poNumber.trim()) {
       toast({
         title: "Error",
-        description: "Please enter a purchase order number",
+        description: "Please enter a purchase order number for final approval",
         variant: "destructive",
       });
       return;
     }
 
-    approveMutation.mutate({ requisitionId, poNumber });
+    approveMutation.mutate({ requisitionId, poNumber: needsPONumber ? poNumber : undefined });
   };
 
   const handleShowRejectForm = () => {
@@ -264,26 +323,45 @@ export default function RequisitionApprovalDialog({
             <DialogTitle>{dialogTitle}</DialogTitle>
             <DialogDescription>
               {isRequester
-                ? "As the requisition creator, you can process this requisition. Enter a purchase order number to approve it."
-                : "Enter a purchase order number to approve this requisition or reject it with a reason."}
+                ? "As the requisition creator, you can process this requisition."
+                : getApprovalDescription()}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="poNumber">Purchase Order Number</Label>
-              <Input
-                id="poNumber"
-                placeholder="Enter PO number"
-                value={poNumber}
-                onChange={(e) => setPoNumber(e.target.value)}
-                disabled={isLoading}
-              />
-            </div>
+            {/* Show PO number input only for final finance approval */}
+            {isFinanceOrAdmin && requisition?.status === 'contracts_approved' && (
+              <div className="grid gap-2">
+                <Label htmlFor="poNumber">Purchase Order Number</Label>
+                <Input
+                  id="poNumber"
+                  placeholder="Enter PO number"
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  disabled={isLoading}
+                />
+              </div>
+            )}
+            {/* Show status info for contracts manager */}
+            {isContractsManager && requisition?.status === 'pending' && (
+              <div className="p-3 bg-blue-50 rounded-md">
+                <p className="text-sm text-blue-800">
+                  <strong>Contracts Manager Approval:</strong> Approving this requisition will send it to Finance for final approval and PO creation.
+                </p>
+              </div>
+            )}
+            {/* Show current status */}
+            {requisition && (
+              <div className="text-sm text-gray-600">
+                <strong>Current Status:</strong> {requisition.status === 'pending' ? 'Pending Contracts Approval' : 
+                                                 requisition.status === 'contracts_approved' ? 'Awaiting Finance Approval' : 
+                                                 requisition.status}
+              </div>
+            )}
           </div>
           <DialogFooter className="flex justify-between sm:justify-between">
             <div>
-              {/* Only finance/admin can reject requisitions */}
-              {isFinanceOrAdmin && (
+              {/* Contracts managers, finance, and admin can reject requisitions */}
+              {(canApprove) && (
                 <Button
                   type="button"
                   variant="destructive"
@@ -309,7 +387,7 @@ export default function RequisitionApprovalDialog({
                 {approveMutation.isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : null}
-                Approve
+                {getApprovalButtonText()}
               </Button>
             </div>
           </DialogFooter>

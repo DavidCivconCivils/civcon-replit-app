@@ -51,7 +51,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             {user?.role === "admin" && (
               <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
             )}
-            {(user?.role === "admin" || user?.role === "finance") && (
+            {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
               <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
             )}
             {user?.role === "admin" && (
@@ -79,6 +79,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               <p className="text-xs text-neutral-tertiary truncate">
                 {user?.role === 'admin' ? 'Administrator' : 
                  user?.role === 'finance' ? 'Finance Team' : 
+                 user?.role === 'contracts_manager' ? 'Contracts Manager' : 
                  user?.role === 'operations' ? 'Operations & Project Management' : 'Requester'}
               </p>
             </div>
