@@ -2164,7 +2164,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       const { status, poNumber, rejectionReason } = req.body;
-      if (!status || !['pending', 'approved', 'rejected', 'cancelled'].includes(status)) {
+      if (!status || !['pending', 'contracts_approved', 'approved', 'rejected', 'cancelled'].includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
       }
       
@@ -2183,19 +2183,43 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check if the current user is the one who created the requisition
+      // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
+      const isContractsManager = req.user.role === 'contracts_manager';
       const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
       
-      // Only allow approval/rejection by the requisition creator or finance/admin users
-      if (!isRequester && !isFinanceOrAdmin) {
-        return res.status(403).json({ message: "You don't have permission to update this requisition" });
+      // New workflow validation:
+      // - Pending: Can be approved by contracts manager (goes to contracts_approved)
+      // - Contracts_approved: Can be approved by finance/admin (goes to approved) 
+      // - Any status: Can be rejected by contracts manager, finance, or admin
+      // - Only requester can cancel
+      
+      let hasPermission = false;
+      
+      if (status === 'contracts_approved' && isContractsManager && requisition.status === 'pending') {
+        hasPermission = true; // Contracts manager approving pending requisition
+      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status === 'contracts_approved') {
+        hasPermission = true; // Finance approving contracts-approved requisition
+      } else if (status === 'rejected' && (isContractsManager || isFinanceOrAdmin)) {
+        hasPermission = true; // Contracts manager or finance can reject
+      } else if (status === 'cancelled' && isRequester) {
+        hasPermission = true; // Requester can cancel their own requisition
       }
       
-      // Update requisition status (and rejection reason if applicable)
+      if (!hasPermission) {
+        return res.status(403).json({ message: "You don't have permission to update this requisition to that status" });
+      }
+      
+      // Update requisition status and related fields
       const updateData: any = { status };
       if (status === 'rejected' && rejectionReason) {
         updateData.rejectionReason = rejectionReason;
+      }
+      
+      // Track contracts manager approval
+      if (status === 'contracts_approved' && isContractsManager) {
+        updateData.contractsApprovedById = req.user.id;
+        updateData.contractsApprovedAt = new Date();
       }
       
       const updatedRequisition = await storage.updateRequisition(id, updateData);
@@ -2290,6 +2314,61 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             purchaseOrder 
           });
         }
+      } else if (status === 'contracts_approved') {
+        // Contracts manager has approved - notify both requester and finance/admin
+        const userId = req.user.id;
+        const user = await storage.getUser(userId);
+        const requester = await storage.getUser(requisition.requestedById);
+        
+        if (user && requester) {
+          // Import notification service
+          const { notificationService } = await import('./notificationService');
+          
+          // Notify requester that contracts manager approved their requisition
+          await notificationService.notifyContractsApprovalConfirmation(
+            requisition.id,
+            requisition.requisitionNumber,
+            requisition.requestedById,
+            user.firstName + ' ' + user.lastName
+          );
+          
+          // Notify finance/admin that requisition is ready for final approval
+          await notificationService.notifyContractsManagerApproval(
+            requisition.id,
+            requisition.requisitionNumber,
+            user.firstName + ' ' + user.lastName,
+            requisition.totalAmount.toString()
+          );
+          
+          // Send email notification to requester about contracts approval
+          const { emailQueueService } = await import('./emailQueue');
+          const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
+            to: requester.email || 'requester@example.com',
+            subject: `Your Requisition ${requisition.requisitionNumber} approved by Contracts`,
+            text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by Contracts and is now with Finance for final approval.`,
+            html: `
+              <h1>Contracts Approval Received</h1>
+              <p>Dear ${requester.firstName || 'User'},</p>
+              <p>Good news! Your purchase requisition has been approved by the Contracts Manager and is progressing through the approval process:</p>
+              <ul>
+                <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                <li><strong>Approved by:</strong> ${user.firstName} ${user.lastName}</li>
+                <li><strong>Next Step:</strong> Finance Team Review</li>
+              </ul>
+              <p>Your requisition is now with the Finance team for final approval and purchase order generation.</p>
+              <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+            `,
+            emailType: 'requisition_contracts_approval',
+            entityId: requisition.id,
+            createdBy: req.user.id
+          });
+          
+          console.log(`Contracts approval email to requester: ${contractsApprovalEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+          if (!contractsApprovalEmailResult.success) {
+            console.error('Failed to email requester about contracts approval:', contractsApprovalEmailResult.error);
+          }
+        }
       } else if (status === 'rejected') {
         // Send email notification about rejection
         // Handle both standard auth and claims-based auth
@@ -2299,6 +2378,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const project = await storage.getProject(requisition.projectId);
         
         if (requester && project && user) {
+          // Import notification service for rejection
+          const { notificationService } = await import('./notificationService');
+          
+          // Notify about rejection with enhanced info
+          await notificationService.notifyRequisitionRejected(
+            requisition.id,
+            requisition.requisitionNumber,
+            requisition.requestedById,
+            rejectionReason,
+            user.firstName + ' ' + user.lastName
+          );
+          
           // Send rejection email to requester with reason immediately
           const { emailQueueService } = await import('./emailQueue');
           const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
@@ -2313,9 +2404,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
                 <li><strong>Project:</strong> ${project.name}</li>
                 <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                <li><strong>Rejected by:</strong> ${user.firstName} ${user.lastName}</li>
               </ul>
               <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
-              <p>If you need any clarification, please contact the finance department.</p>
+              <p>If you need any clarification, please contact the ${isContractsManager ? 'contracts' : 'finance'} department.</p>
               <p>Regards,<br>Civcon Civil Engineering Ltd</p>
             `,
             emailType: 'requisition_rejection',

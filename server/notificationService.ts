@@ -3,9 +3,37 @@ import type { InsertNotification } from "@shared/schema";
 
 export class NotificationService {
   /**
-   * Create notification for requisition approval request
+   * Create notification for requisition approval request - now goes to contracts managers first
    */
   async notifyRequisitionApproval(requisitionId: number, requisitionNumber: string, requestedByName: string, totalAmount: string) {
+    // Get all contracts manager users (new workflow)
+    const users = await storage.getUsers();
+    const contractsManagers = users.filter(user => user.role === 'contracts_manager');
+
+    // Fallback to finance/admin if no contracts managers exist yet
+    const targetUsers = contractsManagers.length > 0 ? contractsManagers : users.filter(user => user.role === 'finance' || user.role === 'admin');
+
+    const notifications: InsertNotification[] = targetUsers.map(user => ({
+      userId: user.id,
+      type: 'requisition_approval',
+      title: `New Requisition Requires Contracts Approval`,
+      message: `${requestedByName} has submitted requisition ${requisitionNumber} for £${totalAmount} requiring contracts manager approval.`,
+      entityType: 'requisition',
+      entityId: requisitionId,
+      actionUrl: `/requisitions`,
+      priority: 'high'
+    }));
+
+    // Create all notifications
+    for (const notification of notifications) {
+      await storage.createNotification(notification);
+    }
+  }
+
+  /**
+   * Create notification for contracts manager approval (new step in workflow)
+   */
+  async notifyContractsManagerApproval(requisitionId: number, requisitionNumber: string, contractsManagerName: string, totalAmount: string) {
     // Get all finance and admin users
     const users = await storage.getUsers();
     const financeAdminUsers = users.filter(user => user.role === 'finance' || user.role === 'admin');
@@ -13,8 +41,8 @@ export class NotificationService {
     const notifications: InsertNotification[] = financeAdminUsers.map(user => ({
       userId: user.id,
       type: 'requisition_approval',
-      title: `New Requisition Requires Approval`,
-      message: `${requestedByName} has submitted requisition ${requisitionNumber} for £${totalAmount} requiring your approval.`,
+      title: `Requisition Ready for Finance Approval`,
+      message: `Contracts Manager ${contractsManagerName} has approved requisition ${requisitionNumber} for £${totalAmount}. Ready for final finance approval.`,
       entityType: 'requisition',
       entityId: requisitionId,
       actionUrl: `/requisitions`,
@@ -64,18 +92,36 @@ export class NotificationService {
   }
 
   /**
-   * Create notification for requisition rejection
+   * Create notification for requisition rejection (updated for contracts manager workflow)
    */
-  async notifyRequisitionRejected(requisitionId: number, requisitionNumber: string, requestedByUserId: string, reason?: string) {
+  async notifyRequisitionRejected(requisitionId: number, requisitionNumber: string, requestedByUserId: string, reason?: string, rejectedBy?: string) {
     const notification: InsertNotification = {
       userId: requestedByUserId,
       type: 'status_change',
       title: `Requisition Rejected`,
-      message: `Your requisition ${requisitionNumber} has been rejected.${reason ? ` Reason: ${reason}` : ''}`,
+      message: `Your requisition ${requisitionNumber} has been rejected${rejectedBy ? ` by ${rejectedBy}` : ''}.${reason ? ` Reason: ${reason}` : ''}`,
       entityType: 'requisition',
       entityId: requisitionId,
       actionUrl: `/requisitions`,
       priority: 'high'
+    };
+
+    await storage.createNotification(notification);
+  }
+
+  /**
+   * Create notification for contracts manager approval confirmation
+   */
+  async notifyContractsApprovalConfirmation(requisitionId: number, requisitionNumber: string, requestedByUserId: string, contractsManagerName: string) {
+    const notification: InsertNotification = {
+      userId: requestedByUserId,
+      type: 'status_change',
+      title: `Requisition Approved by Contracts`,
+      message: `Your requisition ${requisitionNumber} has been approved by Contracts Manager ${contractsManagerName} and is now with Finance for final approval.`,
+      entityType: 'requisition',
+      entityId: requisitionId,
+      actionUrl: `/requisitions`,
+      priority: 'normal'
     };
 
     await storage.createNotification(notification);
@@ -109,8 +155,8 @@ export class NotificationService {
       message: `Your ${emailType} email to ${recipient} has been queued for sending`,
       type: "info",
       priority: "low",
-      relatedType: emailType,
-      relatedId: entityId,
+      entityType: emailType,
+      entityId: entityId,
     };
 
     try {
@@ -131,8 +177,8 @@ export class NotificationService {
       message: `Your ${emailType} email to ${recipient} has been sent successfully`,
       type: "success",
       priority: "low",
-      relatedType: emailType,
-      relatedId: entityId,
+      entityType: emailType,
+      entityId: entityId,
     };
 
     try {
@@ -153,8 +199,8 @@ export class NotificationService {
       message: `Your ${emailType} email to ${recipient} failed to send: ${errorMessage}`,
       type: "error",
       priority: "medium",
-      relatedType: emailType,
-      relatedId: entityId,
+      entityType: emailType,
+      entityId: entityId,
     };
 
     try {
@@ -193,8 +239,8 @@ export class NotificationService {
       message,
       type,
       priority,
-      relatedType: "bulk_email",
-      relatedId: total,
+      entityType: "bulk_email",
+      entityId: total,
     };
 
     try {
