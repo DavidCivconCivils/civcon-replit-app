@@ -121,7 +121,9 @@ export const requisitions = pgTable("requisitions", {
   deliveryMethod: varchar("delivery_method", { length: 20 }).notNull().default("delivered"),
   deliveryAddress: text("delivery_address").notNull(),
   deliveryInstructions: text("delivery_instructions"),
-  status: varchar("status", { length: 50 }).notNull().default("pending"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, contracts_approved, approved, rejected, cancelled
+  contractsApprovedById: varchar("contracts_approved_by_id").references(() => users.id), // Contracts manager who approved
+  contractsApprovedAt: timestamp("contracts_approved_at"), // When contracts manager approved
   rejectionReason: text("rejection_reason"),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
@@ -162,6 +164,7 @@ export const supplierItems = pgTable("supplier_items", {
   supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: 'cascade' }).notNull(),
   itemName: varchar("item_name", { length: 255 }).notNull(),
   description: text("description"),
+  keywords: text("keywords"), // Comma-separated keywords for searching
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   unit: varchar("unit", { length: 50 }).notNull(), // e.g., each, meter, kg, etc.
   vatType: varchar("vat_type", { length: 50 }).default("VAT 20%").notNull(), // VAT 20%, VAT 0%, 20% RC CIS (0%)
@@ -183,7 +186,7 @@ export const emailLogs = pgTable("email_logs", {
   status: varchar("status", { length: 20 }).notNull().default("sent"), // 'sent', 'failed'
   messageId: varchar("message_id", { length: 255 }), // Email provider message ID
   errorMessage: text("error_message"),
-  trackingToken: varchar("tracking_token", { length: 100 }).unique(), // Direct token for tracking without fake events
+  trackingToken: varchar("tracking_token", { length: 100 }), // Direct token for tracking without fake events - removed unique constraint temporarily
   sentAt: timestamp("sent_at").defaultNow(),
   sentBy: varchar("sent_by").references(() => users.id), // Who sent the email
   queueId: integer("queue_id").references(() => emailQueue.id), // Link to queue record if applicable
