@@ -5,6 +5,27 @@ import nodemailer from 'nodemailer';
 import { storage } from "./storage";
 import { notificationService } from "./notificationService";
 
+// Centralized function to determine the base URL for email tracking
+function getEmailTrackingBaseUrl(): string {
+  // 1. Explicit tracking URL override (highest priority)
+  if (process.env.TRACKING_BASE_URL) {
+    return process.env.TRACKING_BASE_URL;
+  }
+  
+  // 2. Production URL for live environment
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://civcon-office.replit.app';
+  }
+  
+  // 3. Development domain fallback
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  }
+  
+  // 4. Local development fallback
+  return 'http://localhost:5000';
+}
+
 interface EmailOptions {
   to: string;
   cc?: string;
@@ -74,10 +95,8 @@ class EmailQueueService {
       const TrackingService = (await import('./trackingService')).default;
       const trackingToken = TrackingService.generateTrackingToken();
       
-      // Get base URL for tracking
-      const baseUrl = process.env.REPLIT_DEV_DOMAIN ? 
-        `https://${process.env.REPLIT_DEV_DOMAIN}` : 
-        'http://localhost:5000';
+      // Get base URL for tracking using centralized helper
+      const baseUrl = getEmailTrackingBaseUrl();
       
       // Embed tracking pixel in HTML content
       let htmlContent = options.html;
@@ -188,10 +207,8 @@ class EmailQueueService {
       const TrackingService = (await import('./trackingService')).default;
       const trackingToken = TrackingService.generateTrackingToken();
       
-      // Get base URL for tracking
-      const baseUrl = process.env.REPLIT_DEV_DOMAIN ? 
-        `https://${process.env.REPLIT_DEV_DOMAIN}` : 
-        'http://localhost:5000';
+      // Get base URL for tracking using centralized helper
+      const baseUrl = getEmailTrackingBaseUrl();
       
       // Embed tracking pixel in HTML content
       let htmlContent = options.html;
