@@ -1551,8 +1551,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Filter requisitions based on user role
       let filteredRequisitions;
       
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
-        // Admin, finance, and operations (includes former project manager permissions) see all requisitions
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager') {
+        // Admin, finance, operations, and contracts manager see all requisitions for approval workflow
         filteredRequisitions = requisitions;
       } else {
         // Regular users only see their own requisitions
