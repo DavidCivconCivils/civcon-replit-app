@@ -27,7 +27,7 @@ import { useAuth } from "@/hooks/useAuth";
 export default function Requisitions() {
   const [location, setLocation] = useLocation();
   const [showForm, setShowForm] = useState(false);
-  const [activeTab, setActiveTab] = useState("pending");
+  const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   
   // Optimized auto-refresh for live collaboration without performance impact
@@ -467,8 +467,8 @@ export default function Requisitions() {
                                     <XCircle size={16} />
                                   </Button>
                                 )}
-                                {/* Contracts manager can approve/deny pending requisitions */}
-                                {req.status.toLowerCase() === "pending" && user?.role === "contracts_manager" && (
+                                {/* Contracts manager can approve/deny pending requisitions (but not their own) */}
+                                {req.status.toLowerCase() === "pending" && user?.role === "contracts_manager" && req.requestedById !== user?.id && (
                                   <>
                                     <Button 
                                       variant="ghost" 
