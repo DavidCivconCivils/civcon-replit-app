@@ -88,6 +88,17 @@ export function useWebSocket() {
         queryClient.invalidateQueries();
         break;
       
+      case 'tracking_event':
+        // Email tracking updates - invalidate tracking and email status queries
+        queryClient.invalidateQueries({ queryKey: ['/api/tracking'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
+        queryClient.invalidateQueries({ predicate: query => 
+          query.queryKey[0] === '/api/purchase-orders' && 
+          typeof query.queryKey[1] === 'string' && 
+          query.queryKey[1].includes('email-tracking')
+        });
+        break;
+      
       default:
         console.log('Unknown WebSocket message type:', message.type);
     }
