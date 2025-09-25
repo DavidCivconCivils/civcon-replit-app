@@ -166,7 +166,7 @@ export default function Requisitions() {
         // Special handling for each tab to ensure correct filtering (case insensitive)
         if (activeTab === "pending" && req.status.toLowerCase() !== "pending") {
           return false;
-        } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved") {
+        } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved" && req.status.toLowerCase() !== "processed") {
           return false;
         } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
           return false;
@@ -328,6 +328,17 @@ export default function Requisitions() {
               <div className="flex justify-between items-center mb-4">
                 <TabsList>
                   <TabsTrigger value="all">All</TabsTrigger>
+                  {/* Contracts managers and admin can see pending requisitions to approve */}
+                  {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
+                    <TabsTrigger value="pending">
+                      Pending Approval
+                      {outstandingCount > 0 && (
+                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+                          {outstandingCount}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  )}
                   <TabsTrigger value="approved">Approved</TabsTrigger>
                   <TabsTrigger value="rejected">Rejected</TabsTrigger>
                 </TabsList>
