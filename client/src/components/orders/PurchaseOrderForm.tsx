@@ -28,10 +28,10 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
   const { user } = useAuth();
   const [previewMode, setPreviewMode] = useState(false);
 
-  // Fetch pending requisitions (only the ones that are approved but don't have POs yet)
+  // Fetch contracts-approved requisitions (ready for PO creation by finance)
   const { data: requisitions, isLoading } = useQuery({
     queryKey: ['/api/requisitions'],
-    select: (data) => data.filter((req: any) => req.status === 'pending'),
+    select: (data) => data.filter((req: any) => req.status?.toLowerCase() === 'contracts_approved'),
   });
 
   const form = useForm<FormValues>({
@@ -50,8 +50,9 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
     queryKey: ['/api/requisitions', requisitionId],
     enabled: !!requisitionId,
     onSuccess: (data) => {
+      console.log('Requisition details loaded:', data); // Debug log
       // Update form total amount
-      if (data) {
+      if (data && data.totalAmount) {
         form.setValue("totalAmount", data.totalAmount);
       }
     }
@@ -158,13 +159,16 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                         {isLoading ? (
                           <SelectItem value="loading" disabled>Loading...</SelectItem>
                         ) : requisitions && requisitions.length > 0 ? (
-                          requisitions.map((req: any) => (
-                            <SelectItem key={req.id} value={req.id.toString()}>
-                              {req.requisitionNumber} - £{parseFloat(req.totalAmount).toFixed(2)}
-                            </SelectItem>
-                          ))
+                          requisitions.map((req: any) => {
+                            console.log('Requisition for dropdown:', req); // Debug log
+                            return (
+                              <SelectItem key={req.id} value={req.id.toString()}>
+                                {req.requisitionNumber} - £{parseFloat(req.totalAmount || "0").toFixed(2)}
+                              </SelectItem>
+                            );
+                          })
                         ) : (
-                          <SelectItem value="none" disabled>No pending requisitions</SelectItem>
+                          <SelectItem value="none" disabled>No requisitions ready for PO</SelectItem>
                         )}
                       </SelectContent>
                     </Select>
@@ -232,7 +236,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                     </div>
                     <div>
                       <span className="text-neutral-textLight">Total Amount:</span>
-                      <p className="font-medium">£{parseFloat(requisitionDetails.totalAmount).toFixed(2)}</p>
+                      <p className="font-medium">£{parseFloat(requisitionDetails.totalAmount || "0").toFixed(2)}</p>
                     </div>
                   </div>
                 </div>
