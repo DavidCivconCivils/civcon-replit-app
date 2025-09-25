@@ -425,9 +425,9 @@ export default function Requisitions() {
                                 >
                                   <Eye size={16} />
                                 </Button>
-                                {/* Only allow creators or admin/finance/contracts_manager to edit pending requisitions */}
+                                {/* Only allow creators or admin/finance to edit pending requisitions */}
                                 {req.status.toLowerCase() === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
+                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
                                 ) && (
                                   <Button 
                                     variant="ghost" 
@@ -452,9 +452,9 @@ export default function Requisitions() {
                                     <Mail size={16} />
                                   </Button>
                                 )}
-                                {/* Only allow creators or admin/finance/contracts_manager to cancel pending requisitions */}
+                                {/* Only allow creators or admin/finance to cancel pending requisitions */}
                                 {req.status.toLowerCase() === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
+                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
                                 ) && (
                                   <Button 
                                     variant="ghost" 
@@ -484,17 +484,15 @@ export default function Requisitions() {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8 text-primary hover:text-primary/80"
-                                      onClick={() => setEditingRequisition(req.id)}
+                                      className="h-8 w-8 text-destructive hover:text-destructive/80"
+                                      onClick={() => {
+                                        setRequisitionToApprove(req.id);
+                                        setShowApprovalDialog(true);
+                                      }}
+                                      data-testid={`button-deny-${req.id}`}
+                                      title="Deny requisition"
                                     >
-                                      <Edit size={16} />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      className="h-8 text-primary hover:text-primary-dark text-xs"
-                                      onClick={() => handlePreviewRequisition(req.id)}
-                                    >
-                                      View
+                                      <XCircle size={16} />
                                     </Button>
                                   </>
                                     )}

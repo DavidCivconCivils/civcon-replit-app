@@ -85,10 +85,10 @@ export default function RequisitionApprovalDialog({
   
   // Helper function for approval description
   const getApprovalDescription = () => {
-    if (isContractsManager && requisition?.status === 'pending') {
+    if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
       const roleText = user?.role === 'admin' ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
       return `As ${roleText}, approve this requisition to send it to Finance for final approval.`;
-    } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+    } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'contracts_approved') {
       const roleText = user?.role === 'admin' ? 'Administrator' : 'Finance';
       return `As ${roleText}, provide a PO number to give final approval and create the purchase order.`;
     } else {
@@ -98,9 +98,9 @@ export default function RequisitionApprovalDialog({
   
   // Helper function for approval button text
   const getApprovalButtonText = () => {
-    if (isContractsManager && requisition?.status === 'pending') {
+    if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
       return "Approve (Send to Finance)";
-    } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+    } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'contracts_approved') {
       return "Final Approval & Create PO";
     } else {
       return "Approve";
@@ -113,10 +113,10 @@ export default function RequisitionApprovalDialog({
       let nextStatus: string;
       const requestBody: any = {};
       
-      if (isContractsManager && requisition?.status === 'pending') {
+      if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
         // Contracts manager approving pending requisition
         nextStatus = 'contracts_approved';
-      } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
+      } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'contracts_approved') {
         // Finance approving contracts-approved requisition
         nextStatus = 'approved';
         if (!poNumber) {
