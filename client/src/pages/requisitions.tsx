@@ -400,9 +400,9 @@ export default function Requisitions() {
                                 >
                                   <Eye size={16} />
                                 </Button>
-                                {/* Only allow creators or admin/finance to edit pending requisitions */}
+                                {/* Only allow creators or admin/finance/contracts_manager to edit pending requisitions */}
                                 {req.status === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                 ) && (
                                   <Button 
                                     variant="ghost" 
@@ -413,8 +413,8 @@ export default function Requisitions() {
                                     <Edit size={16} />
                                   </Button>
                                 )}
-                                {/* Allow creator or finance/admin to email the requisition */}
-                                {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin") && (
+                                {/* Allow creator or finance/admin/contracts_manager to email the requisition */}
+                                {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                   <Button 
                                     variant="ghost" 
                                     size="icon" 
@@ -427,9 +427,9 @@ export default function Requisitions() {
                                     <Mail size={16} />
                                   </Button>
                                 )}
-                                {/* Only allow creators or admin/finance to cancel pending requisitions */}
+                                {/* Only allow creators or admin/finance/contracts_manager to cancel pending requisitions */}
                                 {req.status === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                 ) && (
                                   <Button 
                                     variant="ghost" 
@@ -443,7 +443,7 @@ export default function Requisitions() {
                                     <XCircle size={16} />
                                   </Button>
                                 )}
-                                {req.status === "pending" && (user?.role === "finance" || user?.role === "admin") && (
+                                {req.status === "pending" && (user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                   <>
                                     <Button 
                                       variant="ghost" 
@@ -531,7 +531,7 @@ export default function Requisitions() {
                                     <Eye className="icon-responsive-sm" />
                                   </Button>
                                   {req.status === "pending" && (
-                                    req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                    req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
                                   ) && (
                                     <Button 
                                       variant="ghost" 
@@ -545,7 +545,7 @@ export default function Requisitions() {
                                       <Edit className="icon-responsive-sm" />
                                     </Button>
                                   )}
-                                  {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin") && (
+                                  {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                     <Button 
                                       variant="ghost" 
                                       size="sm" 
