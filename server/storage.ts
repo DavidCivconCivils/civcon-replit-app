@@ -91,6 +91,7 @@ export interface IStorage {
 
   // Supplier operations
   getSuppliers(): Promise<Supplier[]>;
+  searchSuppliersByKeywords(keywords: string): Promise<Supplier[]>;
   getSupplier(id: number): Promise<Supplier | undefined>;
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
@@ -474,6 +475,49 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(suppliers)
       .orderBy(desc(suppliers.createdAt))
       .limit(100); // Limit to 100 suppliers for performance
+  }
+
+  async searchSuppliersByKeywords(keywords: string): Promise<Supplier[]> {
+    // Search suppliers whose products match the keywords
+    const keywordArray = keywords.toLowerCase().split(' ').filter(k => k.length > 0);
+    
+    if (keywordArray.length === 0) {
+      return this.getSuppliers(); // Return all suppliers if no keywords
+    }
+    
+    // Use a subquery to find supplier IDs that have items matching the keywords
+    const supplierIds = db
+      .selectDistinct({ supplierId: supplierItems.supplierId })
+      .from(supplierItems)
+      .where(
+        or(
+          ...keywordArray.map(keyword =>
+            or(
+              sql`LOWER(${supplierItems.description}) LIKE ${'%' + keyword + '%'}`,
+              sql`LOWER(${supplierItems.keywords}) LIKE ${'%' + keyword + '%'}`
+            )
+          )
+        )
+      );
+      
+    // Get the suppliers that match the keywords, plus basic name/email search
+    return db
+      .select()
+      .from(suppliers)
+      .where(
+        or(
+          inArray(suppliers.id, supplierIds),
+          // Also search supplier name and email directly
+          ...keywordArray.map(keyword =>
+            or(
+              sql`LOWER(${suppliers.name}) LIKE ${'%' + keyword + '%'}`,
+              sql`LOWER(${suppliers.email}) LIKE ${'%' + keyword + '%'}`
+            )
+          )
+        )
+      )
+      .orderBy(desc(suppliers.createdAt))
+      .limit(100);
   }
 
   async getSupplier(id: number): Promise<Supplier | undefined> {

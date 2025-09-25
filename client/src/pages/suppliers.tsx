@@ -46,9 +46,20 @@ export default function Suppliers() {
     }
   }, [location, setLocation]);
 
-  // Fetch suppliers with optimized caching
+  // Fetch suppliers with keyword search support
   const { data: suppliers, isLoading } = useQuery<Supplier[]>({
-    queryKey: ['/api/suppliers'],
+    queryKey: ['/api/suppliers', debouncedSearchTerm],
+    queryFn: async () => {
+      const searchParams = debouncedSearchTerm 
+        ? new URLSearchParams({ keywords: debouncedSearchTerm })
+        : new URLSearchParams();
+      
+      const response = await fetch(`/api/suppliers?${searchParams.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch suppliers');
+      }
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes cache for suppliers
     gcTime: 15 * 60 * 1000, // 15 minutes in memory
   });
@@ -58,16 +69,8 @@ export default function Suppliers() {
     queryKey: ['/api/user'],
   });
 
-  // Filter suppliers based on debounced search term for better performance
-  const filteredSuppliers = suppliers?.filter(supplier => {
-    if (!debouncedSearchTerm) return true;
-
-    return (
-      supplier.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      supplier.email.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      (supplier.address && supplier.address.toLowerCase().includes(debouncedSearchTerm.toLowerCase()))
-    );
-  });
+  // Use suppliers directly from API (server-side filtering with keywords)
+  const filteredSuppliers = suppliers || [];
 
   // Delete supplier mutation for confirmed deletion
   const deleteMutation = useMutation({
@@ -203,7 +206,7 @@ export default function Suppliers() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
               <Input 
                 id="search-suppliers" 
-                placeholder="Search suppliers..." 
+                placeholder="Search suppliers by name, email, or product keywords..." 
                 className="pl-10"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
