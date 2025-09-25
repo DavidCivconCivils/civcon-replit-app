@@ -39,7 +39,7 @@ export default function RequisitionApprovalDialog({
   
   // Check user permissions for the new workflow
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
-  const isContractsManager = user?.role === 'contracts_manager';
+  const isContractsManager = user?.role === 'contracts_manager' || user?.role === 'admin'; // Admin can see everything contracts manager sees
   const canApprove = isFinanceOrAdmin || isContractsManager;
   
   // Fetch requisition data to check if current user is the requester
@@ -61,11 +61,20 @@ export default function RequisitionApprovalDialog({
   
   // Set dialog title based on user role and requisition status
   const getDialogTitle = () => {
-    if (isFinanceOrAdmin) {
+    // For admins, show appropriate workflow based on requisition status
+    if (user?.role === 'admin') {
+      if (requisition?.status === 'contracts_approved') {
+        return "Final Approval - Admin";
+      } else if (requisition?.status === 'pending') {
+        return "Contracts Manager Approval (Admin)";
+      } else {
+        return "Process Requisition - Admin";
+      }
+    } else if (user?.role === 'finance') {
       return requisition?.status === 'contracts_approved' 
-        ? "Final Approval - Finance/Admin" 
-        : "Process Requisition - Finance/Admin";
-    } else if (isContractsManager) {
+        ? "Final Approval - Finance" 
+        : "Process Requisition - Finance";
+    } else if (user?.role === 'contracts_manager') {
       return "Contracts Manager Approval";
     } else {
       return "Process Your Requisition";
@@ -77,9 +86,11 @@ export default function RequisitionApprovalDialog({
   // Helper function for approval description
   const getApprovalDescription = () => {
     if (isContractsManager && requisition?.status === 'pending') {
-      return "As Contracts Manager, approve this requisition to send it to Finance for final approval.";
+      const roleText = user?.role === 'admin' ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
+      return `As ${roleText}, approve this requisition to send it to Finance for final approval.`;
     } else if (isFinanceOrAdmin && requisition?.status === 'contracts_approved') {
-      return "As Finance/Admin, provide a PO number to give final approval and create the purchase order.";
+      const roleText = user?.role === 'admin' ? 'Administrator' : 'Finance';
+      return `As ${roleText}, provide a PO number to give final approval and create the purchase order.`;
     } else {
       return "Review this requisition and take appropriate action.";
     }
