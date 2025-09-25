@@ -35,6 +35,7 @@ const itemSchema = z.object({
   unitPrice: z.coerce.number().min(0.01, "Price must be greater than 0"),
   unit: z.string().min(1, "Unit is required"),
   vatType: z.string().default("VAT 20%"),
+  keywords: z.string().optional(),
 });
 
 type ItemFormValues = z.infer<typeof itemSchema>;
@@ -62,7 +63,8 @@ export default function SupplierItemsDialog({
       description: "",
       unitPrice: 0,
       unit: "",
-      vatType: "VAT 20%"
+      vatType: "VAT 20%",
+      keywords: ""
     }
   });
 
@@ -184,7 +186,8 @@ export default function SupplierItemsDialog({
       description: item.description || "",
       unitPrice: parseFloat(item.unitPrice.toString()),
       unit: item.unit,
-      vatType: item.vatType
+      vatType: item.vatType,
+      keywords: item.keywords || ""
     });
     setIsFormVisible(true);
   };
@@ -207,7 +210,8 @@ export default function SupplierItemsDialog({
       description: "",
       unitPrice: 0,
       unit: "",
-      vatType: "VAT 20%"
+      vatType: "VAT 20%",
+      keywords: ""
     });
     setEditingItem(null);
     setIsFormVisible(true);
@@ -307,6 +311,23 @@ export default function SupplierItemsDialog({
                 )}
               />
               
+              <FormField
+                control={form.control}
+                name="keywords"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Keywords (for search)</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="cement, concrete, building materials, etc." />
+                    </FormControl>
+                    <FormMessage />
+                    <p className="text-xs text-muted-foreground">
+                      Enter keywords separated by commas to help customers find this item
+                    </p>
+                  </FormItem>
+                )}
+              />
+              
               <div className="flex justify-end space-x-2">
                 <Button type="button" variant="outline" onClick={handleCancel}>
                   Cancel
@@ -343,6 +364,7 @@ export default function SupplierItemsDialog({
                       <TableHead>Unit</TableHead>
                       <TableHead>Price</TableHead>
                       <TableHead>VAT Type</TableHead>
+                      <TableHead>Keywords</TableHead>
                       <TableHead className="w-[100px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -354,6 +376,7 @@ export default function SupplierItemsDialog({
                         <TableCell>{item.unit}</TableCell>
                         <TableCell>{formatCurrency(parseFloat(item.unitPrice.toString()))}</TableCell>
                         <TableCell>{item.vatType}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{item.keywords || "—"}</TableCell>
                         <TableCell>
                           <div className="flex space-x-1">
                             <Button
