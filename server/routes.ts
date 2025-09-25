@@ -1580,8 +1580,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
@@ -1855,8 +1855,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
@@ -1984,8 +1984,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
 
-      // Check user permission (admin/finance see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2202,9 +2202,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       let hasPermission = false;
       
-      if (status === 'contracts_approved' && isContractsManager && requisition.status === 'pending') {
+      if (status === 'contracts_approved' && isContractsManager && requisition.status?.toLowerCase() === 'pending') {
         hasPermission = true; // Contracts manager approving pending requisition
-      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status === 'contracts_approved') {
+      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status?.toLowerCase() === 'contracts_approved') {
         hasPermission = true; // Finance approving contracts-approved requisition
       } else if (status === 'rejected' && (isContractsManager || isFinanceOrAdmin)) {
         hasPermission = true; // Contracts manager or finance can reject
@@ -2594,8 +2594,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
