@@ -495,7 +495,35 @@ export default function Requisitions() {
                                       <XCircle size={16} />
                                     </Button>
                                   </>
-                                    )}
+                                )}
+                                {/* Finance and admin can approve/deny contracts_approved requisitions (final approval + PO creation) */}
+                                {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                  <>
+                                    <Button 
+                                      variant="ghost" 
+                                      size="icon" 
+                                      className="h-8 w-8 text-success hover:text-success/80"
+                                      onClick={() => handleApproveRequisition(req.id)}
+                                      data-testid={`button-final-approve-${req.id}`}
+                                      title="Final approval - Create PO"
+                                    >
+                                      <CheckCircle size={16} />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-destructive hover:text-destructive/80"
+                                      onClick={() => {
+                                        setRequisitionToApprove(req.id);
+                                        setShowApprovalDialog(true);
+                                      }}
+                                      data-testid={`button-final-deny-${req.id}`}
+                                      title="Deny requisition"
+                                    >
+                                      <XCircle size={16} />
+                                    </Button>
+                                  </>
+                                )}
                                   </ResponsiveTableActions>
                                 </ResponsiveTableCell>
                               </ResponsiveTableRow>
