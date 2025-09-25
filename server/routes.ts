@@ -608,9 +608,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Supplier routes
-  app.get('/api/suppliers', isAuthenticated, async (_req, res) => {
+  app.get('/api/suppliers', isAuthenticated, async (req: any, res) => {
     try {
-      const suppliers = await storage.getSuppliers();
+      const { keywords } = req.query;
+      
+      // If keywords are provided, use keyword search, otherwise return all suppliers
+      const suppliers = keywords 
+        ? await storage.searchSuppliersByKeywords(keywords) 
+        : await storage.getSuppliers();
+        
       res.json(suppliers);
     } catch (error) {
       console.error("Error fetching suppliers:", error);
