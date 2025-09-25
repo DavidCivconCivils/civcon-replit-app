@@ -328,7 +328,6 @@ export default function Requisitions() {
               <div className="flex justify-between items-center mb-4">
                 <TabsList>
                   <TabsTrigger value="all">All</TabsTrigger>
-                  <TabsTrigger value="pending">Sent for Approval</TabsTrigger>
                   <TabsTrigger value="approved">Approved</TabsTrigger>
                   <TabsTrigger value="rejected">Rejected</TabsTrigger>
                 </TabsList>
