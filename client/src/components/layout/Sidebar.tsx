@@ -80,7 +80,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 {user?.role === 'admin' ? 'Administrator' : 
                  user?.role === 'finance' ? 'Finance Team' : 
                  user?.role === 'contracts_manager' ? 'Contracts Manager' : 
-                 user?.role === 'operations' ? 'Operations & Project Management' : 'Requester'}
+                 'Requester'}
               </p>
             </div>
             <div className="ml-auto flex gap-1 flex-shrink-0">
