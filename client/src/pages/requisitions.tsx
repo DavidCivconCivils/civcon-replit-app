@@ -391,7 +391,6 @@ export default function Requisitions() {
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-right action-column-fixed">
                                   <ResponsiveTableActions>
-                                {/* Debug: Always show preview button */}
                                 <Button 
                                   variant="ghost" 
                                   size="icon" 
@@ -444,8 +443,8 @@ export default function Requisitions() {
                                     <XCircle size={16} />
                                   </Button>
                                 )}
-                                {/* Debug info for approval button */}
-                                {req.status.toLowerCase() === "pending" && (user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
+                                {/* Contracts manager can approve/deny pending requisitions */}
+                                {req.status.toLowerCase() === "pending" && user?.role === "contracts_manager" && (
                                   <>
                                     <Button 
                                       variant="ghost" 
@@ -453,7 +452,7 @@ export default function Requisitions() {
                                       className="h-8 w-8 text-success hover:text-success/80"
                                       onClick={() => handleApproveRequisition(req.id)}
                                       data-testid={`button-approve-${req.id}`}
-                                      title={`Approve as ${user?.role}`}
+                                      title="Approve requisition"
                                     >
                                       <CheckCircle size={16} />
                                     </Button>
