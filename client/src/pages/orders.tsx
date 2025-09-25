@@ -112,12 +112,6 @@ export default function Orders() {
     [requisitions]
   );
   
-  const userCreatedRequisitions = useMemo(
-    () => user ? requisitions.filter(req => 
-      req.requestedById === user.id && req.status.toLowerCase() === 'pending'
-    ) : [],
-    [requisitions, user]
-  );
 
   // Fetch order details for preview
   const { data: orderDetails, isLoading: isLoadingDetails } = useQuery({
@@ -572,7 +566,7 @@ export default function Orders() {
         </div>
       </div>
       
-      <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "my-requisitions"} value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs defaultValue={canViewPurchaseOrders ? "orders" : "pending"} value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
           {/* Finance/Admin/Operations can see purchase orders */}
           {canViewPurchaseOrders && (
@@ -590,16 +584,6 @@ export default function Orders() {
             </TabsTrigger>
           )}
           
-          {/* All users can see their own pending requisitions */}
-          {userCreatedRequisitions.length > 0 && (
-            <TabsTrigger value="my-requisitions" className="text-xs sm:text-sm py-2 sm:py-1.5">
-              <span className="hidden sm:inline">My Pending Requisitions</span>
-              <span className="sm:hidden">My Requisitions</span>
-              <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
-                {userCreatedRequisitions.length}
-              </span>
-            </TabsTrigger>
-          )}
         </TabsList>
 
         {/* Purchase Orders Tab - For Admin/Finance/Operations */}
@@ -1154,66 +1138,6 @@ export default function Orders() {
           </TabsContent>
         )}
 
-        {/* My Pending Requisitions Tab - For non-finance/admin users */}
-        <TabsContent value="my-requisitions" className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-bold">My Pending Requisitions</h2>
-          </div>
-
-          {isLoadingRequisitions ? (
-            <div className="text-center py-8">
-              <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-neutral-textLight">Loading your requisitions...</p>
-            </div>
-          ) : userCreatedRequisitions.length > 0 ? (
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Requisition #</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Request Date</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {userCreatedRequisitions.map((req) => (
-                    <TableRow key={req.id}>
-                      <TableCell className="font-medium">{req.requisitionNumber}</TableCell>
-                      <TableCell>
-                        {projects.find((p: Project) => p.id === req.projectId)?.name || `Project ${req.projectId}`}
-                      </TableCell>
-                      <TableCell>
-                        {suppliers.find((s: Supplier) => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}
-                      </TableCell>
-                      <TableCell>{formatDate(req.requestDate)}</TableCell>
-                      <TableCell>{formatCurrency(parseFloat(req.totalAmount.toString()))}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="default"
-                            size="sm"
-                            onClick={() => handleApproveRequisition(req.id)}
-                            className="flex items-center"
-                          >
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                            Process
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <div className="text-center py-8 border rounded-md bg-white shadow">
-              <p className="text-neutral-textLight">You have no pending requisitions to process.</p>
-            </div>
-          )}
-        </TabsContent>
       </Tabs>
 
       {/* Create Purchase Order Form */}
