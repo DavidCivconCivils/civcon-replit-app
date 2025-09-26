@@ -2276,11 +2276,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
-      const isContractsManager = req.user.role === 'contracts_manager';
+      const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
       const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
       
       // New workflow validation:
-      // - Pending: Can be approved by contracts manager (goes to contracts_approved)
+      // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
       // - Contracts_approved: Can be approved by finance/admin (goes to approved) 
       // - Any status: Can be rejected by contracts manager, finance, or admin
       // - Only requester can cancel
@@ -2288,11 +2288,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       let hasPermission = false;
       
       if (status === 'contracts_approved' && isContractsManager && requisition.status?.toLowerCase() === 'pending') {
-        hasPermission = true; // Contracts manager approving pending requisition
+        hasPermission = true; // Contracts manager or admin approving pending requisition
       } else if (status === 'approved' && isFinanceOrAdmin && requisition.status?.toLowerCase() === 'contracts_approved') {
-        hasPermission = true; // Finance approving contracts-approved requisition
+        hasPermission = true; // Finance or admin approving contracts-approved requisition
       } else if (status === 'rejected' && (isContractsManager || isFinanceOrAdmin)) {
-        hasPermission = true; // Contracts manager or finance can reject
+        hasPermission = true; // Contracts manager, finance, or admin can reject
       } else if (status === 'cancelled' && isRequester) {
         hasPermission = true; // Requester can cancel their own requisition
       }
@@ -2308,7 +2308,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Track contracts manager approval
-      if (status === 'contracts_approved' && isContractsManager) {
+      if (status === 'contracts_approved' && (req.user.role === 'contracts_manager' || req.user.role === 'admin')) {
         updateData.contractsApprovedById = req.user.id;
         updateData.contractsApprovedAt = new Date();
       }
