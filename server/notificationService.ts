@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import type { InsertNotification } from "@shared/schema";
+import { sendEmail } from "./email";
 
 export class NotificationService {
   /**
@@ -27,6 +28,50 @@ export class NotificationService {
     // Create all notifications
     for (const notification of notifications) {
       await storage.createNotification(notification);
+    }
+
+    // Send emails to contracts managers
+    for (const user of targetUsers) {
+      try {
+        await sendEmail({
+          to: user.email,
+          subject: `New Requisition Requires Your Approval - ${requisitionNumber}`,
+          html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <h2 style="color: #2563eb;">New Requisition Requires Contracts Approval</h2>
+              
+              <p>Hello ${user.name},</p>
+              
+              <p><strong>${requestedByName}</strong> has submitted a new requisition that requires your approval:</p>
+              
+              <div style="background-color: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
+                <p><strong>Requisition Number:</strong> ${requisitionNumber}</p>
+                <p><strong>Submitted by:</strong> ${requestedByName}</p>
+                <p><strong>Total Amount:</strong> £${totalAmount}</p>
+                <p><strong>Status:</strong> Pending Contracts Manager Approval</p>
+              </div>
+              
+              <p>Please review and approve this requisition so it can proceed to Finance for final approval.</p>
+              
+              <div style="margin: 30px 0;">
+                <a href="${process.env.BASE_URL || 'https://civcon-office.replit.app'}/requisitions" 
+                   style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+                  Review Requisition
+                </a>
+              </div>
+              
+              <p style="color: #666; font-size: 14px;">
+                This is an automated notification from Civcon Office Procurement System.
+              </p>
+            </div>
+          `,
+          emailType: 'requisition_approval',
+          entityId: requisitionId
+        });
+        console.log(`Email sent to contracts manager ${user.email} for requisition ${requisitionNumber}`);
+      } catch (error) {
+        console.error(`Failed to send email to ${user.email}:`, error);
+      }
     }
   }
 
