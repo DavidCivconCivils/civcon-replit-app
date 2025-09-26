@@ -2058,45 +2058,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               ccRecipients.push(requester.email);
             }
             
-            console.log(`Sending requisition approval notification to contracts managers: ${primaryRecipient}, CC: ${ccRecipients.join(', ')}`);
-            
-            const emailResult = await emailQueueService.sendEmailImmediately({
-              to: primaryRecipient,
-              cc: ccRecipients.length > 0 ? ccRecipients.join(', ') : undefined,
-              subject: `New Requisition Requires Approval: ${requisition.requisitionNumber}`,
-              text: `A new purchase requisition (${requisition.requisitionNumber}) has been submitted by ${requester.firstName || ''} ${requester.lastName || ''} for project ${project.name} and requires your approval before proceeding to finance for purchase order creation.`,
-              html: `
-                <h1>New Requisition Requires Your Approval</h1>
-                <p>A new purchase requisition has been submitted and requires contracts manager approval:</p>
-                <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                  <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                  <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Delivery Date:</strong> ${requisition.deliveryDate}</li>
-                  <li><strong>Status:</strong> Pending Approval</li>
-                </ul>
-                <p><strong>Action Required:</strong> Please review and approve this requisition to allow it to proceed to the finance team for purchase order creation.</p>
-                <p>You can review and approve this requisition by accessing the procurement system.</p>
-                <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
-              `,
-              attachments: [
-                {
-                  filename: `${requisition.requisitionNumber}.pdf`,
-                  content: pdfBuffer
-                }
-              ],
-              emailType: 'requisition_approval_request',
-              entityId: requisition.id,
-              createdBy: userId
-            });
-
-            if (emailResult.success) {
-              console.log(`Contracts manager approval notification sent - Message ID: ${emailResult.messageId}`);
-            } else {
-              console.error('Failed to send contracts manager notification email:', emailResult.error);
-            }
+            // Email to contracts managers is now handled by NotificationService.notifyRequisitionApproval
+            console.log('Contracts manager notification will be sent via NotificationService');
           } else {
             console.warn('No contracts managers or finance/admin users found to notify');
           }
