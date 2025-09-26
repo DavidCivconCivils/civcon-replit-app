@@ -468,8 +468,8 @@ export default function Requisitions() {
                                     <XCircle size={16} />
                                   </Button>
                                 )}
-                                {/* Contracts manager and admin can approve/deny pending requisitions (but not their own) */}
-                                {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && req.requestedById !== user?.id && (
+                                {/* Contracts manager and admin can approve/deny pending requisitions */}
+                                {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
                                   <>
                                     <Button 
                                       variant="ghost" 
