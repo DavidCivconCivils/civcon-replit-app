@@ -52,6 +52,23 @@ Preferred communication style: Simple, everyday language.
 - **NEW**: Reduced memory usage through intelligent caching and query cleanup
 - **NEW**: 75% reduction in API polling frequency while maintaining real-time features
 
+### Mobile UI/UX Optimizations (October 2025)
+- **Sidebar Responsiveness**: Converted fixed-width sidebar to full-width mobile overlay (max-width: 320px) with proper drawer behavior
+- **Touch Target Compliance**: Increased all interactive elements to minimum 44px × 44px for mobile accessibility:
+  - Header buttons (notifications, help, user menu): 44px → 48px
+  - Sidebar logout button: 44px minimum
+  - Mobile menu toggle: 44px minimum
+  - Dialog close buttons: 44px minimum
+- **Dialog Mobile Optimization**: 
+  - Dialogs now use `calc(100% - 2rem)` width on mobile to prevent edge clipping
+  - Reduced padding on mobile (16px) vs desktop (24px)
+  - Fixed alert dialogs with same responsive treatment
+- **Horizontal Scroll Prevention**: 
+  - Added `overflow-x: hidden` to body and html elements
+  - Forms and dialog contents constrained to viewport width
+  - Mobile-safe utility classes added (`.mobile-no-scroll`, `.mobile-safe-grid`, `.touch-target-44`)
+- **Mobile Testing**: All interactive elements now include `data-testid` attributes for automated testing
+
 ## System Architecture
 
 ### Frontend

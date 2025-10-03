@@ -29,7 +29,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
 
   return (
     <div className={cn(
-      "w-56 sm:w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform",
+      "w-full sm:w-72 md:w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform max-w-xs sm:max-w-sm md:max-w-none",
       isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
     )}>
       <div className="flex flex-col h-full">
@@ -90,10 +90,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   logoutMutation.mutate();
                 }}
                 disabled={logoutMutation.isPending}
-                className="p-1.5 rounded-md hover:bg-primary-light button-press disabled:opacity-50"
+                className="p-2.5 sm:p-3 rounded-md hover:bg-primary-light button-press disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label="Logout"
+                data-testid="button-logout-sidebar"
               >
-                <LogOut className="h-4 w-4 sm:h-5 sm:w-5" />
+                <LogOut className="h-5 w-5 sm:h-6 sm:w-6" />
               </button>
             </div>
           </div>

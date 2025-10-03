@@ -83,6 +83,29 @@
   .focus-simple:focus {
     @apply outline-none ring-2 ring-blue-500 ring-opacity-50;
   }
+  
+  /* Mobile-optimized utilities */
+  .mobile-no-scroll {
+    @apply overflow-x-hidden;
+    max-width: 100%;
+  }
+  
+  .mobile-safe-grid {
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-4;
+  }
+  
+  .mobile-full-width {
+    @apply w-full max-w-full;
+  }
+  
+  /* Touch target minimum size */
+  .touch-target-44 {
+    @apply min-h-[44px] min-w-[44px];
+  }
+  
+  .touch-target-48 {
+    @apply min-h-[48px] min-w-[48px];
+  }
 }
 
 @layer base {
@@ -99,6 +122,17 @@
     @apply font-sans antialiased text-foreground;
     background: var(--gradient-subtle);
     min-height: 100vh;
+    overflow-x: hidden;
+  }
+  
+  html {
+    overflow-x: hidden;
+  }
+  
+  /* Prevent horizontal scrolling on forms and containers */
+  form, .dialog-content, .popover-content, .sheet-content {
+    max-width: 100%;
+    overflow-x: hidden;
   }
 
   /* PERFORMANCE OPTIMIZATION - All animations disabled for 60+ FPS */
