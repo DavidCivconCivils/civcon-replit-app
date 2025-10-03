@@ -58,14 +58,14 @@ export default function Orders() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const tableContainerRef = useRef<HTMLDivElement>(null);
   
-  // Live auto-refresh for instant collaboration updates
+  // Smart auto-refresh with balanced performance (2 minutes)
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders', 
-    interval: 15 * 1000 // 15 seconds - live updates
+    interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
   useAutoRefresh({ 
     queryKey: '/api/purchase-orders/email-status', 
-    interval: 30 * 1000 // 30 seconds for email status - frequent updates
+    interval: 2 * 60 * 1000 // 2 minutes for email status - balanced performance
   });
 
   // Check if user is finance, admin, or contracts manager (for extended permissions)
@@ -86,24 +86,24 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Live loading with instant updates for real-time collaboration
+  // Optimized loading - fast initial load with smart caching
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    staleTime: 5 * 1000, // 5 seconds for live updates
-    gcTime: 60 * 1000, // 1 minute in memory for performance
-    refetchOnWindowFocus: true, // Refetch when window gets focus
-    refetchOnMount: true, // Always refetch on mount for fresh data
-    refetchOnReconnect: true, // Refetch when network reconnects
+    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
+    refetchOnWindowFocus: false, // Manual refresh via button for better control
+    refetchOnMount: false, // Use cached data for instant loading
+    refetchOnReconnect: true, // Only refetch when network reconnects
   });
 
-  // Live requisitions loading with instant updates
+  // Optimized requisitions loading with smart caching
   const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
     queryKey: ['/api/requisitions'],
-    staleTime: 5 * 1000, // 5 seconds for live updates
-    gcTime: 60 * 1000, // 1 minute in memory for performance
-    refetchOnWindowFocus: true, // Refetch when window gets focus
-    refetchOnMount: true, // Always refetch on mount for fresh data
-    refetchOnReconnect: true, // Refetch when network reconnects
+    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
+    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
+    refetchOnWindowFocus: false, // Manual refresh via button for better control
+    refetchOnMount: false, // Use cached data for instant loading
+    refetchOnReconnect: true, // Only refetch when network reconnects
   });
 
   // Memoized filtered requisitions to prevent unnecessary recalculations
