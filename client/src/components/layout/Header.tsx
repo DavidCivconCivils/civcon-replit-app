@@ -39,8 +39,8 @@ export default function Header() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight h-7 w-7 sm:h-8 sm:w-8 md:h-10 md:w-10">
-                    <HelpCircle className="icon-responsive-sm" />
+                  <Button variant="ghost" size="icon" className="rounded-full text-neutral-textLight h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" data-testid="button-help">
+                    <HelpCircle className="h-5 w-5 sm:h-6 sm:w-6" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -52,13 +52,13 @@ export default function Header() {
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-1 sm:gap-2 p-1 sm:p-1.5 md:p-2">
-                    <Avatar className="h-6 w-6 sm:h-7 sm:w-7 md:h-8 md:w-8">
-                      <AvatarFallback className="bg-primary text-primary-foreground text-xs sm:text-sm">
+                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" data-testid="button-user-menu">
+                    <Avatar className="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10">
+                      <AvatarFallback className="bg-primary text-primary-foreground text-sm sm:text-base">
                         {getInitials(user.firstName || "", user.lastName || "")}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="hidden lg:inline-block font-medium text-responsive-xs">
+                    <span className="hidden lg:inline-block font-medium text-sm">
                       {user.firstName || user.email}
                     </span>
                   </Button>

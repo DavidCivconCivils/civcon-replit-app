@@ -134,12 +134,12 @@ export function NotificationCenter() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <AnimatedButton variant="ghost" size="icon" className="relative interactive-scale gentle-bounce" ripple={false}>
-          <Bell className="h-5 w-5" />
+        <AnimatedButton variant="ghost" size="icon" className="relative interactive-scale gentle-bounce h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" ripple={false} data-testid="button-notifications">
+          <Bell className="h-5 w-5 sm:h-6 sm:w-6" />
           {unreadCount > 0 && (
             <Badge 
               variant="destructive" 
-              className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs animate-pulse-soft"
+              className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs animate-pulse-soft"
             >
               {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>

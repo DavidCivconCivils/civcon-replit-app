@@ -37,10 +37,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       {/* Mobile menu button */}
       <button 
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-        className="fixed top-2 left-2 z-50 block md:hidden p-2 rounded-md text-white bg-primary shadow-lg transition-all duration-200 hover:bg-primary-dark"
+        className="fixed top-3 left-3 z-50 block md:hidden p-2.5 rounded-md text-white bg-primary shadow-lg hover:bg-primary-dark min-h-[44px] min-w-[44px] flex items-center justify-center"
         aria-label="Toggle menu"
+        data-testid="button-toggle-menu"
       >
-        {isSidebarOpen ? <X className="h-4 w-4 sm:h-5 sm:w-5" /> : <Menu className="h-4 w-4 sm:h-5 sm:w-5" />}
+        {isSidebarOpen ? <X className="h-5 w-5 sm:h-6 sm:w-6" /> : <Menu className="h-5 w-5 sm:h-6 sm:w-6" />}
       </button>
       
       {/* Mobile overlay */}

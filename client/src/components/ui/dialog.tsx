@@ -38,7 +38,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg sm:rounded-lg",
+        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-4 sm:p-6 shadow-lg sm:rounded-lg md:w-full",
         className
       )}
       style={{
@@ -49,8 +49,8 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 p-1.5 bg-neutral-100 text-neutral-500 hover:bg-neutral-200 focus:outline-none disabled:pointer-events-none">
-        <X className="h-4 w-4" />
+      <DialogPrimitive.Close className="absolute right-2 top-2 sm:right-4 sm:top-4 p-2 sm:p-1.5 bg-neutral-100 text-neutral-500 hover:bg-neutral-200 focus:outline-none disabled:pointer-events-none min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md" data-testid="button-close-dialog">
+        <X className="h-5 w-5 sm:h-4 sm:w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
