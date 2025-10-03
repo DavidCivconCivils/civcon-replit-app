@@ -2276,6 +2276,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         updateData.contractsApprovedAt = new Date();
       }
       
+      // CRITICAL FIX: If approving to final status, check for duplicate PO number BEFORE updating requisition
+      if (status === 'approved' && poNumber) {
+        const existingPOByNumber = await storage.getPurchaseOrderByNumber(poNumber);
+        if (existingPOByNumber) {
+          return res.status(400).json({ 
+            message: `Purchase Order number ${poNumber} already exists. Please use a different PO number.`,
+            error: 'DUPLICATE_PO_NUMBER'
+          });
+        }
+      }
+      
       const updatedRequisition = await storage.updateRequisition(id, updateData);
       
       // If approved, create a purchase order
@@ -2302,16 +2313,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           try {
             purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
           } catch (error: any) {
-            // If PO creation fails due to duplicate number, return error without modifying requisition
-            if (error.message && error.message.includes('already exists')) {
-              // Revert the requisition status back to pending since PO creation failed
-              await storage.updateRequisition(id, { status: 'pending' });
-              return res.status(400).json({ 
-                message: error.message,
-                error: 'DUPLICATE_PO_NUMBER'
-              });
-            }
-            throw error; // Re-throw other errors
+            // This should not happen now since we check for duplicates before updating status
+            // But keep error handling for other potential PO creation errors
+            console.error('Unexpected error creating PO:', error);
+            throw error;
           }
           
           // Send email to supplier/depot and requester if purchase order was created
