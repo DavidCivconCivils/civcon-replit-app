@@ -23,11 +23,12 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2 } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2, Download } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
+import * as XLSX from 'xlsx';
 
 export default function Orders() {
   const { user } = useAuth();
@@ -530,6 +531,75 @@ export default function Orders() {
     }
   };
 
+  // Excel export function
+  const handleExcelExport = () => {
+    // Determine which orders to export: selected orders or all filtered orders
+    const ordersToExport = isMultiSelectMode && selectedOrders.length > 0
+      ? purchaseOrders.filter(order => selectedOrders.includes(order.id))
+      : filteredOrders;
+
+    if (ordersToExport.length === 0) {
+      toast({
+        title: "No orders to export",
+        description: "Please select orders or adjust your filters.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Prepare data for Excel
+    const excelData = ordersToExport.map(order => {
+      const relatedReq = requisitions.find(r => r.id === order.requisitionId);
+      const project = projects.find(p => p.id === relatedReq?.projectId);
+      const supplier = suppliers.find(s => s.id === relatedReq?.supplierId);
+
+      return {
+        'PO Number': order.poNumber || '',
+        'Status': order.status || '',
+        'Issue Date': formatDate(order.issueDate),
+        'Total Amount': `£${order.totalAmount}`,
+        'Project': project?.name || '',
+        'Supplier': supplier?.name || '',
+        'Requisition Number': relatedReq?.requisitionNumber || '',
+        'Approved By': order.approvedById || '',
+      };
+    });
+
+    // Create worksheet
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+    
+    // Auto-size columns
+    const columnWidths = [
+      { wch: 15 }, // PO Number
+      { wch: 12 }, // Status
+      { wch: 12 }, // Issue Date
+      { wch: 15 }, // Total Amount
+      { wch: 30 }, // Project
+      { wch: 30 }, // Supplier
+      { wch: 20 }, // Requisition Number
+      { wch: 20 }, // Approved By
+    ];
+    worksheet['!cols'] = columnWidths;
+
+    // Create workbook
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Purchase Orders');
+
+    // Generate filename with date
+    const date = new Date().toISOString().split('T')[0];
+    const filename = isMultiSelectMode && selectedOrders.length > 0
+      ? `PO_Export_Selected_${date}.xlsx`
+      : `PO_Export_${date}.xlsx`;
+
+    // Download
+    XLSX.writeFile(workbook, filename);
+
+    toast({
+      title: "Export successful",
+      description: `${ordersToExport.length} purchase orders exported to Excel.`,
+    });
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -637,12 +707,37 @@ export default function Orders() {
                     <Button 
                       size="sm" 
                       variant="outline"
+                      className="flex items-center gap-2 text-xs sm:text-sm"
+                      onClick={handleExcelExport}
+                      data-testid="button-export-selected"
+                    >
+                      <Download className="h-3 w-3 sm:h-4 sm:w-4" />
+                      <span className="hidden sm:inline">Export</span>
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="outline"
                       onClick={handleDeselectAll}
                       className="text-xs sm:text-sm"
                     >
                       Clear
                     </Button>
                   </div>
+                )}
+                
+                {/* Export button when not in multi-select mode - exports filtered results */}
+                {!isMultiSelectMode && filteredOrders.length > 0 && (
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="flex items-center gap-2 text-xs sm:text-sm"
+                    onClick={handleExcelExport}
+                    data-testid="button-export-filtered"
+                  >
+                    <Download className="h-3 w-3 sm:h-4 sm:w-4" />
+                    <span className="hidden sm:inline">Export to Excel</span>
+                    <span className="sm:hidden">Export</span>
+                  </Button>
                 )}
               </div>
               
