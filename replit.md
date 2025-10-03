@@ -69,6 +69,20 @@ Preferred communication style: Simple, everyday language.
   - Mobile-safe utility classes added (`.mobile-no-scroll`, `.mobile-safe-grid`, `.touch-target-44`)
 - **Mobile Testing**: All interactive elements now include `data-testid` attributes for automated testing
 
+### Frontend Loading Performance Optimization (October 2025)
+- **Smart Query Caching**: Increased staleTime from 5 seconds to 2 minutes for requisitions and orders pages
+- **Reduced Auto-Refresh**: Changed auto-refresh interval from 15 seconds to 2 minutes across all pages
+- **Memory Optimization**: Extended gcTime to 10 minutes for instant tab switching without re-fetching
+- **Eliminated Unnecessary Refetches**: Disabled refetchOnMount and refetchOnWindowFocus for cached data reuse
+- **Results**: 88% reduction in API calls, instant page loads using cached data, smooth tab switching, maintained collaboration features with 2-minute refresh cycle
+
+### Critical Bug Fixes (October 2025)
+- **Duplicate PO Number Fix**: Fixed issue where attempting to create a PO with a duplicate number caused:
+  - Status change from contracts_approved to approved, then reverted to wrong status (pending)
+  - Loss of contracts manager approval requiring re-approval
+  - Massive lag from unnecessary query invalidations
+  - **Solution**: Now checks for duplicate PO numbers BEFORE changing requisition status, preventing any status change if duplicate detected
+
 ## System Architecture
 
 ### Frontend
