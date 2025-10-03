@@ -613,6 +613,70 @@ export default function Requisitions() {
                                       <Mail className="icon-responsive-sm" />
                                     </Button>
                                   )}
+                                  {/* Contracts manager and admin can approve/deny pending requisitions */}
+                                  {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                    <>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="sm" 
+                                        className="btn-action text-success hover:text-success/80"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleApproveRequisition(req.id);
+                                        }}
+                                        data-testid={`button-mobile-approve-${req.id}`}
+                                        title="Approve requisition"
+                                      >
+                                        <CheckCircle className="icon-responsive-sm" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="btn-action text-destructive hover:text-destructive/80"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setRequisitionToApprove(req.id);
+                                          setShowApprovalDialog(true);
+                                        }}
+                                        data-testid={`button-mobile-deny-${req.id}`}
+                                        title="Deny requisition"
+                                      >
+                                        <XCircle className="icon-responsive-sm" />
+                                      </Button>
+                                    </>
+                                  )}
+                                  {/* Finance and admin can approve/deny contracts_approved requisitions (final approval + PO creation) */}
+                                  {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                    <>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="sm" 
+                                        className="btn-action text-success hover:text-success/80"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleApproveRequisition(req.id);
+                                        }}
+                                        data-testid={`button-mobile-final-approve-${req.id}`}
+                                        title="Final approval - Create PO"
+                                      >
+                                        <CheckCircle className="icon-responsive-sm" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="btn-action text-destructive hover:text-destructive/80"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setRequisitionToApprove(req.id);
+                                          setShowApprovalDialog(true);
+                                        }}
+                                        data-testid={`button-mobile-final-deny-${req.id}`}
+                                        title="Deny requisition"
+                                      >
+                                        <XCircle className="icon-responsive-sm" />
+                                      </Button>
+                                    </>
+                                  )}
                                 </ResponsiveTableActions>
                               </div>
                             </div>
