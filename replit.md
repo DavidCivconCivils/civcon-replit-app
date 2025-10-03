@@ -8,6 +8,13 @@ This project is a full-stack procurement management system designed for construc
 
 Preferred communication style: Simple, everyday language.
 
+**CRITICAL REQUIREMENT - Cross-Device Compatibility:**
+- **Every change must work consistently across ALL devices** (desktop, tablet, mobile)
+- When adding features or buttons to desktop view, ALWAYS add them to mobile/responsive views as well
+- Test both desktop table views AND mobile card views for every UI change
+- Never implement functionality that only works on one device type
+- The application is used in the field on mobile devices, so mobile compatibility is essential
+
 ## Recent Performance Optimizations (September 2025)
 
 ### FPS Optimization & Dialog Positioning Fixes
