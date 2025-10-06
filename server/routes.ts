@@ -2804,19 +2804,6 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         });
       }
       
-      // Log data being sent to PDF generator
-      console.log('[PDF DEBUG] Data check:', {
-        hasSupplierAccountNumber: !!supplier.accountNumber,
-        supplierAccountNumber: supplier.accountNumber,
-        hasSiteContactName: !!project.siteContactName,
-        siteContactName: project.siteContactName,
-        siteContactPhone: project.siteContactPhone,
-        hasDeliveryInstructions: !!requisition.deliveryInstructions,
-        deliveryInstructions: requisition.deliveryInstructions,
-        firstItemVatType: items[0]?.vatType,
-        firstItemAccountCode: items[0]?.accountCode
-      });
-
       // Generate the PDF
       const pdfBuffer = await generatePDF('purchaseOrder', {
         purchaseOrder,
