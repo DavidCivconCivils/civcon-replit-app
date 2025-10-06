@@ -1,6 +1,4 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
-import { persistQueryClient } from '@tanstack/react-query-persist-client';
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -77,9 +75,9 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: false, // Disabled - show cached data instantly
+      refetchOnWindowFocus: false, // Disabled - show cached data instantly within session
       staleTime: 5 * 60 * 1000, // 5 minutes - balance between freshness and performance
-      gcTime: 30 * 60 * 1000, // 30 minutes - keep cached data for fast navigation
+      gcTime: 30 * 60 * 1000, // 30 minutes - keep cached data in memory for fast navigation
       retry: 1,
       retryDelay: 1000,
       refetchOnMount: false, // Disabled - instant page loads with cached data
@@ -89,20 +87,4 @@ export const queryClient = new QueryClient({
       retry: false,
     },
   },
-});
-
-// Configure localStorage persistence for instant page loads
-const localStoragePersister = createSyncStoragePersister({
-  storage: window.localStorage,
-  key: 'CIVCON_QUERY_CACHE',
-  serialize: JSON.stringify,
-  deserialize: JSON.parse,
-});
-
-// Persist query client cache to localStorage
-persistQueryClient({
-  queryClient,
-  persister: localStoragePersister,
-  maxAge: 1000 * 60 * 60 * 24, // 24 hours - cache persists across sessions
-  buster: 'v1', // Increment to invalidate all cached data on breaking changes
 });

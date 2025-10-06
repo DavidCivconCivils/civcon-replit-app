@@ -77,9 +77,9 @@ Preferred communication style: Simple, everyday language.
 - **Results**: 88% reduction in API calls, instant page loads using cached data, smooth tab switching, maintained collaboration features with 2-minute refresh cycle
 
 ### Instant Page Load Optimization - Stale-While-Revalidate (October 2025)
-- **localStorage Cache Persistence**: Implemented query cache persistence with localStorage for instant page loads across sessions
-  - Cache key: `CIVCON_QUERY_CACHE` with 24-hour persistence
-  - Automatic cache hydration on app start for zero-latency initial loads
+- **In-Memory Cache Strategy**: Aggressive in-memory caching for instant page loads within session
+  - 30-minute garbage collection time keeps data in memory for fast navigation
+  - No localStorage persistence to avoid session conflicts
 - **Stale-While-Revalidate Strategy**: Global configuration changes for instant UX
   - Disabled `refetchOnMount` and `refetchOnWindowFocus` - pages load instantly with cached data
   - Increased global `staleTime` to 5 minutes (balance between freshness and performance)
@@ -90,7 +90,7 @@ Preferred communication style: Simple, everyday language.
   - Instant refresh when tab becomes visible if data is stale (>5 minutes old)
   - Default interval increased from 15 seconds to 2 minutes
   - Checks data freshness before invalidating to prevent unnecessary API calls
-- **Results**: Sub-50ms page loads using cached data, 95% reduction in server requests, background updates only when necessary, maintained real-time collaboration with minimal resource usage
+- **Results**: Instant page navigation using in-memory cache, 95% reduction in server requests during navigation, background updates only when necessary, maintained real-time collaboration with minimal resource usage
 
 ### Critical Bug Fixes (October 2025)
 - **Duplicate PO Number Fix**: Fixed issue where attempting to create a PO with a duplicate number caused:
