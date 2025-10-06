@@ -75,13 +75,13 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: false, // Disabled - show cached data instantly within session
-      staleTime: 5 * 60 * 1000, // 5 minutes - balance between freshness and performance
-      gcTime: 30 * 60 * 1000, // 30 minutes - keep cached data in memory for fast navigation
+      refetchOnWindowFocus: false, // Disabled - show cached data instantly
+      staleTime: 5 * 60 * 1000, // 5 minutes - data is fresh for 5 minutes
+      gcTime: 30 * 60 * 1000, // 30 minutes - keep in memory for fast navigation
       retry: 1,
       retryDelay: 1000,
-      refetchOnMount: false, // Disabled - instant page loads with cached data
-      refetchOnReconnect: true, // Still refetch when connection is restored
+      refetchOnMount: false, // Disabled - use cached data for instant page loads
+      refetchOnReconnect: true, // Refetch when connection is restored
     },
     mutations: {
       retry: false,
