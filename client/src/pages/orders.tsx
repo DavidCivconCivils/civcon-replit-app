@@ -992,7 +992,7 @@ export default function Orders() {
                 <MobileCardList>
                   {displayedOrders.map((order) => {
                     const relatedRequisition = requisitions?.find(req => req.id === order.requisitionId);
-                    const performance = relatedRequisition && relatedRequisition.deliveryDate
+                    const performance = relatedRequisition && relatedRequisition.createdAt && relatedRequisition.deliveryDate
                       ? calculateOrderPerformance(relatedRequisition.createdAt, relatedRequisition.deliveryDate)
                       : null;
                     
