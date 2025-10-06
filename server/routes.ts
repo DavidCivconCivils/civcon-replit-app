@@ -2757,7 +2757,58 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
   
-  // Generate PDF for purchase order
+  // Fast PDF generation with pre-fetched data (POST endpoint)
+  app.post('/api/purchase-orders/:id/pdf', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      // Use pre-fetched data from request body (no database queries!)
+      const { purchaseOrder, requisition, items, project, supplier, depot, approver, user } = req.body;
+      
+      if (!purchaseOrder || !requisition || !items || !project || !supplier || !approver) {
+        return res.status(400).json({ 
+          message: "Missing required data for PDF generation",
+          details: {
+            hasPurchaseOrder: !!purchaseOrder,
+            hasRequisition: !!requisition,
+            hasItems: !!items,
+            hasProject: !!project,
+            hasSupplier: !!supplier,
+            hasApprover: !!approver
+          }
+        });
+      }
+      
+      // Generate the PDF with pre-fetched data (no database queries!)
+      const pdfBuffer = await generatePDF('purchaseOrder', {
+        purchaseOrder,
+        requisition,
+        items,
+        project,
+        supplier,
+        depot,
+        approver,
+        user
+      });
+      
+      // Set the response headers for PDF download
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="purchase-order-${purchaseOrder.poNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      // Send the PDF
+      res.send(pdfBuffer);
+      
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      res.status(500).json({ message: "Failed to generate PDF", error: String(error) });
+    }
+  });
+
+  // Generate PDF for purchase order (fallback GET endpoint)
   app.get('/api/purchase-orders/:id/pdf', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
