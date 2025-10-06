@@ -216,7 +216,9 @@ export async function generatePDF(
   };
 
   // Add header to first page
+  const headerStart = Date.now();
   addPageHeader();
+  console.log(`[PDF PERF] Header: ${Date.now() - headerStart}ms`);
 
   // Document header - left side
   currentY = 15;
@@ -363,6 +365,7 @@ export async function generatePDF(
   const leftBoxX = margin;
   const rightBoxX = margin + boxWidth + 6;
 
+  const boxesStart = Date.now();
   // Supplier Information Box (Left) - Light Civcon blue
   doc.setFillColor(230, 240, 250); // Light blue background
   doc.rect(leftBoxX, currentY, boxWidth, gridBoxHeight, 'F');
@@ -492,8 +495,10 @@ export async function generatePDF(
   }
 
   currentY += gridBoxHeight + 8;
+  console.log(`[PDF PERF] Info boxes: ${Date.now() - boxesStart}ms`);
 
   // Items Table section - more compact
+  const tableStart = Date.now();
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.text(`${type === 'requisition' ? 'Requisition' : 'Purchase Order'} Items`, margin, currentY);
@@ -637,8 +642,10 @@ export async function generatePDF(
     
     currentY += 6;
   }
+  console.log(`[PDF PERF] Table rendering: ${Date.now() - tableStart}ms`);
 
   // Purchase Order specific sections
+  const footerStart = Date.now();
   if (type === 'purchaseOrder') {
 
     // Invoice submission instructions with proper sizing and text wrapping
@@ -802,6 +809,8 @@ export async function generatePDF(
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(128, 128, 128);
   doc.text(`Generated: ${format(new Date(), 'MMM dd, yyyy h:mm a')}`, pageWidth - 60, currentY);
+  
+  console.log(`[PDF PERF] Footer sections: ${Date.now() - footerStart}ms`);
 
   // Return PDF as buffer
   try {
