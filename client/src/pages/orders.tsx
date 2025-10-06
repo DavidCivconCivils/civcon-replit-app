@@ -272,52 +272,18 @@ export default function Orders() {
     });
   }, [projects]);
 
-  // Generate PDF mutation with pre-fetched data (fast - no database queries!)
+  // Generate PDF mutation
   const generatePdfMutation = useMutation({
     mutationFn: async (orderId: number) => {
-      // Use already-loaded orderDetails if available (eliminates 500ms database query!)
-      if (orderDetails && orderDetails.id === orderId) {
-        // Send pre-fetched data via POST for instant PDF generation
-        const response = await apiRequest("POST", `/api/purchase-orders/${orderId}/pdf`, {
-          purchaseOrder: {
-            id: orderDetails.id,
-            poNumber: orderDetails.poNumber,
-            requisitionId: orderDetails.requisitionId,
-            approvedById: orderDetails.approvedById,
-            issueDate: orderDetails.issueDate,
-            status: orderDetails.status,
-            totalAmount: orderDetails.totalAmount,
-            createdAt: orderDetails.createdAt,
-            updatedAt: orderDetails.updatedAt
-          },
-          requisition: orderDetails.requisition,
-          items: orderDetails.items,
-          project: orderDetails.project,
-          supplier: orderDetails.supplier,
-          depot: orderDetails.depot,
-          approver: orderDetails.user,
-          user: orderDetails.requestedBy
-        });
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `PO-${orderId}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } else {
-        // Fallback to GET if data not available
-        const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/pdf`);
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `PO-${orderId}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
+      const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/pdf`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PO-${orderId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     },
     onError: (error: Error) => {
       toast({
