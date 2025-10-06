@@ -1,4 +1,6 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
+import { persistQueryClient } from '@tanstack/react-query-persist-client';
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -75,17 +77,32 @@ export const queryClient = new QueryClient({
     queries: {
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
-      refetchOnWindowFocus: true, // Enable for instant updates when switching tabs
-      staleTime: 10 * 1000, // 10 seconds - very fresh data for live updates
-      gcTime: 60 * 1000, // 1 minute garbage collection for frequent updates
-      retry: 1, // Single retry for failed requests
-      retryDelay: 1000, // 1 second delay between retries
-      // Live update optimizations
-      refetchOnMount: true, // Always get fresh data on component mount
-      refetchOnReconnect: true, // Refetch when connection is restored
+      refetchOnWindowFocus: false, // Disabled - show cached data instantly
+      staleTime: 5 * 60 * 1000, // 5 minutes - balance between freshness and performance
+      gcTime: 30 * 60 * 1000, // 30 minutes - keep cached data for fast navigation
+      retry: 1,
+      retryDelay: 1000,
+      refetchOnMount: false, // Disabled - instant page loads with cached data
+      refetchOnReconnect: true, // Still refetch when connection is restored
     },
     mutations: {
       retry: false,
     },
   },
+});
+
+// Configure localStorage persistence for instant page loads
+const localStoragePersister = createSyncStoragePersister({
+  storage: window.localStorage,
+  key: 'CIVCON_QUERY_CACHE',
+  serialize: JSON.stringify,
+  deserialize: JSON.parse,
+});
+
+// Persist query client cache to localStorage
+persistQueryClient({
+  queryClient,
+  persister: localStoragePersister,
+  maxAge: 1000 * 60 * 60 * 24, // 24 hours - cache persists across sessions
+  buster: 'v1', // Increment to invalidate all cached data on breaking changes
 });
