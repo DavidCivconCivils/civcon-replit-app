@@ -58,16 +58,22 @@ export async function generatePDF(
   type: 'requisition' | 'purchaseOrder',
   data: RequisitionData | PurchaseOrderData
 ): Promise<Buffer> {
+  const perfStart = Date.now();
+  
   // Load logo once and cache it for all pages
+  const logoStart = Date.now();
   const logoData = loadLogoOnce();
+  console.log(`[PDF PERF] Logo load: ${Date.now() - logoStart}ms`);
 
   // Create PDF with compression options and proper page management
+  const docStart = Date.now();
   const doc = new jsPDF({
     compress: true,
     putOnlyUsedFonts: true,
     precision: 2,
     format: 'a4'
   });
+  console.log(`[PDF PERF] jsPDF init: ${Date.now() - docStart}ms`);
 
   const pageHeight = doc.internal.pageSize.height;
   const pageWidth = doc.internal.pageSize.width;
@@ -85,18 +91,7 @@ export async function generatePDF(
     return false;
   };
 
-  // Helper function to auto-scale text to fit width
-  const autoScaleText = (text: string, maxWidth: number, startSize: number = 10): number => {
-    let fontSize = startSize;
-    doc.setFontSize(fontSize);
-
-    while (doc.getTextWidth(text) > maxWidth && fontSize > 6) {
-      fontSize -= 0.5;
-      doc.setFontSize(fontSize);
-    }
-
-    return fontSize;
-  };
+  // REMOVED: autoScaleText - too slow, use fixed sizes instead
 
   // Fast manual table renderer - replaces slow autoTable
   const drawFastTable = (config: {
@@ -383,16 +378,12 @@ export async function generatePDF(
 
   let supplierY = currentY + 12;
 
-  // Supplier name with auto-scaling and text wrapping (no depot name in display)
+  // Supplier name - fixed size, truncate if needed
   doc.setFont('helvetica', 'bold');
-  const displayName = data.supplier.name; // Only show supplier name, not depot
-  const supplierNameSize = autoScaleText(displayName, boxWidth - 8, 9);
-  doc.setFontSize(supplierNameSize);
-  const supplierNameLines = doc.splitTextToSize(displayName, boxWidth - 8);
-  supplierNameLines.forEach((line: string, index: number) => {
-    doc.text(line, leftBoxX + 4, supplierY + (index * 4));
-  });
-  supplierY += supplierNameLines.length * 4 + 2;
+  doc.setFontSize(9);
+  const displayName = data.supplier.name.length > 35 ? data.supplier.name.substring(0, 32) + '...' : data.supplier.name;
+  doc.text(displayName, leftBoxX + 4, supplierY);
+  supplierY += 6;
   doc.setFont('helvetica', 'normal');
   
   // Add account number if available
@@ -405,32 +396,20 @@ export async function generatePDF(
     supplierY += 4;
   }
 
-  // Multi-line address with better formatting and spacing
+  // Multi-line address - fixed size, simple rendering
   doc.setFontSize(8);
-  let addressLineCount = 0;
-  supplierAddressLines.forEach((line: string, index: number) => {
+  supplierAddressLines.slice(0, 4).forEach((line: string, index: number) => {
     if (line.trim()) {
-      const addressSize = autoScaleText(line.trim(), boxWidth - 8, 8);
-      doc.setFontSize(addressSize);
-      const wrappedLines = doc.splitTextToSize(line.trim(), boxWidth - 8);
-      wrappedLines.forEach((wrappedLine: string, wrapIndex: number) => {
-        doc.text(wrappedLine, leftBoxX + 4, supplierY + (addressLineCount * 3.5));
-        addressLineCount++;
-      });
+      const truncated = line.trim().length > 40 ? line.trim().substring(0, 37) + '...' : line.trim();
+      doc.text(truncated, leftBoxX + 4, supplierY + (index * 3.5));
     }
   });
-  supplierY += addressLineCount * 3.5 + 4;
+  supplierY += Math.min(supplierAddressLines.length, 4) * 3.5 + 4;
 
-  // Contact information with better spacing
-  let contactLineCount = 0;
-  supplierContactLines.forEach((line: string, index: number) => {
-    const contactSize = autoScaleText(line, boxWidth - 8, 8);
-    doc.setFontSize(contactSize);
-    const wrappedContactLines = doc.splitTextToSize(line, boxWidth - 8);
-    wrappedContactLines.forEach((wrappedLine: string, wrapIndex: number) => {
-      doc.text(wrappedLine, leftBoxX + 4, supplierY + (contactLineCount * 3.5));
-      contactLineCount++;
-    });
+  // Contact information - fixed size
+  supplierContactLines.slice(0, 2).forEach((line: string, index: number) => {
+    const truncated = line.length > 40 ? line.substring(0, 37) + '...' : line;
+    doc.text(truncated, leftBoxX + 4, supplierY + (index * 3.5));
   });
 
   // Delivery Information Box (Right) - Light gray with Civcon accent
@@ -449,17 +428,17 @@ export async function generatePDF(
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
 
-  // Delivery Address with auto-scaling and padding
+  // Delivery Address - fixed size, simple rendering
   doc.setFont('helvetica', 'bold');
   doc.text(`Address:`, rightBoxX + 4, deliveryY);
   doc.setFont('helvetica', 'normal');
 
   if (deliveryAddressLines.length > 0) {
-    deliveryAddressLines.forEach((line, index) => {
-      autoScaleText(line, boxWidth - 12, 8);
-      doc.text(line, rightBoxX + 4, deliveryY + 4 + (index * 4));
+    deliveryAddressLines.slice(0, 3).forEach((line, index) => {
+      const truncated = line.length > 35 ? line.substring(0, 32) + '...' : line;
+      doc.text(truncated, rightBoxX + 4, deliveryY + 4 + (index * 4));
     });
-    deliveryY += deliveryAddressLines.length * 4 + 8;
+    deliveryY += Math.min(deliveryAddressLines.length, 3) * 4 + 8;
   } else {
     deliveryY += 6;
   }
@@ -481,12 +460,11 @@ export async function generatePDF(
     doc.setFont('helvetica', 'normal');
     deliveryY += 4;
     
-    autoScaleText(siteContactName, boxWidth - 12, 8);
-    doc.text(siteContactName, rightBoxX + 4, deliveryY);
+    const truncatedName = siteContactName.length > 30 ? siteContactName.substring(0, 27) + '...' : siteContactName;
+    doc.text(truncatedName, rightBoxX + 4, deliveryY);
     deliveryY += 4;
     
     if (siteContactPhone) {
-      autoScaleText(`Phone: ${siteContactPhone}`, boxWidth - 12, 8);
       doc.text(`Phone: ${siteContactPhone}`, rightBoxX + 4, deliveryY);
       deliveryY += 4;
     }
@@ -494,23 +472,22 @@ export async function generatePDF(
     deliveryY += 4; // Add spacing after contact info
   }
 
-  // Required By Date with padding
+  // Required By Date - fixed size
   doc.setFont('helvetica', 'bold');
   doc.text(`Required By:`, rightBoxX + 4, deliveryY);
   doc.setFont('helvetica', 'normal');
-  autoScaleText(format(new Date(deliveryData.deliveryDate), 'MMM dd, yyyy'), boxWidth - 32, 8);
   doc.text(format(new Date(deliveryData.deliveryDate), 'MMM dd, yyyy'), rightBoxX + 28, deliveryY);
   deliveryY += 5;
 
-  // Delivery Instructions with padding
+  // Delivery Instructions - fixed size
   if (deliveryInstructionLines.length > 0) {
     doc.setFont('helvetica', 'bold');
     doc.text(`Instructions:`, rightBoxX + 4, deliveryY);
     doc.setFont('helvetica', 'normal');
 
-    deliveryInstructionLines.forEach((line, index) => {
-      autoScaleText(line, boxWidth - 12, 8);
-      doc.text(line, rightBoxX + 4, deliveryY + 4 + (index * 3.5));
+    deliveryInstructionLines.slice(0, 2).forEach((line, index) => {
+      const truncated = line.length > 35 ? line.substring(0, 32) + '...' : line;
+      doc.text(truncated, rightBoxX + 4, deliveryY + 4 + (index * 3.5));
     });
   }
 
@@ -684,20 +661,18 @@ export async function generatePDF(
     doc.setTextColor(204, 102, 0); // Dark orange text
     doc.text(`INVOICE SUBMISSION INSTRUCTIONS`, margin + 2, currentY + 6);
 
-    // Instructions with auto-scaling and proper line spacing
+    // Instructions - fixed size
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(0, 0, 0);
+    doc.setFontSize(8);
 
     // Line 1: Email instruction
-    autoScaleText(instructionsText1, pageWidth - (margin * 2) - 4, 8);
     doc.text(instructionsText1, margin + 2, currentY + 12);
 
     // Line 2: PO number instruction
-    autoScaleText(instructionsText2, pageWidth - (margin * 2) - 4, 8);
     doc.text(instructionsText2, margin + 2, currentY + 17);
 
     // Line 3: Additional instruction
-    autoScaleText(instructionsText3, pageWidth - (margin * 2) - 4, 8);
     doc.text(instructionsText3, margin + 2, currentY + 22);
 
     // Footer note
@@ -723,9 +698,9 @@ export async function generatePDF(
     doc.setFontSize(8);
     doc.text(`View full terms and conditions online:`, margin + 2, currentY + 10);
 
-    // Auto-scale the URL to fit properly
+    // URL with fixed size
     doc.setTextColor(26, 82, 118); // Civcon blue for link
-    autoScaleText(termsLinkText, pageWidth - (margin * 2) - 4, 7);
+    doc.setFontSize(7);
     doc.text(termsLinkText, margin + 2, currentY + 14);
     doc.setTextColor(0, 0, 0);
 
@@ -745,9 +720,9 @@ export async function generatePDF(
     doc.setFontSize(8);
     doc.text(`View full terms:`, margin + 2, currentY + 9);
 
-    // Auto-scale the URL to fit properly
+    // URL with fixed size
     doc.setTextColor(26, 82, 118); // Civcon blue for link
-    autoScaleText(reqTermsLinkText, pageWidth - (margin * 2) - 4, 7);
+    doc.setFontSize(7);
     doc.text(reqTermsLinkText, margin + 2, currentY + 13);
     doc.setTextColor(0, 0, 0);
 
@@ -830,9 +805,17 @@ export async function generatePDF(
 
   // Return PDF as buffer
   try {
+    const outputStart = Date.now();
     // Convert to string output, which is supported by jsPDF
     const base64Data = doc.output('datauristring').split(',')[1];
-    return Buffer.from(base64Data, 'base64');
+    console.log(`[PDF PERF] PDF output: ${Date.now() - outputStart}ms`);
+    
+    const bufferStart = Date.now();
+    const buffer = Buffer.from(base64Data, 'base64');
+    console.log(`[PDF PERF] Buffer creation: ${Date.now() - bufferStart}ms`);
+    console.log(`[PDF PERF] TOTAL: ${Date.now() - perfStart}ms`);
+    
+    return buffer;
   } catch (error) {
     console.error('Error generating PDF buffer:', error);
     return Buffer.from([]); // Fallback empty buffer in case of error
