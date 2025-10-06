@@ -24,10 +24,44 @@ type PurchaseOrderData = {
   user?: User; // Optional user for requested by field
 };
 
+// Cache logo data globally for performance - load once, reuse everywhere
+let cachedLogoData: string | null = null;
+let logoLoadAttempted = false;
+
+function loadLogoOnce(): string | null {
+  if (logoLoadAttempted) {
+    return cachedLogoData;
+  }
+
+  logoLoadAttempted = true;
+  
+  try {
+    const pngLogoPaths = [
+      path.resolve('./public/Civcon Logo.png'),
+      path.resolve('./public/assets/Civcon Logo.png')
+    ];
+
+    for (const logoPath of pngLogoPaths) {
+      if (fs.existsSync(logoPath)) {
+        const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
+        cachedLogoData = `data:image/png;base64,${logoData}`;
+        return cachedLogoData;
+      }
+    }
+  } catch (error) {
+    console.error('Error loading logo:', error);
+  }
+
+  return null;
+}
+
 export async function generatePDF(
   type: 'requisition' | 'purchaseOrder',
   data: RequisitionData | PurchaseOrderData
 ): Promise<Buffer> {
+  // Load logo once and cache it for all pages
+  const logoData = loadLogoOnce();
+
   // Create PDF with compression options and proper page management
   const doc = new jsPDF({
     compress: true,
@@ -65,30 +99,14 @@ export async function generatePDF(
     return fontSize;
   };
 
-  // Helper function to add header (logo and address) for any page
+  // Helper function to add header (logo and address) for any page - OPTIMIZED
   const addPageHeader = () => {
     try {
-      // Try PNG logo first
-      const pngLogoPaths = [
-        path.resolve('./public/Civcon Logo.png'),
-        path.resolve('./public/assets/Civcon Logo.png')
-      ];
-
-      let logoAdded = false;
-      for (const logoPath of pngLogoPaths) {
-        if (fs.existsSync(logoPath)) {
-          console.log(`Using PNG logo from: ${logoPath}`);
-          const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-          const imgData = `data:image/png;base64,${logoData}`;
-          doc.addImage(imgData, 'PNG', 145, 8, 40, 16);
-          logoAdded = true;
-          break;
-        }
-      }
-
-      if (!logoAdded) {
-        console.log('PNG logo not found, using styled company name');
-        // Use styled company name that looks like a logo
+      if (logoData) {
+        // Use cached logo data - no file I/O!
+        doc.addImage(logoData, 'PNG', 145, 8, 40, 16);
+      } else {
+        // Fallback to styled company name
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(26, 82, 118); // Civcon blue
