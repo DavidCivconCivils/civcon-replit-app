@@ -82,10 +82,6 @@ Preferred communication style: Simple, everyday language.
   - Loss of contracts manager approval requiring re-approval
   - Massive lag from unnecessary query invalidations
   - **Solution**: Now checks for duplicate PO numbers BEFORE changing requisition status, preventing any status change if duplicate detected
-- **PDF Generation Data Loss Fix**: Resolved issue where PDFs were missing critical information (items, amounts, VAT types, account numbers, site contact info)
-  - **Root Cause**: GET PDF endpoint was correctly fetching all data from database, but browser was caching old POST endpoint code
-  - **Solution**: Removed POST endpoint entirely, ensured GET endpoint is the only PDF generation method, cleaned up unused pdf-fast.ts file
-  - **Result**: All PDF data now displays correctly including requisition items, pricing, VAT calculations, supplier account numbers, and project site contact information
 
 ## System Architecture
 
