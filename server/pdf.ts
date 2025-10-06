@@ -1,5 +1,4 @@
 import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { User, Project, Supplier, Requisition, RequisitionItem, PurchaseOrder } from '@shared/schema';
 import fs from 'fs';
@@ -97,6 +96,76 @@ export async function generatePDF(
     }
 
     return fontSize;
+  };
+
+  // Fast manual table renderer - replaces slow autoTable
+  const drawFastTable = (config: {
+    startY: number,
+    columns: { header: string, width: number }[],
+    rows: string[][],
+    footerRows?: string[][]
+  }) => {
+    let y = config.startY;
+    const rowHeight = 6;
+    const cellPadding = 2;
+    
+    // Draw header
+    doc.setFillColor(26, 82, 118); // Civcon blue
+    let x = margin;
+    config.columns.forEach(col => {
+      doc.rect(x, y, col.width, rowHeight, 'F');
+      x += col.width;
+    });
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    x = margin;
+    config.columns.forEach(col => {
+      doc.text(col.header, x + cellPadding, y + 4);
+      x += col.width;
+    });
+    doc.setTextColor(0, 0, 0);
+    y += rowHeight;
+    
+    // Draw rows
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    config.rows.forEach((row, idx) => {
+      // Alternate row colors
+      if (idx % 2 === 0) {
+        doc.setFillColor(245, 245, 245);
+        doc.rect(margin, y, pageWidth - (2 * margin), rowHeight, 'F');
+      }
+      
+      x = margin;
+      row.forEach((cell, cellIdx) => {
+        const maxWidth = config.columns[cellIdx].width - (2 * cellPadding);
+        const text = cell.length > 50 ? cell.substring(0, 47) + '...' : cell;
+        doc.text(text, x + cellPadding, y + 4, { maxWidth });
+        x += config.columns[cellIdx].width;
+      });
+      y += rowHeight;
+    });
+    
+    // Draw footer rows
+    if (config.footerRows && config.footerRows.length > 0) {
+      doc.setFillColor(230, 240, 250);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      
+      config.footerRows.forEach(footerRow => {
+        doc.rect(margin, y, pageWidth - (2 * margin), rowHeight, 'F');
+        x = margin;
+        footerRow.forEach((cell, cellIdx) => {
+          doc.text(cell, x + cellPadding, y + 4);
+          x += config.columns[cellIdx].width;
+        });
+        y += rowHeight;
+      });
+    }
+    
+    return y;
   };
 
   // Helper function to add header (logo and address) for any page - OPTIMIZED
@@ -554,67 +623,43 @@ export async function generatePDF(
     const isLastPage = pageIndex === totalPages - 1;
     const tableFooter = isLastPage ? footerRows : [];
 
-    autoTable(doc, {
+    // Use fast manual table renderer
+    const columns = [
+      { header: '#', width: 10 },
+      { header: 'Description', width: 75 },
+      { header: 'Qty', width: 15 },
+      { header: 'Unit', width: 18 },
+      { header: 'Unit Price', width: 25 },
+      { header: 'VAT', width: 25 },
+      { header: 'Total', width: 20 }
+    ];
+    
+    const rows = pageItems.map(row => [
+      row.index,
+      row.description,
+      row.quantity,
+      row.unit,
+      row.unitPrice,
+      row.vatType,
+      row.totalPrice
+    ]);
+    
+    currentY = drawFastTable({
       startY: currentY,
-      head: [tableColumns.map(col => col.header)],
-      body: pageItems.map(row => tableColumns.map(col => row[col.dataKey as keyof typeof row])),
-      foot: tableFooter,
-      theme: 'striped',
-      margin: { left: margin, right: margin },
-      styles: {
-        fontSize: 8,
-        cellPadding: 2,
-        overflow: 'linebreak',
-        cellWidth: 'auto',
-        minCellHeight: 6
-      },
-      columnStyles: {
-        0: { cellWidth: 10 }, // # column
-        1: { cellWidth: 'auto', minCellWidth: 40 }, // Description
-        2: { cellWidth: 20 }, // Quantity
-        3: { cellWidth: 20 }, // Unit
-        4: { cellWidth: 25 }, // Unit Price
-        5: { cellWidth: 30 }, // VAT
-        6: { cellWidth: 25 }  // Total
-      },
-      headStyles: {
-        fillColor: [26, 82, 118], // Civcon blue
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-        fontSize: 8,
-        halign: 'center'
-      },
-      bodyStyles: {
-        fontSize: 7,
-        textColor: [0, 0, 0]
-      },
-      footStyles: {
-        fillColor: [230, 240, 250], // Light Civcon blue
-        textColor: [0, 0, 0],
-        fontStyle: 'bold',
-        fontSize: 8
-      },
-      didDrawPage: (data) => {
-        currentY = data.cursor?.y || currentY;
-        
-        // Add page numbers to all pages
-        const pageNumber = doc.getNumberOfPages();
-        doc.setFontSize(8);
-        doc.setTextColor(128);
-        doc.text(`Page ${pageNumber}`, pageWidth - margin - 20, pageHeight - 10);
-        doc.setTextColor(0);
-      },
-      // Ensure table doesn't overflow page
-      pageBreak: 'auto',
-      showHead: 'everyPage',
-      rowPageBreak: 'avoid'
+      columns,
+      rows,
+      footerRows: tableFooter.length > 0 ? tableFooter : undefined
     });
-
-    currentY = (doc as any).lastAutoTable.finalY + 6;
+    
+    // Add page number
+    const pageNumber = doc.getNumberOfPages();
+    doc.setFontSize(8);
+    doc.setTextColor(128);
+    doc.text(`Page ${pageNumber}`, pageWidth - margin - 20, pageHeight - 10);
+    doc.setTextColor(0);
+    
+    currentY += 6;
   }
-
-  // Update currentY after table
-  currentY = (doc as any).lastAutoTable.finalY + 6;
 
   // Purchase Order specific sections
   if (type === 'purchaseOrder') {
