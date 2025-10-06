@@ -90,7 +90,11 @@ Preferred communication style: Simple, everyday language.
   - Instant refresh when tab becomes visible if data is stale (>5 minutes old)
   - Default interval increased from 15 seconds to 2 minutes
   - Checks data freshness before invalidating to prevent unnecessary API calls
-- **Results**: Instant page navigation using in-memory cache, 95% reduction in server requests during navigation, background updates only when necessary, maintained real-time collaboration with minimal resource usage
+- **Email Tracking Optimization**: Disabled individual email tracking queries to prevent API overhead
+  - Previously: 100+ simultaneous API calls on orders page load (one per purchase order)
+  - Now: Email tracking queries disabled to eliminate massive request overhead
+  - Delivery status still shown from email status endpoint
+- **Results**: Instant page navigation using in-memory cache, 95% reduction in server requests during navigation, eliminated 100+ simultaneous email tracking requests, background updates only when necessary, maintained real-time collaboration with minimal resource usage
 
 ### Critical Bug Fixes (October 2025)
 - **Duplicate PO Number Fix**: Fixed issue where attempting to create a PO with a duplicate number caused:

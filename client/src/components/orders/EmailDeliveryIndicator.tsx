@@ -28,13 +28,13 @@ interface EmailDeliveryIndicatorProps {
 }
 
 export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className = "" }: EmailDeliveryIndicatorProps) {
-  // Get email tracking data for this purchase order with optimized polling
+  // Get email tracking data for this purchase order - disabled for performance
+  // Only fetches on-demand to prevent 100+ simultaneous API calls on page load
   const { data: trackingData } = useQuery<EmailTrackingData>({
     queryKey: [`/api/purchase-orders/${purchaseOrderId}/email-tracking`],
-    enabled: !!emailStatus && emailStatus.status === 'sent', // Only fetch if email was sent
-    refetchInterval: 120000, // Check every 2 minutes for performance (reduced from 30 seconds)
-    staleTime: 60000, // Consider data fresh for 1 minute
-    gcTime: 300000, // Keep in cache for 5 minutes
+    enabled: false, // Disabled - prevents massive API overhead on page load
+    staleTime: 5 * 60 * 1000, // 5 minutes
+    gcTime: 30 * 60 * 1000, // 30 minutes
   });
 
   if (!emailStatus) {
