@@ -6,7 +6,7 @@ import { z } from "zod";
 import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
-import { generatePDF } from "./pdf";
+import { generateFastPDF as generatePDF } from "./pdf-fast";
 import * as XLSX from 'xlsx';
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
@@ -2032,7 +2032,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         if (project && supplier && requester && items.length > 0) {
           // Import required functions
           const { emailQueueService } = await import('./emailQueue');
-          const { generatePDF } = await import('./pdf');
+          const { generateFastPDF: generatePDF } = await import('./pdf-fast');
           
           // Generate PDF for attachment
           const pdfBuffer = await generatePDF('requisition', {
@@ -2081,7 +2081,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           if (project && supplier && requester && items.length > 0) {
             // Import required functions
             const { emailQueueService } = await import('./emailQueue');
-            const { generatePDF } = await import('./pdf');
+            const { generateFastPDF: generatePDF } = await import('./pdf-fast');
             
             // Generate PDF for attachment
             const pdfBuffer = await generatePDF('requisition', {
@@ -2406,7 +2406,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           if (project && supplier) {
             // Import email service and PDF generator
             const { emailQueueService } = await import('./emailQueue');
-            const { generatePDF } = await import('./pdf');
+            const { generateFastPDF: generatePDF } = await import('./pdf-fast');
             
             // Generate PDF for attachment
             const requisitionItems = await storage.getRequisitionItems(requisition.id);
