@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { 
   Mail, 
   Eye,
@@ -14,7 +15,10 @@ import {
   FileText,
   Calendar,
   Activity,
-  BarChart3
+  BarChart3,
+  ChevronDown,
+  Monitor,
+  MapPin
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 
@@ -33,13 +37,57 @@ interface EmailTrackingData {
   sentAt: Date;
   opens: Array<{
     timestamp: Date;
+    recipientEmail: string;
     ipAddress?: string;
     userAgent?: string;
   }>;
 }
 
+// Helper function to parse user agent string
+function parseUserAgent(userAgent?: string): { browser: string; os: string; device: string } {
+  if (!userAgent) return { browser: 'Unknown', os: 'Unknown', device: 'Unknown' };
+  
+  let browser = 'Unknown Browser';
+  let os = 'Unknown OS';
+  let device = 'Desktop';
+  
+  // Browser detection
+  if (userAgent.includes('Chrome')) browser = 'Chrome';
+  else if (userAgent.includes('Safari') && !userAgent.includes('Chrome')) browser = 'Safari';
+  else if (userAgent.includes('Firefox')) browser = 'Firefox';
+  else if (userAgent.includes('Edge')) browser = 'Edge';
+  else if (userAgent.includes('Opera')) browser = 'Opera';
+  else if (userAgent.includes('MSIE') || userAgent.includes('Trident')) browser = 'Internet Explorer';
+  
+  // OS detection
+  if (userAgent.includes('Windows')) os = 'Windows';
+  else if (userAgent.includes('Mac')) os = 'macOS';
+  else if (userAgent.includes('Linux')) os = 'Linux';
+  else if (userAgent.includes('Android')) os = 'Android';
+  else if (userAgent.includes('iOS') || userAgent.includes('iPhone') || userAgent.includes('iPad')) os = 'iOS';
+  
+  // Device detection
+  if (userAgent.includes('Mobile') || userAgent.includes('Android') || userAgent.includes('iPhone')) device = 'Mobile';
+  else if (userAgent.includes('Tablet') || userAgent.includes('iPad')) device = 'Tablet';
+  
+  return { browser, os, device };
+}
+
 export default function EmailTracking() {
   const [selectedEntityType, setSelectedEntityType] = useState<string>('all');
+  const [expandedEmails, setExpandedEmails] = useState<Set<number>>(new Set());
+  
+  const toggleEmailExpanded = (emailId: number) => {
+    setExpandedEmails(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(emailId)) {
+        newSet.delete(emailId);
+      } else {
+        newSet.add(emailId);
+      }
+      return newSet;
+    });
+  };
   
   // Add auto-refresh for real-time updates
   useAutoRefresh({ 
@@ -200,64 +248,141 @@ export default function EmailTracking() {
                       const latestActivity = [...email.opens]
                         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())[0];
                       
+                      const isExpanded = expandedEmails.has(email.emailLogId);
+                      const uniqueRecipients = new Set(email.opens.map(o => o.recipientEmail));
+                      
                       return (
-                        <div key={email.emailLogId} className="border rounded-lg p-4 space-y-3" data-testid={`email-tracking-${email.emailLogId}`}>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center space-x-3">
-                              <FileText className="h-4 w-4 text-blue-500" />
-                              <div>
-                                <p className="font-medium text-sm">{email.subject}</p>
-                                <p className="text-xs text-gray-500">{email.recipientEmail}</p>
+                        <Collapsible 
+                          key={email.emailLogId} 
+                          open={isExpanded}
+                          onOpenChange={() => toggleEmailExpanded(email.emailLogId)}
+                        >
+                          <div className="border rounded-lg p-4 space-y-3" data-testid={`email-tracking-${email.emailLogId}`}>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-3">
+                                <FileText className="h-4 w-4 text-blue-500" />
+                                <div>
+                                  <p className="font-medium text-sm">{email.subject}</p>
+                                  <p className="text-xs text-gray-500">{email.recipientEmail}</p>
+                                </div>
                               </div>
-                            </div>
-                            <div className="flex items-center space-x-2">
-                              <Badge className={engagement.color}>
-                                {engagement.level}
-                              </Badge>
-                              <span className="text-xs text-gray-500">
-                                {formatDistanceToNow(new Date(email.sentAt), { addSuffix: true })}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="space-y-2">
                               <div className="flex items-center space-x-2">
-                                <Mail className="h-3 w-3 text-blue-500" />
-                                <span className="text-xs font-medium">Sent</span>
-                              </div>
-                              <p className="text-xs text-gray-600">
-                                {format(new Date(email.sentAt), 'MMM dd, HH:mm')}
-                              </p>
-                            </div>
-
-                            <div className="space-y-2">
-                              <div className="flex items-center space-x-2">
-                                <Eye className="h-3 w-3 text-green-500" />
-                                <span className="text-xs font-medium">Opens ({email.opens.length})</span>
-                              </div>
-                              {email.opens.length > 0 ? (
-                                <p className="text-xs text-gray-600">
-                                  Last: {format(new Date(email.opens[0].timestamp), 'MMM dd, HH:mm')}
-                                </p>
-                              ) : (
-                                <p className="text-xs text-gray-500">Not opened</p>
-                              )}
-                            </div>
-
-                          </div>
-
-                          {latestActivity && (
-                            <div className="bg-gray-50 rounded p-2">
-                              <div className="flex items-center space-x-2">
-                                <Calendar className="h-3 w-3 text-gray-400" />
-                                <span className="text-xs text-gray-600">
-                                  Latest activity: {formatDistanceToNow(new Date(latestActivity.timestamp), { addSuffix: true })}
+                                <Badge className={engagement.color}>
+                                  {engagement.level}
+                                </Badge>
+                                <span className="text-xs text-gray-500">
+                                  {formatDistanceToNow(new Date(email.sentAt), { addSuffix: true })}
                                 </span>
                               </div>
                             </div>
-                          )}
-                        </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                              <div className="space-y-2">
+                                <div className="flex items-center space-x-2">
+                                  <Mail className="h-3 w-3 text-blue-500" />
+                                  <span className="text-xs font-medium">Sent</span>
+                                </div>
+                                <p className="text-xs text-gray-600">
+                                  {format(new Date(email.sentAt), 'MMM dd, HH:mm')}
+                                </p>
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="flex items-center space-x-2">
+                                  <Eye className="h-3 w-3 text-green-500" />
+                                  <span className="text-xs font-medium">Opens ({email.opens.length})</span>
+                                </div>
+                                {email.opens.length > 0 ? (
+                                  <p className="text-xs text-gray-600">
+                                    Last: {format(new Date(email.opens[0].timestamp), 'MMM dd, HH:mm')}
+                                  </p>
+                                ) : (
+                                  <p className="text-xs text-gray-500">Not opened</p>
+                                )}
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="flex items-center space-x-2">
+                                  <Users className="h-3 w-3 text-purple-500" />
+                                  <span className="text-xs font-medium">Unique Readers</span>
+                                </div>
+                                <p className="text-xs text-gray-600">{uniqueRecipients.size}</p>
+                              </div>
+                            </div>
+
+                            {email.opens.length > 0 && (
+                              <CollapsibleTrigger asChild>
+                                <button 
+                                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-md touch-target-44"
+                                  data-testid={`toggle-details-${email.emailLogId}`}
+                                >
+                                  <Eye className="h-4 w-4" />
+                                  {isExpanded ? 'Hide' : 'View'} Detailed Tracking ({email.opens.length} events)
+                                  <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                                </button>
+                              </CollapsibleTrigger>
+                            )}
+
+                            <CollapsibleContent className="space-y-2 pt-2">
+                              <div className="border-t pt-3">
+                                <h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+                                  <Activity className="h-4 w-4 text-blue-500" />
+                                  Individual Open Events
+                                </h4>
+                                <div className="space-y-3">
+                                  {email.opens.map((open, idx) => {
+                                    const deviceInfo = parseUserAgent(open.userAgent);
+                                    return (
+                                      <div 
+                                        key={idx} 
+                                        className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 space-y-2"
+                                        data-testid={`open-event-${idx}`}
+                                      >
+                                        <div className="flex items-center justify-between">
+                                          <div className="flex items-center gap-2">
+                                            <Calendar className="h-3 w-3 text-gray-500" />
+                                            <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                                              {format(new Date(open.timestamp), 'MMM dd, yyyy - HH:mm:ss')}
+                                            </span>
+                                          </div>
+                                          <Badge variant="outline" className="text-xs">
+                                            {formatDistanceToNow(new Date(open.timestamp), { addSuffix: true })}
+                                          </Badge>
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+                                          <div className="flex items-center gap-2">
+                                            <Mail className="h-3 w-3 text-blue-500" />
+                                            <span className="text-gray-600 dark:text-gray-400">Email:</span>
+                                            <span className="font-medium text-gray-900 dark:text-gray-100">{open.recipientEmail}</span>
+                                          </div>
+                                          
+                                          <div className="flex items-center gap-2">
+                                            <MapPin className="h-3 w-3 text-green-500" />
+                                            <span className="text-gray-600 dark:text-gray-400">IP:</span>
+                                            <span className="font-mono text-gray-900 dark:text-gray-100">{open.ipAddress || 'Unknown'}</span>
+                                          </div>
+                                          
+                                          <div className="flex items-center gap-2">
+                                            <Monitor className="h-3 w-3 text-purple-500" />
+                                            <span className="text-gray-600 dark:text-gray-400">Browser:</span>
+                                            <span className="font-medium text-gray-900 dark:text-gray-100">{deviceInfo.browser}</span>
+                                          </div>
+                                          
+                                          <div className="flex items-center gap-2">
+                                            <Monitor className="h-3 w-3 text-orange-500" />
+                                            <span className="text-gray-600 dark:text-gray-400">Device:</span>
+                                            <span className="font-medium text-gray-900 dark:text-gray-100">{deviceInfo.device} - {deviceInfo.os}</span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </CollapsibleContent>
+                          </div>
+                        </Collapsible>
                       );
                     })}
                   </div>

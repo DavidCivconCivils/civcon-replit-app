@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { emailTracking, emailLogs, InsertEmailTracking } from "@shared/schema";
-import { eq, and, desc, count, gte, lte, ne } from "drizzle-orm";
+import { eq, and, desc, count, gte, lte, ne, isNotNull } from "drizzle-orm";
 import * as crypto from "crypto";
 
 interface TrackingEvent {
@@ -29,6 +29,7 @@ interface EmailTrackingData {
   sentAt: Date;
   opens: Array<{
     timestamp: Date;
+    recipientEmail: string;
     ipAddress?: string;
     userAgent?: string;
   }>;
@@ -99,26 +100,6 @@ export class TrackingService {
     } catch (error) {
       console.error('Failed to log tracking event:', error);
       throw error;
-    }
-  }
-
-  /**
-   * Embed tracking pixel HTML into email content
-   */
-  static embedTrackingPixel(htmlContent: string, pixelUrl: string): string {
-    // Add Civcon logo as branded tracking image
-    const trackingLogo = `
-      <div style="text-align: center; margin: 20px 0; padding: 20px; border-top: 1px solid #e0e0e0;">
-        <img src="${pixelUrl}" alt="Civcon Civil Engineering Ltd" width="150" height="auto" style="max-width: 150px; height: auto;" />
-        <p style="margin: 10px 0 0 0; font-size: 12px; color: #666; font-family: Arial, sans-serif;">
-          Civcon Civil Engineering Ltd
-        </p>
-      </div>`;
-    
-    if (htmlContent.includes('</body>')) {
-      return htmlContent.replace('</body>', `${trackingLogo}</body>`);
-    } else {
-      return htmlContent + trackingLogo;
     }
   }
 
@@ -235,7 +216,7 @@ export class TrackingService {
           entityId: emailLogs.entityId
         })
         .from(emailLogs)
-        .where(emailLogs.sentAt !== null) // Filter out emails with null sentAt
+        .where(isNotNull(emailLogs.sentAt)) // Filter out emails with null sentAt
         .orderBy(desc(emailLogs.sentAt))
         .limit(limit);
 
@@ -257,8 +238,9 @@ export class TrackingService {
           .filter(e => e.eventType === 'opened')
           .map(e => ({
             timestamp: e.timestamp,
-            ipAddress: e.ipAddress,
-            userAgent: e.userAgent
+            recipientEmail: e.recipientEmail,
+            ipAddress: e.ipAddress || undefined,
+            userAgent: e.userAgent || undefined
           }));
 
         result.push({
