@@ -43,7 +43,7 @@ export default function RequisitionApprovalDialog({
   const canApprove = isFinanceOrAdmin || isContractsManager;
   
   // Fetch requisition data to check if current user is the requester
-  const { data: requisition } = useQuery<Requisition>({
+  const { data: requisition, isLoading: isLoadingRequisition } = useQuery<Requisition>({
     queryKey: ['/api/requisitions', requisitionId],
     queryFn: async () => {
       if (!requisitionId) return null;
@@ -330,15 +330,22 @@ export default function RequisitionApprovalDialog({
         </DialogContent>
       ) : (
         <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{dialogTitle}</DialogTitle>
-            <DialogDescription>
-              {isRequester
-                ? "As the requisition creator, you can process this requisition."
-                : getApprovalDescription()}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
+          {isLoadingRequisition ? (
+            <div className="p-8 text-center">
+              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
+              <p className="text-neutral-textLight">Loading requisition details...</p>
+            </div>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{dialogTitle}</DialogTitle>
+                <DialogDescription>
+                  {isRequester
+                    ? "As the requisition creator, you can process this requisition."
+                    : getApprovalDescription()}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
             {/* Show PO number input only for final finance approval */}
             {isFinanceOrAdmin && requisition?.status === 'contracts_approved' && (
               <div className="grid gap-2">
@@ -402,6 +409,8 @@ export default function RequisitionApprovalDialog({
               </Button>
             </div>
           </DialogFooter>
+            </>
+          )}
         </DialogContent>
       )}
     </Dialog>
