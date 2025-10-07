@@ -323,10 +323,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Mutation for creating requisitions
   const mutation = useMutation({
-    mutationFn: (values: FormValues & { emailToFinance?: boolean }) => 
-      createRequisition(values, values.emailToFinance),
-    onSuccess: (data, variables) => {
-      const emailSent = variables.emailToFinance;
+    mutationFn: async (values: FormValues & { emailToFinance?: boolean }) => {
+      const emailSent = values.emailToFinance;
+      
+      // Show success and close form immediately (optimistic UI)
       toast({
         title: "Requisition Created",
         description: emailSent 
@@ -334,19 +334,27 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           : "Your requisition has been successfully submitted for approval.",
       });
 
-      // Reset form and preview
+      // Reset form and close immediately
       form.reset();
       setPreviewVisible(false);
-
-      // Call success callback if provided
       if (onSuccess) onSuccess();
+
+      // Submit in background
+      return createRequisition(values, values.emailToFinance);
+    },
+    onSuccess: () => {
+      // Invalidate queries to refresh the list
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     },
     onError: (error: Error) => {
+      // Show error but form is already closed (optimistic approach)
       toast({
-        title: "Submission Failed",
-        description: error.message || "Failed to create requisition. Please try again.",
+        title: "Submission Error",
+        description: `Requisition form closed, but submission failed: ${error.message}. Please check the requisitions list.`,
         variant: "destructive",
       });
+      // Still refresh to show current state
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     },
   });
 
