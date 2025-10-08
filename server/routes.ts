@@ -3835,65 +3835,63 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         <html>
         <head>
           <meta charset="utf-8">
-          <title>System Update Notification</title>
-          <style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
-            .content { background: #f8f9fa; padding: 30px; border: 1px solid #e9ecef; }
-            .footer { background: #6c757d; color: white; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 14px; }
-            .badge { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; margin: 4px; }
-            .type-feature { background: #e3f2fd; color: #1976d2; }
-            .type-improvement { background: #e8f5e8; color: #388e3c; }
-            .type-bugfix { background: #fff3e0; color: #f57c00; }
-            .type-security { background: #ffebee; color: #d32f2f; }
-            .impact-high { background: #ffebee; color: #d32f2f; }
-            .impact-medium { background: #fff8e1; color: #f57c00; }
-            .impact-low { background: #e8f5e8; color: #388e3c; }
-            .section { margin: 20px 0; padding: 20px; background: white; border-radius: 6px; border-left: 4px solid #667eea; }
-            .highlight { background: #e3f2fd; padding: 15px; border-radius: 6px; margin: 15px 0; }
-          </style>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>System Update</title>
         </head>
-        <body>
-          <div class="header">
-            <h1>🔔 System Update Notification</h1>
-            <h2>${changeLog.title}</h2>
-            <p>Version ${changeLog.version} • Released ${new Date(changeLog.releaseDate).toLocaleDateString('en-GB')}</p>
-          </div>
-          
-          <div class="content">
-            <div style="text-align: center; margin-bottom: 25px;">
-              <span class="badge type-${changeLog.type}">${getTypeLabel(changeLog.type)}</span>
-              <span class="badge impact-${changeLog.impact}">${getImpactLabel(changeLog.impact)}</span>
-            </div>
+        <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f5f5f5;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; margin: 20px auto; background-color: white;">
+            <!-- Header -->
+            <tr>
+              <td style="background-color: #2563eb; padding: 30px; text-align: center;">
+                <h1 style="color: white; margin: 0; font-size: 24px;">System Update</h1>
+              </td>
+            </tr>
             
-            <div class="section">
-              <h3>📋 What's Changed</h3>
-              <p>${changeLog.description}</p>
-            </div>
+            <!-- Version Badge -->
+            <tr>
+              <td style="padding: 20px 30px 10px 30px; text-align: center;">
+                <span style="background-color: #e0e7ff; color: #3730a3; padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 600;">
+                  Version ${changeLog.version}
+                </span>
+              </td>
+            </tr>
             
-            ${changeLog.howToUse ? `
-            <div class="section">
-              <h3>🚀 How to Use</h3>
-              <div class="highlight">
-                <p>${changeLog.howToUse}</p>
-              </div>
-            </div>
-            ` : ''}
+            <!-- Title -->
+            <tr>
+              <td style="padding: 10px 30px 20px 30px; text-align: center;">
+                <h2 style="margin: 0; color: #1e293b; font-size: 20px;">${changeLog.title}</h2>
+              </td>
+            </tr>
             
-            <div class="section">
-              <h3>👥 Affected Roles</h3>
-              <p>This update affects users with the following roles: <strong>${affectedRoles.join(', ')}</strong></p>
-            </div>
+            <!-- Content -->
+            <tr>
+              <td style="padding: 0 30px 30px 30px;">
+                <div style="background-color: #f8fafc; border-left: 4px solid #2563eb; padding: 20px; margin-bottom: 20px;">
+                  <h3 style="margin: 0 0 10px 0; color: #1e293b; font-size: 16px;">What's New:</h3>
+                  <p style="margin: 0; white-space: pre-line; color: #475569;">${changeLog.description}</p>
+                </div>
+                
+                ${changeLog.howToUse ? `
+                <div style="background-color: #ecfdf5; border-left: 4px solid: #10b981; padding: 20px;">
+                  <h3 style="margin: 0 0 10px 0; color: #1e293b; font-size: 16px;">How to Use:</h3>
+                  <p style="margin: 0; white-space: pre-line; color: #475569;">${changeLog.howToUse}</p>
+                </div>
+                ` : ''}
+              </td>
+            </tr>
             
-            <div style="text-align: center; margin-top: 30px;">
-              <p><em>This update is now active in your Civcon Office system.</em></p>
-            </div>
-          </div>
-          
-          <div class="footer">
-            <p>This email was sent to you because your role is affected by this system update.</p>
-            <p>Civcon Office - Procurement Management System</p>
-          </div>
+            <!-- Footer -->
+            <tr>
+              <td style="background-color: #f1f5f9; padding: 20px 30px; text-align: center; border-top: 1px solid #e2e8f0;">
+                <p style="margin: 0; font-size: 14px; color: #64748b;">
+                  This update is now live in your Civcon Office system
+                </p>
+                <p style="margin: 10px 0 0 0; font-size: 12px; color: #94a3b8;">
+                  Civcon Civil Engineering Ltd - Procurement Management System
+                </p>
+              </td>
+            </tr>
+          </table>
         </body>
         </html>
       `;
