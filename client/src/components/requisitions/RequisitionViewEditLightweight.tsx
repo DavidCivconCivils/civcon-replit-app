@@ -141,11 +141,8 @@ export default function RequisitionViewEditLightweight({
   const { data: rawItems = [] } = useQuery({
     queryKey: [`req-items-${requisitionId}`],
     queryFn: async () => {
-      console.log(`Fetching items for requisition ${requisitionId}`);
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
-      const data = await res.json();
-      console.log(`Received items for requisition ${requisitionId}:`, data);
-      return data;
+      return res.json();
     },
     staleTime: 30 * 1000, // 30 seconds for collaboration
     gcTime: 5 * 60 * 1000, // 5 minutes in memory
@@ -442,7 +439,6 @@ export default function RequisitionViewEditLightweight({
             <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '600' }}>
               Items ({rawItems.length})
             </h3>
-            {console.log('Rendering items in view mode:', rawItems)}
             <table style={tableStyle}>
               <thead>
                 <tr>
