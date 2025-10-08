@@ -141,8 +141,11 @@ export default function RequisitionViewEditLightweight({
   const { data: rawItems = [] } = useQuery({
     queryKey: [`req-items-${requisitionId}`],
     queryFn: async () => {
+      console.log(`Fetching items for requisition ${requisitionId}`);
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
-      return res.json();
+      const data = await res.json();
+      console.log(`Received items for requisition ${requisitionId}:`, data);
+      return data;
     },
     staleTime: 30 * 1000, // 30 seconds for collaboration
     gcTime: 5 * 60 * 1000, // 5 minutes in memory
@@ -439,6 +442,7 @@ export default function RequisitionViewEditLightweight({
             <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '600' }}>
               Items ({rawItems.length})
             </h3>
+            {console.log('Rendering items in view mode:', rawItems)}
             <table style={tableStyle}>
               <thead>
                 <tr>
@@ -450,15 +454,23 @@ export default function RequisitionViewEditLightweight({
                 </tr>
               </thead>
               <tbody>
-                {rawItems.map((item: RequisitionItem) => (
-                  <tr key={item.id} style={{ height: '36px' }}>
-                    <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.description}</td>
-                    <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.quantity}</td>
-                    <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.unit}</td>
-                    <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{Number(item.unitPrice).toFixed(2)}</td>
-                    <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{item.totalPrice}</td>
+                {rawItems.length > 0 ? (
+                  rawItems.map((item: RequisitionItem) => (
+                    <tr key={item.id} style={{ height: '36px' }}>
+                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.description}</td>
+                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.quantity}</td>
+                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.unit}</td>
+                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{Number(item.unitPrice).toFixed(2)}</td>
+                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{item.totalPrice}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} style={{ padding: '12px', textAlign: 'center', border: '1px solid #e5e7eb' }}>
+                      No items found
+                    </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
             <div style={{ 
