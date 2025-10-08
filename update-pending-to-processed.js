@@ -1,7 +1,7 @@
 
 // Script to update all "Pending PO" (contracts_approved) requisitions to "processed"
-import { db } from './server/db.js';
-import { requisitions } from './shared/schema.js';
+import { db } from './server/db';
+import { requisitions } from './shared/schema';
 import { eq } from 'drizzle-orm';
 
 async function updatePendingToProcessed() {
