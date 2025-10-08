@@ -323,7 +323,8 @@ export const insertProjectPreferredSuppliersSchema = createInsertSchema(projectP
 export type InsertProjectPreferredSuppliers = z.infer<typeof insertProjectPreferredSuppliersSchema>;
 export type ProjectPreferredSuppliers = typeof projectPreferredSuppliers.$inferSelect;
 
-export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).omit({
+// Base schema without refinement - can be extended in forms
+export const requisitionItemBaseSchema = createInsertSchema(requisitionItems).omit({
   id: true,
   requisitionId: true,
   createdAt: true,
@@ -334,7 +335,10 @@ export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).
   unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"), // Allow free items (£0.00)
   totalPrice: z.coerce.number().nonnegative("Total price must be non-negative"),
   vatAmount: z.coerce.number().nonnegative("VAT amount must be non-negative").optional(),
-}).refine((data) => {
+});
+
+// Refined schema for API validation
+export const insertRequisitionItemSchema = requisitionItemBaseSchema.refine((data) => {
   const calculatedTotal = Number((data.quantity * data.unitPrice).toFixed(2));
   const providedTotal = Number(Number(data.totalPrice).toFixed(2));
   return Math.abs(calculatedTotal - providedTotal) < 0.01; // Allow 1 penny rounding difference
