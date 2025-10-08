@@ -329,10 +329,18 @@ export const insertRequisitionItemSchema = createInsertSchema(requisitionItems).
   createdAt: true,
   updatedAt: true,
 }).extend({
+  description: z.string().min(1, "Description is required"),
   quantity: z.coerce.number().positive("Quantity must be positive"),
   unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"), // Allow free items (£0.00)
   totalPrice: z.coerce.number().nonnegative("Total price must be non-negative"),
   vatAmount: z.coerce.number().nonnegative("VAT amount must be non-negative").optional(),
+}).refine((data) => {
+  const calculatedTotal = Number((data.quantity * data.unitPrice).toFixed(2));
+  const providedTotal = Number(Number(data.totalPrice).toFixed(2));
+  return Math.abs(calculatedTotal - providedTotal) < 0.01; // Allow 1 penny rounding difference
+}, {
+  message: "Total price must equal quantity × unit price",
+  path: ["totalPrice"],
 });
 export type InsertRequisitionItem = z.infer<typeof insertRequisitionItemSchema>;
 export type RequisitionItem = typeof requisitionItems.$inferSelect;
