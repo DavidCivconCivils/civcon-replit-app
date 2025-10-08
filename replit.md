@@ -8,6 +8,13 @@ This project is a full-stack procurement management system designed for construc
 
 Preferred communication style: Simple, everyday language.
 
+**CRITICAL REQUIREMENT - System Updates Documentation:**
+- **Always document changes before publishing** the application
+- Create a changelog entry in the System Updates section (Users Page → System Updates Tab)
+- Include version number, type (feature/improvement/bugfix), title, description, and impact
+- Email all users about the changes after publishing
+- Changes should be clear and understandable for non-technical users
+
 **CRITICAL REQUIREMENT - Cross-Device Compatibility:**
 - **Every change must work consistently across ALL devices** (desktop, tablet, mobile)
 - When adding features or buttons to desktop view, ALWAYS add them to mobile/responsive views as well
