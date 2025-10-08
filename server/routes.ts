@@ -3830,6 +3830,47 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       };
 
+      // Format description for better readability in email
+      const formatDescription = (text: string) => {
+        // Split by double newlines to get paragraphs
+        const sections = text.split('\n\n');
+        
+        return sections.map(section => {
+          const trimmed = section.trim();
+          
+          // Check if this section has bullet points
+          const lines = trimmed.split('\n');
+          const hasBullets = lines.some(line => line.trim().startsWith('•') || line.trim().startsWith('-'));
+          
+          if (hasBullets) {
+            // Convert to HTML list
+            const listItems = lines
+              .filter(line => line.trim().startsWith('•') || line.trim().startsWith('-'))
+              .map(line => {
+                const text = line.replace(/^[•\-]\s*/, '').trim();
+                // Convert **bold** to <strong>
+                const formatted = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                return `<li style="margin: 8px 0; color: #475569; line-height: 1.6;">${formatted}</li>`;
+              })
+              .join('');
+            
+            // Get the intro text (before first bullet)
+            const intro = lines.find(line => !line.trim().startsWith('•') && !line.trim().startsWith('-'));
+            
+            return (intro ? `<p style="margin: 0 0 10px 0; color: #475569; line-height: 1.6;">${intro}</p>` : '') +
+                   `<ul style="margin: 10px 0; padding-left: 20px;">${listItems}</ul>`;
+          } else if (trimmed.startsWith('**') && trimmed.includes(':**')) {
+            // This is a section header like "**What Changed:**"
+            const headerText = trimmed.replace(/\*\*(.*?):\*\*/, '<strong>$1:</strong>');
+            return `<p style="margin: 15px 0 10px 0; color: #1e293b; font-weight: 600; line-height: 1.6;">${headerText}</p>`;
+          } else {
+            // Regular paragraph
+            const formatted = trimmed.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            return `<p style="margin: 10px 0; color: #475569; line-height: 1.6;">${formatted}</p>`;
+          }
+        }).join('');
+      };
+
       const emailHtml = `
         <!DOCTYPE html>
         <html>
@@ -3867,14 +3908,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <tr>
               <td style="padding: 0 30px 30px 30px;">
                 <div style="background-color: #f8fafc; border-left: 4px solid #2563eb; padding: 20px; margin-bottom: 20px;">
-                  <h3 style="margin: 0 0 10px 0; color: #1e293b; font-size: 16px;">What's New:</h3>
-                  <p style="margin: 0; white-space: pre-line; color: #475569;">${changeLog.description}</p>
+                  <h3 style="margin: 0 0 15px 0; color: #1e293b; font-size: 16px;">What's New:</h3>
+                  ${formatDescription(changeLog.description)}
                 </div>
                 
                 ${changeLog.howToUse ? `
                 <div style="background-color: #ecfdf5; border-left: 4px solid: #10b981; padding: 20px;">
-                  <h3 style="margin: 0 0 10px 0; color: #1e293b; font-size: 16px;">How to Use:</h3>
-                  <p style="margin: 0; white-space: pre-line; color: #475569;">${changeLog.howToUse}</p>
+                  <h3 style="margin: 0 0 15px 0; color: #1e293b; font-size: 16px;">How to Use:</h3>
+                  ${formatDescription(changeLog.howToUse)}
                 </div>
                 ` : ''}
               </td>
