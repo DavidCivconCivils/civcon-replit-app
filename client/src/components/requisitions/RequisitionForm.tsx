@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { insertRequisitionSchema, insertRequisitionItemSchema, insertSupplierItemSchema, SupplierItem } from "@shared/schema";
+import { insertRequisitionSchema, requisitionItemBaseSchema, insertSupplierItemSchema, SupplierItem } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -28,12 +28,9 @@ import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
 
 // Combine the schemas for form validation
-const requisitionItemSchema = insertRequisitionItemSchema.extend({
+// Use the base schema (without refinement) so we can extend it
+const requisitionItemSchema = requisitionItemBaseSchema.extend({
   id: z.number().optional(),
-  // Make sure quantity is always parsed as a number (allowing decimals)
-  quantity: z.coerce.number().positive("Quantity must be a positive number"),
-  // Allow unit price to be 0 or greater (some items can be free)
-  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"),
 });
 
 const formSchema = insertRequisitionSchema.extend({
