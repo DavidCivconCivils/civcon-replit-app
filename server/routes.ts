@@ -2319,6 +2319,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             throw error;
           }
           
+          // ALWAYS update requisition status to 'processed' after successful PO creation
+          await storage.updateRequisition(id, { status: 'processed' });
+          
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
           const supplier = await storage.getSupplier(requisition.supplierId);

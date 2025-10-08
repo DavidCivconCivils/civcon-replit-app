@@ -173,6 +173,8 @@ export default function Requisitions() {
           return false;
         } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
           return false;
+        } else if (activeTab === "cancelled" && req.status.toLowerCase() !== "cancelled") {
+          return false;
         }
       }
       
@@ -355,6 +357,7 @@ export default function Requisitions() {
                   )}
                   <TabsTrigger value="approved">Approved</TabsTrigger>
                   <TabsTrigger value="rejected">Rejected</TabsTrigger>
+                  <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
                 </TabsList>
                 
                 <div className="relative w-64">

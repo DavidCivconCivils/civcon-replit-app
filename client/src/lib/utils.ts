@@ -92,6 +92,14 @@ export function getRequisitionStatusConfig(status: string): {
         borderColor: "border-green-200",
         icon: "📝"
       };
+    case "contracts_approved":
+      return {
+        label: "Contracts Approved",
+        bgColor: "bg-blue-100",
+        textColor: "text-blue-800",
+        borderColor: "border-blue-200",
+        icon: "✓"
+      };
     case "rejected":
       return {
         label: "Rejected",

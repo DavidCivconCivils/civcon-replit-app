@@ -161,6 +161,13 @@ export default function RequisitionViewEditLightweight({
     staleTime: Infinity,
   });
 
+  // Reset items when requisition changes
+  useEffect(() => {
+    setItems([]);
+    setProjectId(0);
+    setSupplierId(0);
+  }, [requisitionId]);
+
   // Initialize only once
   useEffect(() => {
     if (requisition && !projectId) {
@@ -170,7 +177,7 @@ export default function RequisitionViewEditLightweight({
   }, [requisition, projectId]);
 
   useEffect(() => {
-    if (rawItems.length > 0 && items.length === 0) {
+    if (rawItems.length > 0) {
       setItems(rawItems.map((item: RequisitionItem) => ({
         id: item.id,
         description: item.description,
@@ -179,7 +186,7 @@ export default function RequisitionViewEditLightweight({
         unitPrice: Number(item.unitPrice)
       })));
     }
-  }, [rawItems, items.length]);
+  }, [rawItems]);
 
   // Hyper-optimized handlers with batched updates
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
