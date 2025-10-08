@@ -2312,15 +2312,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           let purchaseOrder;
           try {
             purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-            
-            // Update requisition status to 'processed' after PO creation
-            await storage.updateRequisition(id, { status: 'processed' });
           } catch (error: any) {
             // This should not happen now since we check for duplicates before updating status
             // But keep error handling for other potential PO creation errors
             console.error('Unexpected error creating PO:', error);
             throw error;
           }
+          
+          // ALWAYS update requisition status to 'processed' after successful PO creation
+          await storage.updateRequisition(id, { status: 'processed' });
           
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
