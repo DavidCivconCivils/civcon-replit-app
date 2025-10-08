@@ -428,9 +428,10 @@ export default function Requisitions() {
                                 >
                                   <Eye size={16} />
                                 </Button>
-                                {/* Only allow creators or admin/finance to edit pending requisitions */}
-                                {req.status.toLowerCase() === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                {/* Allow admins to edit any requisition, others can edit their own pending ones */}
+                                {(
+                                  user?.role === "admin" || 
+                                  (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance"))
                                 ) && (
                                   <Button 
                                     variant="ghost" 
@@ -587,8 +588,9 @@ export default function Requisitions() {
                                   >
                                     <Eye className="icon-responsive-sm" />
                                   </Button>
-                                  {req.status.toLowerCase() === "pending" && (
-                                    req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager"
+                                  {(
+                                    user?.role === "admin" || 
+                                    (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "contracts_manager"))
                                   ) && (
                                     <Button 
                                       variant="ghost" 
