@@ -149,6 +149,23 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
     }
   }, [requisition, items, form]);
 
+  // Automatically recalculate totals when items change
+  useEffect(() => {
+    const subscription = form.watch((value, { name }) => {
+      // Recalculate when items array or any item field changes
+      if (name?.startsWith('items')) {
+        const items = form.getValues("items");
+        const grandTotal = items.reduce((sum, item) => {
+          const quantity = parseFloat(item.quantity?.toString() || "0");
+          const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
+          return sum + (quantity * unitPrice);
+        }, 0);
+        form.setValue("totalAmount", grandTotal.toFixed(2), { shouldValidate: false });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form]);
+
   // Update requisition mutation
   const updateRequisitionMutation = useMutation({
     mutationFn: async (data: RequisitionEditValues) => {
