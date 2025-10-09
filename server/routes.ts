@@ -28,27 +28,12 @@ function formatDate(date: Date | string): string {
   });
 }
 
-// Helper function to get the real client IP address from request headers
-// Handles proxy/load balancer scenarios where the real IP is in X-Forwarded-For
+// Helper function to safely get client IP from Express's trusted proxy mechanism
+// With trust proxy configured, req.ip is already validated and safe to use
 function getClientIp(req: Request): string {
-  // X-Forwarded-For can contain multiple IPs (client, proxy1, proxy2, ...)
-  // The first IP is the real client IP
-  const forwardedFor = req.headers['x-forwarded-for'];
-  
-  if (forwardedFor) {
-    // Handle array or string format
-    const forwardedIps = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor;
-    // Take the first IP from the comma-separated list
-    const clientIp = forwardedIps.split(',')[0].trim();
-    if (clientIp) return clientIp;
-  }
-  
-  // Fallback to other headers or req.ip
-  const realIp = req.headers['x-real-ip'];
-  if (realIp && typeof realIp === 'string') return realIp;
-  
-  // Last resort fallbacks
-  return req.ip || (req as any).connection?.remoteAddress || 'unknown';
+  // Express's req.ip respects trust proxy settings and validates X-Forwarded-For
+  // Only returns IPs from trusted proxies, preventing client IP spoofing
+  return req.ip || 'unknown';
 }
 
 // Generate WCS Excel export for purchase orders
