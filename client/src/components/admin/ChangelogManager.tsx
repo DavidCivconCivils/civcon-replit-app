@@ -30,6 +30,7 @@ interface PendingChange {
 
 export default function ChangelogManager() {
   const [version, setVersion] = useState('');
+  const [isSending, setIsSending] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -61,6 +62,7 @@ export default function ChangelogManager() {
       return response.json();
     },
     onSuccess: () => {
+      setIsSending(false);
       toast({
         title: 'Success',
         description: 'Pending changes released and emailed to all users',
@@ -70,6 +72,7 @@ export default function ChangelogManager() {
       queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
     },
     onError: (error) => {
+      setIsSending(false);
       toast({
         title: 'Error',
         description: error instanceof Error ? error.message : 'Failed to release changes',
@@ -166,12 +169,18 @@ export default function ChangelogManager() {
                 </p>
                 
                 <Button
-                  onClick={() => sendEmailToAll.mutate()}
-                  disabled={sendEmailToAll.isPending}
+                  onClick={() => {
+                    if (!isSending) {
+                      setIsSending(true);
+                      sendEmailToAll.mutate();
+                    }
+                  }}
+                  disabled={isSending || sendEmailToAll.isPending}
                   className="gap-2 bg-green-600 hover:bg-green-700"
+                  data-testid="button-email-all-users"
                 >
                   <Send className="h-4 w-4" />
-                  {sendEmailToAll.isPending ? 'Releasing & Sending...' : 'Release & Email All Users'}
+                  {isSending || sendEmailToAll.isPending ? 'Releasing & Sending...' : 'Release & Email All Users'}
                 </Button>
                 
                 <p className="text-xs text-gray-500">
