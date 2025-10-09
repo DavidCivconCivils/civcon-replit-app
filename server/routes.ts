@@ -28,6 +28,29 @@ function formatDate(date: Date | string): string {
   });
 }
 
+// Helper function to get the real client IP address from request headers
+// Handles proxy/load balancer scenarios where the real IP is in X-Forwarded-For
+function getClientIp(req: Request): string {
+  // X-Forwarded-For can contain multiple IPs (client, proxy1, proxy2, ...)
+  // The first IP is the real client IP
+  const forwardedFor = req.headers['x-forwarded-for'];
+  
+  if (forwardedFor) {
+    // Handle array or string format
+    const forwardedIps = Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor;
+    // Take the first IP from the comma-separated list
+    const clientIp = forwardedIps.split(',')[0].trim();
+    if (clientIp) return clientIp;
+  }
+  
+  // Fallback to other headers or req.ip
+  const realIp = req.headers['x-real-ip'];
+  if (realIp && typeof realIp === 'string') return realIp;
+  
+  // Last resort fallbacks
+  return req.ip || (req as any).connection?.remoteAddress || 'unknown';
+}
+
 // Generate WCS Excel export for purchase orders
 async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   // Extract data from the purchase order object
@@ -698,7 +721,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const supplierData = insertSupplierSchema.partial().parse(req.body);
       const updatedSupplier = await storage.updateSupplier(id, supplierData, {
         userId: req.user.id,
-        ipAddress: req.ip,
+        ipAddress: getClientIp(req),
         userAgent: req.get('User-Agent'),
         changeReason: req.body.changeReason
       });
@@ -3527,7 +3550,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userInfo = {
         userId: user.id,
         userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-        ipAddress: req.ip || req.connection.remoteAddress,
+        ipAddress: getClientIp(req),
         userAgent: req.get('User-Agent')
       };
 
@@ -4853,7 +4876,7 @@ All updates are now active in your Civcon Office system.
     try {
       const { token } = req.params;
       const userAgent = req.get('User-Agent');
-      const ipAddress = req.ip || req.connection.remoteAddress;
+      const ipAddress = getClientIp(req);
       
       // Security validation: Validate token format
       if (!token || !/^[a-fA-F0-9-]{36}$/.test(token)) {
@@ -5104,7 +5127,7 @@ All updates are now active in your Civcon Office system.
       queryParams: req.query,
       headers: req.headers,
       userAgent: req.headers['user-agent'] as string,
-      ip: req.ip || req.connection.remoteAddress,
+      ip: getClientIp(req),
     }).catch(console.error);
 
     res.status(statusCode).json({
