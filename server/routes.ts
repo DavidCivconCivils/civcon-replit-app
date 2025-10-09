@@ -979,6 +979,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       
       const newItem = await storage.createSupplierItem(itemData);
+      
+      // Broadcast catalog update to all connected clients
+      if ((global as any).broadcast) {
+        (global as any).broadcast({
+          type: 'catalog_updated',
+          action: 'created',
+          itemId: newItem.id
+        });
+      }
+      
       res.status(201).json(newItem);
     } catch (error) {
       console.error("Error creating supplier item:", error);
@@ -998,6 +1008,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Supplier item not found" });
       }
       
+      // Broadcast catalog update to all connected clients
+      if ((global as any).broadcast) {
+        (global as any).broadcast({
+          type: 'catalog_updated',
+          action: 'updated',
+          itemId: id
+        });
+      }
+      
       res.json(updatedItem);
     } catch (error) {
       console.error("Error updating supplier item:", error);
@@ -1015,6 +1034,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const success = await storage.deleteSupplierItem(id);
       if (!success) {
         return res.status(404).json({ message: "Supplier item not found" });
+      }
+      
+      // Broadcast catalog update to all connected clients
+      if ((global as any).broadcast) {
+        (global as any).broadcast({
+          type: 'catalog_updated',
+          action: 'deleted',
+          itemId: id
+        });
       }
       
       res.sendStatus(204);

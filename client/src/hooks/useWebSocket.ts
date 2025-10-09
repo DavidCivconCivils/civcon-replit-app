@@ -83,6 +83,18 @@ export function useWebSocket() {
         queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
         break;
       
+      case 'catalog_updated':
+        // Catalog item changes - invalidate catalog and related supplier queries
+        queryClient.invalidateQueries({ queryKey: ['/api/catalog/items'] });
+        // Also invalidate individual supplier items queries
+        queryClient.invalidateQueries({ 
+          predicate: query => 
+            Array.isArray(query.queryKey) && 
+            query.queryKey[0] === '/api/suppliers' && 
+            query.queryKey[2] === 'items'
+        });
+        break;
+      
       case 'data_updated':
         // General data update - invalidate all queries
         queryClient.invalidateQueries();
