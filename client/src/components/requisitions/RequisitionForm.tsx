@@ -298,9 +298,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
 
-    // Submit the requisition with email flag
+    // Filter out empty/invalid items before submission
+    const validItems = values.items.filter(item => {
+      // Check if item has required data and valid numbers
+      const hasDescription = item.description && item.description.trim() !== '';
+      const hasValidQuantity = !isNaN(Number(item.quantity)) && Number(item.quantity) > 0;
+      const hasValidPrice = !isNaN(Number(item.unitPrice));
+      
+      return hasDescription && hasValidQuantity && hasValidPrice;
+    });
+
+    // Submit the requisition with email flag and filtered items
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
+      items: validItems,
       status: "Pending",
       project,
       supplier,
