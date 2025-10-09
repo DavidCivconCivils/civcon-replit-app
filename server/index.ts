@@ -6,6 +6,13 @@ import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encr
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
 const app = express();
+
+// Configure Express to trust the first proxy (Replit's infrastructure)
+// This makes req.ip return the real client IP from X-Forwarded-For securely
+// SECURITY: Must be set BEFORE any routes to prevent IP spoofing attacks
+// Value of 1 means "trust first proxy only" - revisit if infrastructure changes
+app.set("trust proxy", 1);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
