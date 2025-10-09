@@ -31,19 +31,6 @@ function formatDate(date: Date | string): string {
 // Helper function to safely get client IP from Express's trusted proxy mechanism
 // With trust proxy configured, req.ip is already validated and safe to use
 function getClientIp(req: Request): string {
-  // DEBUG: Log headers to understand what Replit sends
-  if (process.env.NODE_ENV === 'development' && req.path.startsWith('/api/')) {
-    console.log('[IP DEBUG]', {
-      path: req.path,
-      ip: req.ip,
-      ips: (req as any).ips,
-      'x-forwarded-for': req.headers['x-forwarded-for'],
-      'x-real-ip': req.headers['x-real-ip'],
-      'x-client-ip': req.headers['x-client-ip'],
-      'true-client-ip': req.headers['true-client-ip']
-    });
-  }
-  
   // Express's req.ip respects trust proxy settings and validates X-Forwarded-For
   // Only returns IPs from trusted proxies, preventing client IP spoofing
   return req.ip || 'unknown';
