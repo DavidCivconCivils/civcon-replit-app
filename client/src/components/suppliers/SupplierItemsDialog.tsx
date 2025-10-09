@@ -89,7 +89,10 @@ export default function SupplierItemsDialog({
       const response = await apiRequest(
         "POST",
         `/api/suppliers/${supplier.id}/items`,
-        data
+        {
+          ...data,
+          unitPrice: data.unitPrice.toString() // Convert to string for API
+        }
       );
       return response.json();
     },
@@ -187,10 +190,7 @@ export default function SupplierItemsDialog({
         unitPrice: values.unitPrice.toString() // Convert to string for API
       });
     } else {
-      createItemMutation.mutate({
-        ...values,
-        unitPrice: values.unitPrice.toString() // Convert to string for API
-      });
+      createItemMutation.mutate(values);
     }
   };
 
