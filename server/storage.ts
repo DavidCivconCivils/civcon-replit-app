@@ -116,6 +116,7 @@ export interface IStorage {
   // Supplier Items operations
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
   getSupplierItem(id: number): Promise<SupplierItem | undefined>;
+  getAllSupplierItemsWithSupplier(): Promise<(SupplierItem & { supplier: Supplier })[]>;
   createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem>;
   updateSupplierItem(id: number, item: Partial<InsertSupplierItem>): Promise<SupplierItem | undefined>;
   deleteSupplierItem(id: number): Promise<boolean>;
@@ -727,6 +728,22 @@ export class DatabaseStorage implements IStorage {
   async getSupplierItem(id: number): Promise<SupplierItem | undefined> {
     const [item] = await db.select().from(supplierItems).where(eq(supplierItems.id, id));
     return item;
+  }
+
+  async getAllSupplierItemsWithSupplier(): Promise<(SupplierItem & { supplier: Supplier })[]> {
+    const results = await db
+      .select({
+        item: supplierItems,
+        supplier: suppliers
+      })
+      .from(supplierItems)
+      .leftJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+      .orderBy(suppliers.name, supplierItems.itemName);
+    
+    return results.map(row => ({
+      ...row.item,
+      supplier: row.supplier!
+    }));
   }
 
   async createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem> {

@@ -11,6 +11,7 @@ import Dashboard from "@/pages/dashboard";
 import Projects from "@/pages/projects";
 import Suppliers from "@/pages/suppliers";
 import SupplierItems from "@/pages/supplier-items";
+import Catalog from "@/pages/catalog";
 import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
 import Orders from "@/pages/orders";
@@ -72,6 +73,12 @@ function Router() {
       <Route path="/supplier-items">
         <MainLayout>
           <ProtectedRoute component={SupplierItems} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/catalog">
+        <MainLayout>
+          <ProtectedRoute component={Catalog} />
         </MainLayout>
       </Route>
 
