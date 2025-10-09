@@ -27,7 +27,8 @@ export default function Catalog() {
   // Auto-refresh catalog every 2 minutes when tab is visible
   useAutoRefresh({ 
     queryKey: ['/api/catalog/items'], 
-    interval: 2 * 60 * 1000 // 2 minutes - keeps data fresh without server stress
+    interval: 2 * 60 * 1000, // 2 minutes - keeps data fresh without server stress
+    staleTime: 2 * 60 * 1000 // Match query staleTime for consistent refresh behavior
   });
 
   // Filter items based on search term
