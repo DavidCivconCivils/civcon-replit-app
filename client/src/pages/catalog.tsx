@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Package } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { SupplierItem, Supplier } from "@shared/schema";
 
 type CatalogItem = SupplierItem & { supplier: Supplier };
@@ -19,8 +20,14 @@ export default function Catalog() {
   // Fetch all catalog items with supplier info
   const { data: catalogItems = [], isLoading } = useQuery<CatalogItem[]>({
     queryKey: ['/api/catalog/items'],
-    staleTime: 10 * 60 * 1000, // 10 minutes cache
+    staleTime: 2 * 60 * 1000, // 2 minutes - balanced for live updates
     gcTime: 30 * 60 * 1000, // 30 minutes in memory
+  });
+
+  // Auto-refresh catalog every 2 minutes when tab is visible
+  useAutoRefresh({ 
+    queryKey: ['/api/catalog/items'], 
+    interval: 2 * 60 * 1000 // 2 minutes - keeps data fresh without server stress
   });
 
   // Filter items based on search term
