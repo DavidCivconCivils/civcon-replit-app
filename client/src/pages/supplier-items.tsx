@@ -145,6 +145,8 @@ export default function SupplierItems() {
       form.reset();
       setIsFormVisible(false);
       refetch();
+      // Invalidate catalog cache so it updates live
+      queryClient.invalidateQueries({ queryKey: ['/api/catalog/items'] });
     },
     onError: (error: Error) => {
       toast({
@@ -177,6 +179,8 @@ export default function SupplierItems() {
       setEditingItem(null);
       setIsFormVisible(false);
       refetch();
+      // Invalidate catalog cache so it updates live
+      queryClient.invalidateQueries({ queryKey: ['/api/catalog/items'] });
     },
     onError: (error: Error) => {
       toast({
@@ -198,6 +202,8 @@ export default function SupplierItems() {
         description: "Item deleted successfully",
       });
       refetch();
+      // Invalidate catalog cache so it updates live
+      queryClient.invalidateQueries({ queryKey: ['/api/catalog/items'] });
     },
     onError: (error: Error) => {
       toast({
