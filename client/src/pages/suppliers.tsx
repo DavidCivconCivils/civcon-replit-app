@@ -12,7 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -246,47 +248,71 @@ export default function Suppliers() {
                     <TableCell className="text-xs sm:text-sm hidden xl:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
                     <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
                       <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => {
-                            console.log(`Navigating to supplier items for supplier ${supplier.id}`);
-                            // Use wouter's setLocation with manual parameter handling
-                            setLocation(`/supplier-items?supplier=${supplier.id}`);
-                          }}
-                          title="Manage Items"
-                        >
-                          <Package size={14} />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-orange-600 hover:text-orange-700 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => setViewingDepotsSupplier(supplier)}
-                          title="Manage Depots"
-                        >
-                          <MapPin size={14} />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => handleEditSupplier(supplier)}
-                          title="Edit Supplier"
-                        >
-                          <Edit size={14} />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-7 w-7 sm:h-8 sm:w-8 text-status-error hover:text-status-error/80 flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                          onClick={() => checkDeleteConfirmation(supplier)}
-                          title="Delete Supplier"
-                          data-testid="delete-supplier-button"
-                        >
-                          <Trash2 size={14} />
-                        </Button>
+                        <TooltipProvider>
+                          {/* Primary Action: Edit (always visible) */}
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
+                                onClick={() => handleEditSupplier(supplier)}
+                                data-testid={`button-edit-supplier-${supplier.id}`}
+                              >
+                                <Edit size={14} />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Edit Supplier</TooltipContent>
+                          </Tooltip>
+
+                          {/* Secondary Actions: Dropdown Menu */}
+                          <DropdownMenu>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <DropdownMenuTrigger asChild>
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
+                                    data-testid={`button-actions-supplier-${supplier.id}`}
+                                  >
+                                    <MoreVertical size={14} />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                              </TooltipTrigger>
+                              <TooltipContent>More Actions</TooltipContent>
+                            </Tooltip>
+                            <DropdownMenuContent align="end" className="w-48">
+                              {/* Manage Items */}
+                              <DropdownMenuItem onClick={() => {
+                                console.log(`Navigating to supplier items for supplier ${supplier.id}`);
+                                setLocation(`/supplier-items?supplier=${supplier.id}`);
+                              }}>
+                                <Package size={14} className="mr-2" />
+                                Manage Items
+                              </DropdownMenuItem>
+
+                              {/* Manage Depots */}
+                              <DropdownMenuItem onClick={() => setViewingDepotsSupplier(supplier)}>
+                                <MapPin size={14} className="mr-2" />
+                                Manage Depots
+                              </DropdownMenuItem>
+
+                              {/* Separator before destructive actions */}
+                              <DropdownMenuSeparator />
+
+                              {/* Delete */}
+                              <DropdownMenuItem 
+                                className="text-destructive focus:text-destructive"
+                                onClick={() => checkDeleteConfirmation(supplier)}
+                                data-testid="delete-supplier-button"
+                              >
+                                <Trash2 size={14} className="mr-2" />
+                                Delete Supplier
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TooltipProvider>
                       </div>
                   </TableCell>
                 </TableRow>
