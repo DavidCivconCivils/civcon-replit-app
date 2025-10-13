@@ -23,7 +23,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
-import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2, Download } from "lucide-react";
+import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2, Download, MoreVertical } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -936,49 +938,77 @@ export default function Orders() {
                             </ResponsiveTableCell>
                             <ResponsiveTableCell essential className="text-right action-column-fixed">
                               <ResponsiveTableActions>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="btn-action"
-                                  onClick={() => handlePreview(order.id)}
-                                >
-                                  <Eye className="icon-responsive-sm" />
-                                </Button>
-                                {isFinanceOrAdmin && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="btn-action"
-                                    onClick={() => handleEditPurchaseOrder(order.id)}
-                                  >
-                                    <Edit className="icon-responsive-sm" />
-                                  </Button>
-                                )}
-                                {canSendEmails && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="btn-action"
-                                    onClick={() => emailPurchaseOrderMutation.mutate(order.id)}
-                                    disabled={false}
-                                  >
-                                    <Mail className="icon-responsive-sm" />
-                                  </Button>
-                                )}
-                                {canDeletePurchaseOrders && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDeletePurchaseOrder(order);
-                                    }}
-                                    disabled={deletePurchaseOrderMutation.isPending}
-                                  >
-                                    <Trash2 className="icon-responsive-sm" />
-                                  </Button>
-                                )}
+                                <TooltipProvider>
+                                  {/* Primary Action: View Details (always visible) */}
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button 
+                                        variant="ghost" 
+                                        size="icon" 
+                                        className="btn-action"
+                                        onClick={() => handlePreview(order.id)}
+                                        data-testid={`button-preview-order-${order.id}`}
+                                      >
+                                        <Eye className="icon-responsive-sm" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>View Details</TooltipContent>
+                                  </Tooltip>
+
+                                  {/* Secondary Actions: Dropdown Menu */}
+                                  <DropdownMenu>
+                                    <Tooltip>
+                                      <TooltipTrigger asChild>
+                                        <DropdownMenuTrigger asChild>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="btn-action"
+                                            data-testid={`button-actions-order-${order.id}`}
+                                          >
+                                            <MoreVertical className="icon-responsive-sm" />
+                                          </Button>
+                                        </DropdownMenuTrigger>
+                                      </TooltipTrigger>
+                                      <TooltipContent>More Actions</TooltipContent>
+                                    </Tooltip>
+                                    <DropdownMenuContent align="end" className="w-48">
+                                      {/* Edit action */}
+                                      {isFinanceOrAdmin && (
+                                        <DropdownMenuItem onClick={() => handleEditPurchaseOrder(order.id)}>
+                                          <Edit size={14} className="mr-2" />
+                                          Edit Purchase Order
+                                        </DropdownMenuItem>
+                                      )}
+
+                                      {/* Email action */}
+                                      {canSendEmails && (
+                                        <DropdownMenuItem onClick={() => emailPurchaseOrderMutation.mutate(order.id)}>
+                                          <Mail size={14} className="mr-2" />
+                                          Email Purchase Order
+                                        </DropdownMenuItem>
+                                      )}
+
+                                      {/* Separator before destructive actions */}
+                                      {canDeletePurchaseOrders && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem 
+                                            className="text-destructive focus:text-destructive"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleDeletePurchaseOrder(order);
+                                            }}
+                                            disabled={deletePurchaseOrderMutation.isPending}
+                                          >
+                                            <Trash2 size={14} className="mr-2" />
+                                            Delete Purchase Order
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </TooltipProvider>
                               </ResponsiveTableActions>
                             </ResponsiveTableCell>
                           </ResponsiveTableRow>

@@ -9,7 +9,8 @@ import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, Responsive
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Plus, Search, Edit, Trash2, Download, Upload, AlertTriangle, CheckCircle, Clock, Users, Mail } from "lucide-react";
+import { Plus, Search, Edit, Trash2, Download, Upload, AlertTriangle, CheckCircle, Clock, Users, Mail, MoreVertical } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -359,39 +360,63 @@ export default function Subcontractors() {
                         <ResponsiveTableCell essential className="text-right action-column-fixed">
                           <ResponsiveTableActions>
                             <TooltipProvider>
+                              {/* Primary Action: Edit (always visible) */}
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="btn-action text-blue-600 hover:text-blue-700"
+                                    className="btn-action"
+                                    onClick={() => handleEdit(subcontractor)}
+                                    data-testid={`button-edit-subcontractor-${subcontractor.id}`}
+                                  >
+                                    <Edit className="icon-responsive-sm" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Edit Subcontractor</TooltipContent>
+                              </Tooltip>
+
+                              {/* Secondary Actions: Dropdown Menu */}
+                              <DropdownMenu>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="btn-action"
+                                        data-testid={`button-actions-subcontractor-${subcontractor.id}`}
+                                      >
+                                        <MoreVertical className="icon-responsive-sm" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                  </TooltipTrigger>
+                                  <TooltipContent>More Actions</TooltipContent>
+                                </Tooltip>
+                                <DropdownMenuContent align="end" className="w-56">
+                                  {/* Email Reminder */}
+                                  <DropdownMenuItem 
                                     onClick={() => emailReminderMutation.mutate(subcontractor.id)}
                                     disabled={emailReminderMutation.isPending}
                                   >
-                                    <Mail className="icon-responsive-sm" />
-                                  </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>Send insurance reminder email</p>
-                                </TooltipContent>
-                              </Tooltip>
+                                    <Mail size={14} className="mr-2" />
+                                    Send Insurance Reminder
+                                  </DropdownMenuItem>
+
+                                  {/* Separator before destructive actions */}
+                                  <DropdownMenuSeparator />
+
+                                  {/* Delete */}
+                                  <DropdownMenuItem 
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => handleDelete(subcontractor.id)}
+                                  >
+                                    <Trash2 size={14} className="mr-2" />
+                                    Delete Subcontractor
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </TooltipProvider>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="btn-action"
-                              onClick={() => handleEdit(subcontractor)}
-                            >
-                              <Edit className="icon-responsive-sm" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="btn-action text-red-600 hover:text-red-700"
-                              onClick={() => handleDelete(subcontractor.id)}
-                            >
-                              <Trash2 className="icon-responsive-sm" />
-                            </Button>
                           </ResponsiveTableActions>
                         </ResponsiveTableCell>
                       )}
