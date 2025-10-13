@@ -19,7 +19,9 @@ import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
-import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft } from "lucide-react";
+import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -419,115 +421,155 @@ export default function Requisitions() {
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-right action-column-fixed">
                                   <ResponsiveTableActions>
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-8 w-8 text-primary hover:text-primary-dark"
-                                  onClick={() => handlePreviewRequisition(req.id)}
-                                  data-testid={`button-preview-${req.id}`}
-                                >
-                                  <Eye size={16} />
-                                </Button>
-                                {/* Allow admins to edit any requisition, others can edit their own pending ones */}
-                                {(
-                                  user?.role === "admin" || 
-                                  (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance"))
-                                ) && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-8 w-8 text-primary hover:text-primary-dark"
-                                    onClick={() => handleEditRequisition(req.id)}
-                                  >
-                                    <Edit size={16} />
-                                  </Button>
-                                )}
-                                {/* Allow creator or finance/admin/contracts_manager to email the requisition */}
-                                {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-8 w-8 text-primary hover:text-primary-dark"
-                                    onClick={() => {
-                                      setSelectedRequisition(req.id);
-                                      emailRequisitionMutation.mutate(req.id);
-                                    }}
-                                  >
-                                    <Mail size={16} />
-                                  </Button>
-                                )}
-                                {/* Only allow creators or admin/finance to cancel pending requisitions */}
-                                {req.status.toLowerCase() === "pending" && (
-                                  req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
-                                ) && (
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-8 w-8 text-destructive hover:text-destructive/80"
-                                    onClick={() => {
-                                      setRequisitionToCancel(req);
-                                      setShowCancelDialog(true);
-                                    }}
-                                  >
-                                    <XCircle size={16} />
-                                  </Button>
-                                )}
-                                {/* Contracts manager and admin can approve/deny pending requisitions */}
-                                {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
-                                  <>
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      className="h-8 w-8 text-success hover:text-success/80"
-                                      onClick={() => handleApproveRequisition(req.id)}
-                                      data-testid={`button-approve-${req.id}`}
-                                      title="Approve requisition"
-                                    >
-                                      <CheckCircle size={16} />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive hover:text-destructive/80"
-                                      onClick={() => {
-                                        setRequisitionToApprove(req.id);
-                                        setShowApprovalDialog(true);
-                                      }}
-                                      data-testid={`button-deny-${req.id}`}
-                                      title="Deny requisition"
-                                    >
-                                      <XCircle size={16} />
-                                    </Button>
-                                  </>
-                                )}
-                                {/* Finance and admin can approve/deny contracts_approved requisitions (final approval + PO creation) */}
-                                {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                  <>
-                                    <Button 
-                                      variant="ghost" 
-                                      size="icon" 
-                                      className="h-8 w-8 text-success hover:text-success/80"
-                                      onClick={() => handleApproveRequisition(req.id)}
-                                      data-testid={`button-final-approve-${req.id}`}
-                                      title="Final approval - Create PO"
-                                    >
-                                      <CheckCircle size={16} />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8 text-destructive hover:text-destructive/80"
-                                      onClick={() => {
-                                        setRequisitionToApprove(req.id);
-                                        setShowApprovalDialog(true);
-                                      }}
-                                      data-testid={`button-final-deny-${req.id}`}
-                                      title="Deny requisition"
-                                    >
-                                      <XCircle size={16} />
-                                    </Button>
-                                  </>
-                                )}
+                                    <TooltipProvider>
+                                      {/* Primary Action: View Details (always visible) */}
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button 
+                                            variant="ghost" 
+                                            size="icon" 
+                                            className="h-8 w-8 text-primary hover:text-primary-dark"
+                                            onClick={() => handlePreviewRequisition(req.id)}
+                                            data-testid={`button-preview-${req.id}`}
+                                          >
+                                            <Eye size={16} />
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>View Details</TooltipContent>
+                                      </Tooltip>
+
+                                      {/* Context-aware approval actions (visible for pending items) */}
+                                      {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                        <>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                className="h-8 w-8 text-success hover:text-success/80"
+                                                onClick={() => handleApproveRequisition(req.id)}
+                                                data-testid={`button-approve-${req.id}`}
+                                              >
+                                                <CheckCircle size={16} />
+                                              </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Approve Requisition</TooltipContent>
+                                          </Tooltip>
+                                        </>
+                                      )}
+
+                                      {/* Finance approval for contracts_approved items */}
+                                      {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <Button 
+                                              variant="ghost" 
+                                              size="icon" 
+                                              className="h-8 w-8 text-success hover:text-success/80"
+                                              onClick={() => handleApproveRequisition(req.id)}
+                                              data-testid={`button-final-approve-${req.id}`}
+                                            >
+                                              <CheckCircle size={16} />
+                                            </Button>
+                                          </TooltipTrigger>
+                                          <TooltipContent>Final Approval - Create PO</TooltipContent>
+                                        </Tooltip>
+                                      )}
+
+                                      {/* Secondary Actions: Dropdown Menu */}
+                                      <DropdownMenu>
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <DropdownMenuTrigger asChild>
+                                              <Button 
+                                                variant="ghost" 
+                                                size="icon" 
+                                                className="h-8 w-8 text-primary hover:text-primary-dark"
+                                                data-testid={`button-actions-${req.id}`}
+                                              >
+                                                <MoreVertical size={16} />
+                                              </Button>
+                                            </DropdownMenuTrigger>
+                                          </TooltipTrigger>
+                                          <TooltipContent>More Actions</TooltipContent>
+                                        </Tooltip>
+                                        <DropdownMenuContent align="end" className="w-48">
+                                          {/* Edit action */}
+                                          {(
+                                            user?.role === "admin" || 
+                                            (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance"))
+                                          ) && (
+                                            <DropdownMenuItem onClick={() => handleEditRequisition(req.id)}>
+                                              <Edit size={14} className="mr-2" />
+                                              Edit Requisition
+                                            </DropdownMenuItem>
+                                          )}
+
+                                          {/* Email action */}
+                                          {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
+                                            <DropdownMenuItem onClick={() => {
+                                              setSelectedRequisition(req.id);
+                                              emailRequisitionMutation.mutate(req.id);
+                                            }}>
+                                              <Mail size={14} className="mr-2" />
+                                              Email Requisition
+                                            </DropdownMenuItem>
+                                          )}
+
+                                          {/* Separator before destructive actions */}
+                                          {((req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin")) ||
+                                            (req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin")) ||
+                                            (req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin"))) && (
+                                            <DropdownMenuSeparator />
+                                          )}
+
+                                          {/* Deny/Reject actions */}
+                                          {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                            <DropdownMenuItem 
+                                              className="text-destructive focus:text-destructive"
+                                              onClick={() => {
+                                                setRequisitionToApprove(req.id);
+                                                setShowApprovalDialog(true);
+                                              }}
+                                              data-testid={`button-deny-${req.id}`}
+                                            >
+                                              <XCircle size={14} className="mr-2" />
+                                              Deny Requisition
+                                            </DropdownMenuItem>
+                                          )}
+
+                                          {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                            <DropdownMenuItem 
+                                              className="text-destructive focus:text-destructive"
+                                              onClick={() => {
+                                                setRequisitionToApprove(req.id);
+                                                setShowApprovalDialog(true);
+                                              }}
+                                              data-testid={`button-final-deny-${req.id}`}
+                                            >
+                                              <XCircle size={14} className="mr-2" />
+                                              Deny Requisition
+                                            </DropdownMenuItem>
+                                          )}
+
+                                          {/* Cancel action */}
+                                          {req.status.toLowerCase() === "pending" && (
+                                            req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                          ) && (
+                                            <DropdownMenuItem 
+                                              className="text-destructive focus:text-destructive"
+                                              onClick={() => {
+                                                setRequisitionToCancel(req);
+                                                setShowCancelDialog(true);
+                                              }}
+                                            >
+                                              <XCircle size={14} className="mr-2" />
+                                              Cancel Requisition
+                                            </DropdownMenuItem>
+                                          )}
+                                        </DropdownMenuContent>
+                                      </DropdownMenu>
+                                    </TooltipProvider>
                                   </ResponsiveTableActions>
                                 </ResponsiveTableCell>
                               </ResponsiveTableRow>
