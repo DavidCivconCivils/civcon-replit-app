@@ -701,23 +701,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           side="right"
                         />
                       </div>
-                      <Select 
-                        onValueChange={(value) => field.onChange(parseInt(value))} 
-                        value={field.value?.toString()}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a project" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {sortedProjects.map((project) => (
-                            <SelectItem key={project.id} value={project.id.toString()}>
-                              {project.name} - {project.contractNumber}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <Combobox
+                          options={sortedProjects.map((project) => ({
+                            value: project.id.toString(),
+                            label: `${project.name} - ${project.contractNumber}`
+                          }))}
+                          value={field.value?.toString() || ""}
+                          onChange={(value) => field.onChange(parseInt(value))}
+                          placeholder="Search projects..."
+                          emptyText="No projects found"
+                          showAddNew={false}
+                          className="w-full"
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -735,23 +732,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           side="right"
                         />
                       </div>
-                      <Select 
-                        onValueChange={(value) => field.onChange(parseInt(value))} 
-                        value={field.value?.toString()}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a supplier" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {filteredSuppliers.map((supplier) => (
-                            <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                              <span>{supplier.name}</span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <Combobox
+                          options={filteredSuppliers.map((supplier) => ({
+                            value: supplier.id.toString(),
+                            label: supplier.name
+                          }))}
+                          value={field.value?.toString() || ""}
+                          onChange={(value) => field.onChange(parseInt(value))}
+                          placeholder="Search suppliers..."
+                          emptyText="No suppliers found"
+                          showAddNew={false}
+                          className="w-full"
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
