@@ -99,7 +99,7 @@ export function Combobox({
           width
         )}
       >
-        <Command>
+        <Command shouldFilter={false}>
           <CommandInput 
             placeholder={placeholder} 
             value={inputValue}
@@ -127,7 +127,7 @@ export function Combobox({
             )}
           </CommandEmpty>
           <CommandGroup className="max-h-[200px] overflow-y-auto p-1">
-            {safeOptions.map((option) => {
+            {filteredOptions.map((option) => {
               if (!option) return null;
               return (
                 <CommandItem
