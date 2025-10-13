@@ -132,7 +132,7 @@ export function Combobox({
               return (
                 <CommandItem
                   key={option.value}
-                  value={option.value}
+                  value={option.label}
                   onSelect={(currentValue) => {
                     onChange(option.value)
                     setInputValue("")
