@@ -354,9 +354,14 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Mutation for creating requisitions
   const mutation = useMutation({
     mutationFn: async (values: FormValues & { emailToFinance?: boolean }) => {
+      // Make a deep copy of values BEFORE any resets to prevent corruption
+      const valuesCopy = JSON.parse(JSON.stringify(values));
       const emailSent = values.emailToFinance;
       
-      // Show success and close form immediately (optimistic UI)
+      // Submit FIRST before any UI changes
+      const result = await createRequisition(valuesCopy, valuesCopy.emailToFinance);
+      
+      // Only after successful submission, show success and close form
       toast({
         title: "Requisition Created",
         description: emailSent 
@@ -364,13 +369,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           : "Your requisition has been successfully submitted for approval.",
       });
 
-      // Reset form and close immediately
+      // Reset form and close after submission
       form.reset();
       setPreviewVisible(false);
       if (onSuccess) onSuccess();
 
-      // Submit in background
-      return createRequisition(values, values.emailToFinance);
+      return result;
     },
     onSuccess: () => {
       // Invalidate queries to refresh the list
