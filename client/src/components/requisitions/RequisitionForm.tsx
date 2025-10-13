@@ -298,20 +298,15 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
 
-    // Filter out empty/invalid items before submission
-    const validItems = values.items.filter(item => {
-      // Check if item has required data and valid numbers
-      const hasDescription = item.description && item.description.trim() !== '';
-      const hasValidQuantity = !isNaN(Number(item.quantity)) && Number(item.quantity) > 0;
-      const hasValidPrice = !isNaN(Number(item.unitPrice));
-      
-      return hasDescription && hasValidQuantity && hasValidPrice;
-    });
+    // Safety check: ensure we have items (form validation should prevent this, but double-check)
+    if (!values.items || values.items.length === 0) {
+      throw new Error("Cannot create requisition without items");
+    }
 
-    // Submit the requisition with email flag and filtered items
+    // Submit the requisition with items (already validated by Zod schema)
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
-      items: validItems,
+      items: values.items,
       status: "Pending",
       project,
       supplier,
