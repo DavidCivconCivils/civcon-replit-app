@@ -290,8 +290,39 @@ export default function Requisitions() {
   // Get the filtered project details if filtering by project
   const filteredProject = projectFilter ? projects.find(p => p.id === parseInt(projectFilter)) : null;
   
-  // Count outstanding (pending) requisitions for the current filter (case insensitive)
-  const outstandingCount = filteredRequisitions?.filter(req => req.status.toLowerCase() === "pending").length || 0;
+  // Calculate status counts for all tabs (case insensitive)
+  const statusCounts = useMemo(() => {
+    if (!filteredRequisitions) return { pending: 0, contracts_approved: 0, approved: 0, rejected: 0, cancelled: 0, all: 0 };
+    
+    return {
+      pending: filteredRequisitions.filter(req => req.status.toLowerCase() === "pending").length,
+      contracts_approved: filteredRequisitions.filter(req => req.status.toLowerCase() === "contracts_approved").length,
+      approved: filteredRequisitions.filter(req => req.status.toLowerCase() === "approved").length,
+      rejected: filteredRequisitions.filter(req => req.status.toLowerCase() === "rejected" || req.status.toLowerCase() === "denied").length,
+      cancelled: filteredRequisitions.filter(req => req.status.toLowerCase() === "cancelled").length,
+      all: filteredRequisitions.length
+    };
+  }, [filteredRequisitions]);
+
+  // Get color-coded left border class based on status for quick visual scanning
+  const getStatusBorderClass = (status: string) => {
+    const normalizedStatus = status.toLowerCase();
+    switch (normalizedStatus) {
+      case 'pending':
+        return 'border-l-4 border-l-yellow-500';
+      case 'contracts_approved':
+        return 'border-l-4 border-l-blue-500';
+      case 'approved':
+        return 'border-l-4 border-l-green-500';
+      case 'rejected':
+      case 'denied':
+        return 'border-l-4 border-l-red-500';
+      case 'cancelled':
+        return 'border-l-4 border-l-gray-400';
+      default:
+        return '';
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -314,7 +345,7 @@ export default function Requisitions() {
             </h1>
             {filteredProject && (
               <p className="text-sm text-neutral-textLight mt-1">
-                {outstandingCount} outstanding requisition{outstandingCount !== 1 ? 's' : ''}
+                {statusCounts.pending} outstanding requisition{statusCounts.pending !== 1 ? 's' : ''}
               </p>
             )}
           </div>
@@ -334,14 +365,21 @@ export default function Requisitions() {
             <div className="bg-white rounded-lg shadow p-4">
               <div className="flex justify-between items-center mb-4">
                 <TabsList>
-                  <TabsTrigger value="all">All</TabsTrigger>
+                  <TabsTrigger value="all">
+                    All
+                    {statusCounts.all > 0 && (
+                      <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-400 text-xs text-white">
+                        {statusCounts.all}
+                      </span>
+                    )}
+                  </TabsTrigger>
                   {/* Contracts managers and admin can see pending requisitions to approve */}
                   {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
                     <TabsTrigger value="pending">
                       Pending Approval
-                      {outstandingCount > 0 && (
-                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
-                          {outstandingCount}
+                      {statusCounts.pending > 0 && (
+                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-yellow-600 text-xs text-white">
+                          {statusCounts.pending}
                         </span>
                       )}
                     </TabsTrigger>
@@ -350,16 +388,37 @@ export default function Requisitions() {
                   {(user?.role === 'admin' || user?.role === 'finance') && (
                     <TabsTrigger value="ready_for_po">
                       Ready for PO
-                      {filteredRequisitions?.filter(req => req.status.toLowerCase() === "contracts_approved").length > 0 && (
-                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-xs text-white">
-                          {filteredRequisitions?.filter(req => req.status.toLowerCase() === "contracts_approved").length}
+                      {statusCounts.contracts_approved > 0 && (
+                        <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-xs text-white">
+                          {statusCounts.contracts_approved}
                         </span>
                       )}
                     </TabsTrigger>
                   )}
-                  <TabsTrigger value="approved">Approved</TabsTrigger>
-                  <TabsTrigger value="rejected">Rejected</TabsTrigger>
-                  <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+                  <TabsTrigger value="approved">
+                    Approved
+                    {statusCounts.approved > 0 && (
+                      <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-xs text-white">
+                        {statusCounts.approved}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="rejected">
+                    Rejected
+                    {statusCounts.rejected > 0 && (
+                      <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
+                        {statusCounts.rejected}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                  <TabsTrigger value="cancelled">
+                    Cancelled
+                    {statusCounts.cancelled > 0 && (
+                      <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-600 text-xs text-white">
+                        {statusCounts.cancelled}
+                      </span>
+                    )}
+                  </TabsTrigger>
                 </TabsList>
                 
                 <div className="relative w-64">
@@ -402,8 +461,9 @@ export default function Requisitions() {
                           {filteredRequisitions.map((req) => {
                             const { bg, text } = getStatusColor(req.status);
                             const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
+                            const borderClass = getStatusBorderClass(req.status);
                             return (
-                              <ResponsiveTableRow key={req.id}>
+                              <ResponsiveTableRow key={req.id} className={borderClass}>
                                 <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
@@ -583,8 +643,9 @@ export default function Requisitions() {
                     <MobileCardList>
                       {filteredRequisitions.map((req) => {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
+                        const borderClass = getStatusBorderClass(req.status);
                         return (
-                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)}>
+                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={borderClass}>
                             <div className="space-y-3">
                               <div className="flex justify-between items-start">
                                 <div>
