@@ -298,6 +298,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     const project = projects.find(p => p.id === values.projectId);
     const supplier = suppliers.find(s => s.id === values.supplierId);
 
+    console.log("createRequisition called with items:", values.items);
+
     // Filter out empty or invalid items before submission
     const validItems = values.items.filter(item => {
       // Only include items with description and valid quantity/price
@@ -306,11 +308,25 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       const hasValidPrice = item.unitPrice && !isNaN(parseFloat(item.unitPrice.toString()));
       const hasUnit = item.unit && item.unit.trim() !== "";
       
-      return hasDescription && hasValidQuantity && hasValidPrice && hasUnit;
+      const isValid = hasDescription && hasValidQuantity && hasValidPrice && hasUnit;
+      
+      console.log(`Item validation:`, {
+        item,
+        hasDescription,
+        hasValidQuantity,
+        hasValidPrice,
+        hasUnit,
+        isValid
+      });
+      
+      return isValid;
     });
+
+    console.log("Valid items after filtering:", validItems);
 
     // Safety check: ensure we have valid items after filtering
     if (!validItems || validItems.length === 0) {
+      console.error("No valid items found! Original items:", values.items);
       throw new Error("Cannot create requisition without valid items");
     }
 
