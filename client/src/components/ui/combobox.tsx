@@ -130,15 +130,14 @@ export function Combobox({
             {filteredOptions.map((option) => {
               if (!option) return null;
               return (
-                <CommandItem
+                <div
                   key={option.value}
-                  value={option.label}
-                  onSelect={(currentValue) => {
+                  onClick={() => {
                     onChange(option.value)
                     setInputValue("")
                     setOpen(false)
                   }}
-                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer"
+                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer flex items-center"
                 >
                   <Check
                     className={cn(
@@ -149,7 +148,7 @@ export function Combobox({
                     )}
                   />
                   <span>{option.label}</span>
-                </CommandItem>
+                </div>
               );
             })}
             {showAddNew && inputValue && inputValue.trim() && !safeOptions.some(opt => opt.label.toLowerCase() === inputValue.trim().toLowerCase()) && (
