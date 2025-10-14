@@ -3433,6 +3433,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Validate the request body
       const updateSchema = z.object({
+        projectId: z.number().positive().optional(),
         poNumber: z.string().min(1).optional(),
         issueDate: z.string().optional(),
         status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]).optional(),

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,10 +13,14 @@ import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Save, X, Plus, Trash2 } from "lucide-react";
+import { Save, X, Plus, Trash2, ChevronDown, Check } from "lucide-react";
 import type { Project, Supplier } from "@shared/schema";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 const purchaseOrderEditSchema = z.object({
+  projectId: z.number().positive("Project is required"),
   poNumber: z.string().min(1, "PO number is required"),
   issueDate: z.string().min(1, "Issue date is required"),
   status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]),
@@ -38,6 +42,7 @@ interface PurchaseOrderEditProps {
 
 export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: PurchaseOrderEditProps) {
   const { toast } = useToast();
+  const [projectSearchOpen, setProjectSearchOpen] = useState(false);
 
   // Fetch purchase order details
   const { data: orderData, isLoading } = useQuery({
@@ -65,6 +70,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const form = useForm<PurchaseOrderEditFormValues>({
     resolver: zodResolver(purchaseOrderEditSchema),
     defaultValues: {
+      projectId: 0,
       poNumber: "",
       issueDate: "",
       status: "draft",
@@ -84,6 +90,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       const items = orderData.items || [];
       
       form.reset({
+        projectId: orderData.projectId || 0,
         poNumber: orderData.poNumber || "",
         issueDate: orderData.issueDate ? orderData.issueDate.split('T')[0] : "",
         status: orderData.status || "draft",
@@ -109,6 +116,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       }, 0);
       
       const updateData = {
+        projectId: data.projectId,
         poNumber: data.poNumber,
         issueDate: data.issueDate,
         status: data.status,
@@ -275,28 +283,96 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
 
             {/* Related Information */}
             <div className="space-y-6">
-              {/* Project Information */}
-              {project && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Project Information</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <div>
-                      <Label className="text-sm font-medium">Project Name</Label>
-                      <p className="text-sm text-neutral-textLight">{project.name}</p>
+              {/* Project Selection */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Project Information</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <FormField
+                    control={form.control}
+                    name="projectId"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Project *</FormLabel>
+                        <Popover open={projectSearchOpen} onOpenChange={setProjectSearchOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? projects.find((p) => p.id === field.value)?.name
+                                  : "Select project"}
+                                <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[400px] p-0">
+                            <Command shouldFilter={false}>
+                              <CommandInput placeholder="Search projects..." />
+                              <CommandList>
+                                <CommandEmpty>No projects found.</CommandEmpty>
+                                <CommandGroup>
+                                  {projects.map((project) => (
+                                    <div
+                                      key={project.id}
+                                      onClick={() => {
+                                        field.onChange(project.id);
+                                        setProjectSearchOpen(false);
+                                      }}
+                                      className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          project.id === field.value
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      <div className="flex flex-col">
+                                        <span>{project.name}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                          {project.contractNumber}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  {/* Display selected project details */}
+                  {form.watch("projectId") && projects.find(p => p.id === form.watch("projectId")) && (
+                    <div className="mt-4 space-y-2 border-t pt-4">
+                      <div>
+                        <Label className="text-sm font-medium">Contract Number</Label>
+                        <p className="text-sm text-neutral-textLight">
+                          {projects.find(p => p.id === form.watch("projectId"))?.contractNumber}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-sm font-medium">Status</Label>
+                        <p className="text-sm text-neutral-textLight capitalize">
+                          {projects.find(p => p.id === form.watch("projectId"))?.status}
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <Label className="text-sm font-medium">Contract Number</Label>
-                      <p className="text-sm text-neutral-textLight">{project.contractNumber}</p>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium">Status</Label>
-                      <p className="text-sm text-neutral-textLight capitalize">{project.status}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                  )}
+                </CardContent>
+              </Card>
 
               {/* Supplier Information */}
               {supplier && (
