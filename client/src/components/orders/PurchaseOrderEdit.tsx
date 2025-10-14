@@ -89,8 +89,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       // Get items from the purchase order response
       const items = orderData.items || [];
       
+      // Get projectId from the requisition object
+      const projectId = orderData.requisition?.projectId || orderData.projectId || 0;
+      
       form.reset({
-        projectId: orderData.projectId || 0,
+        projectId: projectId,
         poNumber: orderData.poNumber || "",
         issueDate: orderData.issueDate ? orderData.issueDate.split('T')[0] : "",
         status: orderData.status || "draft",
