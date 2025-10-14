@@ -3455,14 +3455,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Purchase order not found" });
       }
 
+      // Get the purchase order to find related requisition
+      const purchaseOrder = await storage.getPurchaseOrder(id);
+      if (!purchaseOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
       // If items are being updated, handle requisition items update
       if (validatedData.items) {
-        // Get the purchase order to find related requisition
-        const purchaseOrder = await storage.getPurchaseOrder(id);
-        if (!purchaseOrder) {
-          return res.status(404).json({ message: "Purchase order not found" });
-        }
-
         // Update requisition items
         await storage.deleteRequisitionItems(purchaseOrder.requisitionId);
         const itemsForRequisition = validatedData.items.map(item => ({
@@ -3481,15 +3481,23 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }, 0);
           validatedData.totalAmount = total.toFixed(2);
         }
-
-        // Also update the related requisition's total
-        await storage.updateRequisition(purchaseOrder.requisitionId, {
-          totalAmount: validatedData.totalAmount
-        });
       }
 
-      // Update the purchase order (excluding items from the data)
-      const { items, ...purchaseOrderData } = validatedData;
+      // Update the related requisition with projectId and/or total amount
+      const requisitionUpdateData: any = {};
+      if (validatedData.projectId) {
+        requisitionUpdateData.projectId = validatedData.projectId;
+      }
+      if (validatedData.totalAmount) {
+        requisitionUpdateData.totalAmount = validatedData.totalAmount;
+      }
+      
+      if (Object.keys(requisitionUpdateData).length > 0) {
+        await storage.updateRequisition(purchaseOrder.requisitionId, requisitionUpdateData);
+      }
+
+      // Update the purchase order (excluding items and projectId from the data)
+      const { items, projectId, ...purchaseOrderData } = validatedData;
       const updatedOrder = await storage.updatePurchaseOrder(id, purchaseOrderData);
       if (!updatedOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
