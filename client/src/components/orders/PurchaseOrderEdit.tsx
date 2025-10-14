@@ -43,6 +43,7 @@ interface PurchaseOrderEditProps {
 export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: PurchaseOrderEditProps) {
   const { toast } = useToast();
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
+  const [projectSearchTerm, setProjectSearchTerm] = useState("");
 
   // Fetch purchase order details
   const { data: orderData, isLoading } = useQuery({
@@ -318,16 +319,30 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                           </PopoverTrigger>
                           <PopoverContent className="w-[400px] p-0">
                             <Command shouldFilter={false}>
-                              <CommandInput placeholder="Search projects..." />
+                              <CommandInput 
+                                placeholder="Search projects..." 
+                                value={projectSearchTerm}
+                                onValueChange={setProjectSearchTerm}
+                              />
                               <CommandList>
                                 <CommandEmpty>No projects found.</CommandEmpty>
                                 <CommandGroup>
-                                  {projects.map((project) => (
+                                  {projects
+                                    .filter((project) => {
+                                      if (!projectSearchTerm) return true;
+                                      const searchLower = projectSearchTerm.toLowerCase();
+                                      return (
+                                        project.name.toLowerCase().includes(searchLower) ||
+                                        project.contractNumber.toLowerCase().includes(searchLower)
+                                      );
+                                    })
+                                    .map((project) => (
                                     <div
                                       key={project.id}
                                       onClick={() => {
                                         field.onChange(project.id);
                                         setProjectSearchOpen(false);
+                                        setProjectSearchTerm("");
                                       }}
                                       className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
                                     >
