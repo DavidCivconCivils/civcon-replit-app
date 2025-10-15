@@ -327,41 +327,24 @@ export default function Orders() {
   // Email PO mutation (single) - with immediate feedback
   const emailPurchaseOrderMutation = useMutation({
     mutationFn: async (id: number) => {
-      // Show immediate feedback
+      const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
+      const data = await res.json();
+      return data;
+    },
+    onSuccess: (data) => {
       toast({
-        title: "Email queuing...",
-        description: "Purchase order is being queued for sending.",
+        title: "Email sent successfully",
+        description: `Purchase order has been sent to ${data.recipientName || 'supplier'}.`,
         variant: "default",
       });
       
-      // Queue the email in background
-      setTimeout(async () => {
-        try {
-          const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
-          const data = await res.json();
-          
-          toast({
-            title: "Email queued",
-            description: "Purchase order has been queued for sending to the supplier.",
-          });
-        } catch (error) {
-          toast({
-            title: "Email failed",
-            description: error instanceof Error ? error.message : "Failed to queue purchase order email.",
-            variant: "destructive",
-          });
-        }
-      }, 100);
-      
-      return { success: true };
-    },
-    onSuccess: () => {
-      // This will execute immediately since we return right away
+      // Invalidate email status to show updated status
+      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
     },
     onError: (error: Error) => {
       toast({
         title: "Email failed",
-        description: error.message || "Failed to queue purchase order email.",
+        description: error.message || "Failed to send purchase order email.",
         variant: "destructive",
       });
     },

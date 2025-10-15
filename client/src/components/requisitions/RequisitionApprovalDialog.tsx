@@ -164,10 +164,10 @@ export default function RequisitionApprovalDialog({
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();
       
-      // Queue email in background if requested (completely asynchronous)
+      // Send email in background if requested (asynchronous but with proper error handling)
       if (shouldSendEmail && data.purchaseOrder) {
-        // Use setTimeout to make it truly async and non-blocking
-        setTimeout(async () => {
+        // Send email asynchronously with proper error handling
+        (async () => {
           try {
             const emailResponse = await apiRequest(
               "POST", 
@@ -175,11 +175,15 @@ export default function RequisitionApprovalDialog({
             );
             
             if (emailResponse.ok) {
+              const emailData = await emailResponse.json();
               toast({
-                title: "Email sent",
-                description: "Purchase order has been sent to the supplier immediately.",
+                title: "Email sent successfully",
+                description: `Purchase order has been sent to ${emailData.recipientName || 'supplier'}.`,
                 variant: "default",
               });
+              
+              // Invalidate email status to show updated status
+              queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
             }
           } catch (error) {
             console.error('Email sending failed:', error);
@@ -189,7 +193,7 @@ export default function RequisitionApprovalDialog({
               variant: "destructive",
             });
           }
-        }, 0);
+        })();
       }
     },
     onError: (error: Error) => {
