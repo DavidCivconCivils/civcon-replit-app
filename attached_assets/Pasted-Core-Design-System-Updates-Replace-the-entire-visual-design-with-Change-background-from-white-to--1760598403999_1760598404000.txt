@@ -1,0 +1,74 @@
+Core Design System Updates
+Replace the entire visual design with:
+
+Change background from white to #FAFBFC (subtle gray) for depth
+Redesign all cards with white backgrounds, 12px border-radius, and subtle shadows (0 2px 8px rgba(0,0,0,0.08))
+Remove ALL colored borders from cards - use shadows instead
+Implement consistent 24px padding inside all cards, 20px gaps between cards
+
+Typography Hierarchy
+Fix the inconsistent text system:
+
+Dashboard title: 32px bold, #1A1A1A
+Card headers: 14px medium, #6B7280 (gray)
+Metric numbers: 36px bold, #111827
+Descriptive text: 13px regular, #9CA3AF
+Remove "Welcome back, David" - outdated pattern
+
+Metric Cards Redesign
+Transform the metric cards:
+
+Move icons to the left side at 24x24px with subtle background circles (#F3F4F6)
+Add trend indicators: green ↑ or red ↓ arrows with percentage changes
+Include sparkline mini-graphs showing 7-day trends
+Make numbers more prominent with better contrast
+
+Critical Data Fixes
+Replace "Unknown User" entries with:
+
+Actual team member names and profile photos (32px circles)
+Add role badges next to names
+Include real performance metrics with progress rings instead of basic bars
+
+Performance Section
+Redesign "Your Order Performance":
+
+Convert to a circular progress ring showing 56% in the center
+Use gradient colors (green to yellow to red) for visual impact
+Add comparison to last month with small trend indicator
+
+Quick Actions
+Modernize the Quick Actions:
+
+Convert text links to proper cards with hover states
+Add descriptive subtitles under each action
+Use 48px colored icons with subtle backgrounds
+Implement hover animations (slight scale and shadow increase)
+
+Navigation Sidebar
+Update the sidebar:
+
+Add active state with colored background pill, not just text color
+Include notification badges with numbers where relevant
+Add collapse/expand functionality
+Use 20px icons with consistent stroke width
+
+System Updates Section
+Improve the updates area:
+
+Replace with a timeline design using dots and connecting lines
+Add category tags with colors (green for improvements, blue for features)
+Include "time ago" format (e.g., "2 hours ago") instead of dates
+Add dismiss/archive functionality
+
+Additional Modern Elements
+Add these missing features:
+
+Top search bar with command+K shortcut hint
+Dark mode toggle in top right
+Skeleton loading states for all data
+Empty states with illustrations when no data
+Subtle hover animations on all interactive elements (0.2s ease transitions)
+Add data refresh button with last updated timestamp
+
+This redesign would align with modern design standards while maintaining functionality and improving usability significantly.
