@@ -6,7 +6,6 @@ import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
-import { AnimatedCard, AnimatedCardContent, AnimatedCardHeader, AnimatedCardTitle } from "@/components/ui/animated-card";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Users, 
@@ -51,46 +50,50 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 container-responsive">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
-        <div>
-          <h1>Dashboard</h1>
-          <p className="text-responsive-sm text-muted-foreground">
-            Welcome back, {user?.firstName || user?.email}
-          </p>
-        </div>
+    <div className="space-y-5 container-responsive">
+      {/* Dashboard title - 32px bold #1A1A1A */}
+      <div>
+        <h1 className="text-[32px] font-bold" style={{ color: '#1A1A1A' }}>Dashboard</h1>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid-responsive">
+      {/* Stats Cards - 20px gaps between cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatsCard
           title="Total Users"
           value={stats.totalUsers.toString()}
           icon={Users}
           description="Active system users"
+          trend="positive"
+          trendValue="+12%"
         />
         <StatsCard
           title="Active Projects"
           value={stats.totalProjects.toString()}
           icon={Building2}
           description="Projects in progress"
+          trend="positive"
+          trendValue="+8%"
         />
         <StatsCard
           title="Suppliers"
           value={stats.totalSuppliers.toString()}
           icon={Package}
           description="Registered suppliers"
+          trend="positive"
+          trendValue="+5%"
         />
         <StatsCard
           title="Monthly Spend"
           value={`£${stats.monthlySpend.toLocaleString()}`}
           icon={PoundSterling}
           description="Current month expenditure"
+          trend="positive"
+          trendValue="+15%"
         />
       </div>
 
       {/* Requisition Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         <StatsCard
           title="Total Requisitions"
           value={stats.totalRequisitions.toString()}
@@ -103,6 +106,7 @@ export default function Dashboard() {
           icon={ShoppingCart}
           description="Awaiting approval"
           trend="warning"
+          trendValue="-3%"
         />
         <StatsCard
           title="Purchase Orders"
@@ -110,6 +114,7 @@ export default function Dashboard() {
           icon={TrendingUp}
           description="Generated this month"
           trend="positive"
+          trendValue="+18%"
         />
       </div>
 
@@ -117,56 +122,66 @@ export default function Dashboard() {
       <div className="grid-responsive-2">
         <OrderPerformanceStats />
         
-        <AnimatedCard variant="elevated" hover={true}>
-          <AnimatedCardHeader>
-            <AnimatedCardTitle className="text-responsive-lg">Quick Actions</AnimatedCardTitle>
-          </AnimatedCardHeader>
-          <AnimatedCardContent className="space-y-3">
+        <Card 
+          className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+          style={{ borderRadius: '12px' }}
+        >
+          <CardHeader className="p-6 pb-4">
+            <CardTitle className="text-sm font-medium text-gray-500">Quick Actions</CardTitle>
+          </CardHeader>
+          <CardContent className="p-6 pt-2 space-y-3">
+            {/* Create Requisition Card */}
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
+              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
               onClick={() => handleNavigation('/requisitions')}
             >
-              <div className="flex items-center gap-2 sm:gap-3">
-                <FileText className="icon-responsive-md text-blue-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
-                <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium group-hover:text-blue-600 transition-colors">Create Requisition</p>
-                  <p className="text-responsive-xs text-muted-foreground">Submit new purchase request</p>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
+                  <FileText className="w-6 h-6 text-blue-600" />
                 </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Create Requisition</p>
+                  <p className="text-[13px] text-gray-400">Submit new purchase request</p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-blue-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
 
+            {/* Manage Projects Card */}
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
-              style={{ animationDelay: '100ms' }}
+              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
               onClick={() => handleNavigation('/projects')}
             >
-              <div className="flex items-center gap-2 sm:gap-3">
-                <Building2 className="icon-responsive-md text-green-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
-                <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium group-hover:text-green-600 transition-colors">Manage Projects</p>
-                  <p className="text-responsive-xs text-muted-foreground">View and edit projects</p>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0">
+                  <Building2 className="w-6 h-6 text-green-600" />
                 </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Manage Projects</p>
+                  <p className="text-[13px] text-gray-400">View and edit projects</p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-green-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-green-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
 
+            {/* Supplier Management Card */}
             <div 
-              className="flex items-center justify-between spacing-responsive-sm rounded-lg border hover:bg-accent transition-all duration-200 cursor-pointer touch-target-48 hover:translate-x-2 hover:shadow-md group animate-slide-up"
-              style={{ animationDelay: '200ms' }}
+              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
               onClick={() => handleNavigation('/suppliers')}
             >
-              <div className="flex items-center gap-2 sm:gap-3">
-                <Package className="icon-responsive-md text-orange-600 flex-shrink-0 group-hover:scale-110 transition-transform duration-200" />
-                <div className="min-w-0">
-                  <p className="text-responsive-sm font-medium group-hover:text-orange-600 transition-colors">Supplier Management</p>
-                  <p className="text-responsive-xs text-muted-foreground">Add and manage suppliers</p>
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
+                  <Package className="w-6 h-6 text-orange-600" />
                 </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Supplier Management</p>
+                  <p className="text-[13px] text-gray-400">Add and manage suppliers</p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-orange-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
               </div>
-              <ArrowRight className="icon-responsive-sm flex-shrink-0 text-muted-foreground group-hover:text-orange-600 group-hover:translate-x-1 transition-all duration-200" />
             </div>
-          </AnimatedCardContent>
-        </AnimatedCard>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Recent Activity */}
