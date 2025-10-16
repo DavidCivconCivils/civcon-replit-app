@@ -6,7 +6,7 @@ import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Users, 
   ShoppingCart, 
@@ -16,9 +16,13 @@ import {
   FileText,
   PoundSterling,
   ArrowRight,
-  Plus
+  Plus,
+  RefreshCw
 } from "lucide-react";
 import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { useState, useEffect } from "react";
+import { format } from "date-fns";
 
 interface DashboardStats {
   totalUsers: number;
@@ -34,6 +38,9 @@ interface DashboardStats {
 export default function Dashboard() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats'],
@@ -49,11 +56,38 @@ export default function Dashboard() {
     setLocation(path);
   };
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    await queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+    await queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+    await queryClient.invalidateQueries({ queryKey: ['/api/projects'] });
+    await queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+    setLastUpdated(new Date());
+    setTimeout(() => setIsRefreshing(false), 500);
+  };
+
   return (
     <div className="space-y-5 container-responsive">
-      {/* Dashboard title - 32px bold #1A1A1A */}
-      <div>
+      {/* Dashboard title with refresh button - 32px bold #1A1A1A */}
+      <div className="flex items-center justify-between">
         <h1 className="text-[32px] font-bold" style={{ color: '#1A1A1A' }}>Dashboard</h1>
+        
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-gray-400">
+            Last updated: {format(lastUpdated, 'h:mm a')}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="text-gray-600 hover:text-gray-900"
+            data-testid="button-refresh-dashboard"
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards - 20px gaps between cards */}

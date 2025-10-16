@@ -4,8 +4,8 @@ import { Requisition } from "@shared/schema";
 import { formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronRight, CalendarDays } from "lucide-react";
-import { AnimatedCard, AnimatedCardHeader, AnimatedCardContent } from "@/components/ui/animated-card";
+import { ChevronRight, CalendarDays, FileText } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function RecentRequisitions() {
   const { data: requisitions, isLoading } = useQuery<Requisition[]>({
@@ -14,75 +14,85 @@ export function RecentRequisitions() {
 
   if (isLoading) {
     return (
-      <AnimatedCard className="lg:col-span-2" loading={true}>
-        <AnimatedCardHeader className="border-b border-neutral-secondary flex flex-row justify-between items-center space-y-0">
-          <h3 className="text-lg font-medium text-neutral-text">Recent Requisitions</h3>
-          <Link href="/requisitions" className="text-primary text-sm hover:underline button-press interactive-scale">
-            View All
-          </Link>
-        </AnimatedCardHeader>
-        <AnimatedCardContent className="p-0">
-          <ul className="divide-y divide-neutral-secondary">
+      <Card 
+        className="lg:col-span-2 bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        style={{ borderRadius: '12px' }}
+      >
+        <CardHeader className="p-6 pb-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm font-medium text-gray-500">Recent Requisitions</CardTitle>
+            <Link href="/requisitions" className="text-sm text-blue-600 hover:text-blue-800">
+              View All
+            </Link>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="divide-y divide-gray-100">
             {Array(4).fill(0).map((_, i) => (
-              <li key={i} className="px-4 py-3 flex items-center justify-between animate-slide-up" style={{ animationDelay: `${i * 100}ms` }}>
-                <div>
-                  <Skeleton className="h-4 w-48 mb-2" />
-                  <Skeleton className="h-3 w-32" />
+              <div key={i} className="px-6 py-4 flex items-center justify-between">
+                <div className="flex-1">
+                  <Skeleton className="h-4 w-32 mb-2" />
+                  <Skeleton className="h-3 w-24" />
                 </div>
-                <div className="flex items-center">
-                  <Skeleton className="h-6 w-24 rounded-full mr-2" />
-                  <ChevronRight className="text-neutral-textLight" size={18} />
-                </div>
-              </li>
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
             ))}
-          </ul>
-        </AnimatedCardContent>
-      </AnimatedCard>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <AnimatedCard className="lg:col-span-2" variant="elevated" hover={true}>
-      <AnimatedCardHeader className="border-b border-neutral-secondary flex flex-row justify-between items-center space-y-0">
-        <h3 className="text-lg font-medium text-neutral-text">Recent Requisitions</h3>
-        <Link href="/requisitions" className="text-primary text-sm hover:underline button-press interactive-scale gentle-bounce">
-          View All
-        </Link>
-      </AnimatedCardHeader>
-      <AnimatedCardContent className="p-0">
-        <ul className="divide-y divide-neutral-secondary">
+    <Card 
+      className="lg:col-span-2 bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      style={{ borderRadius: '12px' }}
+    >
+      <CardHeader className="p-6 pb-4">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm font-medium text-gray-500">Recent Requisitions</CardTitle>
+          <Link href="/requisitions" className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors">
+            View All →
+          </Link>
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="divide-y divide-gray-100">
           {requisitions && requisitions.length > 0 ? (
-            requisitions.slice(0, 4).map((req, index) => {
-              const { bg, text } = getStatusColor(req.status);
+            requisitions.slice(0, 5).map((req) => {
               return (
-                <li 
-                  key={req.id} 
-                  className="px-4 py-3 flex items-center justify-between hover:bg-neutral-secondary/20 transition-all duration-200 cursor-pointer hover:translate-x-1 animate-slide-up group"
-                  style={{ animationDelay: `${index * 100}ms` }}
-                >
-                  <div>
-                    <p className="text-sm font-medium group-hover:text-blue-600 transition-colors">{req.requisitionNumber}</p>
-                    <p className="text-xs text-neutral-textLight flex items-center">
-                      <CalendarDays className="mr-1 interactive-scale" size={12} />
-                      {formatDate(req.requestDate)}
-                    </p>
+                <Link key={req.id} href={`/requisitions`}>
+                  <div className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer group">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
+                        <FileText className="w-5 h-5 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-600 transition-colors">
+                          {req.requisitionNumber}
+                        </p>
+                        <p className="text-[13px] text-gray-400 flex items-center gap-1">
+                          <CalendarDays className="w-3 h-3" />
+                          {formatDate(req.requestDate)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                      <StatusBadge status={req.status} variant="compact" />
+                      <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 transition-colors" />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={req.status} variant="compact" />
-                    <Link href={`/requisitions`}>
-                      <ChevronRight className="text-neutral-textLight hover:text-blue-600 transition-colors interactive-scale" size={18} />
-                    </Link>
-                  </div>
-                </li>
+                </Link>
               );
             })
           ) : (
-            <li className="px-4 py-6 text-center text-neutral-textLight animate-fade-in">
-              No requisitions found.
-            </li>
+            <div className="px-6 py-12 text-center">
+              <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+              <p className="text-sm text-gray-400">No requisitions found</p>
+            </div>
           )}
-        </ul>
-      </AnimatedCardContent>
-    </AnimatedCard>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

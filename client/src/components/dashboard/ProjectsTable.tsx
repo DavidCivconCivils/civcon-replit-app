@@ -3,6 +3,8 @@ import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { Project } from "@shared/schema";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Building2 } from "lucide-react";
 
 export function ProjectsTable() {
   const { data: projects, isLoading } = useQuery<Project[]>({
@@ -11,78 +13,89 @@ export function ProjectsTable() {
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        <div className="px-3 py-4 sm:px-4 sm:py-5 md:px-6 border-b border-neutral-secondary">
-          <h3 className="text-base sm:text-lg font-medium text-neutral-text">Recent Projects</h3>
-        </div>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs sm:text-sm">Project Name</TableHead>
-                <TableHead className="text-xs sm:text-sm">Contract #</TableHead>
-                <TableHead className="text-xs sm:text-sm hidden sm:table-cell">Start Date</TableHead>
-                <TableHead className="text-xs sm:text-sm">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {Array(4).fill(0).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell className="min-w-[120px]"><Skeleton className="h-4 w-24 sm:w-32" /></TableCell>
-                  <TableCell className="min-w-[100px]"><Skeleton className="h-4 w-16 sm:w-24" /></TableCell>
-                  <TableCell className="hidden sm:table-cell min-w-[100px]"><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell className="min-w-[80px]"><Skeleton className="h-6 w-12 sm:w-16 rounded-full" /></TableCell>
+      <Card 
+        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        style={{ borderRadius: '12px' }}
+      >
+        <CardHeader className="p-6 pb-4">
+          <CardTitle className="text-sm font-medium text-gray-500">Recent Projects</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-xs font-medium text-gray-500">Project Name</TableHead>
+                  <TableHead className="text-xs font-medium text-gray-500">Contract #</TableHead>
+                  <TableHead className="text-xs font-medium text-gray-500 hidden sm:table-cell">Start Date</TableHead>
+                  <TableHead className="text-xs font-medium text-gray-500">Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </div>
+              </TableHeader>
+              <TableBody>
+                {Array(4).fill(0).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                    <TableCell className="hidden sm:table-cell"><Skeleton className="h-4 w-20" /></TableCell>
+                    <TableCell><Skeleton className="h-6 w-16 rounded-full" /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="bg-white rounded-lg shadow overflow-hidden">
-      <div className="px-3 py-4 sm:px-4 sm:py-5 md:px-6 border-b border-neutral-secondary">
-        <h3 className="text-base sm:text-lg font-medium text-neutral-text">Recent Projects</h3>
-      </div>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="text-xs sm:text-sm min-w-[120px]">Project Name</TableHead>
-              <TableHead className="text-xs sm:text-sm min-w-[100px]">Contract #</TableHead>
-              <TableHead className="text-xs sm:text-sm hidden sm:table-cell min-w-[100px]">Start Date</TableHead>
-              <TableHead className="text-xs sm:text-sm min-w-[80px]">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {projects && projects.length > 0 ? (
-              projects.slice(0, 4).map((project) => {
-                const { bg, text } = getStatusColor(project.status);
-                return (
-                  <TableRow key={project.id}>
-                    <TableCell className="font-medium text-xs sm:text-sm truncate max-w-32 sm:max-w-none min-w-[120px]">{project.name}</TableCell>
-                    <TableCell className="font-mono text-neutral-textLight text-xs sm:text-sm min-w-[100px]">{project.contractNumber}</TableCell>
-                    <TableCell className="text-neutral-textLight text-xs sm:text-sm hidden sm:table-cell min-w-[100px]">{formatDate(project.startDate)}</TableCell>
-                    <TableCell className="min-w-[80px]">
-                      <span className={`px-1.5 sm:px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${bg} ${text}`}>
-                        {project.status.charAt(0).toUpperCase() + project.status.slice(1)}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            ) : (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-4 text-neutral-textLight">
-                  No projects found.
-                </TableCell>
+    <Card 
+      className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      style={{ borderRadius: '12px' }}
+    >
+      <CardHeader className="p-6 pb-4">
+        <CardTitle className="text-sm font-medium text-gray-500">Recent Projects</CardTitle>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-gray-100">
+                <TableHead className="text-xs font-medium text-gray-500">Project Name</TableHead>
+                <TableHead className="text-xs font-medium text-gray-500">Contract #</TableHead>
+                <TableHead className="text-xs font-medium text-gray-500 hidden sm:table-cell">Start Date</TableHead>
+                <TableHead className="text-xs font-medium text-gray-500">Status</TableHead>
               </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-    </div>
+            </TableHeader>
+            <TableBody>
+              {projects && projects.length > 0 ? (
+                projects.slice(0, 5).map((project) => {
+                  const { bg, text } = getStatusColor(project.status);
+                  return (
+                    <TableRow key={project.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                      <TableCell className="font-semibold text-sm text-gray-900">{project.name}</TableCell>
+                      <TableCell className="font-mono text-[13px] text-gray-500">{project.contractNumber}</TableCell>
+                      <TableCell className="text-[13px] text-gray-400 hidden sm:table-cell">{formatDate(project.startDate)}</TableCell>
+                      <TableCell>
+                        <span className={`px-2.5 py-1 inline-flex text-xs font-medium rounded-full ${bg} ${text}`}>
+                          {project.status.charAt(0).toUpperCase() + project.status.slice(1)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center py-12">
+                    <Building2 className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                    <p className="text-sm text-gray-400">No projects found</p>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
