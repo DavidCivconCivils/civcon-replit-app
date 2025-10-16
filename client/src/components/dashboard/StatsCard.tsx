@@ -1,7 +1,6 @@
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, TrendingUp, TrendingDown } from "lucide-react";
 
 interface StatsCardProps {
   title: string;
@@ -9,6 +8,7 @@ interface StatsCardProps {
   icon: LucideIcon;
   description?: string;
   trend?: "positive" | "negative" | "warning";
+  trendValue?: string;
   className?: string;
 }
 
@@ -18,6 +18,7 @@ export function StatsCard({
   icon: Icon,
   description,
   trend,
+  trendValue,
   className,
 }: StatsCardProps) {
   const getTrendColor = () => {
@@ -33,35 +34,56 @@ export function StatsCard({
     }
   };
 
-  const getTrendBgColor = () => {
-    switch (trend) {
-      case 'positive':
-        return 'bg-green-50 border-green-200';
-      case 'negative':
-        return 'bg-red-50 border-red-200';
-      case 'warning':
-        return 'bg-orange-50 border-orange-200';
-      default:
-        return 'bg-blue-50 border-blue-200';
-    }
-  };
-
   return (
     <Card 
-      className={cn("status-card-compact border-l-4 card-hover", getTrendBgColor(), className)}
-      hover={true}
+      className={cn(
+        "bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]",
+        "hover:shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-shadow duration-200",
+        className
+      )}
+      style={{ borderRadius: '12px' }}
     >
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 sm:pb-3">
-        <CardTitle className="text-responsive-xs font-medium truncate pr-2">{title}</CardTitle>
-        <div className={cn("p-1.5 sm:p-2 rounded-lg bg-white/80 flex-shrink-0 interactive-scale", getTrendColor())}>
-          <Icon className="icon-responsive-sm" />
+      <CardContent className="p-6">
+        <div className="flex items-start justify-between">
+          {/* Icon on the left with subtle background */}
+          <div className="flex items-center gap-4">
+            <div 
+              className={cn(
+                "w-12 h-12 rounded-full flex items-center justify-center",
+                "bg-gray-50"
+              )}
+            >
+              <Icon className={cn("w-6 h-6", getTrendColor())} />
+            </div>
+            
+            <div className="space-y-1">
+              {/* Card header - 14px medium gray */}
+              <p className="text-sm font-medium text-gray-500">{title}</p>
+              
+              {/* Metric number - 36px bold */}
+              <div className="flex items-baseline gap-2">
+                <div className="text-4xl font-bold text-gray-900">{value}</div>
+                
+                {/* Trend indicator with arrow and percentage */}
+                {trend && trendValue && (
+                  <div className={cn("flex items-center gap-1 text-sm font-medium", getTrendColor())}>
+                    {trend === 'positive' ? (
+                      <TrendingUp className="w-4 h-4" />
+                    ) : trend === 'negative' ? (
+                      <TrendingDown className="w-4 h-4" />
+                    ) : null}
+                    <span>{trendValue}</span>
+                  </div>
+                )}
+              </div>
+              
+              {/* Descriptive text - 13px regular gray */}
+              {description && (
+                <p className="text-[13px] text-gray-400">{description}</p>
+              )}
+            </div>
+          </div>
         </div>
-      </CardHeader>
-      <CardContent className="spacing-responsive-sm pt-0">
-        <div className="text-responsive-xl font-bold mb-1 sm:mb-2 truncate">{value}</div>
-        {description && (
-          <p className="text-responsive-xs text-muted-foreground line-clamp-2">{description}</p>
-        )}
       </CardContent>
     </Card>
   );

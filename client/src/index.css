@@ -120,7 +120,7 @@
 
   body {
     @apply font-sans antialiased text-foreground;
-    background: var(--gradient-subtle);
+    background: #FAFBFC;
     min-height: 100vh;
     overflow-x: hidden;
   }
@@ -168,25 +168,28 @@
 
   /* Removed performance-heavy hover effects */
 
-  /* Simplified cards for performance */
+  /* Modern card design - white bg, 12px border-radius, subtle shadows */
   .card-ios {
-    @apply rounded-2xl border border-neutral-100/50;
+    @apply rounded-xl border-0;
     background: #ffffff;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-radius: 12px;
   }
 
   /* Simplified large cards for performance */
   .card-ios-lg {
-    @apply rounded-2xl border border-neutral-100/30;
+    @apply rounded-xl border-0;
     background: #ffffff;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-radius: 12px;
   }
 
   /* Simplified floating cards - NO backdrop blur for performance */
   .card-float {
-    @apply rounded-2xl border border-neutral-100/20;
+    @apply rounded-xl border-0;
     background: #ffffff;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-radius: 12px;
   }
 
   /* Simplified buttons - NO animations for performance */
