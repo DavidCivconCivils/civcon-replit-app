@@ -51,7 +51,7 @@ export function RecentRequisitions() {
       <CardHeader className="p-6 pb-4">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium text-gray-500">Recent Requisitions</CardTitle>
-          <Link href="/requisitions" className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors">
+          <Link href="/requisitions" className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors" data-testid="link-view-all-requisitions">
             View All →
           </Link>
         </div>
