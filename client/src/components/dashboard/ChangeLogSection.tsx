@@ -189,144 +189,139 @@ export default function ChangeLogSection() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
+      <Card 
+        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        style={{ borderRadius: '12px' }}
+      >
+        <CardHeader className="p-6 pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5" />
-              System Updates
+            <div className="flex items-center gap-3">
+              <CardTitle className="text-sm font-medium text-gray-500">System Updates</CardTitle>
               {unreadCount > 0 && (
-                <Badge variant="destructive" className="ml-2 flex items-center gap-1">
-                  <Bell className="h-3 w-3" />
+                <Badge className="bg-blue-600 text-white border-0">
                   {unreadCount} new
                 </Badge>
               )}
-            </CardTitle>
+            </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAll(!showAll)}
-                className="flex items-center gap-1"
-              >
-                <BookOpen className="h-4 w-4" />
-                {showAll ? 'Show Recent' : 'View All Updates'}
-              </Button>
               {unreadCount > 0 && (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   onClick={() => markAllAsReadMutation.mutate()}
                   disabled={markAllAsReadMutation.isPending}
+                  className="text-sm text-gray-600 hover:text-gray-900"
                 >
                   {markAllAsReadMutation.isPending ? (
                     <Clock className="h-4 w-4 animate-spin" />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4" />
+                    <>
+                      <CheckCircle2 className="h-4 w-4 mr-1" />
+                      Mark all read
+                    </>
                   )}
-                  Mark all read
                 </Button>
               )}
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 pt-2">
           {changeLogs.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>No system updates available</p>
+              <p className="text-sm">No system updates available</p>
             </div>
           ) : (
-            <ScrollArea className={showAll ? "h-[600px]" : "h-[300px]"} style={{ maxHeight: showAll ? '600px' : '300px' }}>
-            <div className="space-y-3">
-              {displayedLogs.map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-3 border rounded-lg transition-colors hover:bg-gray-50 ${
-                    !item.isRead ? 'bg-blue-50 border-blue-200' : 'bg-white'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
+            <ScrollArea className={showAll ? "h-[500px]" : "h-[300px]"} style={{ maxHeight: showAll ? '500px' : '300px' }}>
+            {/* Timeline Design */}
+            <div className="relative">
+              {/* Connecting vertical line */}
+              <div className="absolute left-[11px] top-0 bottom-0 w-[2px] bg-gray-200" />
+              
+              <div className="space-y-6">
+                {displayedLogs.map((item, index) => (
+                  <div key={item.id} className="relative pl-8">
+                    {/* Timeline dot with colored background based on type */}
                     <div 
-                      className="flex-1 min-w-0 cursor-pointer"
+                      className={`absolute left-0 top-1 w-6 h-6 rounded-full border-2 flex items-center justify-center z-10
+                        ${item.type === 'feature' ? 'bg-blue-50 border-blue-500' : 
+                          item.type === 'improvement' ? 'bg-green-50 border-green-500' : 
+                          item.type === 'bugfix' ? 'bg-orange-50 border-orange-500' : 
+                          'bg-red-50 border-red-500'}`}
+                    >
+                      <div 
+                        className={`w-2 h-2 rounded-full
+                          ${item.type === 'feature' ? 'bg-blue-500' : 
+                            item.type === 'improvement' ? 'bg-green-500' : 
+                            item.type === 'bugfix' ? 'bg-orange-500' : 
+                            'bg-red-500'}`}
+                      />
+                    </div>
+                    
+                    {/* Content card */}
+                    <div 
+                      className={`group cursor-pointer bg-white border rounded-xl p-4 
+                        hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all duration-200
+                        ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-gray-100'}`}
                       onClick={() => handleItemClick(item)}
                     >
-                      <div className="flex items-center gap-2 mb-1">
-                        <div className={`p-1 rounded ${getTypeColor(item.type)}`}>
-                          {getTypeIcon(item.type)}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-semibold text-sm text-gray-900">{item.title}</span>
+                            {!item.isRead && (
+                              <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[13px] text-gray-500 line-clamp-2 mb-3">
+                            {item.description}
+                          </p>
+                          
+                          {/* Category tags with colors */}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge 
+                              className={`text-xs px-2 py-0.5 border-0
+                                ${item.type === 'feature' ? 'bg-blue-100 text-blue-700' : 
+                                  item.type === 'improvement' ? 'bg-green-100 text-green-700' : 
+                                  item.type === 'bugfix' ? 'bg-orange-100 text-orange-700' : 
+                                  'bg-red-100 text-red-700'}`}
+                            >
+                              {item.type}
+                            </Badge>
+                            
+                            {/* Time ago format */}
+                            <span className="text-xs text-gray-400">
+                              {format(new Date(item.releaseDate), 'MMM d')}
+                            </span>
+                          </div>
                         </div>
-                        <span className="font-medium text-sm">{item.title}</span>
-                        {!item.isRead && (
-                          <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0" />
+                        
+                        {(user as any)?.role === 'admin' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              emailChangeLogMutation.mutate(item.id);
+                            }}
+                            disabled={emailChangeLogMutation.isPending}
+                            className="flex-shrink-0 h-8 w-8 p-0"
+                          >
+                            {emailChangeLogMutation.isPending ? (
+                              <Clock className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Mail className="h-4 w-4" />
+                            )}
+                          </Button>
                         )}
-                      </div>
-                      <p className="text-xs text-gray-600 truncate mb-2">
-                        {item.description}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className={`text-xs ${getTypeColor(item.type)}`}>
-                          {item.type}
-                        </Badge>
-                        <Badge variant="outline" className={`text-xs ${getImpactColor(item.impact)}`}>
-                          {item.impact} impact
-                        </Badge>
-                        <span className="text-xs text-gray-500">
-                          {format(new Date(item.releaseDate), 'MMM d, yyyy')}
-                        </span>
                       </div>
                     </div>
-                    {user?.role === 'admin' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          emailChangeLogMutation.mutate(item.id);
-                        }}
-                        disabled={emailChangeLogMutation.isPending}
-                        className="flex-shrink-0"
-                      >
-                        {emailChangeLogMutation.isPending ? (
-                          <Clock className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Mail className="h-3 w-3" />
-                        )}
-                      </Button>
-                    )}
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
               
-              {changeLogs.length === 0 && (
-                <div className="text-center py-8 text-gray-500">
-                  <BookOpen className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                  <p className="text-sm">No system updates available</p>
-                </div>
-              )}
-              
-              {changeLogs.length > 5 && !showAll && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setShowAll(true)}
-                >
-                  Show all {changeLogs.length} updates
-                </Button>
-              )}
-              
-              {showAll && changeLogs.length > 5 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setShowAll(false)}
-                >
-                  Show less
-                </Button>
-              )}
               {!showAll && changeLogs.length > 3 && (
-                <div className="text-center pt-4">
+                <div className="text-center pt-6">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -334,6 +329,19 @@ export default function ChangeLogSection() {
                     className="text-blue-600 hover:text-blue-800"
                   >
                     View {changeLogs.length - 3} more updates...
+                  </Button>
+                </div>
+              )}
+              
+              {showAll && changeLogs.length > 3 && (
+                <div className="text-center pt-6">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAll(false)}
+                    className="text-gray-600 hover:text-gray-900"
+                  >
+                    Show less
                   </Button>
                 </div>
               )}
