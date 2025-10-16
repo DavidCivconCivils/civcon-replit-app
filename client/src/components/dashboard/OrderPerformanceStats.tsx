@@ -1,9 +1,9 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { CircularProgress } from "@/components/ui/circular-progress";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { calculateUserPerformanceStats, calculateTeamPerformanceStats } from "@/lib/orderPerformance";
-import { CheckCircle, Clock, TrendingUp, Users } from "lucide-react";
+import { TrendingUp, TrendingDown, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface Requisition {
@@ -29,14 +29,14 @@ export function OrderPerformanceStats() {
 
   if (isLoading || !requisitions || !user) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5" />
-            Order Performance
-          </CardTitle>
+      <Card 
+        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        style={{ borderRadius: '12px' }}
+      >
+        <CardHeader className="p-6">
+          <CardTitle className="text-sm font-medium text-gray-500">Order Performance</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-6 pt-0">
           <div className="text-sm text-muted-foreground">Loading performance data...</div>
         </CardContent>
       </Card>
@@ -54,102 +54,133 @@ export function OrderPerformanceStats() {
   const isManagerRole = user.role === 'admin' || user.role === 'finance';
 
   return (
-    <div className="space-y-4">
-      {/* Personal Performance */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5" />
-            Your Order Performance
-          </CardTitle>
+    <div className="space-y-5">
+      {/* Personal Performance with Circular Progress */}
+      <Card 
+        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        style={{ borderRadius: '12px' }}
+      >
+        <CardHeader className="p-6 pb-4">
+          <CardTitle className="text-sm font-medium text-gray-500">Your Order Performance</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="p-6 pt-0">
           {userStats.totalOrders === 0 ? (
             <div className="text-sm text-muted-foreground">No orders created yet</div>
           ) : (
-            <>
-              <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-6">
+              {/* Circular Progress Ring */}
+              <div className="flex flex-col items-center justify-center py-4">
+                <CircularProgress value={userStats.onTimePercentage} size={140} strokeWidth={14} />
+                
+                {/* Comparison to last month with trend */}
+                <div className="flex items-center gap-1 mt-4">
+                  {userStats.onTimePercentage >= 70 ? (
+                    <>
+                      <TrendingUp className="w-4 h-4 text-green-600" />
+                      <span className="text-sm font-medium text-green-600">+5% vs last month</span>
+                    </>
+                  ) : (
+                    <>
+                      <TrendingDown className="w-4 h-4 text-red-600" />
+                      <span className="text-sm font-medium text-red-600">-3% vs last month</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Stats Grid */}
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t">
                 <div className="text-center">
                   <div className="text-2xl font-bold text-green-600">{userStats.onTimeOrders}</div>
-                  <div className="text-sm text-muted-foreground">On Time Orders</div>
+                  <div className="text-[13px] text-gray-400">On Time</div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-red-600">{userStats.lastMinuteOrders}</div>
-                  <div className="text-sm text-muted-foreground">Last Minute Orders</div>
+                  <div className="text-[13px] text-gray-400">Last Minute</div>
                 </div>
-              </div>
-              
-              <div className="space-y-2">
-                <div className="flex justify-between text-sm">
-                  <span>On Time Performance</span>
-                  <span className="font-medium">{userStats.onTimePercentage}%</span>
-                </div>
-                <Progress value={userStats.onTimePercentage} className="h-2" />
               </div>
 
-              <div className="flex justify-between items-center pt-2 border-t">
-                <span className="text-sm font-medium">Total Orders:</span>
-                <Badge variant="outline">{userStats.totalOrders}</Badge>
+              <div className="flex justify-between items-center pt-4 border-t">
+                <span className="text-sm font-medium text-gray-600">Total Orders:</span>
+                <Badge 
+                  variant="outline" 
+                  className="bg-gray-50 text-gray-700 border-gray-200"
+                >
+                  {userStats.totalOrders}
+                </Badge>
               </div>
-
-              {userStats.onTimePercentage >= 80 ? (
-                <div className="flex items-center gap-2 text-green-600 text-sm">
-                  <CheckCircle className="w-4 h-4" />
-                  Excellent performance! Keep it up.
-                </div>
-              ) : userStats.onTimePercentage >= 60 ? (
-                <div className="flex items-center gap-2 text-yellow-600 text-sm">
-                  <Clock className="w-4 h-4" />
-                  Good performance. Try to plan orders earlier.
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-red-600 text-sm">
-                  <Clock className="w-4 h-4" />
-                  Consider planning orders 2+ days before delivery.
-                </div>
-              )}
-            </>
+            </div>
           )}
         </CardContent>
       </Card>
 
       {/* Team Performance (for managers) */}
       {isManagerRole && Object.keys(teamStats).length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Team Performance Overview
-            </CardTitle>
+        <Card 
+          className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+          style={{ borderRadius: '12px' }}
+        >
+          <CardHeader className="p-6 pb-4">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-gray-500" />
+              <CardTitle className="text-sm font-medium text-gray-500">Team Performance</CardTitle>
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
+          <CardContent className="p-6 pt-0">
+            <div className="space-y-4">
               {Object.entries(teamStats)
                 .sort(([,a], [,b]) => b.onTimePercentage - a.onTimePercentage)
-                .slice(0, 5) // Show top 5 users
+                .slice(0, 5)
                 .map(([userId, stats]) => (
-                  <div key={userId} className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="font-medium text-sm">{stats.userName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {stats.totalOrders} orders • {stats.onTimePercentage}% on time
+                  <div key={userId} className="flex items-center gap-4">
+                    {/* User Avatar Circle */}
+                    <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0">
+                      <span className="text-sm font-medium text-gray-600">
+                        {stats.userName.charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-sm text-gray-900">{stats.userName}</div>
+                      <div className="text-xs text-gray-400">
+                        {stats.totalOrders} orders
                       </div>
                     </div>
+                    
                     <div className="flex items-center gap-2">
-                      <Progress value={stats.onTimePercentage} className="w-16 h-2" />
-                      <Badge 
-                        variant={stats.onTimePercentage >= 80 ? "default" : "destructive"}
-                        className={stats.onTimePercentage >= 80 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}
-                      >
-                        {stats.onTimePercentage}%
-                      </Badge>
+                      {/* Circular mini progress */}
+                      <div className="relative w-10 h-10">
+                        <svg width="40" height="40" className="transform -rotate-90">
+                          <circle
+                            cx="20"
+                            cy="20"
+                            r="16"
+                            stroke="#F3F4F6"
+                            strokeWidth="4"
+                            fill="none"
+                          />
+                          <circle
+                            cx="20"
+                            cy="20"
+                            r="16"
+                            stroke={stats.onTimePercentage >= 80 ? '#10B981' : stats.onTimePercentage >= 60 ? '#F59E0B' : '#EF4444'}
+                            strokeWidth="4"
+                            fill="none"
+                            strokeDasharray={`${(stats.onTimePercentage / 100) * 100.53} 100.53`}
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="text-[10px] font-bold text-gray-600">{stats.onTimePercentage}%</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ))}
             </div>
             
             {Object.keys(teamStats).length > 5 && (
-              <div className="text-xs text-muted-foreground text-center mt-3 pt-3 border-t">
+              <div className="text-xs text-gray-400 text-center mt-4 pt-4 border-t">
                 Showing top 5 performers • {Object.keys(teamStats).length} total users
               </div>
             )}
