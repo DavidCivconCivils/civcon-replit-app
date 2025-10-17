@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
@@ -40,6 +41,9 @@ export default function Suppliers() {
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [selectedSuppliers, setSelectedSuppliers] = useState<Set<number>>(new Set());
+  const [sortField, setSortField] = useState<string>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -187,6 +191,62 @@ export default function Suppliers() {
     setShowingConfirmation(false);
   };
 
+  // Selection handlers
+  const toggleSelectAll = () => {
+    if (selectedSuppliers.size === filteredSuppliers.length) {
+      setSelectedSuppliers(new Set());
+    } else {
+      setSelectedSuppliers(new Set(filteredSuppliers.map(s => s.id)));
+    }
+  };
+
+  const toggleSelectSupplier = (id: number) => {
+    const newSelected = new Set(selectedSuppliers);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedSuppliers(newSelected);
+  };
+
+  // Sorting handler
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  // Sort suppliers
+  const sortedSuppliers = [...filteredSuppliers].sort((a, b) => {
+    let aValue = a[sortField as keyof Supplier];
+    let bValue = b[sortField as keyof Supplier];
+    
+    if (typeof aValue === 'string') aValue = aValue.toLowerCase();
+    if (typeof bValue === 'string') bValue = bValue.toLowerCase();
+    
+    if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+    if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  // Get supplier initials and color
+  const getSupplierInitials = (name: string) => {
+    const words = name.split(' ');
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const getAvatarColor = (id: number) => {
+    const colors = ['bg-blue-500', 'bg-green-500', 'bg-orange-500', 'bg-purple-500', 'bg-pink-500'];
+    return colors[id % colors.length];
+  };
+
   return (
     <div className="space-y-8">
       {/* Page Title Section */}
@@ -316,23 +376,114 @@ export default function Suppliers() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead className="text-xs sm:text-sm min-w-[120px]">Supplier Name</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden md:table-cell min-w-[100px]">Account No.</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden lg:table-cell min-w-[200px]">Address</TableHead>
-                  <TableHead className="text-xs sm:text-sm min-w-[150px]">Email</TableHead>
-                  <TableHead className="text-xs sm:text-sm hidden xl:table-cell min-w-[120px]">Contact Person</TableHead>
-                  <TableHead className="text-xs sm:text-sm text-right min-w-[140px] sm:min-w-[160px]">Actions</TableHead>
+                <TableRow className="border-b border-[#E5E7EB]">
+                  {/* Checkbox Column */}
+                  <TableHead className="w-12 px-3">
+                    <Checkbox
+                      checked={selectedSuppliers.size === filteredSuppliers.length && filteredSuppliers.length > 0}
+                      onCheckedChange={toggleSelectAll}
+                      aria-label="Select all suppliers"
+                      className="w-5 h-5 border-2"
+                      data-testid="checkbox-select-all"
+                    />
+                  </TableHead>
+                  
+                  {/* Supplier Name with Avatar Column */}
+                  <TableHead 
+                    className="px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
+                    onClick={() => handleSort('name')}
+                  >
+                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                      SUPPLIER NAME
+                      {sortField === 'name' && (
+                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+                      )}
+                      {sortField !== 'name' && <ArrowUpDown className="h-4 w-4 opacity-0 group-hover:opacity-50" />}
+                    </div>
+                  </TableHead>
+                  
+                  {/* Account Number Column */}
+                  <TableHead 
+                    className="hidden md:table-cell px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
+                    onClick={() => handleSort('accountNumber')}
+                  >
+                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                      ACCOUNT NO.
+                      {sortField === 'accountNumber' && (
+                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+                      )}
+                    </div>
+                  </TableHead>
+                  
+                  {/* Address Column */}
+                  <TableHead className="hidden lg:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                    ADDRESS
+                  </TableHead>
+                  
+                  {/* Email Column */}
+                  <TableHead 
+                    className="px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
+                    onClick={() => handleSort('email')}
+                  >
+                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                      EMAIL
+                      {sortField === 'email' && (
+                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
+                      )}
+                    </div>
+                  </TableHead>
+                  
+                  {/* Contact Person Column */}
+                  <TableHead className="hidden xl:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                    CONTACT PERSON
+                  </TableHead>
+                  
+                  {/* Actions Column */}
+                  <TableHead className="px-3 py-4 text-right text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                    ACTIONS
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSuppliers.map((supplier) => (
-                  <TableRow key={supplier.id}>
-                    <TableCell className="font-medium text-xs sm:text-sm min-w-[120px]">{supplier.name}</TableCell>
-                    <TableCell className="text-xs sm:text-sm hidden md:table-cell min-w-[100px] font-medium">{supplier.accountNumber || "-"}</TableCell>
-                    <TableCell className="max-w-xs truncate text-xs sm:text-sm hidden lg:table-cell min-w-[200px]">{supplier.address}</TableCell>
-                    <TableCell className="text-xs sm:text-sm min-w-[120px] sm:min-w-[150px] truncate max-w-[120px] sm:max-w-none">{supplier.email}</TableCell>
-                    <TableCell className="text-xs sm:text-sm hidden xl:table-cell min-w-[120px]">{supplier.contactPerson || "-"}</TableCell>
+                {sortedSuppliers.map((supplier) => (
+                  <TableRow key={supplier.id} className="border-b border-gray-100 hover:bg-gray-50">
+                    {/* Checkbox Cell */}
+                    <TableCell className="px-3">
+                      <Checkbox
+                        checked={selectedSuppliers.has(supplier.id)}
+                        onCheckedChange={() => toggleSelectSupplier(supplier.id)}
+                        aria-label={`Select ${supplier.name}`}
+                        className="w-5 h-5 border-2"
+                        data-testid={`checkbox-select-${supplier.id}`}
+                      />
+                    </TableCell>
+                    
+                    {/* Avatar + Name Cell */}
+                    <TableCell className="px-3 py-3">
+                      <div className="flex items-center gap-4">
+                        {/* Circular Avatar */}
+                        <div className={`w-10 h-10 rounded-full ${getAvatarColor(supplier.id)} flex items-center justify-center text-white font-semibold flex-shrink-0`}>
+                          {getSupplierInitials(supplier.name)}
+                        </div>
+                        {/* Name and Date */}
+                        <div>
+                          <div className="font-semibold text-sm text-gray-900">{supplier.name}</div>
+                          <div className="text-xs text-gray-400">Added recently</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    
+                    {/* Account Number Cell */}
+                    <TableCell className="hidden md:table-cell px-3 text-sm font-medium text-gray-600">{supplier.accountNumber || "-"}</TableCell>
+                    
+                    {/* Address Cell */}
+                    <TableCell className="hidden lg:table-cell px-3 text-sm text-gray-600 max-w-[250px] truncate">{supplier.address}</TableCell>
+                    
+                    {/* Email Cell */}
+                    <TableCell className="px-3 text-sm text-gray-600 truncate max-w-[200px]">{supplier.email}</TableCell>
+                    
+                    {/* Contact Person Cell */}
+                    <TableCell className="hidden xl:table-cell px-3 text-sm text-gray-600">{supplier.contactPerson || "-"}</TableCell>
                     <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
                       <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
                         <TooltipProvider>
@@ -422,6 +573,72 @@ export default function Suppliers() {
           </div>
         )}
       </div>
+
+      {/* Floating Action Bar */}
+      {selectedSuppliers.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4">
+          <div className="bg-gray-900 text-white rounded-full shadow-2xl px-6 py-4 flex items-center gap-6">
+            {/* Selected Count */}
+            <div className="text-sm font-medium">
+              {selectedSuppliers.size} {selectedSuppliers.size === 1 ? 'item' : 'items'} selected
+            </div>
+            
+            <div className="h-6 w-px bg-gray-600" />
+            
+            {/* Action Buttons */}
+            <div className="flex items-center gap-2">
+              {user?.role === 'admin' && selectedSuppliers.size === 2 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-white hover:bg-gray-800 h-9"
+                  onClick={() => {
+                    const selectedArray = Array.from(selectedSuppliers);
+                    const suppliersToMerge = suppliers?.filter(s => selectedArray.includes(s.id));
+                    if (suppliersToMerge && suppliersToMerge.length === 2) {
+                      // Trigger merge dialog
+                      setSelectedSuppliers(new Set());
+                    }
+                  }}
+                >
+                  <GitMerge className="h-4 w-4 mr-2" />
+                  Merge
+                </Button>
+              )}
+              
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-white hover:bg-gray-800 h-9"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+              
+              {user?.role === 'admin' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-red-400 hover:bg-gray-800 hover:text-red-300 h-9"
+                >
+                  <Trash className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+              )}
+            </div>
+            
+            <div className="h-6 w-px bg-gray-600" />
+            
+            {/* Deselect All */}
+            <button
+              onClick={() => setSelectedSuppliers(new Set())}
+              className="text-sm text-gray-300 hover:text-white transition-colors"
+            >
+              Deselect all
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Supplier Form Dialog */}
       {isFormOpen && (
