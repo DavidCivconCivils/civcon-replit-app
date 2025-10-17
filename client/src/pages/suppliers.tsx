@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink, Mail, History } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -468,7 +468,7 @@ export default function Suppliers() {
               </TableHeader>
               <TableBody>
                 {sortedSuppliers.map((supplier) => (
-                  <TableRow key={supplier.id} className="border-b border-gray-100 hover:bg-gray-50">
+                  <TableRow key={supplier.id} className="group/row border-b border-gray-100 hover:bg-gray-50">
                     {/* Checkbox Cell */}
                     <TableCell className="px-3">
                       <Checkbox
@@ -630,67 +630,100 @@ export default function Suppliers() {
                     </TableCell>
                     
                     <TableCell className="text-right w-20">
-                      <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
+                      <div className="flex justify-end items-center gap-1">
                         <TooltipProvider>
-                          {/* Primary Action: Edit (always visible) */}
+                          {/* Quick Edit - Visible on Row Hover */}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
+                                className="h-8 w-8 text-gray-500 hover:text-gray-700 hover:bg-gray-100 opacity-0 group-hover/row:opacity-100 transition-opacity"
                                 onClick={() => handleEditSupplier(supplier)}
-                                data-testid={`button-edit-supplier-${supplier.id}`}
+                                data-testid={`button-quick-edit-${supplier.id}`}
                               >
-                                <Edit size={14} />
+                                <Eye size={16} />
                               </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Edit Supplier</TooltipContent>
+                            <TooltipContent>Quick Edit</TooltipContent>
                           </Tooltip>
 
-                          {/* Secondary Actions: Dropdown Menu */}
+                          {/* Three-Dot Menu */}
                           <DropdownMenu>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <DropdownMenuTrigger asChild>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon" 
-                                    className="h-7 w-7 sm:h-8 sm:w-8 text-primary hover:text-primary-dark flex-shrink-0 min-w-[28px] min-h-[28px] sm:min-w-[32px] sm:min-h-[32px]"
-                                    data-testid={`button-actions-supplier-${supplier.id}`}
-                                  >
-                                    <MoreVertical size={14} />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                              </TooltipTrigger>
-                              <TooltipContent>More Actions</TooltipContent>
-                            </Tooltip>
-                            <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuTrigger asChild>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+                                data-testid={`button-actions-menu-${supplier.id}`}
+                              >
+                                <MoreVertical size={16} />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                              {/* Edit Supplier */}
+                              <DropdownMenuItem onClick={() => handleEditSupplier(supplier)}>
+                                <Edit size={16} className="mr-3" />
+                                Edit Supplier
+                              </DropdownMenuItem>
+
+                              {/* View History */}
+                              <DropdownMenuItem onClick={() => {
+                                toast({ description: "History view coming soon" });
+                              }}>
+                                <History size={16} className="mr-3" />
+                                View History
+                              </DropdownMenuItem>
+
+                              {/* Send Email */}
+                              <DropdownMenuItem onClick={() => {
+                                window.location.href = `mailto:${supplier.email}`;
+                              }}>
+                                <Mail size={16} className="mr-3" />
+                                Send Email
+                              </DropdownMenuItem>
+
                               {/* Manage Items */}
                               <DropdownMenuItem onClick={() => {
-                                console.log(`Navigating to supplier items for supplier ${supplier.id}`);
                                 setLocation(`/supplier-items?supplier=${supplier.id}`);
                               }}>
-                                <Package size={14} className="mr-2" />
+                                <Package size={16} className="mr-3" />
                                 Manage Items
                               </DropdownMenuItem>
 
                               {/* Manage Depots */}
                               <DropdownMenuItem onClick={() => setViewingDepotsSupplier(supplier)}>
-                                <MapPin size={14} className="mr-2" />
+                                <MapPin size={16} className="mr-3" />
                                 Manage Depots
                               </DropdownMenuItem>
 
-                              {/* Separator before destructive actions */}
+                              {/* Mark as Inactive/Active */}
+                              <DropdownMenuItem onClick={() => {
+                                toast({ description: `Status update coming soon` });
+                              }}>
+                                {supplier.status === 'active' ? (
+                                  <>
+                                    <X size={16} className="mr-3" />
+                                    Mark as Inactive
+                                  </>
+                                ) : (
+                                  <>
+                                    <X size={16} className="mr-3" />
+                                    Mark as Active
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+
+                              {/* Separator */}
                               <DropdownMenuSeparator />
 
                               {/* Delete */}
                               <DropdownMenuItem 
-                                className="text-destructive focus:text-destructive"
+                                className="text-red-600 focus:text-red-700 focus:bg-red-50"
                                 onClick={() => checkDeleteConfirmation(supplier)}
-                                data-testid="delete-supplier-button"
+                                data-testid={`delete-supplier-${supplier.id}`}
                               >
-                                <Trash2 size={14} className="mr-2" />
+                                <Trash2 size={16} className="mr-3" />
                                 Delete Supplier
                               </DropdownMenuItem>
                             </DropdownMenuContent>
