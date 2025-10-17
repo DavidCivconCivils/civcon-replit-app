@@ -455,8 +455,13 @@ export default function Suppliers() {
                     CONTACT PERSON
                   </TableHead>
                   
+                  {/* Status Column */}
+                  <TableHead className="hidden lg:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                    STATUS
+                  </TableHead>
+                  
                   {/* Actions Column */}
-                  <TableHead className="px-3 py-4 text-right text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
+                  <TableHead className="px-3 py-4 text-right text-xs uppercase font-semibold tracking-wider w-20" style={{ color: '#6B7280' }}>
                     ACTIONS
                   </TableHead>
                 </TableRow>
@@ -603,7 +608,28 @@ export default function Suppliers() {
                         <span className="text-sm text-gray-400">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
+                    
+                    {/* Status Cell */}
+                    <TableCell className="hidden lg:table-cell px-3">
+                      {(() => {
+                        const status = supplier.status || 'active';
+                        const statusConfig = {
+                          active: { bg: '#ECFDF5', text: '#059669', label: 'Active' },
+                          inactive: { bg: '#F3F4F6', text: '#6B7280', label: 'Inactive' },
+                          pending: { bg: '#FEF3C7', text: '#D97706', label: 'Pending' },
+                        };
+                        const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.active;
+                        
+                        return (
+                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full" style={{ backgroundColor: config.bg }}>
+                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: config.text }}></div>
+                            <span className="text-xs font-medium" style={{ color: config.text }}>{config.label}</span>
+                          </div>
+                        );
+                      })()}
+                    </TableCell>
+                    
+                    <TableCell className="text-right w-20">
                       <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
                         <TooltipProvider>
                           {/* Primary Action: Edit (always visible) */}
