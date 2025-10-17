@@ -468,9 +468,17 @@ export default function Suppliers() {
               </TableHeader>
               <TableBody>
                 {sortedSuppliers.map((supplier) => (
-                  <TableRow key={supplier.id} className="group/row border-b border-gray-100 hover:bg-gray-50">
+                  <TableRow 
+                    key={supplier.id} 
+                    className={`group/row h-[72px] bg-white border-b transition-all duration-150 ease-out relative ${
+                      selectedSuppliers.has(supplier.id) 
+                        ? 'bg-[#EFF6FF] border-l-[3px] border-l-blue-600' 
+                        : 'border-b-[#F3F4F6] hover:bg-[#FAFBFC] hover:border-l-[3px] hover:border-l-blue-600 hover:shadow-sm'
+                    }`}
+                    style={selectedSuppliers.has(supplier.id) ? {} : undefined}
+                  >
                     {/* Checkbox Cell */}
-                    <TableCell className="px-3">
+                    <TableCell className="px-4 py-5">
                       <Checkbox
                         checked={selectedSuppliers.has(supplier.id)}
                         onCheckedChange={() => toggleSelectSupplier(supplier.id)}
@@ -481,7 +489,7 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Avatar + Name Cell */}
-                    <TableCell className="px-3 py-3">
+                    <TableCell className="px-4 py-5">
                       <div className="flex items-center gap-4">
                         {/* Circular Avatar */}
                         <div className={`w-10 h-10 rounded-full ${getAvatarColor(supplier.id)} flex items-center justify-center text-white font-semibold flex-shrink-0`}>
@@ -496,10 +504,10 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Account Number Cell */}
-                    <TableCell className="hidden md:table-cell px-3 text-sm font-medium text-gray-600">{supplier.accountNumber || "-"}</TableCell>
+                    <TableCell className="hidden md:table-cell px-4 py-5 text-sm font-medium text-gray-600">{supplier.accountNumber || "-"}</TableCell>
                     
                     {/* Address Cell */}
-                    <TableCell className="hidden lg:table-cell px-3">
+                    <TableCell className="hidden lg:table-cell px-4 py-5">
                       {supplier.address ? (
                         <Popover>
                           <PopoverTrigger asChild>
@@ -551,7 +559,7 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Email Cell */}
-                    <TableCell className="px-3">
+                    <TableCell className="px-4 py-5">
                       <div className="group relative flex items-center gap-2 max-w-[200px]">
                         <a 
                           href={`mailto:${supplier.email}`}
@@ -581,7 +589,7 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Contact Person Cell */}
-                    <TableCell className="hidden xl:table-cell px-3">
+                    <TableCell className="hidden xl:table-cell px-4 py-5">
                       {supplier.contactPerson ? (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -610,7 +618,7 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Status Cell */}
-                    <TableCell className="hidden lg:table-cell px-3">
+                    <TableCell className="hidden lg:table-cell px-4 py-5">
                       {(() => {
                         const status = supplier.status || 'active';
                         const statusConfig = {
@@ -629,7 +637,7 @@ export default function Suppliers() {
                       })()}
                     </TableCell>
                     
-                    <TableCell className="text-right w-20">
+                    <TableCell className="text-right w-20 px-4 py-5">
                       <div className="flex justify-end items-center gap-1">
                         <TooltipProvider>
                           {/* Quick Edit - Visible on Row Hover */}
