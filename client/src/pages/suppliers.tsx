@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink, Mail, History } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink, Mail, History, SearchX, PackagePlus } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -470,12 +470,11 @@ export default function Suppliers() {
                 {sortedSuppliers.map((supplier) => (
                   <TableRow 
                     key={supplier.id} 
-                    className={`group/row h-[72px] bg-white border-b transition-all duration-150 ease-out relative ${
+                    className={`group/row h-[72px] bg-white border-b border-l-[3px] transition-all duration-150 ease-out relative ${
                       selectedSuppliers.has(supplier.id) 
-                        ? 'bg-[#EFF6FF] border-l-[3px] border-l-blue-600' 
-                        : 'border-b-[#F3F4F6] hover:bg-[#FAFBFC] hover:border-l-[3px] hover:border-l-blue-600 hover:shadow-sm'
+                        ? 'bg-[#EFF6FF] border-l-blue-600 border-b-[#F3F4F6] hover:bg-[#E0F2FE] hover:shadow-sm' 
+                        : 'border-b-[#F3F4F6] border-l-transparent hover:bg-[#FAFBFC] hover:border-l-blue-600 hover:shadow-sm'
                     }`}
-                    style={selectedSuppliers.has(supplier.id) ? {} : undefined}
                   >
                     {/* Checkbox Cell */}
                     <TableCell className="px-4 py-5">
@@ -745,17 +744,50 @@ export default function Suppliers() {
           </Table>
           </div>
         ) : (
-          <div className="p-6 sm:p-8 text-center">
-            <h3 className="text-base sm:text-lg font-medium mb-2">No Suppliers Found</h3>
-            <p className="text-sm sm:text-base text-neutral-textLight mb-4">
-              {searchTerm
-                ? "Try adjusting your search terms."
-                : "Get started by adding your first supplier."}
-            </p>
-            <Button onClick={handleOpenForm}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Supplier
-            </Button>
+          <div className="py-16 px-6 text-center">
+            {searchTerm || activeFilters.length > 0 ? (
+              // No search results state
+              <div className="flex flex-col items-center">
+                <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-6">
+                  <SearchX className="w-8 h-8 text-gray-400" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">No suppliers found</h3>
+                <p className="text-sm text-gray-500 mb-6 max-w-md">
+                  Try adjusting your search or filters to find what you're looking for
+                </p>
+                <Button 
+                  variant="outline"
+                  onClick={() => {
+                    setSearchTerm('');
+                    setActiveFilters([]);
+                  }}
+                  data-testid="button-clear-filters"
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Clear filters
+                </Button>
+              </div>
+            ) : (
+              // Completely empty state
+              <div className="flex flex-col items-center">
+                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-6">
+                  <PackagePlus className="w-8 h-8 text-blue-600" />
+                </div>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">No suppliers yet</h3>
+                <p className="text-sm text-gray-500 mb-6 max-w-md">
+                  Get started by adding your first supplier to the system
+                </p>
+                <Button 
+                  onClick={handleOpenForm}
+                  size="lg"
+                  className="h-12 px-6"
+                  data-testid="button-add-first-supplier"
+                >
+                  <Plus className="mr-2 h-5 w-5" />
+                  Add Supplier
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
