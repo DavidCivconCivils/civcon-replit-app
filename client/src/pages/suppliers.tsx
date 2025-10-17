@@ -249,6 +249,21 @@ export default function Suppliers() {
     return colors[id % colors.length];
   };
 
+  // Get contact person initials
+  const getContactInitials = (name: string) => {
+    const words = name.trim().split(' ');
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const getContactAvatarColor = (name: string) => {
+    const colors = ['bg-blue-400', 'bg-green-400', 'bg-orange-400', 'bg-purple-400', 'bg-pink-400', 'bg-indigo-400'];
+    const charCode = name.charCodeAt(0);
+    return colors[charCode % colors.length];
+  };
+
   return (
     <div className="space-y-8">
       {/* Page Title Section */}
@@ -561,7 +576,33 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Contact Person Cell */}
-                    <TableCell className="hidden xl:table-cell px-3 text-sm text-gray-600">{supplier.contactPerson || "-"}</TableCell>
+                    <TableCell className="hidden xl:table-cell px-3">
+                      {supplier.contactPerson ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <button className="flex items-center gap-2 text-left hover:bg-gray-50 rounded-md p-1 -m-1 transition-colors">
+                              {/* 32x32px Avatar */}
+                              <div className={`w-8 h-8 rounded-full ${getContactAvatarColor(supplier.contactPerson)} flex items-center justify-center text-white text-xs font-semibold flex-shrink-0`}>
+                                {getContactInitials(supplier.contactPerson)}
+                              </div>
+                              <span className="text-sm text-gray-900">{supplier.contactPerson}</span>
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-xs">
+                            <div className="space-y-1">
+                              <div className="font-semibold">{supplier.contactPerson}</div>
+                              <div className="text-xs text-gray-400">
+                                {supplier.email && <div>Email: {supplier.email}</div>}
+                                {supplier.phone && <div>Phone: {supplier.phone}</div>}
+                                {!supplier.email && !supplier.phone && <div>No contact details</div>}
+                              </div>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span className="text-sm text-gray-400">-</span>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right min-w-[140px] sm:min-w-[160px]">
                       <div className="flex space-x-0.5 sm:space-x-1 justify-end items-center">
                         <TooltipProvider>
