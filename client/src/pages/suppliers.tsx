@@ -14,9 +14,10 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -477,7 +478,56 @@ export default function Suppliers() {
                     <TableCell className="hidden md:table-cell px-3 text-sm font-medium text-gray-600">{supplier.accountNumber || "-"}</TableCell>
                     
                     {/* Address Cell */}
-                    <TableCell className="hidden lg:table-cell px-3 text-sm text-gray-600 max-w-[250px] truncate">{supplier.address}</TableCell>
+                    <TableCell className="hidden lg:table-cell px-3">
+                      {supplier.address ? (
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <button className="text-left text-sm text-gray-600 hover:text-blue-600 max-w-[250px] truncate block transition-colors">
+                              {supplier.address.split(',')[0]}...
+                            </button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-80 p-0" align="start">
+                            <div className="p-4 space-y-3">
+                              {/* Full Address */}
+                              <div>
+                                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Full Address</div>
+                                <div className="text-sm text-gray-900">{supplier.address}</div>
+                              </div>
+                              
+                              {/* Action Buttons */}
+                              <div className="flex items-center gap-2 pt-2 border-t">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 h-9"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(supplier.address || '');
+                                    toast({ description: "Address copied to clipboard" });
+                                  }}
+                                >
+                                  <Copy className="h-3.5 w-3.5 mr-2" />
+                                  Copy
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 h-9"
+                                  onClick={() => {
+                                    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.address || '')}`;
+                                    window.open(mapsUrl, '_blank');
+                                  }}
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5 mr-2" />
+                                  Maps
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      ) : (
+                        <span className="text-sm text-gray-400">-</span>
+                      )}
+                    </TableCell>
                     
                     {/* Email Cell */}
                     <TableCell className="px-3 text-sm text-gray-600 truncate max-w-[200px]">{supplier.email}</TableCell>
