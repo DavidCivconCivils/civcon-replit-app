@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
@@ -38,6 +38,8 @@ export default function Suppliers() {
   const [confirmationMessage, setConfirmationMessage] = useState<string>("");
   const [showingConfirmation, setShowingConfirmation] = useState(false);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [activeFilters, setActiveFilters] = useState<string[]>([]);
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -232,23 +234,75 @@ export default function Suppliers() {
         </div>
       </div>
 
-      {/* Supplier Filters */}
-      <div className="bg-white rounded-lg shadow p-3 sm:p-4">
-        <div className="flex flex-wrap gap-4">
-          <div className="w-full flex-grow">
-            <Label htmlFor="search-suppliers" className="block text-xs sm:text-sm font-medium text-neutral-textLight mb-1">Search</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
-              <Input 
-                id="search-suppliers" 
-                placeholder="Search suppliers by name, email, or product keywords..." 
-                className="pl-10"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+      {/* Search and Filters Section */}
+      <div className="space-y-4">
+        {/* Search Bar with Filter Button */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          {/* Enhanced Search Input */}
+          <div className="flex-1 relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Input 
+              id="search-suppliers" 
+              placeholder="Search suppliers by name, email, or product keywords..." 
+              className="h-11 pl-12 pr-16 bg-white border-[1.5px] border-[#E5E7EB] 
+                focus:border-[#2563EB] focus:ring-0 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)]
+                transition-all"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-search-suppliers"
+            />
+            {/* Keyboard Shortcut Badge */}
+            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+              <kbd className="px-2 py-1 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 rounded">
+                ⌘K
+              </kbd>
             </div>
           </div>
+
+          {/* Filter Button */}
+          <Button
+            variant="outline"
+            className="h-11 border-[1.5px] border-[#E5E7EB] bg-white hover:bg-gray-50 relative"
+            onClick={() => setShowFilters(!showFilters)}
+            data-testid="button-toggle-filters"
+          >
+            <Filter className="h-5 w-5 mr-2" />
+            Filters
+            {activeFilters.length > 0 && (
+              <Badge className="ml-2 h-5 w-5 p-0 flex items-center justify-center bg-blue-600 text-white border-0 rounded-full">
+                {activeFilters.length}
+              </Badge>
+            )}
+          </Button>
         </div>
+
+        {/* Active Filters Row */}
+        {activeFilters.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {activeFilters.map((filter, index) => (
+              <div
+                key={index}
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EFF6FF] text-blue-700 text-sm rounded-full"
+              >
+                <span>{filter}</span>
+                <button
+                  onClick={() => setActiveFilters(activeFilters.filter((_, i) => i !== index))}
+                  className="hover:bg-blue-200 rounded-full p-0.5 transition-colors"
+                  data-testid={`button-remove-filter-${index}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() => setActiveFilters([])}
+              className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              data-testid="button-clear-all-filters"
+            >
+              Clear all
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Suppliers List */}
