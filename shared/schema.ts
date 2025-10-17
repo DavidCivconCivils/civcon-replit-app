@@ -88,6 +88,7 @@ export const suppliers = pgTable("suppliers", {
   phone: varchar("phone", { length: 50 }),
   contactPerson: varchar("contact_person", { length: 255 }),
   accountNumber: varchar("account_number", { length: 100 }), // Our account number with this supplier
+  status: varchar("status", { length: 20 }).default("active").notNull(), // active, inactive, pending
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
