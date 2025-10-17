@@ -10,9 +10,10 @@ import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical } from "lucide-react";
+import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import {
@@ -185,15 +186,47 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Suppliers</h1>
+    <div className="space-y-8">
+      {/* Page Title Section */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div className="space-y-2">
+          <div className="flex items-center gap-3">
+            <h1 className="text-[30px] font-bold" style={{ color: '#111827' }}>Suppliers</h1>
+            <Badge 
+              variant="secondary" 
+              className="bg-gray-100 text-gray-700 border-0 text-sm px-3 py-1"
+            >
+              {suppliers?.length || 0} suppliers
+            </Badge>
+          </div>
+          <p className="text-sm" style={{ color: '#6B7280' }}>Manage your supplier network</p>
+        </div>
+        
+        {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-2">
+          {/* Secondary: Merge Suppliers (LEFT) */}
           {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
-            <MergeSuppliersDialog suppliers={suppliers} />
+            <MergeSuppliersDialog suppliers={suppliers}>
+              <Button
+                variant="outline"
+                className="h-11 border-[1.5px] hover:bg-[#FAFBFC] hover:border-blue-600 hover:text-blue-600 transition-all"
+                style={{ borderColor: '#E5E7EB', color: '#6B7280' }}
+                data-testid="button-merge-suppliers"
+              >
+                <GitMerge className="mr-2 h-5 w-5" />
+                Merge Suppliers
+              </Button>
+            </MergeSuppliersDialog>
           )}
-          <Button className="flex items-center w-full sm:w-auto justify-center" onClick={handleOpenForm}>
-            <Plus className="mr-2 h-4 w-4" />
+          
+          {/* Primary: Add Supplier (RIGHT) */}
+          <Button 
+            onClick={handleOpenForm}
+            className="h-11 bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-all hover:shadow-lg hover:-translate-y-0.5"
+            style={{ boxShadow: '0 1px 3px rgba(37, 99, 235, 0.3)' }}
+            data-testid="button-add-supplier"
+          >
+            <Plus className="mr-2 h-5 w-5" />
             Add Supplier
           </Button>
         </div>

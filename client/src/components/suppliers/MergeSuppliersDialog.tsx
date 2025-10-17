@@ -26,9 +26,10 @@ import type { Supplier } from "@shared/schema";
 
 interface MergeSuppliersDialogProps {
   suppliers: Supplier[];
+  children?: React.ReactNode;
 }
 
-export function MergeSuppliersDialog({ suppliers }: MergeSuppliersDialogProps) {
+export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [supplierToKeep, setSupplierToKeep] = useState<string>("");
   const [supplierToTransfer, setSupplierToTransfer] = useState<string>("");
@@ -98,10 +99,12 @@ export function MergeSuppliersDialog({ suppliers }: MergeSuppliersDialogProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="flex items-center gap-2">
-          <Merge className="h-4 w-4" />
-          Merge Suppliers
-        </Button>
+        {children || (
+          <Button variant="outline" size="sm" className="flex items-center gap-2">
+            <Merge className="h-4 w-4" />
+            Merge Suppliers
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
