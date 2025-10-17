@@ -45,6 +45,7 @@ export default function Suppliers() {
   const [selectedSuppliers, setSelectedSuppliers] = useState<Set<number>>(new Set());
   const [sortField, setSortField] = useState<string>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [copiedEmail, setCopiedEmail] = useState<number | null>(null);
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
@@ -530,7 +531,34 @@ export default function Suppliers() {
                     </TableCell>
                     
                     {/* Email Cell */}
-                    <TableCell className="px-3 text-sm text-gray-600 truncate max-w-[200px]">{supplier.email}</TableCell>
+                    <TableCell className="px-3">
+                      <div className="group relative flex items-center gap-2 max-w-[200px]">
+                        <a 
+                          href={`mailto:${supplier.email}`}
+                          className="text-sm text-[#2563EB] hover:underline truncate"
+                          data-testid={`link-email-${supplier.id}`}
+                        >
+                          {supplier.email}
+                        </a>
+                        <Tooltip open={copiedEmail === supplier.id}>
+                          <TooltipTrigger asChild>
+                            <button
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigator.clipboard.writeText(supplier.email);
+                                setCopiedEmail(supplier.id);
+                                setTimeout(() => setCopiedEmail(null), 2000);
+                              }}
+                              className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                              data-testid={`button-copy-email-${supplier.id}`}
+                            >
+                              <Copy className="h-4 w-4 text-gray-400 hover:text-gray-600" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>Copied!</TooltipContent>
+                        </Tooltip>
+                      </div>
+                    </TableCell>
                     
                     {/* Contact Person Cell */}
                     <TableCell className="hidden xl:table-cell px-3 text-sm text-gray-600">{supplier.contactPerson || "-"}</TableCell>
