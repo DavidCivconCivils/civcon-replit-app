@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink, Mail, History, SearchX, PackagePlus } from "lucide-react";
@@ -42,7 +41,6 @@ export default function Suppliers() {
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
-  const [selectedSuppliers, setSelectedSuppliers] = useState<Set<number>>(new Set());
   const [sortField, setSortField] = useState<string>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [copiedEmail, setCopiedEmail] = useState<number | null>(null);
@@ -193,25 +191,6 @@ export default function Suppliers() {
     setShowingConfirmation(false);
   };
 
-  // Selection handlers
-  const toggleSelectAll = () => {
-    if (selectedSuppliers.size === filteredSuppliers.length) {
-      setSelectedSuppliers(new Set());
-    } else {
-      setSelectedSuppliers(new Set(filteredSuppliers.map(s => s.id)));
-    }
-  };
-
-  const toggleSelectSupplier = (id: number) => {
-    const newSelected = new Set(selectedSuppliers);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedSuppliers(newSelected);
-  };
-
   // Sorting handler
   const handleSort = (field: string) => {
     if (sortField === field) {
@@ -226,6 +205,11 @@ export default function Suppliers() {
   const sortedSuppliers = [...filteredSuppliers].sort((a, b) => {
     let aValue = a[sortField as keyof Supplier];
     let bValue = b[sortField as keyof Supplier];
+    
+    // Handle null/undefined values
+    if (aValue == null && bValue == null) return 0;
+    if (aValue == null) return sortDirection === 'asc' ? 1 : -1;
+    if (bValue == null) return sortDirection === 'asc' ? -1 : 1;
     
     if (typeof aValue === 'string') aValue = aValue.toLowerCase();
     if (typeof bValue === 'string') bValue = bValue.toLowerCase();
@@ -394,18 +378,7 @@ export default function Suppliers() {
             <Table>
               <TableHeader>
                 <TableRow className="border-b border-[#E5E7EB]">
-                  {/* Checkbox Column */}
-                  <TableHead className="w-12 px-3">
-                    <Checkbox
-                      checked={selectedSuppliers.size === filteredSuppliers.length && filteredSuppliers.length > 0}
-                      onCheckedChange={toggleSelectAll}
-                      aria-label="Select all suppliers"
-                      className="w-5 h-5 border-2"
-                      data-testid="checkbox-select-all"
-                    />
-                  </TableHead>
-                  
-                  {/* Supplier Name with Avatar Column */}
+                  {/* Supplier Name Column */}
                   <TableHead 
                     className="px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
                     onClick={() => handleSort('name')}
@@ -470,23 +443,8 @@ export default function Suppliers() {
                 {sortedSuppliers.map((supplier) => (
                   <TableRow 
                     key={supplier.id} 
-                    className={`group/row h-[72px] bg-white border-b border-l-[3px] transition-all duration-150 ease-out relative ${
-                      selectedSuppliers.has(supplier.id) 
-                        ? 'bg-[#EFF6FF] border-l-blue-600 border-b-[#F3F4F6] hover:bg-[#E0F2FE] hover:shadow-sm' 
-                        : 'border-b-[#F3F4F6] border-l-transparent hover:bg-[#FAFBFC] hover:border-l-blue-600 hover:shadow-sm'
-                    }`}
+                    className="group/row h-[72px] bg-white border-b border-l-[3px] border-b-[#F3F4F6] border-l-transparent hover:bg-[#FAFBFC] hover:border-l-blue-600 hover:shadow-sm transition-all duration-150 ease-out relative"
                   >
-                    {/* Checkbox Cell */}
-                    <TableCell className="px-4 py-5">
-                      <Checkbox
-                        checked={selectedSuppliers.has(supplier.id)}
-                        onCheckedChange={() => toggleSelectSupplier(supplier.id)}
-                        aria-label={`Select ${supplier.name}`}
-                        className="w-5 h-5 border-2"
-                        data-testid={`checkbox-select-${supplier.id}`}
-                      />
-                    </TableCell>
-                    
                     {/* Name Cell */}
                     <TableCell className="px-4 py-5">
                       <div>
@@ -780,72 +738,6 @@ export default function Suppliers() {
           </div>
         )}
       </div>
-
-      {/* Floating Action Bar */}
-      {selectedSuppliers.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-4">
-          <div className="bg-gray-900 text-white rounded-full shadow-2xl px-6 py-4 flex items-center gap-6">
-            {/* Selected Count */}
-            <div className="text-sm font-medium">
-              {selectedSuppliers.size} {selectedSuppliers.size === 1 ? 'item' : 'items'} selected
-            </div>
-            
-            <div className="h-6 w-px bg-gray-600" />
-            
-            {/* Action Buttons */}
-            <div className="flex items-center gap-2">
-              {user?.role === 'admin' && selectedSuppliers.size === 2 && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-white hover:bg-gray-800 h-9"
-                  onClick={() => {
-                    const selectedArray = Array.from(selectedSuppliers);
-                    const suppliersToMerge = suppliers?.filter(s => selectedArray.includes(s.id));
-                    if (suppliersToMerge && suppliersToMerge.length === 2) {
-                      // Trigger merge dialog
-                      setSelectedSuppliers(new Set());
-                    }
-                  }}
-                >
-                  <GitMerge className="h-4 w-4 mr-2" />
-                  Merge
-                </Button>
-              )}
-              
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-white hover:bg-gray-800 h-9"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Export
-              </Button>
-              
-              {user?.role === 'admin' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-red-400 hover:bg-gray-800 hover:text-red-300 h-9"
-                >
-                  <Trash className="h-4 w-4 mr-2" />
-                  Delete
-                </Button>
-              )}
-            </div>
-            
-            <div className="h-6 w-px bg-gray-600" />
-            
-            {/* Deselect All */}
-            <button
-              onClick={() => setSelectedSuppliers(new Set())}
-              className="text-sm text-gray-300 hover:text-white transition-colors"
-            >
-              Deselect all
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Supplier Form Dialog */}
       {isFormOpen && (
