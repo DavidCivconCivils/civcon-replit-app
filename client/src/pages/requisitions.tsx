@@ -271,6 +271,7 @@ export default function Requisitions() {
   };
   
   const handleEditRequisition = (id: number) => {
+    // Open edit dialog instead of creation form
     setEditingRequisition(id);
   };
   
