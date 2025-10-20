@@ -487,18 +487,11 @@ export default function Suppliers() {
                       />
                     </TableCell>
                     
-                    {/* Avatar + Name Cell */}
+                    {/* Name Cell */}
                     <TableCell className="px-4 py-5">
-                      <div className="flex items-center gap-4">
-                        {/* Circular Avatar */}
-                        <div className={`w-10 h-10 rounded-full ${getAvatarColor(supplier.id)} flex items-center justify-center text-white font-semibold flex-shrink-0`}>
-                          {getSupplierInitials(supplier.name)}
-                        </div>
-                        {/* Name and Date */}
-                        <div>
-                          <div className="font-semibold text-sm text-gray-900">{supplier.name}</div>
-                          <div className="text-xs text-gray-400">Added recently</div>
-                        </div>
+                      <div>
+                        <div className="font-semibold text-sm text-gray-900">{supplier.name}</div>
+                        <div className="text-xs text-gray-400">Added recently</div>
                       </div>
                     </TableCell>
                     
@@ -592,11 +585,7 @@ export default function Suppliers() {
                       {supplier.contactPerson ? (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <button className="flex items-center gap-2 text-left hover:bg-gray-50 rounded-md p-1 -m-1 transition-colors">
-                              {/* 32x32px Avatar */}
-                              <div className={`w-8 h-8 rounded-full ${getContactAvatarColor(supplier.contactPerson)} flex items-center justify-center text-white text-xs font-semibold flex-shrink-0`}>
-                                {getContactInitials(supplier.contactPerson)}
-                              </div>
+                            <button className="text-left hover:bg-gray-50 rounded-md p-1 -m-1 transition-colors">
                               <span className="text-sm text-gray-900">{supplier.contactPerson}</span>
                             </button>
                           </TooltipTrigger>
