@@ -727,7 +727,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   };
 
   return (
-    <div className="space-y-6 max-w-full overflow-hidden">
+    <div className="space-y-6 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h2 className="text-xl sm:text-2xl font-bold text-neutral-text">Create Purchase Requisition</h2>
         <Button 
@@ -740,7 +740,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       </div>
 
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="mb-4 bg-neutral-secondary border w-full grid grid-cols-3 h-auto">
               <TabsTrigger value="basic-info" className="text-xs sm:text-sm px-2 py-2">Basic Info</TabsTrigger>
@@ -749,7 +749,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
             </TabsList>
 
             {/* Basic Info Tab */}
-            <TabsContent value="basic-info" className="space-y-4">
+            <TabsContent value="basic-info" className="space-y-4 w-full">
               <h3 className="text-lg font-medium text-neutral-text">Basic Information</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -904,7 +904,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
             </TabsContent>
 
             {/* Items & Delivery Tab */}
-            <TabsContent value="items-info" className="space-y-4">
+            <TabsContent value="items-info" className="space-y-4 w-full">
               <h3 className="text-lg font-medium text-neutral-text">Items & Delivery Information</h3>
 
               {/* Items Table */}
@@ -1682,7 +1682,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
             </TabsContent>
 
             {/* Review & Submit Tab */}
-            <TabsContent value="delivery-info" className="space-y-6">
+            <TabsContent value="delivery-info" className="space-y-6 w-full">
               <h3 className="text-lg font-medium text-neutral-text">Review & Submit</h3>
 
               <div className="bg-neutral-background p-4 rounded-md shadow-sm border">
