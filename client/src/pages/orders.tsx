@@ -3,7 +3,14 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
-import { PurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
+import { PurchaseOrder as BasePurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
+
+// Extended type to include server-added fields
+type PurchaseOrder = BasePurchaseOrder & {
+  approvedByName?: string | null;
+  supplier?: Supplier | null;
+  project?: Project | null;
+};
 import PurchaseOrderForm from "@/components/orders/PurchaseOrderForm";
 import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
 import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
@@ -148,13 +155,6 @@ export default function Orders() {
     refetchOnMount: false,
   });
 
-  const { data: users = [] } = useQuery<Array<{id: string, email: string, name: string, role: string}>>({
-    queryKey: ['/api/users'],
-    staleTime: 15 * 60 * 1000, // 15 minutes
-    gcTime: 30 * 60 * 1000, // 30 minutes in memory
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-  });
 
   // Fetch email delivery status for purchase orders (only for users who can view purchase orders)
   const { data: emailStatus = {} } = useQuery<Record<number, {
@@ -290,17 +290,25 @@ export default function Orders() {
     });
   }, [projects]);
 
-  const sortedUsers = useMemo(() => {
-    // Only include users who have actually approved purchase orders
-    const approverIds = new Set(purchaseOrders.map(order => order.approvedById).filter(Boolean));
-    const approvers = users.filter(user => approverIds.has(user.id));
+  const sortedApprovers = useMemo(() => {
+    // Extract unique approvers from purchase orders (they now include approvedByName)
+    const approverMap = new Map<string, string>();
+    
+    purchaseOrders.forEach(order => {
+      if (order.approvedById && order.approvedByName && order.approvedByName.trim() !== '') {
+        approverMap.set(order.approvedById, order.approvedByName);
+      }
+    });
+    
+    // Convert to array and sort by name
+    const approvers = Array.from(approverMap.entries()).map(([id, name]) => ({ id, name }));
     
     return approvers.sort((a, b) => {
       const nameA = (a.name || '').toLowerCase();
       const nameB = (b.name || '').toLowerCase();
       return nameA.localeCompare(nameB);
     });
-  }, [users, purchaseOrders]);
+  }, [purchaseOrders]);
 
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
@@ -835,9 +843,9 @@ export default function Orders() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Users</SelectItem>
-                        {sortedUsers.map((usr) => (
-                          <SelectItem key={usr.id} value={usr.id}>
-                            {usr.name}
+                        {sortedApprovers.map((approver) => (
+                          <SelectItem key={approver.id} value={approver.id}>
+                            {approver.name}
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -2657,13 +2657,34 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const projectMap = new Map(projects.filter(Boolean).map(proj => [proj!.id, proj]));
       const supplierMap = new Map(suppliers.filter(Boolean).map(supp => [supp!.id, supp]));
       
+      // Batch fetch approver information
+      const approverIds = [...new Set(purchaseOrders.map(po => po.approvedById))];
+      const approvers = await Promise.all(
+        approverIds.map(async id => {
+          try {
+            const user = await storage.getUser(id);
+            return user ? {
+              id: user.id,
+              name: user.firstName && user.lastName 
+                ? `${user.firstName} ${user.lastName}`.trim()
+                : user.email
+            } : null;
+          } catch (error) {
+            console.error(`Error fetching user ${id}:`, error);
+            return null;
+          }
+        })
+      );
+      const approverMap = new Map(approvers.filter(Boolean).map(approver => [approver!.id, approver!.name]));
+      
       // Efficiently enhance orders with cached data
       const enhancedOrders = purchaseOrders.map(order => {
         const requisition = requisitionMap.get(order.requisitionId);
         return {
           ...order,
           supplier: requisition ? supplierMap.get(requisition.supplierId) || null : null,
-          project: requisition ? projectMap.get(requisition.projectId) || null : null
+          project: requisition ? projectMap.get(requisition.projectId) || null : null,
+          approvedByName: approverMap.get(order.approvedById) || null
         };
       });
       
