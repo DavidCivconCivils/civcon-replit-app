@@ -42,6 +42,7 @@ export default function Orders() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [approvedByFilter, setApprovedByFilter] = useState<string>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -147,6 +148,14 @@ export default function Orders() {
     refetchOnMount: false,
   });
 
+  const { data: users = [] } = useQuery<Array<{id: string, email: string, name: string, role: string}>>({
+    queryKey: ['/api/users'],
+    staleTime: 15 * 60 * 1000, // 15 minutes
+    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
   // Fetch email delivery status for purchase orders (only for users who can view purchase orders)
   const { data: emailStatus = {} } = useQuery<Record<number, {
     status: 'sent' | 'failed' | 'pending';
@@ -198,17 +207,24 @@ export default function Orders() {
         }
       }
       
+      // Approved by filter
+      if (approvedByFilter !== "all") {
+        if (order.approvedById !== approvedByFilter) {
+          return false;
+        }
+      }
+      
       return true;
     }).sort((a, b) => {
       // Sort by date (newest first)
       return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
     });
-  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
+  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, requisitions, suppliers, projects]);
 
   // Reset displayedCount when filters change
   useEffect(() => {
     setDisplayedCount(100);
-  }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter]);
+  }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter]);
 
   // Memoized displayed orders for infinite loading
   const displayedOrders = useMemo(() => {
@@ -273,6 +289,14 @@ export default function Orders() {
       return nameA.localeCompare(nameB);
     });
   }, [projects]);
+
+  const sortedUsers = useMemo(() => {
+    return [...users].sort((a, b) => {
+      const nameA = (a.name || a.email || '').toLowerCase();
+      const nameB = (b.name || b.email || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [users]);
 
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
@@ -740,7 +764,7 @@ export default function Orders() {
             {/* Filter Controls */}
             {showFilters && (
               <div className="border-t pt-4 mt-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Status
@@ -797,6 +821,25 @@ export default function Orders() {
                     </Select>
                   </div>
                   
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Approved By
+                    </label>
+                    <Select value={approvedByFilter} onValueChange={setApprovedByFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All users" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Users</SelectItem>
+                        {sortedUsers.map((usr) => (
+                          <SelectItem key={usr.id} value={usr.id}>
+                            {usr.name || usr.email}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
                   <div className="flex items-end">
                     <Button 
                       variant="outline" 
@@ -804,6 +847,7 @@ export default function Orders() {
                         setStatusFilter("all");
                         setSupplierFilter("all");
                         setProjectFilter("all");
+                        setApprovedByFilter("all");
                         setSearchTerm("");
                       }}
                     >
@@ -827,7 +871,7 @@ export default function Orders() {
                 <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
                 <div className="flex items-center gap-2 text-sm text-neutral-textLight">
                   <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
-                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || searchTerm) && (
+                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
                       Filtered
                     </span>
