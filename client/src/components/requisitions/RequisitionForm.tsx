@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -157,8 +157,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       return data;
     },
     enabled: !!watchedProjectId,
-    staleTime: 0, // Always fetch fresh data
-    gcTime: 0, // Don't cache
+    staleTime: 5 * 60 * 1000, // 5 minutes - delivery addresses rarely change
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
   });
 
   // Fetch supplier items for the selected supplier
@@ -171,6 +171,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       return response.json();
     },
     enabled: !!watchedSupplierId,
+    staleTime: 5 * 60 * 1000, // 5 minutes - supplier catalogs don't change frequently
+    gcTime: 15 * 60 * 1000, // 15 minutes in memory
   });
 
   // Update the local supplier items state when the fetched items change
@@ -185,7 +187,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Watch form fields to update in real-time
   const watchedItems = form.watch("items");
-  const watchedAllFields = form.watch(); // Watch all fields for live preview updates
 
   // Create filtered suppliers list - only show preferred suppliers for selected project
   // Sort projects numerically by contract number
@@ -223,9 +224,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     return preferredSuppliers.some(ps => ps.supplier.id === supplierId && ps.isEnabled);
   };
 
-  // This function will be called directly when quantity or price changes
-  const calculateTotals = () => {
-    setTimeout(() => {
+  // Debounce timer ref for batching calculations
+  const calculateTotalsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Optimized calculation function with debouncing for rapid changes
+  const calculateTotals = useCallback(() => {
+    // Clear any pending calculation
+    if (calculateTotalsTimeoutRef.current) {
+      clearTimeout(calculateTotalsTimeoutRef.current);
+    }
+
+    // Debounce rapid calculations (batches typing)
+    calculateTotalsTimeoutRef.current = setTimeout(() => {
       const items = form.getValues("items");
 
       // Calculate totals for each line
@@ -254,8 +264,30 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       }, 0);
 
       form.setValue("totalAmount", grandTotal.toFixed(2));
-    }, 0);
-  };
+    }, 100); // 100ms debounce - batches rapid changes while staying responsive
+  }, [form]);
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (calculateTotalsTimeoutRef.current) {
+        clearTimeout(calculateTotalsTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Memoized function to get filtered supplier items for a specific field value
+  // This prevents re-filtering on every render when unrelated state changes
+  const getFilteredSupplierItems = useCallback((fieldValue: string, items: SupplierItem[] | undefined) => {
+    if (!items || items.length === 0) return [];
+    
+    if (!fieldValue) return items;
+    
+    const searchTerm = fieldValue.toLowerCase();
+    return items.filter(item => 
+      item?.itemName?.toLowerCase().includes(searchTerm)
+    );
+  }, []);
 
   // Add a default new item
   const addItem = () => {
@@ -929,68 +961,73 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                   />
 
-                                  <DropdownPortal
-                                    isOpen={dropdownOpen === index}
-                                    onClose={() => setDropdownOpen(null)}
-                                    triggerRef={{ current: triggerRefs.current[`desc-${index}`] }}
-                                    maxHeight="18rem"
-                                  >
-                                    {supplierItems && supplierItems.length > 0 ? (
-                                      (supplierItems || [])
-                                        .filter(item => 
-                                          !field.value || 
-                                          item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
-                                        )
-                                        .map((item) => (
-                                          <div
-                                            key={item.id}
-                                            className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0"
-                                            onMouseDown={(e) => {
-                                              e.preventDefault();
-                                              field.onChange(item.itemName);
-                                              form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
-                                                shouldValidate: true,
-                                              });
-                                              form.setValue(`items.${index}.unit`, item.unit || "Each", {
-                                                shouldValidate: true,
-                                              });
-                                              form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
-                                              calculateTotals();
-                                              setDropdownOpen(null);
-                                            }}
-                                          >
-                                            <div className="font-medium text-neutral-900">{item.itemName}</div>
-                                            <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
-                                          </div>
-                                        ))
-                                    ) : (
-                                      <div className="px-4 py-3 text-sm text-neutral-500 text-center">
-                                        {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
-                                      </div>
-                                    )}
+                                  {dropdownOpen === index && (
+                                    <DropdownPortal
+                                      isOpen={true}
+                                      onClose={() => setDropdownOpen(null)}
+                                      triggerRef={{ current: triggerRefs.current[`desc-${index}`] }}
+                                      maxHeight="18rem"
+                                    >
+                                      {(() => {
+                                        const filteredItems = getFilteredSupplierItems(field.value || "", supplierItems);
+                                        
+                                        return (
+                                          <>
+                                            {supplierItems && supplierItems.length > 0 ? (
+                                              filteredItems.map((item) => (
+                                                <div
+                                                  key={item.id}
+                                                  className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0"
+                                                  onMouseDown={(e) => {
+                                                    e.preventDefault();
+                                                    field.onChange(item.itemName);
+                                                    form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                      shouldValidate: true,
+                                                    });
+                                                    form.setValue(`items.${index}.unit`, item.unit || "Each", {
+                                                      shouldValidate: true,
+                                                    });
+                                                    form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
+                                                    calculateTotals();
+                                                    setDropdownOpen(null);
+                                                  }}
+                                                >
+                                                  <div className="font-medium text-neutral-900">{item.itemName}</div>
+                                                  <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
+                                                </div>
+                                              ))
+                                            ) : (
+                                              <div className="px-4 py-3 text-sm text-neutral-500 text-center">
+                                                {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
+                                              </div>
+                                            )}
 
-                                    {field.value && field.value.trim() && !(supplierItems || []).some(item => 
-                                      item?.itemName?.toLowerCase() === field.value.toLowerCase()
-                                    ) && (
-                                      <div
-                                        className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          setItemToAdd({
-                                            index,
-                                            description: field.value,
-                                            unit: form.getValues(`items.${index}.unit`) || "Each",
-                                            unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
-                                          });
-                                          setShowAddItemDialog(true);
-                                          setDropdownOpen(null);
-                                        }}
-                                      >
-                                        <Plus className="mr-2 h-4 w-4" />
-                                        Add "{field.value}" to catalog
-                                      </div>
-                                    )}
-                                  </DropdownPortal>
+                                            {field.value && field.value.trim() && !(supplierItems || []).some(item => 
+                                              item?.itemName?.toLowerCase() === field.value.toLowerCase()
+                                            ) && (
+                                              <div
+                                                className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
+                                                onMouseDown={(e) => {
+                                                  e.preventDefault();
+                                                  setItemToAdd({
+                                                    index,
+                                                    description: field.value,
+                                                    unit: form.getValues(`items.${index}.unit`) || "Each",
+                                                    unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                  });
+                                                  setShowAddItemDialog(true);
+                                                  setDropdownOpen(null);
+                                                }}
+                                              >
+                                                <Plus className="mr-2 h-4 w-4" />
+                                                Add "{field.value}" to catalog
+                                              </div>
+                                            )}
+                                          </>
+                                        );
+                                      })()}
+                                    </DropdownPortal>
+                                  )}
 
                                 </div>
                               )}
@@ -1228,19 +1265,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
 
-                                <DropdownPortal
-                                  isOpen={dropdownOpen === `mobile-${index}`}
-                                  onClose={() => setDropdownOpen(null)}
-                                  triggerRef={{ current: triggerRefs.current[`mobile-desc-${index}`] }}
-                                  maxHeight="18rem"
-                                >
-                                  {supplierItems && supplierItems.length > 0 ? (
-                                    (supplierItems || [])
-                                      .filter(item => 
-                                        !field.value || 
-                                        item?.itemName?.toLowerCase().includes(field.value.toLowerCase())
-                                      )
-                                      .map((item) => (
+                                {dropdownOpen === `mobile-${index}` && (
+                                  <DropdownPortal
+                                    isOpen={true}
+                                    onClose={() => setDropdownOpen(null)}
+                                    triggerRef={{ current: triggerRefs.current[`mobile-desc-${index}`] }}
+                                    maxHeight="18rem"
+                                  >
+                                    {(() => {
+                                      const filteredItems = getFilteredSupplierItems(field.value || "", supplierItems);
+                                      
+                                      return (
+                                        <>
+                                          {supplierItems && supplierItems.length > 0 ? (
+                                            filteredItems.map((item) => (
                                         <div
                                           key={item.id}
                                           className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0"
@@ -1264,28 +1302,32 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     </div>
                                   )}
 
-                                  {field.value && field.value.trim() && !(supplierItems || []).some(item => 
-                                    item?.itemName?.toLowerCase() === field.value.toLowerCase()
-                                  ) && (
-                                    <div
-                                      className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
-                                      onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        setItemToAdd({
-                                          index,
-                                          description: field.value,
-                                          unit: form.getValues(`items.${index}.unit`) || "Each",
-                                          unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
-                                        });
-                                        setShowAddItemDialog(true);
-                                        setDropdownOpen(null);
-                                      }}
-                                    >
-                                      <Plus className="mr-2 h-4 w-4" />
-                                      Add "{field.value}" to catalog
-                                    </div>
-                                  )}
-                                </DropdownPortal>
+                                          {field.value && field.value.trim() && !(supplierItems || []).some(item => 
+                                            item?.itemName?.toLowerCase() === field.value.toLowerCase()
+                                          ) && (
+                                            <div
+                                              className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 border-t-2 border-green-200 text-green-700 flex items-center font-medium"
+                                              onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                setItemToAdd({
+                                                  index,
+                                                  description: field.value,
+                                                  unit: form.getValues(`items.${index}.unit`) || "Each",
+                                                  unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                });
+                                                setShowAddItemDialog(true);
+                                                setDropdownOpen(null);
+                                              }}
+                                            >
+                                              <Plus className="mr-2 h-4 w-4" />
+                                              Add "{field.value}" to catalog
+                                            </div>
+                                          )}
+                                        </>
+                                      );
+                                    })()}
+                                  </DropdownPortal>
+                                )}
                               </div>
                             </div>
                           )}
