@@ -291,12 +291,16 @@ export default function Orders() {
   }, [projects]);
 
   const sortedUsers = useMemo(() => {
-    return [...users].sort((a, b) => {
-      const nameA = (a.name || a.email || '').toLowerCase();
-      const nameB = (b.name || b.email || '').toLowerCase();
+    // Only include users who have actually approved purchase orders
+    const approverIds = new Set(purchaseOrders.map(order => order.approvedById).filter(Boolean));
+    const approvers = users.filter(user => approverIds.has(user.id));
+    
+    return approvers.sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
       return nameA.localeCompare(nameB);
     });
-  }, [users]);
+  }, [users, purchaseOrders]);
 
   // Generate PDF mutation
   const generatePdfMutation = useMutation({
@@ -833,7 +837,7 @@ export default function Orders() {
                         <SelectItem value="all">All Users</SelectItem>
                         {sortedUsers.map((usr) => (
                           <SelectItem key={usr.id} value={usr.id}>
-                            {usr.name || usr.email}
+                            {usr.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
