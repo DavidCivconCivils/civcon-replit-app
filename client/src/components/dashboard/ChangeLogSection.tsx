@@ -154,6 +154,36 @@ export default function ChangeLogSection() {
     },
   });
 
+  // Email all changelogs to users
+  const emailAllChangeLogsMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/change-logs/email-all', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to email changelogs');
+      }
+      return response.json();
+    },
+    onSuccess: (result) => {
+      toast({
+        title: 'Emails Sent',
+        description: result.message || 'All recent updates emailed to users successfully',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Email Error',
+        description: error instanceof Error ? error.message : 'Failed to email changelogs',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const handleItemClick = (item: ChangeLog) => {
     setSelectedChangeLog(item);
     if (!item.isRead) {
@@ -204,6 +234,25 @@ export default function ChangeLogSection() {
               )}
             </div>
             <div className="flex gap-2">
+              {(user as any)?.role === 'admin' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => emailAllChangeLogsMutation.mutate()}
+                  disabled={emailAllChangeLogsMutation.isPending}
+                  className="text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                  data-testid="button-email-all-changelogs"
+                >
+                  {emailAllChangeLogsMutation.isPending ? (
+                    <Clock className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Mail className="h-4 w-4 mr-1" />
+                      Email All
+                    </>
+                  )}
+                </Button>
+              )}
               {unreadCount > 0 && (
                 <Button
                   variant="ghost"
