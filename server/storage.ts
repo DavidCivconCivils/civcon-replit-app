@@ -287,10 +287,14 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUser(id: string): Promise<boolean> {
     try {
-      // First, delete all notifications for this user
+      // Delete all related data before deleting the user
+      // 1. Delete all notifications for this user
       await db.delete(notifications).where(eq(notifications.userId, id));
       
-      // Then delete the user
+      // 2. Delete all email logs for this user
+      await db.delete(emailLogs).where(eq(emailLogs.userId, id));
+      
+      // 3. Finally delete the user
       await db.delete(users).where(eq(users.id, id));
       return true;
     } catch (error) {
