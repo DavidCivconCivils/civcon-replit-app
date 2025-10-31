@@ -842,12 +842,15 @@ export class DatabaseStorage implements IStorage {
         }
       }
 
-      // Check if user exists
+      // Check if user exists and store their name for historical purposes
       if (requisitionData.requestedById) {
         const user = await this.getUser(requisitionData.requestedById);
         if (!user) {
           throw new Error(`User with ID ${requisitionData.requestedById} does not exist`);
         }
+        // Store user's full name for historical purposes (in case user is deleted later)
+        const userName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
+        (requisitionData as any).requestedByName = userName;
       }
 
       // Check if supplier depot exists (optional field, -1 means no selection)

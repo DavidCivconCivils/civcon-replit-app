@@ -47,6 +47,7 @@ interface RequisitionPreviewProps {
     totalAmount: string;
     user?: User | null;
     requestedById?: string;
+    requestedByName?: string;
     terms?: boolean;
   };
   onExportPdf?: () => void;
@@ -305,7 +306,11 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
         <div>
           <p className="text-sm text-neutral-textLight">Requested By:</p>
           <p className="font-medium">
-            {requisition.user ? `${requisition.user.firstName || ''} ${requisition.user.lastName || ''}`.trim() || requisition.user.email : "Unknown User"}
+            {requisition.user 
+              ? `${requisition.user.firstName || ''} ${requisition.user.lastName || ''}`.trim() || requisition.user.email
+              : requisition.requestedByName 
+                ? `${requisition.requestedByName} (removed)`
+                : "Unknown User"}
           </p>
           <p className="text-xs text-neutral-textLight">
             {requisition.user?.role === 'finance' ? 'Finance Team' : 'Project Manager'}
