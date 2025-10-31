@@ -78,15 +78,16 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
-                  {user?.role === "admin" && (
-                    <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
-                  )}
-                  {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
-                    <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-                  )}
                 </>
               )}
             </div>
+
+            {/* Tracking Section */}
+            {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
+              <div className="space-y-1 pt-2 border-t border-primary-light/30">
+                <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
+              </div>
+            )}
 
             {/* Users Section (Admin Only) */}
             {user?.role === "admin" && (
