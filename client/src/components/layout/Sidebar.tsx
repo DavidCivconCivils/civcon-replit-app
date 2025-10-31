@@ -35,10 +35,19 @@ export default function Sidebar({ isOpen }: SidebarProps) {
     return saved !== null ? saved === "true" : true; // Default to expanded
   });
 
+  const [isDevToolsExpanded, setIsDevToolsExpanded] = useState(() => {
+    const saved = localStorage.getItem("devToolsExpanded");
+    return saved !== null ? saved === "true" : true; // Default to expanded
+  });
+
   // Persist state to localStorage
   useEffect(() => {
     localStorage.setItem("procurementExpanded", isProcurementExpanded.toString());
   }, [isProcurementExpanded]);
+
+  useEffect(() => {
+    localStorage.setItem("devToolsExpanded", isDevToolsExpanded.toString());
+  }, [isDevToolsExpanded]);
 
   return (
     <div className={cn(
@@ -85,12 +94,25 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             {/* Developer Tools Section */}
             {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
               <div className="space-y-1 pt-2 border-t border-primary-light/30">
-                <div className="px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider">
-                  Developer Tools
-                </div>
-                <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-                {user?.role === "admin" && (
-                  <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+                <button
+                  onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
+                  className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                  data-testid="button-toggle-devtools"
+                >
+                  <span>Developer Tools</span>
+                  {isDevToolsExpanded ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </button>
+                {isDevToolsExpanded && (
+                  <>
+                    <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
+                    {user?.role === "admin" && (
+                      <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -152,20 +174,20 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
   return (
     <Link href={href}>
       <div className={cn(
-        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group",
+        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative",
         active 
-          ? "bg-primary-light text-white shadow-lg" 
-          : "hover:bg-primary-light text-white/90 hover:text-white"
+          ? "bg-white/20 text-white shadow-lg font-bold border-l-4 border-white" 
+          : "hover:bg-primary-light text-white/90 hover:text-white border-l-4 border-transparent"
       )}>
         <span className={cn(
           "mr-2 sm:mr-3 flex-shrink-0",
-          active ? "" : ""
+          active ? "text-white" : ""
         )}>
           {icon}
         </span>
-        <span className="truncate font-medium">{text}</span>
+        <span className="truncate">{text}</span>
         {active && (
-          <div className="ml-auto w-1 h-4 bg-white/50 rounded-full" />
+          <div className="ml-auto w-2 h-2 bg-white rounded-full animate-pulse" />
         )}
       </div>
     </Link>
