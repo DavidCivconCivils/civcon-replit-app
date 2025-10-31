@@ -1592,21 +1592,31 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Requisition routes
   app.get('/api/requisitions', isAuthenticated, async (req: any, res) => {
     try {
-      // Get all requisitions
-      const requisitions = await storage.getRequisitions();
-      
-      // Filter requisitions based on user role
-      let filteredRequisitions;
-      
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager') {
-        // Admin, finance, operations, and contracts manager see all requisitions for approval workflow
-        filteredRequisitions = requisitions;
-      } else {
+      // Extract pagination and filter parameters
+      const page = req.query.page ? parseInt(req.query.page as string) : 1;
+      const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string) : 50;
+      const status = req.query.status as string | undefined;
+      const projectId = req.query.projectId ? parseInt(req.query.projectId as string) : undefined;
+      const search = req.query.search as string | undefined;
+
+      // Determine userId filter based on role
+      let userId: string | undefined;
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager') {
         // Regular users only see their own requisitions
-        filteredRequisitions = requisitions.filter(requisition => requisition.requestedById === req.user.id);
+        userId = req.user.id;
       }
+
+      // Get paginated requisitions with counts
+      const result = await storage.getRequisitionsPaginated({
+        page,
+        pageSize,
+        status,
+        projectId,
+        search,
+        userId
+      });
       
-      res.json(filteredRequisitions);
+      res.json(result);
     } catch (error) {
       console.error("Error fetching requisitions:", error);
       res.status(500).json({ message: "Failed to fetch requisitions" });
