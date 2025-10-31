@@ -2321,6 +2321,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       if (status === 'contracts_approved' && (req.user.role === 'contracts_manager' || req.user.role === 'admin')) {
         updateData.contractsApprovedById = req.user.id;
         updateData.contractsApprovedAt = new Date();
+        // Store contracts manager name for historical purposes
+        const approver = await storage.getUser(req.user.id);
+        if (approver) {
+          const approverName = `${approver.firstName || ''} ${approver.lastName || ''}`.trim() || approver.email;
+          updateData.contractsApprovedByName = approverName;
+        }
       }
       
       // CRITICAL FIX: If approving to final status, check for duplicate PO number BEFORE updating requisition
@@ -2346,10 +2352,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         // Generate purchase order only if it doesn't exist already
         const existingPO = await storage.getPurchaseOrderByRequisition(id);
         if (!existingPO) {
+          // Store approver name for historical purposes
+          const approverName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : '';
+          
           // Create purchase order with the provided PO number
           const purchaseOrderData = {
             requisitionId: id,
             approvedById: userId,
+            approvedByName: approverName,
             issueDate: new Date().toISOString().split('T')[0],
             status: 'issued',
             totalAmount: requisition.totalAmount,

@@ -116,14 +116,16 @@ export const requisitions = pgTable("requisitions", {
   supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
   supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id), // Optional depot selection
   projectDeliveryAddressId: integer("project_delivery_address_id").references(() => projectDeliveryAddresses.id), // Selected project delivery address
-  requestedById: varchar("requested_by_id").references(() => users.id).notNull(),
+  requestedById: varchar("requested_by_id").references(() => users.id, { onDelete: 'set null' }),
+  requestedByName: varchar("requested_by_name", { length: 255 }), // Stored name for historical purposes
   requestDate: date("request_date").notNull(),
   deliveryDate: date("delivery_date").notNull(),
   deliveryMethod: varchar("delivery_method", { length: 20 }).notNull().default("delivered"),
   deliveryAddress: text("delivery_address").notNull(),
   deliveryInstructions: text("delivery_instructions"),
   status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, contracts_approved, approved, rejected, cancelled
-  contractsApprovedById: varchar("contracts_approved_by_id").references(() => users.id), // Contracts manager who approved
+  contractsApprovedById: varchar("contracts_approved_by_id").references(() => users.id, { onDelete: 'set null' }), // Contracts manager who approved
+  contractsApprovedByName: varchar("contracts_approved_by_name", { length: 255 }), // Stored name for historical purposes
   contractsApprovedAt: timestamp("contracts_approved_at"), // When contracts manager approved
   rejectionReason: text("rejection_reason"),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
@@ -151,7 +153,8 @@ export const purchaseOrders = pgTable("purchase_orders", {
   id: serial("id").primaryKey(),
   poNumber: varchar("po_number", { length: 50 }).notNull().unique(),
   requisitionId: integer("requisition_id").references(() => requisitions.id).notNull(),
-  approvedById: varchar("approved_by_id").references(() => users.id).notNull(),
+  approvedById: varchar("approved_by_id").references(() => users.id, { onDelete: 'set null' }),
+  approvedByName: varchar("approved_by_name", { length: 255 }), // Stored name for historical purposes
   issueDate: date("issue_date").notNull(),
   status: varchar("status", { length: 50 }).notNull().default("issued"),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),

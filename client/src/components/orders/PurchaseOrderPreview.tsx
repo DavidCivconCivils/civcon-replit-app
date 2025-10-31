@@ -245,7 +245,9 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
             <p className="font-medium">
               {data.user 
                 ? `${data.user.firstName || ''} ${data.user.lastName || ''}`.trim() || data.user.email
-                : "Finance Team"}
+                : data.approvedByName
+                  ? `${data.approvedByName} (removed)`
+                  : "Finance Team"}
             </p>
             <p className="text-xs text-neutral-textLight">Finance Team</p>
             <p className="text-xs text-neutral-textLight">{data.issueDate ? formatDate(data.issueDate) : "N/A"}</p>
