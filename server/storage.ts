@@ -123,6 +123,25 @@ export interface IStorage {
 
   // Requisition operations
   getRequisitions(): Promise<Requisition[]>;
+  getRequisitionsPaginated(options: {
+    page?: number;
+    pageSize?: number;
+    status?: string;
+    projectId?: number;
+    search?: string;
+    userId?: string; // For filtering by requester
+  }): Promise<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: {
+      pending: number;
+      contracts_approved: number;
+      approved: number;
+      rejected: number;
+      cancelled: number;
+      all: number;
+    };
+  }>;
   getRequisition(id: number): Promise<Requisition | undefined>;
   getRequisitionByNumber(number: string): Promise<Requisition | undefined>;
   getRequisitionsByUser(userId: string): Promise<Requisition[]>;
@@ -795,6 +814,126 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(requisitions)
       .orderBy(desc(requisitions.createdAt));
       // Removed limit to show all requisitions
+  }
+
+  async getRequisitionsPaginated(options: {
+    page?: number;
+    pageSize?: number;
+    status?: string;
+    projectId?: number;
+    search?: string;
+    userId?: string;
+  }): Promise<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: {
+      pending: number;
+      contracts_approved: number;
+      approved: number;
+      rejected: number;
+      cancelled: number;
+      all: number;
+    };
+  }> {
+    const { page = 1, pageSize = 50, status, projectId, search, userId } = options;
+    const offset = (page - 1) * pageSize;
+
+    // Build base query with filters
+    let baseQuery = db.select().from(requisitions);
+    let countQuery = db.select({ count: sql<number>`COUNT(*)` }).from(requisitions);
+    
+    // Apply filters
+    const conditions = [];
+    if (userId) {
+      conditions.push(eq(requisitions.requestedById, userId));
+    }
+    if (status) {
+      conditions.push(sql`LOWER(${requisitions.status}) = ${status.toLowerCase()}`);
+    }
+    if (projectId) {
+      conditions.push(eq(requisitions.projectId, projectId));
+    }
+    if (search) {
+      conditions.push(sql`LOWER(${requisitions.requisitionNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
+    }
+
+    // Apply conditions to both queries
+    if (conditions.length > 0) {
+      const combinedConditions = conditions.length === 1 
+        ? conditions[0] 
+        : sql`${conditions[0]} AND ${conditions.slice(1).join(' AND ')}`;
+      baseQuery = baseQuery.where(combinedConditions) as any;
+      countQuery = countQuery.where(combinedConditions) as any;
+    }
+
+    // Execute paginated query
+    const paginatedRequisitions = await baseQuery
+      .orderBy(desc(requisitions.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+
+    // Get total count
+    const [{ count: totalCount }] = await countQuery;
+
+    // Get status counts (applying same filters except status filter)
+    const statusConditions = [];
+    if (userId) {
+      statusConditions.push(eq(requisitions.requestedById, userId));
+    }
+    if (projectId) {
+      statusConditions.push(eq(requisitions.projectId, projectId));
+    }
+    if (search) {
+      statusConditions.push(sql`LOWER(${requisitions.requisitionNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
+    }
+
+    let statusCountQuery = db
+      .select({
+        status: requisitions.status,
+        count: sql<number>`COUNT(*)`
+      })
+      .from(requisitions)
+      .groupBy(requisitions.status);
+
+    if (statusConditions.length > 0) {
+      const combinedStatusConditions = statusConditions.length === 1
+        ? statusConditions[0]
+        : sql`${statusConditions[0]} AND ${statusConditions.slice(1).join(' AND ')}`;
+      statusCountQuery = statusCountQuery.where(combinedStatusConditions) as any;
+    }
+
+    const statusResults = await statusCountQuery;
+
+    // Build status counts object
+    const statusCounts = {
+      pending: 0,
+      contracts_approved: 0,
+      approved: 0,
+      rejected: 0,
+      cancelled: 0,
+      all: totalCount
+    };
+
+    statusResults.forEach(result => {
+      const normalizedStatus = result.status.toLowerCase();
+      if (normalizedStatus === 'pending') {
+        statusCounts.pending = result.count;
+      } else if (normalizedStatus === 'contracts_approved') {
+        statusCounts.contracts_approved = result.count;
+      } else if (normalizedStatus === 'approved' || normalizedStatus === 'processed') {
+        statusCounts.approved += result.count;
+      } else if (normalizedStatus === 'rejected' || normalizedStatus === 'denied') {
+        statusCounts.rejected += result.count;
+      } else if (normalizedStatus === 'cancelled') {
+        statusCounts.cancelled = result.count;
+      }
+    });
+
+    return {
+      requisitions: paginatedRequisitions,
+      totalCount,
+      statusCounts
+    };
   }
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
