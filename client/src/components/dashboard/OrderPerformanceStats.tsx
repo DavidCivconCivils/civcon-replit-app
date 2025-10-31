@@ -22,12 +22,23 @@ interface Requisition {
 export function OrderPerformanceStats() {
   const { user } = useAuth();
 
-  const { data: requisitions, isLoading } = useQuery<Requisition[]>({
-    queryKey: ['/api/requisitions'],
+  // Fetch all requisitions for performance calculations (use large pageSize with unique query key)
+  const { data: requisitionsData, isLoading } = useQuery<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: any;
+  }>({
+    queryKey: ['/api/requisitions', 'performance-stats', { pageSize: 10000 }],
+    queryFn: async () => {
+      const response = await fetch('/api/requisitions?pageSize=10000');
+      return await response.json();
+    },
     staleTime: 5 * 60 * 1000,
   });
 
-  if (isLoading || !requisitions || !user) {
+  const requisitions = requisitionsData?.requisitions || [];
+
+  if (isLoading || !user) {
     return (
       <Card 
         className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
