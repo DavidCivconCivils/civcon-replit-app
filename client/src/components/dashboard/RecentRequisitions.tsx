@@ -8,9 +8,21 @@ import { ChevronRight, CalendarDays, FileText } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function RecentRequisitions() {
-  const { data: requisitions, isLoading } = useQuery<Requisition[]>({
-    queryKey: ['/api/requisitions'],
+  // Fetch first page of requisitions (most recent) with unique query key
+  const { data: requisitionsData, isLoading } = useQuery<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: any;
+  }>({
+    queryKey: ['/api/requisitions', 'recent', { page: 1, pageSize: 10 }],
+    queryFn: async () => {
+      const response = await fetch('/api/requisitions?page=1&pageSize=10');
+      return await response.json();
+    },
+    staleTime: 5 * 60 * 1000,
   });
+
+  const requisitions = requisitionsData?.requisitions || [];
 
   if (isLoading) {
     return (
