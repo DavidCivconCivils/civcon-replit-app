@@ -135,7 +135,7 @@ export default function Requisitions() {
 
   // Smart auto-refresh with balanced performance (2 minutes)
   useAutoRefresh({ 
-    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm], 
+    queryKey: ['/api/requisitions', currentPage.toString(), activeTab, projectFilter || '', debouncedSearchTerm], 
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
 
@@ -655,7 +655,7 @@ export default function Requisitions() {
 
                     {/* Mobile Card View */}
                     <MobileCardList>
-                      {filteredRequisitions.map((req) => {
+                      {requisitions.map((req) => {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                         const borderClass = getStatusBorderClass(req.status);
                         return (
