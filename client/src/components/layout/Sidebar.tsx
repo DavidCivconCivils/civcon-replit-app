@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -17,7 +18,9 @@ import {
   ScrollText,
   Activity,
   Settings,
-  Package
+  Package,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 
 interface SidebarProps {
@@ -27,6 +30,15 @@ interface SidebarProps {
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
+  const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
+    const saved = localStorage.getItem("procurementExpanded");
+    return saved !== null ? saved === "true" : true; // Default to expanded
+  });
+
+  // Persist state to localStorage
+  useEffect(() => {
+    localStorage.setItem("procurementExpanded", isProcurementExpanded.toString());
+  }, [isProcurementExpanded]);
 
   return (
     <div className={cn(
@@ -45,21 +57,34 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           <div className="px-1 sm:px-2 space-y-4">
             {/* Procurement Section */}
             <div className="space-y-1">
-              <div className="px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider">
-                Procurement
-              </div>
-              <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={location === "/dashboard"} />
-              <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
-              <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
-              <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
-              <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
-              <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
-              <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
-              {user?.role === "admin" && (
-                <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
-              )}
-              {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
-                <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
+              <button
+                onClick={() => setIsProcurementExpanded(!isProcurementExpanded)}
+                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                data-testid="button-toggle-procurement"
+              >
+                <span>Procurement</span>
+                {isProcurementExpanded ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </button>
+              {isProcurementExpanded && (
+                <>
+                  <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={location === "/dashboard"} />
+                  <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
+                  <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
+                  <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
+                  <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
+                  <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
+                  <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                  {user?.role === "admin" && (
+                    <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
+                  )}
+                  {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
+                    <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
+                  )}
+                </>
               )}
             </div>
 
