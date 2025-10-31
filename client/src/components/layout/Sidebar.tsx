@@ -82,17 +82,16 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               )}
             </div>
 
-            {/* Tracking Section */}
+            {/* Developer Tools Section */}
             {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
               <div className="space-y-1 pt-2 border-t border-primary-light/30">
+                <div className="px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider">
+                  Developer Tools
+                </div>
                 <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-              </div>
-            )}
-
-            {/* Users Section (Admin Only) */}
-            {user?.role === "admin" && (
-              <div className="space-y-1 pt-2 border-t border-primary-light/30">
-                <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+                {user?.role === "admin" && (
+                  <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+                )}
               </div>
             )}
 
