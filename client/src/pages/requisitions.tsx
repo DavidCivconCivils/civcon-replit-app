@@ -31,12 +31,10 @@ export default function Requisitions() {
   const [showForm, setShowForm] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 50;
   
-  // Smart auto-refresh with balanced performance (2 minutes)
-  useAutoRefresh({ 
-    queryKey: '/api/requisitions', 
-    interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
-  });
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
@@ -47,6 +45,20 @@ export default function Requisitions() {
   const [editingRequisition, setEditingRequisition] = useState<number | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Debounce search term (250ms delay)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+      setCurrentPage(1); // Reset to page 1 on search
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  // Reset page when tab changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeTab, projectFilter]);
 
   // Check URL params
   useEffect(() => {
@@ -75,15 +87,69 @@ export default function Requisitions() {
     }
   }, [location, setLocation]);
 
-  // Optimized loading - fast initial load with smart caching
-  const { data: requisitions, isLoading } = useQuery<Requisition[]>({
-    queryKey: ['/api/requisitions'],
+  // Build query parameters for pagination
+  const queryParams = new URLSearchParams();
+  queryParams.set('page', currentPage.toString());
+  queryParams.set('pageSize', pageSize.toString());
+  if (activeTab !== 'all') {
+    const statusMap: Record<string, string> = {
+      'pending': 'pending',
+      'ready_for_po': 'contracts_approved',
+      'approved': 'approved',
+      'rejected': 'rejected',
+      'cancelled': 'cancelled'
+    };
+    queryParams.set('status', statusMap[activeTab]);
+  }
+  if (projectFilter) {
+    queryParams.set('projectId', projectFilter);
+  }
+  if (debouncedSearchTerm) {
+    queryParams.set('search', debouncedSearchTerm);
+  }
+
+  // Paginated requisitions with server-side filtering
+  const { data: requisitionsData, isLoading } = useQuery<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: {
+      pending: number;
+      contracts_approved: number;
+      approved: number;
+      rejected: number;
+      cancelled: number;
+      all: number;
+    };
+  }>({
+    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
+    queryFn: async () => {
+      const response = await apiRequest('GET', `/api/requisitions?${queryParams.toString()}`);
+      return await response.json();
+    },
     staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
     gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
     refetchOnWindowFocus: false, // Manual refresh via button for better control
     refetchOnMount: false, // Use cached data for instant loading
     refetchOnReconnect: true, // Only refetch when network reconnects
   });
+
+  // Smart auto-refresh with balanced performance (2 minutes)
+  useAutoRefresh({ 
+    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm], 
+    interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
+  });
+
+  const requisitions = requisitionsData?.requisitions || [];
+  const totalCount = requisitionsData?.totalCount || 0;
+  const statusCounts = requisitionsData?.statusCounts || {
+    pending: 0,
+    contracts_approved: 0,
+    approved: 0,
+    rejected: 0,
+    cancelled: 0,
+    all: 0
+  };
+  const totalPages = Math.ceil(totalCount / pageSize);
   
   // Long-term caching for static data that rarely changes
   const { data: projects = [] } = useQuery<Project[]>({
@@ -154,43 +220,7 @@ export default function Requisitions() {
     enabled: selectedRequisition !== null
   });
 
-  // Memoized filtering and sorting to prevent unnecessary recalculations
-  const filteredRequisitions = useMemo(() => {
-    if (!requisitions) return [];
-    
-    return requisitions.filter(req => {
-      // Filter by project if specified
-      if (projectFilter && req.projectId !== parseInt(projectFilter)) {
-        return false;
-      }
-      
-      // Filter by status tab
-      if (activeTab !== "all") {
-        // Special handling for each tab to ensure correct filtering (case insensitive)
-        if (activeTab === "pending" && req.status.toLowerCase() !== "pending") {
-          return false;
-        } else if (activeTab === "ready_for_po" && req.status.toLowerCase() !== "contracts_approved") {
-          return false;
-        } else if (activeTab === "approved" && req.status.toLowerCase() !== "approved" && req.status.toLowerCase() !== "processed") {
-          return false;
-        } else if (activeTab === "rejected" && req.status.toLowerCase() !== "rejected") {
-          return false;
-        } else if (activeTab === "cancelled" && req.status.toLowerCase() !== "cancelled") {
-          return false;
-        }
-      }
-      
-      // Filter by search term
-      if (searchTerm && !req.requisitionNumber.toLowerCase().includes(searchTerm.toLowerCase())) {
-        return false;
-      }
-      
-      return true;
-    }).sort((a, b) => {
-      // Sort by date (newest first)
-      return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime();
-    });
-  }, [requisitions, projectFilter, activeTab, searchTerm]);
+  // No longer needed - server-side filtering handles this
 
   const handleShowForm = () => {
     setShowForm(true);
@@ -287,29 +317,6 @@ export default function Requisitions() {
 
   // Get the filtered project details if filtering by project
   const filteredProject = projectFilter ? projects.find(p => p.id === parseInt(projectFilter)) : null;
-  
-  // Calculate status counts from original requisitions (not filtered by tab) for accurate badge counts
-  const statusCounts = useMemo(() => {
-    if (!requisitions) return { pending: 0, contracts_approved: 0, approved: 0, rejected: 0, cancelled: 0, all: 0 };
-    
-    // Apply project filter and search term, but NOT tab filter
-    let baseList = requisitions;
-    if (projectFilter) {
-      baseList = baseList.filter(req => req.projectId === parseInt(projectFilter));
-    }
-    if (searchTerm) {
-      baseList = baseList.filter(req => req.requisitionNumber.toLowerCase().includes(searchTerm.toLowerCase()));
-    }
-    
-    return {
-      pending: baseList.filter(req => req.status.toLowerCase() === "pending").length,
-      contracts_approved: baseList.filter(req => req.status.toLowerCase() === "contracts_approved").length,
-      approved: baseList.filter(req => req.status.toLowerCase() === "approved" || req.status.toLowerCase() === "processed").length,
-      rejected: baseList.filter(req => req.status.toLowerCase() === "rejected" || req.status.toLowerCase() === "denied").length,
-      cancelled: baseList.filter(req => req.status.toLowerCase() === "cancelled").length,
-      all: baseList.length
-    };
-  }, [requisitions, projectFilter, searchTerm]);
 
   // Get color-coded left border class based on status for quick visual scanning
   const getStatusBorderClass = (status: string) => {
@@ -447,7 +454,7 @@ export default function Requisitions() {
                     <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
                     <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
                   </div>
-                ) : filteredRequisitions && filteredRequisitions.length > 0 ? (
+                ) : requisitions && requisitions.length > 0 ? (
                   <>
                     {/* Desktop Table */}
                     <div className="hidden sm:block">
@@ -465,7 +472,7 @@ export default function Requisitions() {
                           </ResponsiveTableRow>
                         </ResponsiveTableHeader>
                         <ResponsiveTableBody>
-                          {filteredRequisitions.map((req) => {
+                          {requisitions.map((req) => {
                             const { bg, text } = getStatusColor(req.status);
                             const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                             const borderClass = getStatusBorderClass(req.status);
@@ -799,6 +806,38 @@ export default function Requisitions() {
                         );
                       })}
                     </MobileCardList>
+
+                    {/* Pagination Controls */}
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between px-4 py-3 border-t mt-4">
+                        <div className="text-sm text-neutral-textLight">
+                          Showing {Math.min((currentPage - 1) * pageSize + 1, totalCount)} to {Math.min(currentPage * pageSize, totalCount)} of {totalCount} requisitions
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                            disabled={currentPage === 1}
+                            data-testid="button-prev-page"
+                          >
+                            Previous
+                          </Button>
+                          <span className="text-sm text-neutral-textLight">
+                            Page {currentPage} of {totalPages}
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                            disabled={currentPage === totalPages}
+                            data-testid="button-next-page"
+                          >
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="p-8 text-center">
@@ -812,6 +851,13 @@ export default function Requisitions() {
                       <Plus className="mr-2 h-4 w-4" />
                       New Requisition
                     </Button>
+                  </div>
+                )}
+
+                {/* Results count when showing all on one page */}
+                {totalCount > 0 && totalPages <= 1 && (
+                  <div className="text-sm text-neutral-textLight px-4 py-3 border-t mt-4">
+                    Showing all {totalCount} requisitions
                   </div>
                 )}
               </div>
