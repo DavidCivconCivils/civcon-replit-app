@@ -288,19 +288,28 @@ export default function Requisitions() {
   // Get the filtered project details if filtering by project
   const filteredProject = projectFilter ? projects.find(p => p.id === parseInt(projectFilter)) : null;
   
-  // Calculate status counts for all tabs (case insensitive)
+  // Calculate status counts from original requisitions (not filtered by tab) for accurate badge counts
   const statusCounts = useMemo(() => {
-    if (!filteredRequisitions) return { pending: 0, contracts_approved: 0, approved: 0, rejected: 0, cancelled: 0, all: 0 };
+    if (!requisitions) return { pending: 0, contracts_approved: 0, approved: 0, rejected: 0, cancelled: 0, all: 0 };
+    
+    // Apply project filter and search term, but NOT tab filter
+    let baseList = requisitions;
+    if (projectFilter) {
+      baseList = baseList.filter(req => req.projectId === parseInt(projectFilter));
+    }
+    if (searchTerm) {
+      baseList = baseList.filter(req => req.requisitionNumber.toLowerCase().includes(searchTerm.toLowerCase()));
+    }
     
     return {
-      pending: filteredRequisitions.filter(req => req.status.toLowerCase() === "pending").length,
-      contracts_approved: filteredRequisitions.filter(req => req.status.toLowerCase() === "contracts_approved").length,
-      approved: filteredRequisitions.filter(req => req.status.toLowerCase() === "approved").length,
-      rejected: filteredRequisitions.filter(req => req.status.toLowerCase() === "rejected" || req.status.toLowerCase() === "denied").length,
-      cancelled: filteredRequisitions.filter(req => req.status.toLowerCase() === "cancelled").length,
-      all: filteredRequisitions.length
+      pending: baseList.filter(req => req.status.toLowerCase() === "pending").length,
+      contracts_approved: baseList.filter(req => req.status.toLowerCase() === "contracts_approved").length,
+      approved: baseList.filter(req => req.status.toLowerCase() === "approved" || req.status.toLowerCase() === "processed").length,
+      rejected: baseList.filter(req => req.status.toLowerCase() === "rejected" || req.status.toLowerCase() === "denied").length,
+      cancelled: baseList.filter(req => req.status.toLowerCase() === "cancelled").length,
+      all: baseList.length
     };
-  }, [filteredRequisitions]);
+  }, [requisitions, projectFilter, searchTerm]);
 
   // Get color-coded left border class based on status for quick visual scanning
   const getStatusBorderClass = (status: string) => {
