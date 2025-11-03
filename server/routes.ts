@@ -4201,6 +4201,48 @@ This update is now active in your Civcon Office system.
         return { ...log, affectedRoles };
       });
 
+      // Helper function to format text with proper HTML line breaks and lists
+      const formatTextForEmail = (text: string): string => {
+        if (!text) return '';
+        
+        // Replace line breaks with <br> tags
+        let formatted = text.replace(/\n/g, '<br>');
+        
+        // Detect and convert bullet points to HTML lists
+        const lines = text.split('\n');
+        let inList = false;
+        let html = '';
+        
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          
+          // Check if line starts with a bullet point (-, *, •, or numbered list)
+          if (line.match(/^[-*•]\s+/) || line.match(/^\d+\.\s+/)) {
+            if (!inList) {
+              html += '<ul style="margin: 10px 0; padding-left: 20px;">';
+              inList = true;
+            }
+            // Remove the bullet/number and add as list item
+            const content = line.replace(/^[-*•]\s+/, '').replace(/^\d+\.\s+/, '');
+            html += `<li style="margin: 5px 0;">${content}</li>`;
+          } else {
+            if (inList) {
+              html += '</ul>';
+              inList = false;
+            }
+            if (line) {
+              html += line + '<br>';
+            }
+          }
+        }
+        
+        if (inList) {
+          html += '</ul>';
+        }
+        
+        return html;
+      };
+
       const emailHtml = `
         <!DOCTYPE html>
         <html>
@@ -4224,6 +4266,8 @@ This update is now active in your Civcon Office system.
             .impact-low { background: #e8f5e8; color: #388e3c; }
             .version { font-weight: bold; color: #667eea; }
             .date { color: #6c757d; font-size: 14px; }
+            ul { margin: 10px 0; padding-left: 20px; }
+            li { margin: 5px 0; }
           </style>
         </head>
         <body>
@@ -4262,11 +4306,15 @@ This update is now active in your Civcon Office system.
                   <span class="badge impact-${log.impact}">${log.impact.toUpperCase()} IMPACT</span>
                 </div>
                 
-                <p><strong>What's Changed:</strong><br>${log.description}</p>
+                <div style="margin: 15px 0;">
+                  <strong>What's Changed:</strong><br>
+                  ${formatTextForEmail(log.description)}
+                </div>
                 
                 ${log.howToUse ? `
                 <div style="background: #f1f3f4; padding: 15px; border-radius: 6px; margin: 15px 0;">
-                  <strong>🚀 How to Use:</strong><br>${log.howToUse}
+                  <strong>🚀 How to Use:</strong><br>
+                  ${formatTextForEmail(log.howToUse)}
                 </div>
                 ` : ''}
                 
