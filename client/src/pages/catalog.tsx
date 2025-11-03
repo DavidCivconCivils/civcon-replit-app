@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Search, Package } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -91,42 +91,98 @@ export default function Catalog() {
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
             </div>
           ) : filteredItems.length > 0 ? (
-            <div className="border rounded-md overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Product Name</TableHead>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Keywords</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>VAT Type</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <>
+              {/* Desktop Table */}
+              <div className="hidden sm:block border rounded-md overflow-hidden">
+                <ResponsiveTable>
+                  <ResponsiveTableHeader>
+                    <ResponsiveTableRow>
+                      <ResponsiveTableHeaderCell essential>Product Name</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>Description</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnTablet>Keywords</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>Unit</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Price</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>VAT Type</ResponsiveTableHeaderCell>
+                    </ResponsiveTableRow>
+                  </ResponsiveTableHeader>
+                  <ResponsiveTableBody>
+                    {filteredItems.map((item) => (
+                      <ResponsiveTableRow 
+                        key={item.id}
+                        className="cursor-pointer hover:bg-neutral-hover"
+                        onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
+                        data-testid={`row-catalog-item-${item.id}`}
+                      >
+                        <ResponsiveTableCell essential className="font-medium">{item.itemName}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential>
+                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm font-medium">
+                            {item.supplier.name}
+                          </span>
+                        </ResponsiveTableCell>
+                        <ResponsiveTableCell hideOnMobile className="max-w-xs truncate">{item.description || "—"}</ResponsiveTableCell>
+                        <ResponsiveTableCell hideOnTablet className="max-w-xs truncate text-neutral-textLight">{item.keywords || "—"}</ResponsiveTableCell>
+                        <ResponsiveTableCell hideOnMobile>{item.unit}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(item.unitPrice.toString()))}</ResponsiveTableCell>
+                        <ResponsiveTableCell hideOnMobile>{item.vatType}</ResponsiveTableCell>
+                      </ResponsiveTableRow>
+                    ))}
+                  </ResponsiveTableBody>
+                </ResponsiveTable>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="sm:hidden">
+                <MobileCardList>
                   {filteredItems.map((item) => (
-                    <TableRow 
+                    <MobileCardItem
                       key={item.id}
-                      className="cursor-pointer hover:bg-neutral-hover"
                       onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
+                      data-testid={`card-catalog-item-${item.id}`}
                     >
-                      <TableCell className="font-medium">{item.itemName}</TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm font-medium">
-                          {item.supplier.name}
-                        </span>
-                      </TableCell>
-                      <TableCell className="max-w-xs truncate">{item.description || "—"}</TableCell>
-                      <TableCell className="max-w-xs truncate text-neutral-textLight">{item.keywords || "—"}</TableCell>
-                      <TableCell>{item.unit}</TableCell>
-                      <TableCell>{formatCurrency(parseFloat(item.unitPrice.toString()))}</TableCell>
-                      <TableCell>{item.vatType}</TableCell>
-                    </TableRow>
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <h3 className="font-semibold text-neutral-text" data-testid={`text-product-name-${item.id}`}>
+                              {item.itemName}
+                            </h3>
+                            <p className="text-sm text-neutral-textLight mt-1">
+                              {item.unit}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-neutral-text" data-testid={`text-price-${item.id}`}>
+                              {formatCurrency(parseFloat(item.unitPrice.toString()))}
+                            </p>
+                            <p className="text-xs text-neutral-textLight mt-1">
+                              {item.vatType}
+                            </p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex items-center">
+                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+                            {item.supplier.name}
+                          </span>
+                        </div>
+
+                        {item.description && (
+                          <p className="text-sm text-neutral-textLight line-clamp-2">
+                            {item.description}
+                          </p>
+                        )}
+                        
+                        {item.keywords && (
+                          <p className="text-xs text-neutral-textLight">
+                            <span className="font-medium">Keywords:</span> {item.keywords}
+                          </p>
+                        )}
+                      </div>
+                    </MobileCardItem>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
+                </MobileCardList>
+              </div>
+            </>
           ) : (
             <div className="text-center p-8">
               <Package className="h-12 w-12 mx-auto text-neutral-textLight mb-4" />
