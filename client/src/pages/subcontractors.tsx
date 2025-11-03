@@ -245,8 +245,8 @@ export default function Subcontractors() {
                 <p className="text-sm text-gray-600">Expiring Soon</p>
                 <p className="text-xl font-bold">
                   {subcontractors?.filter(s => {
-                    const publicStatus = getExpiryStatus(s.publicLiabilityExpiryDate);
-                    const employerStatus = getExpiryStatus(s.employerLiabilityExpiryDate);
+                    const publicStatus = getExpiryStatus(s.publicLiabilityExpiryDate ? s.publicLiabilityExpiryDate.toString() : null);
+                    const employerStatus = getExpiryStatus(s.employerLiabilityExpiryDate ? s.employerLiabilityExpiryDate.toString() : null);
                     return publicStatus.status === 'expiring' || publicStatus.status === 'expired' || 
                            employerStatus.status === 'expiring' || employerStatus.status === 'expired';
                   }).length || 0}
