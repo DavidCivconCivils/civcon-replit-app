@@ -27,7 +27,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
   const queryClient = useQueryClient();
 
   // Fetch supplier depots
-  const { data: depots = [], isLoading, error } = useQuery({
+  const { data: depots = [], isLoading, error } = useQuery<SupplierDepot[]>({
     queryKey: [`/api/suppliers/${supplierId}/depots`],
   });
 
@@ -218,7 +218,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                     <FormItem>
                       <FormLabel>Contact Person</FormLabel>
                       <FormControl>
-                        <Input placeholder="Contact person name" {...field} />
+                        <Input placeholder="Contact person name" {...field} value={field.value || ''} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -247,7 +247,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                       <FormItem>
                         <FormLabel>Phone</FormLabel>
                         <FormControl>
-                          <Input placeholder="Phone number" {...field} />
+                          <Input placeholder="Phone number" {...field} value={field.value || ''} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -310,7 +310,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {depots.map((depot: SupplierDepot) => (
+          {depots.map((depot) => (
             <Card key={depot.id} className="relative">
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between">

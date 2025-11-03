@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { queryClient } from '@/lib/queryClient';
+import { SupplierDepotManager } from './SupplierDepotManager';
 import type { Supplier } from '@shared/schema';
 
 interface SupplierDetailsPanelProps {
@@ -263,6 +264,11 @@ export function SupplierDetailsPanel({
               </div>
             </div>
           </div>
+
+          <Separator />
+
+          {/* Supplier Depots */}
+          <SupplierDepotManager supplierId={supplier.id} supplierName={supplier.name} />
 
           <Separator />
 
