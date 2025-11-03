@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock } from 'lucide-react';
+import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { queryClient } from '@/lib/queryClient';
 import type { Supplier } from '@shared/schema';
@@ -93,42 +99,60 @@ export function SupplierDetailsPanel({
         <div className="px-6 py-6 space-y-6">
           {/* Supplier Name and ID */}
           <div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-1">{supplier.name}</h3>
+            <h3 className="text-xl font-semibold text-gray-900 mb-1 line-clamp-2">{supplier.name}</h3>
             <p className="text-sm text-gray-500">ID {supplier.id}</p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex gap-2">
+          {/* Action Buttons - Priority Plus Pattern */}
+          <div className="flex items-center gap-2" role="toolbar" aria-label="Supplier actions">
+            {/* Primary Action - Full width on mobile, auto on desktop */}
             <Button
               onClick={onEdit}
-              className="flex-1"
+              className="flex-1 md:flex-initial h-11"
               data-testid="button-edit-supplier-panel"
               aria-label={`Edit supplier ${supplier.name}`}
             >
               <Edit className="h-4 w-4 mr-2" />
               Edit Supplier
             </Button>
-            {onArchive && (
-              <Button
-                onClick={onArchive}
-                variant="outline"
-                data-testid="button-archive-supplier-panel"
-                aria-label={`Archive supplier ${supplier.name}`}
-              >
-                <Archive className="h-4 w-4 mr-2" />
-                Archive
-              </Button>
-            )}
-            {onMerge && (
-              <Button
-                onClick={onMerge}
-                variant="outline"
-                data-testid="button-merge-supplier-panel"
-                aria-label={`Merge supplier ${supplier.name}`}
-              >
-                <GitMerge className="h-4 w-4 mr-2" />
-                Merge
-              </Button>
+
+            {/* Overflow Menu - Only show if there are secondary actions */}
+            {(onArchive || onMerge) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-11 w-11 flex-shrink-0"
+                    aria-label="More actions"
+                    data-testid="button-more-actions-panel"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {onArchive && (
+                    <DropdownMenuItem
+                      onSelect={onArchive}
+                      data-testid="menu-item-archive-supplier-panel"
+                      className="cursor-pointer"
+                    >
+                      <Archive className="h-4 w-4 mr-2" />
+                      Archive Supplier
+                    </DropdownMenuItem>
+                  )}
+                  {onMerge && (
+                    <DropdownMenuItem
+                      onSelect={onMerge}
+                      data-testid="menu-item-merge-supplier-panel"
+                      className="cursor-pointer"
+                    >
+                      <GitMerge className="h-4 w-4 mr-2" />
+                      Merge with Another
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
 
