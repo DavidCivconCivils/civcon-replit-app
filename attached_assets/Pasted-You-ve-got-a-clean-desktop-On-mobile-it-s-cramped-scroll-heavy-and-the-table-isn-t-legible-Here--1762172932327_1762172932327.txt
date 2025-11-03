@@ -1,0 +1,87 @@
+You’ve got a clean desktop. On mobile it’s cramped, scroll-heavy, and the table isn’t legible. Here’s how to make it pristine on phones, using patterns Google and Apple both lean on: simplify the chrome, stack content into cards, and keep primary actions easy to reach.
+
+Quick diagnosis from your screenshots
+
+The hamburger floats awkwardly over content.
+
+The hero heading and blurb take too much vertical space.
+
+Merge and Add actions sit side by side with fiddly hit targets.
+
+Filters wrap unpredictably and push the list far down.
+
+The desktop table collapses poorly on a narrow viewport, forcing side scroll and truncation.
+
+“View” is tiny for thumbs, and the email column wastes horizontal pixels.
+
+The mobile layout to aim for
+
+Tight top bar
+
+Left: hamburger. Centre: page title. Right: icons (bell, help, avatar).
+
+First row beneath the bar: a single, full width Add Supplier button.
+
+Secondary action Merge Suppliers moves into the overflow menu or a compact text button.
+
+Search and filters
+
+Search is full width, sticky beneath the top bar while scrolling the list.
+
+Filters are horizontal chips in a snap-scroller that sits under search. Avoid multi-line wrapping.
+
+List as cards, not a table
+
+Each supplier becomes a tappable card.
+
+Content order for mobile: Supplier name, ID, email, status badge, then a big primary action.
+
+Whole card opens details; keep a clear secondary action if needed in a trailing menu.
+
+Comfortable touch targets
+
+44–48 px minimum height for tappables.
+
+12–16 px padding around text inside chips and buttons.
+
+Whitespace discipline
+
+Reduce top heading margins, keep vertical rhythm to 8 pt multiples.
+
+Avoid nested rounded panels within rounded panels.
+
+Motion that explains
+
+Filters chip changes animate the list subtly.
+
+Tapping a card slides in a details sheet from the right.
+
+Visual spec for mobile
+
+Top bar height 56 px. Title 17 px, semibold.
+
+Page header margin-bottom 8 px on mobile.
+
+Primary action button full width, 48 px height, sits under the header.
+
+Search field full width, 44 px height, sticky with subtle shadow.
+
+Filter chips in a horizontal list with snap scroll; chip height 32 px.
+
+Card
+
+Padding 12–16 px, radius 12 px, divider between items rather than heavy card shadows.
+
+Name 16 px semibold, ID 12 px muted, Email 14 px and truncates gracefully with ellipsis, Status badge 12 px.
+
+Primary action button 40–44 px height, label “View”.
+
+Accessible colour and behaviour
+
+Text contrast at least 4.5:1, badge backgrounds 3:1 against card.
+
+Visible focus ring 2 px for keyboard users.
+
+Announce filter changes via aria-live polite region.
+
+Email links open the client; long press reveals full address via tooltip or copy.
