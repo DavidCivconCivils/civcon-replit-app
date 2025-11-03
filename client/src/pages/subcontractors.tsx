@@ -428,8 +428,9 @@ export default function Subcontractors() {
               </div>
 
               {/* Mobile Card View */}
-              <MobileCardList>
-                {filteredSubcontractors.map((subcontractor) => {
+              <div className="sm:hidden">
+                <MobileCardList>
+                  {filteredSubcontractors.map((subcontractor) => {
                   const publicStatus = getExpiryStatus(subcontractor.publicLiabilityExpiryDate ? subcontractor.publicLiabilityExpiryDate.toString() : null);
                   const employerStatus = getExpiryStatus(subcontractor.employerLiabilityExpiryDate ? subcontractor.employerLiabilityExpiryDate.toString() : null);
                   const insuranceStatus = publicStatus.status === 'expired' || employerStatus.status === 'expired' ? 
@@ -536,7 +537,8 @@ export default function Subcontractors() {
                     </MobileCardItem>
                   );
                 })}
-              </MobileCardList>
+                </MobileCardList>
+              </div>
             </>
           ) : (
             <div className="text-center py-8">
