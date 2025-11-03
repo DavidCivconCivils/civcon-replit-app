@@ -31,6 +31,15 @@ Preferred communication style: Simple, everyday language.
 - Inline email editing with touch-friendly pencil icon and save/cancel buttons
 - All features work consistently across mobile and desktop
 
+**Mobile-First Design (Supplier Details Panel)**:
+- Priority-plus action bar pattern (Google/Apple style)
+- Full-width Edit button on mobile (44px height), auto on desktop
+- Three-dot overflow menu for Archive/Merge actions
+- Title clamping (2 lines max) prevents overflow
+- Keyboard accessible (Tab, Enter, Esc, arrows)
+- 8px gap between buttons, all touch targets 44px minimum
+- Responsive: inline layout on desktop (\u2265768px)
+
 ## System Architecture
 
 ### Frontend
