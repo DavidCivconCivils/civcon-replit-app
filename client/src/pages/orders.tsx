@@ -108,7 +108,11 @@ export default function Orders() {
   });
 
   // Optimized requisitions loading with smart caching
-  const { data: requisitions = [], isLoading: isLoadingRequisitions } = useQuery<Requisition[]>({
+  const { data: requisitionsData, isLoading: isLoadingRequisitions } = useQuery<{
+    requisitions: Requisition[];
+    totalCount: number;
+    statusCounts: any;
+  }>({
     queryKey: ['/api/requisitions'],
     staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
     gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
@@ -116,6 +120,9 @@ export default function Orders() {
     refetchOnMount: false, // Use cached data for instant loading
     refetchOnReconnect: true, // Only refetch when network reconnects
   });
+
+  // Extract requisitions array from paginated response
+  const requisitions = requisitionsData?.requisitions || [];
 
   // Memoized filtered requisitions to prevent unnecessary recalculations
   const contractsApprovedRequisitions = useMemo(
