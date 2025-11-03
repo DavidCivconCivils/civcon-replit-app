@@ -639,4 +639,34 @@
     overflow-wrap: anywhere;
     word-break: break-word;
   }
+
+  /* Depot action buttons - responsive wrapping */
+  .depot-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  .depot-actions button {
+    flex: 0 1 auto;
+  }
+
+  /* On very narrow screens (360px and below), stack buttons vertically */
+  @media (max-width: 360px) {
+    .depot-actions {
+      width: 100%;
+    }
+    .depot-actions button {
+      flex: 1 1 100%;
+    }
+  }
+
+  /* On small phones (361px-480px), show two buttons per row */
+  @media (min-width: 361px) and (max-width: 480px) {
+    .depot-actions button {
+      flex: 1 1 calc(50% - 4px);
+    }
+  }
 }
