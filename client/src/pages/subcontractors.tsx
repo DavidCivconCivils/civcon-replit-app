@@ -191,18 +191,24 @@ export default function Subcontractors() {
                 variant="outline"
                 onClick={handleExport}
                 disabled={exportSubcontractorsMutation.isPending}
+                data-testid="button-export"
+                className="flex items-center gap-2"
               >
-                <Download className="h-4 w-4 mr-2" />
-                Export
+                <Download className="h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Export</span>
+                <span className="sm:hidden">Export</span>
               </Button>
               <Button
                 onClick={() => {
                   setSelectedSubcontractor(null);
                   setShowForm(true);
                 }}
+                data-testid="button-add-subcontractor"
+                className="flex items-center gap-2"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Subcontractor
+                <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">Add Subcontractor</span>
+                <span className="sm:hidden">Add</span>
               </Button>
             </>
           )}
