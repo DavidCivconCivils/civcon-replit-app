@@ -178,13 +178,13 @@ export default function Subcontractors() {
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <div className="flex justify-between items-center">
+    <div className="container mx-auto p-4 sm:p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Subcontractors</h1>
-          <p className="text-gray-600 mt-1">Manage subcontractors, insurance, and certifications</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Subcontractors</h1>
+          <p className="text-sm sm:text-base text-gray-600 mt-1">Manage subcontractors, insurance, and certifications</p>
         </div>
-        <div className="flex space-x-2">
+        <div className="flex gap-2 sm:gap-3">
           {isFinanceOrAdmin && (
             <>
               <Button
@@ -194,7 +194,7 @@ export default function Subcontractors() {
                 data-testid="button-export"
                 className="flex items-center gap-2"
               >
-                <Download className="h-3 w-3 sm:h-4 sm:w-4" />
+                <Download className="h-4 w-4" />
                 <span className="hidden sm:inline">Export</span>
                 <span className="sm:hidden">Export</span>
               </Button>
@@ -206,7 +206,7 @@ export default function Subcontractors() {
                 data-testid="button-add-subcontractor"
                 className="flex items-center gap-2"
               >
-                <Plus className="h-3 w-3 sm:h-4 sm:w-4" />
+                <Plus className="h-4 w-4" />
                 <span className="hidden sm:inline">Add Subcontractor</span>
                 <span className="sm:hidden">Add</span>
               </Button>
