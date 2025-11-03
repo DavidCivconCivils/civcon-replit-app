@@ -1,0 +1,162 @@
+1) Fix the header block so it is not so wide
+
+What to do
+
+Limit the paragraph width and pull the Add Depot button to the right on wider screens, full width on phones.
+
+CSS
+
+.supplier-depots { margin-bottom: 16px }
+.supplier-depots__intro { max-width: 65ch }       /* keeps text readable */
+.supplier-depots__actions { display: flex; gap: 8px; margin-top: 8px }
+.supplier-depots__actions .btn-primary { height: 44px; border-radius: 12px; padding: 0 16px }
+
+/* put the button to the right from tablet up */
+@media (min-width: 640px){
+  .supplier-depots { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 16px }
+  .supplier-depots__actions { margin-top: 0 }
+}
+
+
+HTML shape
+
+<section class="supplier-depots">
+  <div class="supplier-depots__intro">
+    <h2>Supplier Depots</h2>
+    <p>Add unlimited depot locations for 10577299 - Alistair Flatman Planning Limited. A main depot is automatically created from the supplier’s contact details. Each depot can have different contact details for deliveries and collections.</p>
+  </div>
+  <div class="supplier-depots__actions">
+    <button class="btn-primary">Add Depot</button>
+  </div>
+</section>
+
+2) Turn each depot into a clean card
+
+What to do
+
+Header row inside the card with name on the left and actions on the right.
+
+Details as icon rows. No bullets.
+
+Buttons must never overlap text.
+
+CSS
+
+.depot-card {
+  background: #fff; border: 1px solid #e7e7ea; border-radius: 14px;
+  padding: 16px; margin-top: 12px;
+}
+
+/* header row */
+.depot-card__head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 8px }
+.depot-card__title { font-size: 16px; font-weight: 600; margin: 0; line-height: 1.25 }
+/* if titles get long, clamp to 2 lines */
+.depot-card__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+
+/* action buttons - tidy and wrap on small screens */
+.depot-actions { display: flex; gap: 8px; flex-wrap: wrap }
+.btn-ghost { height: 40px; min-width: 40px; border-radius: 10px; border: 1px solid #e7e7ea; background: #fff; padding: 0 12px }
+.btn-ghost--danger { border-color: #ffd6d6; background: #fff5f5; color: #9a1c1c }
+
+/* on very narrow phones, stack neatly: Edit full width, Delete full width */
+@media (max-width: 380px){
+  .depot-actions { width: 100% }
+  .depot-actions .btn-ghost { flex: 1 1 100% }
+}
+
+/* detail rows */
+.depot-card__details { display: grid; gap: 10px }
+.depot-row { display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; align-items: start }
+.depot-icon { width: 22px; text-align: center; opacity: .75 }
+.depot-text { word-break: break-word }     /* stops email splitting the card width */
+a.depot-link { text-decoration: none }
+a.depot-link:focus, a.depot-link:hover { text-decoration: underline }
+
+
+HTML shape
+
+<article class="depot-card">
+  <div class="depot-card__head">
+    <h3 class="depot-card__title">Main Depot</h3>
+
+    <div class="depot-actions" role="toolbar" aria-label="Depot actions">
+      <button class="btn-ghost" aria-label="Edit depot">Edit</button>
+      <button class="btn-ghost btn-ghost--danger" aria-label="Delete depot">Delete</button>
+    </div>
+  </div>
+
+  <div class="depot-card__details">
+    <div class="depot-row">
+      <div class="depot-icon">📍</div>
+      <div class="depot-text">Cavendish House, St. Andrews Court, Leeds, England, LS3 1JY</div>
+    </div>
+    <div class="depot-row">
+      <div class="depot-icon">👤</div>
+      <div class="depot-text">Alistair Flatman</div>
+    </div>
+    <div class="depot-row">
+      <div class="depot-icon">✉️</div>
+      <div class="depot-text"><a class="depot-link" href="mailto:alistairflatman@gmail.com">alistairflatman@gmail.com</a></div>
+    </div>
+    <div class="depot-row">
+      <div class="depot-icon">📞</div>
+      <div class="depot-text">07913 058 468</div>
+    </div>
+  </div>
+</article>
+
+3) Make sure the buttons never overflow
+
+What to do
+
+Force buttons to wrap rather than spill out.
+
+Give them a fixed height and let them stretch in width when space is tight.
+
+CSS to add
+
+.depot-actions .btn-ghost { flex: 0 1 auto }      /* default - sit side by side */
+@media (max-width: 480px){
+  .depot-actions { flex-wrap: wrap }
+  .depot-actions .btn-ghost { flex: 1 1 calc(50% - 4px) }   /* two per row on small phones */
+}
+@media (max-width: 360px){
+  .depot-actions .btn-ghost { flex: 1 1 100% }              /* one per row on very small phones */
+}
+
+4) Remove the weird bullet and tidy spacing
+
+What to do
+
+Ensure the card content is not inside a <ul> that adds bullets.
+
+If you must use a list, reset it.
+
+CSS
+
+.depot-card ul { list-style: none; margin: 0; padding: 0 }
+
+5) Keep type readable and consistent
+
+What to do
+
+Titles 16 px semibold, body 14 px, subtle grey for helper text.
+
+CSS
+
+body { font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Arial }
+.small-muted { color: #6b7280; font-size: 12px }
+
+6) Quick checklist to verify
+
+No horizontal scrolling on a 320 px wide phone.
+
+Add Depot button visible without scrolling.
+
+Edit and Delete never overlap text - they wrap into one or two rows.
+
+Email truncates nicely and opens the mail client.
+
+Card corners and borders look like the list page - radius 14 px, 1 px grey border.
+
+Follow those steps exactly and your layout will look intentional, not accidental. If you want this in Tailwind classes instead of raw CSS, say and I will map the same rules line by line.
