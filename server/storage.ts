@@ -500,9 +500,30 @@ export class DatabaseStorage implements IStorage {
 
   // Supplier operations
   async getSuppliers(): Promise<Supplier[]> {
-    return db.select().from(suppliers)
+    const results = await db
+      .select({
+        supplier: suppliers,
+        createdByUser: {
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        },
+      })
+      .from(suppliers)
+      .leftJoin(users, eq(suppliers.createdBy, users.id))
       .orderBy(desc(suppliers.createdAt))
-      .limit(100); // Limit to 100 suppliers for performance
+      .limit(100);
+      
+    return results.map(r => ({
+      ...r.supplier,
+      createdBy: r.createdByUser ? {
+        id: r.createdByUser.id,
+        firstName: r.createdByUser.firstName || '',
+        lastName: r.createdByUser.lastName || '',
+        email: r.createdByUser.email || '',
+      } : null,
+    })) as any;
   }
 
   async searchSuppliersByKeywords(keywords: string): Promise<Supplier[]> {
@@ -529,9 +550,18 @@ export class DatabaseStorage implements IStorage {
       );
       
     // Get the suppliers that match the keywords, plus basic name/email search
-    return db
-      .select()
+    const results = await db
+      .select({
+        supplier: suppliers,
+        createdByUser: {
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        },
+      })
       .from(suppliers)
+      .leftJoin(users, eq(suppliers.createdBy, users.id))
       .where(
         or(
           inArray(suppliers.id, supplierIds),
@@ -546,6 +576,16 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(desc(suppliers.createdAt))
       .limit(100);
+      
+    return results.map(r => ({
+      ...r.supplier,
+      createdBy: r.createdByUser ? {
+        id: r.createdByUser.id,
+        firstName: r.createdByUser.firstName || '',
+        lastName: r.createdByUser.lastName || '',
+        email: r.createdByUser.email || '',
+      } : null,
+    })) as any;
   }
 
   async getSupplier(id: number): Promise<Supplier | undefined> {

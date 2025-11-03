@@ -656,6 +656,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Suppliers should not be tied to users, just create them in the system
       const supplierData = insertSupplierSchema.parse(req.body);
       
+      // P3: Server-side duplicate email detection
+      const allSuppliers = await storage.getSuppliers();
+      const duplicateEmailSupplier = allSuppliers.find(
+        s => s.email.toLowerCase() === supplierData.email.toLowerCase()
+      );
+      
+      if (duplicateEmailSupplier) {
+        return res.status(409).json({
+          message: `This email is already used by "${duplicateEmailSupplier.name}". Would you like to merge these suppliers instead?`,
+          isDuplicate: true,
+          existingSupplier: {
+            id: duplicateEmailSupplier.id,
+            name: duplicateEmailSupplier.name
+          }
+        });
+      }
+      
       const supplier = await storage.createSupplier(supplierData);
       
       // Note: Removed automatic change tracking for business operations
@@ -704,6 +721,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const supplierData = insertSupplierSchema.partial().parse(req.body);
+      
+      // P3: Server-side duplicate email detection (if email is being updated)
+      if (supplierData.email) {
+        const allSuppliers = await storage.getSuppliers();
+        const duplicateEmailSupplier = allSuppliers.find(
+          s => s.email.toLowerCase() === supplierData.email.toLowerCase() && s.id !== id
+        );
+        
+        if (duplicateEmailSupplier) {
+          return res.status(409).json({
+            message: `This email is already used by "${duplicateEmailSupplier.name}". Would you like to merge these suppliers instead?`,
+            isDuplicate: true,
+            existingSupplier: {
+              id: duplicateEmailSupplier.id,
+              name: duplicateEmailSupplier.name
+            }
+          });
+        }
+      }
+      
       const updatedSupplier = await storage.updateSupplier(id, supplierData, {
         userId: req.user.id,
         ipAddress: getClientIp(req),

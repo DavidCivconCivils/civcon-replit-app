@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertSupplierSchema, Supplier } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -11,7 +11,24 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-const formSchema = insertSupplierSchema;
+// P3: Enhanced email validation schema
+const formSchema = insertSupplierSchema.extend({
+  email: z.string()
+    .min(1, "Email is required")
+    .refine((email) => {
+      const trimmedEmail = email.trim();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      return emailRegex.test(trimmedEmail);
+    }, {
+      message: "Invalid email format. Please enter a valid email address (e.g., name@example.com)"
+    })
+    .transform((email) => {
+      const trimmedEmail = email.trim();
+      const [localPart, domain] = trimmedEmail.split('@');
+      return `${localPart}@${domain.toLowerCase()}`;
+    }),
+});
+
 type FormValues = z.infer<typeof formSchema>;
 
 interface SupplierFormProps {
@@ -23,6 +40,12 @@ interface SupplierFormProps {
 export default function SupplierForm({ supplier, isOpen, onClose }: SupplierFormProps) {
   const { toast } = useToast();
   const isEditing = !!supplier;
+
+  // Fetch all suppliers for duplicate detection
+  const { data: allSuppliers } = useQuery<Supplier[]>({
+    queryKey: ['/api/suppliers'],
+    enabled: isOpen,
+  });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -38,6 +61,17 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
 
   const createMutation = useMutation({
     mutationFn: async (data: FormValues) => {
+      // P3: Duplicate detection - check if email already exists
+      const existingSupplier = allSuppliers?.find(
+        s => s.email.toLowerCase() === data.email.toLowerCase()
+      );
+      
+      if (existingSupplier) {
+        throw new Error(
+          `This email is already used by "${existingSupplier.name}". Would you like to merge these suppliers instead?`
+        );
+      }
+      
       const res = await apiRequest("POST", "/api/suppliers", data);
       return res.json();
     },
@@ -61,6 +95,17 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
 
   const updateMutation = useMutation({
     mutationFn: async (data: FormValues) => {
+      // P3: Duplicate detection - check if email already exists (excluding current supplier)
+      const existingSupplier = allSuppliers?.find(
+        s => s.email.toLowerCase() === data.email.toLowerCase() && s.id !== supplier?.id
+      );
+      
+      if (existingSupplier) {
+        throw new Error(
+          `This email is already used by "${existingSupplier.name}". Would you like to merge these suppliers instead?`
+        );
+      }
+      
       const res = await apiRequest("PUT", `/api/suppliers/${supplier?.id}`, data);
       return res.json();
     },
