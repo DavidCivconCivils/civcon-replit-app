@@ -15,11 +15,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
-import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical } from "lucide-react";
+import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical, Filter } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -43,6 +44,7 @@ export default function Requisitions() {
   const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [editingRequisition, setEditingRequisition] = useState<number | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -376,10 +378,11 @@ export default function Requisitions() {
         <>
           {/* Tabs for filtering by status */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="bg-white rounded-lg shadow p-4">
+            {/* Desktop Filters - Inline Layout */}
+            <div className="hidden md:block bg-white rounded-lg shadow p-4">
               <div className="flex justify-between items-center mb-4">
                 <TabsList>
-                  <TabsTrigger value="all">
+                  <TabsTrigger value="all" data-testid="tab-all">
                     All
                     {statusCounts.all > 0 && (
                       <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-400 text-xs text-white">
@@ -387,9 +390,8 @@ export default function Requisitions() {
                       </span>
                     )}
                   </TabsTrigger>
-                  {/* Contracts managers and admin can see pending requisitions to approve */}
                   {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
-                    <TabsTrigger value="pending">
+                    <TabsTrigger value="pending" data-testid="tab-pending">
                       Pending Approval
                       {statusCounts.pending > 0 && (
                         <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-yellow-600 text-xs text-white">
@@ -398,9 +400,8 @@ export default function Requisitions() {
                       )}
                     </TabsTrigger>
                   )}
-                  {/* Finance and admin can see requisitions ready for PO creation */}
                   {(user?.role === 'admin' || user?.role === 'finance') && (
-                    <TabsTrigger value="ready_for_po">
+                    <TabsTrigger value="ready_for_po" data-testid="tab-ready-for-po">
                       Ready for PO
                       {statusCounts.contracts_approved > 0 && (
                         <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-xs text-white">
@@ -409,7 +410,7 @@ export default function Requisitions() {
                       )}
                     </TabsTrigger>
                   )}
-                  <TabsTrigger value="approved">
+                  <TabsTrigger value="approved" data-testid="tab-approved">
                     Approved
                     {statusCounts.approved > 0 && (
                       <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-xs text-white">
@@ -417,7 +418,7 @@ export default function Requisitions() {
                       </span>
                     )}
                   </TabsTrigger>
-                  <TabsTrigger value="rejected">
+                  <TabsTrigger value="rejected" data-testid="tab-rejected">
                     Rejected
                     {statusCounts.rejected > 0 && (
                       <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
@@ -425,7 +426,7 @@ export default function Requisitions() {
                       </span>
                     )}
                   </TabsTrigger>
-                  <TabsTrigger value="cancelled">
+                  <TabsTrigger value="cancelled" data-testid="tab-cancelled">
                     Cancelled
                     {statusCounts.cancelled > 0 && (
                       <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-600 text-xs text-white">
@@ -442,6 +443,135 @@ export default function Requisitions() {
                     className="pl-10"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
+                    data-testid="input-search-requisitions"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Mobile Filters - Button with Sheet */}
+            <div className="md:hidden bg-white rounded-lg shadow p-4">
+              <div className="flex items-center justify-between gap-3">
+                <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+                  <SheetTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      className="flex items-center gap-2"
+                      data-testid="button-mobile-filters"
+                    >
+                      <Filter className="h-4 w-4" />
+                      Filters
+                      {activeTab !== 'all' && (
+                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
+                          1
+                        </span>
+                      )}
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="bottom" className="h-[80vh]">
+                    <SheetHeader>
+                      <SheetTitle>Filter Requisitions</SheetTitle>
+                    </SheetHeader>
+                    <div className="mt-6 space-y-4">
+                      <div>
+                        <Label className="text-sm font-medium mb-2 block">Status</Label>
+                        <div className="space-y-2">
+                          <Button
+                            variant={activeTab === 'all' ? 'default' : 'outline'}
+                            className="w-full justify-between"
+                            onClick={() => { setActiveTab('all'); setMobileFiltersOpen(false); }}
+                            data-testid="button-filter-all"
+                          >
+                            <span>All</span>
+                            {statusCounts.all > 0 && (
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-neutral-400 text-xs text-white">
+                                {statusCounts.all}
+                              </span>
+                            )}
+                          </Button>
+                          {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
+                            <Button
+                              variant={activeTab === 'pending' ? 'default' : 'outline'}
+                              className="w-full justify-between"
+                              onClick={() => { setActiveTab('pending'); setMobileFiltersOpen(false); }}
+                              data-testid="button-filter-pending"
+                            >
+                              <span>Pending Approval</span>
+                              {statusCounts.pending > 0 && (
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-yellow-600 text-xs text-white">
+                                  {statusCounts.pending}
+                                </span>
+                              )}
+                            </Button>
+                          )}
+                          {(user?.role === 'admin' || user?.role === 'finance') && (
+                            <Button
+                              variant={activeTab === 'ready_for_po' ? 'default' : 'outline'}
+                              className="w-full justify-between"
+                              onClick={() => { setActiveTab('ready_for_po'); setMobileFiltersOpen(false); }}
+                              data-testid="button-filter-ready-for-po"
+                            >
+                              <span>Ready for PO</span>
+                              {statusCounts.contracts_approved > 0 && (
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-xs text-white">
+                                  {statusCounts.contracts_approved}
+                                </span>
+                              )}
+                            </Button>
+                          )}
+                          <Button
+                            variant={activeTab === 'approved' ? 'default' : 'outline'}
+                            className="w-full justify-between"
+                            onClick={() => { setActiveTab('approved'); setMobileFiltersOpen(false); }}
+                            data-testid="button-filter-approved"
+                          >
+                            <span>Approved</span>
+                            {statusCounts.approved > 0 && (
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-green-600 text-xs text-white">
+                                {statusCounts.approved}
+                              </span>
+                            )}
+                          </Button>
+                          <Button
+                            variant={activeTab === 'rejected' ? 'default' : 'outline'}
+                            className="w-full justify-between"
+                            onClick={() => { setActiveTab('rejected'); setMobileFiltersOpen(false); }}
+                            data-testid="button-filter-rejected"
+                          >
+                            <span>Rejected</span>
+                            {statusCounts.rejected > 0 && (
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-xs text-white">
+                                {statusCounts.rejected}
+                              </span>
+                            )}
+                          </Button>
+                          <Button
+                            variant={activeTab === 'cancelled' ? 'default' : 'outline'}
+                            className="w-full justify-between"
+                            onClick={() => { setActiveTab('cancelled'); setMobileFiltersOpen(false); }}
+                            data-testid="button-filter-cancelled"
+                          >
+                            <span>Cancelled</span>
+                            {statusCounts.cancelled > 0 && (
+                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-600 text-xs text-white">
+                                {statusCounts.cancelled}
+                              </span>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </SheetContent>
+                </Sheet>
+                
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+                  <Input 
+                    placeholder="Search..." 
+                    className="pl-10"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    data-testid="input-search-mobile"
                   />
                 </div>
               </div>
