@@ -1,10 +1,22 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit, Trash2, MapPin, Phone, Mail, User } from "lucide-react";
+import { Plus, Edit, Trash2, MapPin, Phone, Mail, User, MoreVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -309,67 +321,142 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {depots.map((depot) => (
-            <Card key={depot.id} className="relative">
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <MapPin className="h-5 w-5" />
-                    {depot.name}
-                  </CardTitle>
-                  {depot.isMain && (
-                    <Badge variant="secondary">Main</Badge>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleEdit(depot)}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleDelete(depot)}
-                    disabled={deleteDepotMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                    <span>{depot.address}</span>
-                  </div>
-                  
-                  {depot.contactPerson && (
-                    <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                      <span>{depot.contactPerson}</span>
+        <TooltipProvider>
+          <div className="grid gap-4 md:grid-cols-2">
+            {depots.map((depot) => (
+              <Card key={depot.id} className="relative">
+                {/* Header: name + badge + actions */}
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-3">
+                    {/* Title and badge */}
+                    <div className="flex items-baseline gap-2 flex-1 min-w-0">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <h3 className="text-base font-semibold text-gray-900 line-clamp-2 break-words">
+                            {depot.name}
+                          </h3>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="max-w-xs">{depot.name}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                      {depot.isMain && (
+                        <Badge variant="secondary" className="flex-shrink-0 text-xs">
+                          Main
+                        </Badge>
+                      )}
                     </div>
-                  )}
-                  
-                  <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span>{depot.email}</span>
-                  </div>
-                  
-                  {depot.phone && (
-                    <div className="flex items-center gap-2">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span>{depot.phone}</span>
+
+                    {/* Actions: mobile (Edit + overflow), desktop (Edit + Delete) */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {/* Edit button - visible on all screens */}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEdit(depot)}
+                        className="h-9 w-9 p-0 md:h-9 md:w-auto md:px-3"
+                        aria-label={`Edit ${depot.name}`}
+                        data-testid={`button-edit-depot-${depot.id}`}
+                      >
+                        <Edit className="h-4 w-4" />
+                        <span className="hidden md:inline md:ml-2">Edit</span>
+                      </Button>
+
+                      {/* Delete button - desktop only */}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDelete(depot)}
+                        disabled={deleteDepotMutation.isPending}
+                        className="hidden md:flex h-9 px-3"
+                        aria-label={`Delete ${depot.name}`}
+                        data-testid={`button-delete-depot-${depot.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete
+                      </Button>
+
+                      {/* Overflow menu - mobile only */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-9 w-9 p-0 md:hidden"
+                            aria-label="More actions"
+                            data-testid={`button-more-depot-${depot.id}`}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40">
+                          <DropdownMenuItem
+                            onSelect={() => handleDelete(depot)}
+                            disabled={deleteDepotMutation.isPending}
+                            className="cursor-pointer text-red-600"
+                            data-testid={`menu-delete-depot-${depot.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  </div>
+                </CardHeader>
+
+                {/* Body: depot details as definition list */}
+                <CardContent className="pt-0">
+                  <dl className="space-y-3 text-sm">
+                    {/* Address */}
+                    <div className="flex items-start gap-3">
+                      <dt className="flex-shrink-0">
+                        <MapPin className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                      </dt>
+                      <dd className="text-gray-700 flex-1 min-w-0">{depot.address}</dd>
+                    </div>
+
+                    {/* Contact Person */}
+                    {depot.contactPerson && (
+                      <div className="flex items-start gap-3">
+                        <dt className="flex-shrink-0">
+                          <User className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                        </dt>
+                        <dd className="text-gray-700 flex-1 min-w-0">{depot.contactPerson}</dd>
+                      </div>
+                    )}
+
+                    {/* Email */}
+                    <div className="flex items-start gap-3">
+                      <dt className="flex-shrink-0">
+                        <Mail className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                      </dt>
+                      <dd className="text-gray-700 flex-1 min-w-0">
+                        <a href={`mailto:${depot.email}`} className="text-blue-600 hover:underline break-all">
+                          {depot.email}
+                        </a>
+                      </dd>
+                    </div>
+
+                    {/* Phone */}
+                    {depot.phone && (
+                      <div className="flex items-start gap-3">
+                        <dt className="flex-shrink-0">
+                          <Phone className="h-4 w-4 text-gray-400" aria-hidden="true" />
+                        </dt>
+                        <dd className="text-gray-700 flex-1 min-w-0">
+                          <a href={`tel:${depot.phone}`} className="hover:text-blue-600">
+                            {depot.phone}
+                          </a>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </TooltipProvider>
       )}
     </div>
   );
