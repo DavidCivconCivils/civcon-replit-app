@@ -472,7 +472,7 @@ export default function Subcontractors() {
                           )}
                         </div>
 
-                        <div className="flex justify-between items-center">
+                        <div className="flex justify-between items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
@@ -480,57 +480,57 @@ export default function Subcontractors() {
                               e.stopPropagation();
                               handleViewCertifications(subcontractor);
                             }}
-                            className="btn-responsive-sm"
+                            className="flex-1"
+                            data-testid={`button-view-certs-${subcontractor.id}`}
                           >
                             View Certs
                           </Button>
 
                           {isFinanceOrAdmin && (
-                            <ResponsiveTableActions>
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="btn-action text-blue-600 hover:text-blue-700"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        emailReminderMutation.mutate(subcontractor.id);
-                                      }}
-                                      disabled={emailReminderMutation.isPending}
-                                    >
-                                      <Mail className="icon-responsive-sm" />
-                                    </Button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>Send insurance reminder email</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="btn-action"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleEdit(subcontractor);
-                                }}
-                              >
-                                <Edit className="icon-responsive-sm" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="btn-action text-red-600 hover:text-red-700"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDelete(subcontractor.id);
-                                }}
-                              >
-                                <Trash2 className="icon-responsive-sm" />
-                              </Button>
-                            </ResponsiveTableActions>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={(e) => e.stopPropagation()}
+                                  data-testid={`button-actions-mobile-${subcontractor.id}`}
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    emailReminderMutation.mutate(subcontractor.id);
+                                  }}
+                                  disabled={emailReminderMutation.isPending}
+                                >
+                                  <Mail className="h-4 w-4 mr-2" />
+                                  Send Insurance Reminder
+                                </DropdownMenuItem>
+                                <DropdownMenuItem 
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleEdit(subcontractor);
+                                  }}
+                                >
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit Subcontractor
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem 
+                                  className="text-destructive focus:text-destructive"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDelete(subcontractor.id);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete Subcontractor
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           )}
                         </div>
                       </div>
