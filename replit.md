@@ -21,6 +21,16 @@ Preferred communication style: Simple, everyday language.
 - Never implement functionality that only works on one device type
 - The application is used in the field on mobile devices, so mobile compatibility is essential
 
+**Mobile-First Design (Suppliers Page)**:
+- Adaptive layout: card-based on mobile (<768px), table on desktop (\u2265768px)
+- Compact 56px sticky header with page title and count badge
+- Full-width primary action button (48px height) on mobile
+- Sticky search bar (44px height) that follows scroll on mobile
+- Horizontal snap-scrolling filter chips (32px height, no wrapping)
+- Touch-optimized card design: 16px padding, 12px radius, proper touch targets
+- Inline email editing with touch-friendly pencil icon and save/cancel buttons
+- All features work consistently across mobile and desktop
+
 ## System Architecture
 
 ### Frontend
