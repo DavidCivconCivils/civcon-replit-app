@@ -13,10 +13,10 @@ interface PurchaseOrderDeleteConfirmationProps {
   onClose: () => void;
   onConfirm: (reason: string) => void;
   purchaseOrder: PurchaseOrder & {
-    project?: { name: string; contractNumber: string };
-    supplier?: { name: string };
-    requisition?: { requisitionNumber: string };
-    depot?: { name: string; address: string };
+    project?: { name: string; contractNumber: string } | null;
+    supplier?: { name: string } | null;
+    requisition?: { requisitionNumber: string } | null;
+    depot?: { name: string; address: string } | null;
   };
   isDeleting: boolean;
 }
