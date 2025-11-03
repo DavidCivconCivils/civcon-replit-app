@@ -385,11 +385,19 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-6 px-4 sm:px-6">
+    <div className="min-h-screen bg-gray-50 md:py-6 px-0 md:px-4 lg:px-6">
       {/* Main container with max-width 1200px and 24px side padding (P0) */}
-      <div className="max-w-[1200px] mx-auto space-y-6">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="max-w-[1200px] mx-auto md:space-y-6">
+        {/* Mobile Top Bar (56px height on mobile) */}
+        <div className="md:hidden sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between h-14">
+          <h1 className="text-lg font-semibold text-gray-900">Suppliers</h1>
+          <Badge variant="secondary" className="text-xs px-2 py-0.5">
+            {suppliers?.length || 0}
+          </Badge>
+        </div>
+
+        {/* Desktop Page Header */}
+        <div className="hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
               <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
@@ -400,7 +408,7 @@ export default function Suppliers() {
             <p className="text-sm text-gray-600">Manage your supplier network</p>
           </div>
           
-          {/* Action Buttons */}
+          {/* Desktop Action Buttons */}
           <div className="flex flex-wrap gap-2">
             {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
               <MergeSuppliersDialog suppliers={suppliers}>
@@ -426,49 +434,113 @@ export default function Suppliers() {
           </div>
         </div>
 
+        {/* Mobile Primary Action - Full Width (48px height) */}
+        <div className="md:hidden px-4 pt-2 pb-2">
+          <Button 
+            onClick={handleOpenForm}
+            className="w-full h-12"
+            data-testid="button-add-supplier-mobile"
+          >
+            <Plus className="mr-2 h-5 w-5" />
+            Add Supplier
+          </Button>
+          
+          {/* Mobile Merge Button - Compact */}
+          {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+            <MergeSuppliersDialog suppliers={suppliers}>
+              <Button
+                variant="ghost"
+                className="w-full h-10 mt-2 text-sm"
+                data-testid="button-merge-suppliers-mobile"
+              >
+                <GitMerge className="mr-2 h-4 w-4" />
+                Merge Suppliers
+              </Button>
+            </MergeSuppliersDialog>
+          )}
+        </div>
+
         {/* Search and Filters (P1) */}
-        <div className="space-y-4">
-          {/* Search Bar */}
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-            <Input 
-              placeholder="Search by name, ID, or email..." 
-              className="h-12 pl-12 bg-white"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              data-testid="input-search-suppliers"
-            />
+        <div className="md:space-y-4">
+          {/* Search Bar - Sticky on mobile (44px height), normal on desktop */}
+          <div className="sticky md:relative top-14 md:top-0 z-10 bg-gray-50 md:bg-transparent px-4 md:px-0 py-2 md:py-0 md:shadow-none shadow-sm">
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+              <Input 
+                placeholder="Search by name, ID, or email..." 
+                className="h-11 md:h-12 pl-12 bg-white"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                data-testid="input-search-suppliers"
+              />
+            </div>
           </div>
 
-          {/* Filter Chips (P1) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-gray-600 font-medium">Filters:</span>
-            {['Recently added', 'Active', 'Archived'].map(filter => (
-              <button
-                key={filter}
-                onClick={() => handleFilterToggle(filter)}
-                className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
-                  activeFilters.includes(filter)
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white border border-gray-300 text-gray-700 hover:border-blue-600 hover:text-blue-600'
-                }`}
-                data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
-              >
-                {filter}
-                {activeFilters.includes(filter) && (
-                  <X className="inline-block ml-1 h-3 w-3" />
+          {/* Filter Chips - Horizontal snap-scroll on mobile (32px height), wrapped on desktop */}
+          <div className="px-4 md:px-0 pb-2 md:pb-0">
+            {/* Desktop: Wrapped layout */}
+            <div className="hidden md:flex flex-wrap items-center gap-2">
+              <span className="text-sm text-gray-600 font-medium">Filters:</span>
+              {['Recently added', 'Active', 'Archived'].map(filter => (
+                <button
+                  key={filter}
+                  onClick={() => handleFilterToggle(filter)}
+                  className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
+                    activeFilters.includes(filter)
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white border border-gray-300 text-gray-700 hover:border-blue-600 hover:text-blue-600'
+                  }`}
+                  data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
+                >
+                  {filter}
+                  {activeFilters.includes(filter) && (
+                    <X className="inline-block ml-1 h-3 w-3" />
+                  )}
+                </button>
+              ))}
+              {activeFilters.length > 0 && (
+                <button
+                  onClick={() => setActiveFilters([])}
+                  className="text-sm text-blue-600 hover:text-blue-800 font-medium ml-2"
+                  data-testid="button-clear-filters"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+
+            {/* Mobile: Horizontal snap-scroll (no wrapping, 32px chip height) */}
+            <div className="md:hidden">
+              <div className="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+                <span className="text-sm text-gray-600 font-medium flex-shrink-0">Filters:</span>
+                {['Recently added', 'Active', 'Archived'].map(filter => (
+                  <button
+                    key={filter}
+                    onClick={() => handleFilterToggle(filter)}
+                    className={`px-3 py-1.5 text-sm rounded-full transition-all h-8 flex-shrink-0 snap-start ${
+                      activeFilters.includes(filter)
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-white border border-gray-300 text-gray-700 active:border-blue-600 active:text-blue-600'
+                    }`}
+                    data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}-mobile`}
+                  >
+                    {filter}
+                    {activeFilters.includes(filter) && (
+                      <X className="inline-block ml-1 h-3 w-3" />
+                    )}
+                  </button>
+                ))}
+                {activeFilters.length > 0 && (
+                  <button
+                    onClick={() => setActiveFilters([])}
+                    className="text-sm text-blue-600 font-medium flex-shrink-0 snap-start px-2"
+                    data-testid="button-clear-filters-mobile"
+                  >
+                    Clear all
+                  </button>
                 )}
-              </button>
-            ))}
-            {activeFilters.length > 0 && (
-              <button
-                onClick={() => setActiveFilters([])}
-                className="text-sm text-blue-600 hover:text-blue-800 font-medium ml-2"
-                data-testid="button-clear-filters"
-              >
-                Clear all
-              </button>
-            )}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -489,20 +561,29 @@ export default function Suppliers() {
           </Alert>
         )}
 
-        {/* Table Container - P0: 4pt grid spacing, 16pt column gutters */}
-        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+        {/* Desktop Table Container / Mobile Cards Container */}
+        <div className="md:bg-white md:rounded-lg md:shadow-sm md:overflow-hidden px-4 md:px-0">
           {isLoading ? (
             /* Loading Skeleton State (P1) */
-            <div className="p-6 space-y-4">
-              {[1, 2, 3, 4, 5].map(i => (
-                <div key={i} className="flex items-center gap-4">
-                  <Skeleton className="h-12 flex-1" />
-                  <Skeleton className="h-12 w-48" />
-                  <Skeleton className="h-12 w-24" />
-                  <Skeleton className="h-12 w-24" />
-                </div>
-              ))}
-            </div>
+            <>
+              {/* Desktop Loading */}
+              <div className="hidden md:block p-6 space-y-4">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className="flex items-center gap-4">
+                    <Skeleton className="h-12 flex-1" />
+                    <Skeleton className="h-12 w-48" />
+                    <Skeleton className="h-12 w-24" />
+                    <Skeleton className="h-12 w-24" />
+                  </div>
+                ))}
+              </div>
+              {/* Mobile Loading */}
+              <div className="md:hidden space-y-3">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <Skeleton key={i} className="h-32 w-full rounded-xl" />
+                ))}
+              </div>
+            </>
           ) : sortedSuppliers.length === 0 ? (
             /* Empty State (P1) */
             <div className="text-center py-16 px-6" data-testid="empty-state">
@@ -521,8 +602,115 @@ export default function Suppliers() {
               )}
             </div>
           ) : (
-            /* Table - P0: 4 columns ONLY */
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile Cards View */}
+              <div className="md:hidden space-y-3 pb-4">
+                {sortedSuppliers.map((supplier) => {
+                  const statusConfig = getStatusConfig(supplier);
+                  const isEditingEmail = editingEmailId === supplier.id;
+                  
+                  return (
+                    <div
+                      key={supplier.id}
+                      className="bg-white rounded-xl p-4 border border-gray-200 active:bg-gray-50 transition-colors"
+                      data-testid={`card-supplier-${supplier.id}`}
+                    >
+                      {/* Supplier Name - 16px semibold */}
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <h3 className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
+                            {supplier.name}
+                          </h3>
+                          {/* ID - 12px muted */}
+                          <p className="text-xs text-gray-500 mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
+                            ID {supplier.id}
+                          </p>
+                        </div>
+                        {/* Status Badge */}
+                        <Badge 
+                          variant={statusConfig.variant}
+                          className={`text-xs px-2 py-1 rounded-xl ${statusConfig.className}`}
+                          data-testid={`badge-status-${supplier.id}`}
+                        >
+                          {statusConfig.label}
+                        </Badge>
+                      </div>
+
+                      {/* Email - 14px with ellipsis */}
+                      <div className="mb-3">
+                        {isEditingEmail ? (
+                          <div className="flex items-center gap-2">
+                            <Input
+                              ref={emailInputRef}
+                              type="email"
+                              value={editingEmailValue}
+                              onChange={(e) => setEditingEmailValue(e.target.value)}
+                              onKeyDown={(e) => handleEmailKeyDown(e, supplier.id)}
+                              className="h-9 text-sm flex-1"
+                              style={{ outline: '2px solid #3B82F6', outlineOffset: '2px' }}
+                              data-testid={`input-edit-email-${supplier.id}`}
+                            />
+                            <Button
+                              onClick={() => handleEmailSave(supplier.id)}
+                              size="sm"
+                              className="h-9 w-9 p-0 flex-shrink-0"
+                              data-testid={`button-save-email-${supplier.id}`}
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              onClick={handleEmailCancel}
+                              size="sm"
+                              variant="outline"
+                              className="h-9 w-9 p-0 flex-shrink-0"
+                              data-testid={`button-cancel-edit-email-${supplier.id}`}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <a
+                              href={`mailto:${supplier.email}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-sm text-blue-600 hover:underline block truncate flex-1"
+                              aria-label={`Email ${supplier.name} at ${supplier.email}`}
+                              data-testid={`link-email-${supplier.id}`}
+                            >
+                              {supplier.email}
+                            </a>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEmailDoubleClick(supplier);
+                              }}
+                              className="flex-shrink-0 h-9 w-9 flex items-center justify-center text-gray-400 hover:text-gray-600 active:text-blue-600 transition-colors rounded-md hover:bg-gray-100 active:bg-blue-50"
+                              aria-label={`Edit email for ${supplier.name}`}
+                              data-testid={`button-edit-email-${supplier.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* View Button - 44px height, full width */}
+                      <Button
+                        onClick={() => handleViewSupplier(supplier)}
+                        variant="outline"
+                        className="w-full h-11"
+                        aria-label={`View supplier details - ${supplier.name}`}
+                        data-testid={`button-view-${supplier.id}`}
+                      >
+                        View
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table - P0: 4 columns ONLY */}
+              <div className="hidden md:block overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow className="border-b border-gray-200 hover:bg-transparent">
@@ -673,7 +861,8 @@ export default function Suppliers() {
                   })}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
