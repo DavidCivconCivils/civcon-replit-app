@@ -336,55 +336,52 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                 className="bg-white border border-gray-200 rounded-[14px] p-4"
                 data-testid={`depot-card-${depot.id}`}
               >
-                {/* Header: title + badge + actions */}
-                <div className="flex justify-between items-start gap-3 mb-2">
-                  {/* Title with badge */}
-                  <div className="flex items-baseline gap-2 flex-1 min-w-0">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <h3 className="text-base font-semibold text-gray-900 line-clamp-2 leading-5 break-words">
-                          {depot.name}
-                        </h3>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <p className="max-w-xs">{depot.name}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                    {depot.isMain && (
-                      <Badge variant="secondary" className="flex-shrink-0 text-xs h-5">
-                        Main
-                      </Badge>
-                    )}
-                  </div>
+                {/* Header: title + badge */}
+                <div className="flex items-baseline gap-2 flex-wrap mb-3">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <h3 className="text-base font-semibold text-gray-900 line-clamp-2 leading-5 break-words">
+                        {depot.name}
+                      </h3>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p className="max-w-xs">{depot.name}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                  {depot.isMain && (
+                    <Badge variant="secondary" className="flex-shrink-0 text-xs h-5">
+                      Main
+                    </Badge>
+                  )}
+                </div>
 
-                  {/* Actions - wrap properly on narrow screens */}
-                  <div 
-                    className="depot-actions" 
-                    role="toolbar" 
-                    aria-label="Depot actions"
+                {/* Actions - always stacked in narrow container */}
+                <div 
+                  className="flex flex-col gap-2 mb-3" 
+                  role="toolbar" 
+                  aria-label="Depot actions"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => handleEdit(depot)}
+                    className="w-full h-10 rounded-[10px] border-gray-200 px-3 justify-start"
+                    aria-label={`Edit ${depot.name}`}
+                    data-testid={`button-edit-depot-${depot.id}`}
                   >
-                    <Button
-                      variant="outline"
-                      onClick={() => handleEdit(depot)}
-                      className="h-10 min-w-[40px] rounded-[10px] border-gray-200 px-3"
-                      aria-label={`Edit ${depot.name}`}
-                      data-testid={`button-edit-depot-${depot.id}`}
-                    >
-                      <Edit className="h-4 w-4 sm:mr-2" />
-                      <span className="hidden sm:inline">Edit</span>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => handleDelete(depot)}
-                      disabled={deleteDepotMutation.isPending}
-                      className="h-10 min-w-[40px] rounded-[10px] border-red-200 bg-red-50 text-red-700 hover:bg-red-100 px-3"
-                      aria-label={`Delete ${depot.name}`}
-                      data-testid={`button-delete-depot-${depot.id}`}
-                    >
-                      <Trash2 className="h-4 w-4 sm:mr-2" />
-                      <span className="hidden sm:inline">Delete</span>
-                    </Button>
-                  </div>
+                    <Edit className="h-4 w-4 mr-2" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleDelete(depot)}
+                    disabled={deleteDepotMutation.isPending}
+                    className="w-full h-10 rounded-[10px] border-red-200 bg-red-50 text-red-700 hover:bg-red-100 px-3 justify-start"
+                    aria-label={`Delete ${depot.name}`}
+                    data-testid={`button-delete-depot-${depot.id}`}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
                 </div>
 
                 {/* Details: definition list with icon rows */}
