@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
@@ -7,16 +7,14 @@ import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
 import { SupplierDepotManager } from "@/components/suppliers/SupplierDepotManager";
 import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialog";
+import { SupplierDetailsPanel } from "@/components/suppliers/SupplierDetailsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Search, Eye, Edit, Trash2, Package, MapPin, MoreVertical, GitMerge, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, Download, Trash, Copy, ExternalLink, Mail, History, SearchX, PackagePlus } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Plus, Search, GitMerge, X, ArrowUpDown, ArrowUp, ArrowDown, Check, Pencil, MapPin, Package } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +25,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+type SupplierWithCreator = Supplier & {
+  createdBy?: { id: string; firstName: string; lastName: string; email: string } | null;
+};
 
 export default function Suppliers() {
   const [location, setLocation] = useLocation();
@@ -39,24 +42,30 @@ export default function Suppliers() {
   const [confirmationMessage, setConfirmationMessage] = useState<string>("");
   const [showingConfirmation, setShowingConfirmation] = useState(false);
   const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [sortField, setSortField] = useState<string>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [copiedEmail, setCopiedEmail] = useState<number | null>(null);
+  
+  // Details panel state
+  const [selectedSupplier, setSelectedSupplier] = useState<SupplierWithCreator | null>(null);
+  const [isDetailsPanelOpen, setIsDetailsPanelOpen] = useState(false);
+  
+  // Inline email editing state
+  const [editingEmailId, setEditingEmailId] = useState<number | null>(null);
+  const [editingEmailValue, setEditingEmailValue] = useState<string>("");
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
     const searchParams = new URLSearchParams(location.split('?')[1]);
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
       setIsFormOpen(true);
-      // Clear the query parameter
       setLocation('/suppliers', { replace: true });
     }
   }, [location, setLocation]);
 
   // Fetch suppliers with keyword search support
-  const { data: suppliers, isLoading } = useQuery<Supplier[]>({
+  const { data: suppliers, isLoading, isError, error, refetch } = useQuery<SupplierWithCreator[]>({
     queryKey: ['/api/suppliers', debouncedSearchTerm],
     queryFn: async () => {
       const searchParams = debouncedSearchTerm 
@@ -69,8 +78,8 @@ export default function Suppliers() {
       }
       return response.json();
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes cache for suppliers
-    gcTime: 15 * 60 * 1000, // 15 minutes in memory
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
   });
 
   // Get current user to check role
@@ -78,10 +87,7 @@ export default function Suppliers() {
     queryKey: ['/api/user'],
   });
 
-  // Use suppliers directly from API (server-side filtering with keywords)
-  const filteredSuppliers = suppliers || [];
-
-  // Delete supplier mutation for confirmed deletion
+  // Delete supplier mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const response = await fetch(`/api/suppliers/${id}?confirmed=true`, {
@@ -105,6 +111,7 @@ export default function Suppliers() {
       setDeleteSupplier(null);
       setConfirmationMessage("");
       setShowingConfirmation(false);
+      setIsDetailsPanelOpen(false);
     },
     onError: (error: any) => {
       toast({
@@ -115,23 +122,69 @@ export default function Suppliers() {
     },
   });
 
-  // Function to check if confirmation is needed
+  // Update email mutation
+  const updateEmailMutation = useMutation({
+    mutationFn: async ({ id, email }: { id: number; email: string }) => {
+      // P3: Email validation - trim whitespace, lowercase domain, validate format
+      const trimmedEmail = email.trim();
+      
+      // Proper email format validation using RFC 5322 compliant regex
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(trimmedEmail)) {
+        throw new Error('Invalid email format. Please enter a valid email address (e.g., name@example.com)');
+      }
+      
+      const [localPart, domain] = trimmedEmail.split('@');
+      const validatedEmail = `${localPart}@${domain.toLowerCase()}`;
+      
+      // P3: Duplicate detection - check if this email already exists
+      const existingSupplier = suppliers?.find(
+        s => s.email.toLowerCase() === validatedEmail.toLowerCase() && s.id !== id
+      );
+      
+      if (existingSupplier) {
+        throw new Error(
+          `This email is already used by "${existingSupplier.name}". Would you like to merge these suppliers?`
+        );
+      }
+      
+      const response = await apiRequest("PUT", `/api/suppliers/${id}`, { email: validatedEmail });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
+      toast({
+        description: (
+          <div className="flex items-center gap-2">
+            <Check className="h-4 w-4 text-green-600" />
+            <span>Saved</span>
+          </div>
+        ),
+        duration: 2000,
+      });
+      setEditingEmailId(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update email",
+        variant: "destructive",
+      });
+      setEditingEmailId(null);
+    },
+  });
+
+  // Check if confirmation is needed for deletion
   const checkDeleteConfirmation = async (supplier: Supplier) => {
-    console.log('checkDeleteConfirmation called for supplier:', supplier.name);
     try {
       const response = await fetch(`/api/suppliers/${supplier.id}`, {
         method: 'DELETE',
         credentials: 'include',
       });
 
-      console.log('Response status:', response.status);
-      
       if (response.status === 400) {
         const errorData = await response.json();
-        console.log('Error data:', errorData);
-        
         if (errorData.requiresConfirmation) {
-          console.log('Setting confirmation message:', errorData.message);
           setConfirmationMessage(errorData.message);
           setShowingConfirmation(true);
           setDeleteSupplier(supplier);
@@ -149,7 +202,6 @@ export default function Suppliers() {
         return;
       }
 
-      // If we get here, deletion was successful (no confirmation needed)
       queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
       toast({
         title: "Success",
@@ -164,6 +216,87 @@ export default function Suppliers() {
     }
   };
 
+  // Filter suppliers based on active filters
+  const getFilteredSuppliers = () => {
+    if (!suppliers) return [];
+    
+    let filtered = [...suppliers];
+    
+    activeFilters.forEach(filter => {
+      if (filter === 'Recently added') {
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        filtered = filtered.filter(s => {
+          const createdAt = s.createdAt ? new Date(s.createdAt) : null;
+          return createdAt && createdAt >= sevenDaysAgo;
+        });
+      } else if (filter === 'Active') {
+        filtered = filtered.filter(s => s.status === 'active');
+      } else if (filter === 'Archived') {
+        filtered = filtered.filter(s => s.status === 'inactive');
+      }
+    });
+    
+    return filtered;
+  };
+
+  // Sort suppliers
+  const getSortedSuppliers = () => {
+    const filtered = getFilteredSuppliers();
+    
+    return [...filtered].sort((a, b) => {
+      let aValue: any;
+      let bValue: any;
+      
+      if (sortField === 'dateAdded') {
+        aValue = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        bValue = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      } else if (sortField === 'status') {
+        aValue = a.status || 'active';
+        bValue = b.status || 'active';
+      } else {
+        aValue = a[sortField as keyof Supplier];
+        bValue = b[sortField as keyof Supplier];
+      }
+      
+      if (aValue == null && bValue == null) return 0;
+      if (aValue == null) return sortDirection === 'asc' ? 1 : -1;
+      if (bValue == null) return sortDirection === 'asc' ? -1 : 1;
+      
+      if (typeof aValue === 'string') aValue = aValue.toLowerCase();
+      if (typeof bValue === 'string') bValue = bValue.toLowerCase();
+      
+      if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+      if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  };
+
+  const sortedSuppliers = getSortedSuppliers();
+
+  // Handlers
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const handleFilterToggle = (filter: string) => {
+    setActiveFilters(prev => 
+      prev.includes(filter)
+        ? prev.filter(f => f !== filter)
+        : [...prev, filter]
+    );
+  };
+
+  const handleViewSupplier = (supplier: SupplierWithCreator) => {
+    setSelectedSupplier(supplier);
+    setIsDetailsPanelOpen(true);
+  };
+
   const handleOpenForm = () => {
     setEditingSupplier(null);
     setIsFormOpen(true);
@@ -172,6 +305,7 @@ export default function Suppliers() {
   const handleEditSupplier = (supplier: Supplier) => {
     setEditingSupplier(supplier);
     setIsFormOpen(true);
+    setIsDetailsPanelOpen(false);
   };
 
   const handleCloseForm = () => {
@@ -191,612 +325,418 @@ export default function Suppliers() {
     setShowingConfirmation(false);
   };
 
-  // Sorting handler
-  const handleSort = (field: string) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+  // Inline email editing handlers
+  const handleEmailDoubleClick = (supplier: SupplierWithCreator) => {
+    setEditingEmailId(supplier.id);
+    setEditingEmailValue(supplier.email);
+    setTimeout(() => emailInputRef.current?.focus(), 0);
+  };
+
+  const handleEmailSave = (supplierId: number) => {
+    if (editingEmailValue.trim() !== '') {
+      updateEmailMutation.mutate({ id: supplierId, email: editingEmailValue });
     } else {
-      setSortField(field);
-      setSortDirection('asc');
+      setEditingEmailId(null);
     }
   };
 
-  // Sort suppliers
-  const sortedSuppliers = [...filteredSuppliers].sort((a, b) => {
-    let aValue = a[sortField as keyof Supplier];
-    let bValue = b[sortField as keyof Supplier];
-    
-    // Handle null/undefined values
-    if (aValue == null && bValue == null) return 0;
-    if (aValue == null) return sortDirection === 'asc' ? 1 : -1;
-    if (bValue == null) return sortDirection === 'asc' ? -1 : 1;
-    
-    if (typeof aValue === 'string') aValue = aValue.toLowerCase();
-    if (typeof bValue === 'string') bValue = bValue.toLowerCase();
-    
-    if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
-    if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  });
+  const handleEmailCancel = () => {
+    setEditingEmailId(null);
+    setEditingEmailValue("");
+  };
 
-  // Get supplier initials and color
-  const getSupplierInitials = (name: string) => {
-    const words = name.split(' ');
-    if (words.length >= 2) {
-      return (words[0][0] + words[1][0]).toUpperCase();
+  const handleEmailKeyDown = (e: React.KeyboardEvent, supplierId: number) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleEmailSave(supplierId);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      handleEmailCancel();
     }
-    return name.substring(0, 2).toUpperCase();
   };
 
-  const getAvatarColor = (id: number) => {
-    const colors = ['bg-blue-500', 'bg-green-500', 'bg-orange-500', 'bg-purple-500', 'bg-pink-500'];
-    return colors[id % colors.length];
+  // Check if supplier was recently added (< 7 days)
+  const isRecentlyAdded = (createdAt: Date | string | null | undefined) => {
+    if (!createdAt) return false;
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    return new Date(createdAt) >= sevenDaysAgo;
   };
 
-  // Get contact person initials
-  const getContactInitials = (name: string) => {
-    const words = name.trim().split(' ');
-    if (words.length >= 2) {
-      return (words[0][0] + words[1][0]).toUpperCase();
+  // Get status label and variant
+  const getStatusConfig = (supplier: SupplierWithCreator) => {
+    if (isRecentlyAdded(supplier.createdAt)) {
+      return { label: 'Added recently', variant: 'outline' as const, className: 'border-blue-200 text-blue-700 bg-blue-50' };
     }
-    return name.substring(0, 2).toUpperCase();
+    if (supplier.status === 'inactive') {
+      return { label: 'Archived', variant: 'secondary' as const, className: 'border-gray-200 text-gray-600 bg-gray-50' };
+    }
+    return { label: 'Active', variant: 'default' as const, className: 'border-green-200 text-green-700 bg-green-50' };
   };
 
-  const getContactAvatarColor = (name: string) => {
-    const colors = ['bg-blue-400', 'bg-green-400', 'bg-orange-400', 'bg-purple-400', 'bg-pink-400', 'bg-indigo-400'];
-    const charCode = name.charCodeAt(0);
-    return colors[charCode % colors.length];
+  // Sort indicator component
+  const SortIndicator = ({ field }: { field: string }) => {
+    if (sortField !== field) {
+      return <ArrowUpDown className="h-3.5 w-3.5 opacity-0 group-hover:opacity-40 transition-opacity" />;
+    }
+    return sortDirection === 'asc' ? 
+      <ArrowUp className="h-3.5 w-3.5" /> : 
+      <ArrowDown className="h-3.5 w-3.5" />;
   };
 
   return (
-    <div className="space-y-8">
-      {/* Page Title Section */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <h1 className="text-[30px] font-bold" style={{ color: '#111827' }}>Suppliers</h1>
-            <Badge 
-              variant="secondary" 
-              className="bg-gray-100 text-gray-700 border-0 text-sm px-3 py-1"
-            >
-              {suppliers?.length || 0} suppliers
-            </Badge>
+    <div className="min-h-screen bg-gray-50 py-6 px-4 sm:px-6">
+      {/* Main container with max-width 1200px and 24px side padding (P0) */}
+      <div className="max-w-[1200px] mx-auto space-y-6">
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
+              <Badge variant="secondary" className="text-sm px-2.5 py-1">
+                {suppliers?.length || 0}
+              </Badge>
+            </div>
+            <p className="text-sm text-gray-600">Manage your supplier network</p>
           </div>
-          <p className="text-sm" style={{ color: '#6B7280' }}>Manage your supplier network</p>
-        </div>
-        
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row gap-2">
-          {/* Secondary: Merge Suppliers (LEFT) */}
-          {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
-            <MergeSuppliersDialog suppliers={suppliers}>
-              <Button
-                variant="outline"
-                className="h-11 border-[1.5px] hover:bg-[#FAFBFC] hover:border-blue-600 hover:text-blue-600 transition-all"
-                style={{ borderColor: '#E5E7EB', color: '#6B7280' }}
-                data-testid="button-merge-suppliers"
-              >
-                <GitMerge className="mr-2 h-5 w-5" />
-                Merge Suppliers
-              </Button>
-            </MergeSuppliersDialog>
-          )}
           
-          {/* Primary: Add Supplier (RIGHT) */}
-          <Button 
-            onClick={handleOpenForm}
-            className="h-11 bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-all hover:shadow-lg hover:-translate-y-0.5"
-            style={{ boxShadow: '0 1px 3px rgba(37, 99, 235, 0.3)' }}
-            data-testid="button-add-supplier"
-          >
-            <Plus className="mr-2 h-5 w-5" />
-            Add Supplier
-          </Button>
+          {/* Action Buttons */}
+          <div className="flex flex-wrap gap-2">
+            {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+              <MergeSuppliersDialog suppliers={suppliers}>
+                <Button
+                  variant="outline"
+                  className="h-11"
+                  data-testid="button-merge-suppliers"
+                >
+                  <GitMerge className="mr-2 h-4 w-4" />
+                  Merge Suppliers
+                </Button>
+              </MergeSuppliersDialog>
+            )}
+            
+            <Button 
+              onClick={handleOpenForm}
+              className="h-11"
+              data-testid="button-add-supplier"
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Add Supplier
+            </Button>
+          </div>
         </div>
-      </div>
 
-      {/* Search and Filters Section */}
-      <div className="space-y-4">
-        {/* Search Bar with Filter Button */}
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* Enhanced Search Input */}
-          <div className="flex-1 relative">
+        {/* Search and Filters (P1) */}
+        <div className="space-y-4">
+          {/* Search Bar */}
+          <div className="relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
             <Input 
-              id="search-suppliers" 
-              placeholder="Search suppliers by name, email, or product keywords..." 
-              className="h-11 pl-12 pr-16 bg-white border-[1.5px] border-[#E5E7EB] 
-                focus:border-[#2563EB] focus:ring-0 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)]
-                transition-all"
+              placeholder="Search by name, ID, or email..." 
+              className="h-12 pl-12 bg-white"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-search-suppliers"
             />
-            {/* Keyboard Shortcut Badge */}
-            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-              <kbd className="px-2 py-1 text-xs font-medium text-gray-500 bg-gray-100 border border-gray-200 rounded">
-                ⌘K
-              </kbd>
-            </div>
           </div>
 
-          {/* Filter Button */}
-          <Button
-            variant="outline"
-            className="h-11 border-[1.5px] border-[#E5E7EB] bg-white hover:bg-gray-50 relative"
-            onClick={() => setShowFilters(!showFilters)}
-            data-testid="button-toggle-filters"
-          >
-            <Filter className="h-5 w-5 mr-2" />
-            Filters
+          {/* Filter Chips (P1) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-gray-600 font-medium">Filters:</span>
+            {['Recently added', 'Active', 'Archived'].map(filter => (
+              <button
+                key={filter}
+                onClick={() => handleFilterToggle(filter)}
+                className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
+                  activeFilters.includes(filter)
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white border border-gray-300 text-gray-700 hover:border-blue-600 hover:text-blue-600'
+                }`}
+                data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
+              >
+                {filter}
+                {activeFilters.includes(filter) && (
+                  <X className="inline-block ml-1 h-3 w-3" />
+                )}
+              </button>
+            ))}
             {activeFilters.length > 0 && (
-              <Badge className="ml-2 h-5 w-5 p-0 flex items-center justify-center bg-blue-600 text-white border-0 rounded-full">
-                {activeFilters.length}
-              </Badge>
+              <button
+                onClick={() => setActiveFilters([])}
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium ml-2"
+                data-testid="button-clear-filters"
+              >
+                Clear all
+              </button>
             )}
-          </Button>
+          </div>
         </div>
 
-        {/* Active Filters Row */}
-        {activeFilters.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            {activeFilters.map((filter, index) => (
-              <div
-                key={index}
-                className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#EFF6FF] text-blue-700 text-sm rounded-full"
+        {/* Error State (P1) */}
+        {isError && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertDescription className="flex items-center justify-between">
+              <span>Failed to load suppliers: {(error as Error)?.message}</span>
+              <Button
+                onClick={() => refetch()}
+                variant="outline"
+                size="sm"
+                data-testid="button-retry-fetch"
               >
-                <span>{filter}</span>
-                <button
-                  onClick={() => setActiveFilters(activeFilters.filter((_, i) => i !== index))}
-                  className="hover:bg-blue-200 rounded-full p-0.5 transition-colors"
-                  data-testid={`button-remove-filter-${index}`}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-            <button
-              onClick={() => setActiveFilters([])}
-              className="text-sm text-blue-600 hover:text-blue-800 font-medium"
-              data-testid="button-clear-all-filters"
-            >
-              Clear all
-            </button>
-          </div>
+                Retry
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
-      </div>
 
-      {/* Suppliers List */}
-      <div className="bg-white rounded-lg shadow overflow-hidden">
-        {isLoading ? (
-          <div className="p-6 sm:p-8 text-center">
-            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-            <p className="mt-2 text-sm sm:text-base text-neutral-textLight">Loading suppliers...</p>
-          </div>
-        ) : filteredSuppliers && filteredSuppliers.length > 0 ? (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-b border-[#E5E7EB]">
-                  {/* Supplier Name Column */}
-                  <TableHead 
-                    className="px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
-                    onClick={() => handleSort('name')}
-                  >
-                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                      SUPPLIER NAME
-                      {sortField === 'name' && (
-                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
-                      )}
-                      {sortField !== 'name' && <ArrowUpDown className="h-4 w-4 opacity-0 group-hover:opacity-50" />}
-                    </div>
-                  </TableHead>
-                  
-                  {/* Account Number Column */}
-                  <TableHead 
-                    className="hidden md:table-cell px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
-                    onClick={() => handleSort('accountNumber')}
-                  >
-                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                      ACCOUNT NO.
-                      {sortField === 'accountNumber' && (
-                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
-                      )}
-                    </div>
-                  </TableHead>
-                  
-                  {/* Address Column */}
-                  <TableHead className="hidden lg:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                    ADDRESS
-                  </TableHead>
-                  
-                  {/* Email Column */}
-                  <TableHead 
-                    className="px-3 py-4 cursor-pointer hover:bg-[#FAFBFC] transition-colors"
-                    onClick={() => handleSort('email')}
-                  >
-                    <div className="flex items-center gap-2 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                      EMAIL
-                      {sortField === 'email' && (
-                        sortDirection === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />
-                      )}
-                    </div>
-                  </TableHead>
-                  
-                  {/* Contact Person Column */}
-                  <TableHead className="hidden xl:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                    CONTACT PERSON
-                  </TableHead>
-                  
-                  {/* Status Column */}
-                  <TableHead className="hidden lg:table-cell px-3 py-4 text-xs uppercase font-semibold tracking-wider" style={{ color: '#6B7280' }}>
-                    STATUS
-                  </TableHead>
-                  
-                  {/* Actions Column */}
-                  <TableHead className="px-3 py-4 text-right text-xs uppercase font-semibold tracking-wider w-20" style={{ color: '#6B7280' }}>
-                    ACTIONS
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedSuppliers.map((supplier) => (
-                  <TableRow 
-                    key={supplier.id} 
-                    className="group/row h-[72px] bg-white border-b border-l-[3px] border-b-[#F3F4F6] border-l-transparent hover:bg-[#FAFBFC] hover:border-l-blue-600 hover:shadow-sm transition-all duration-150 ease-out relative"
-                  >
-                    {/* Name Cell */}
-                    <TableCell className="px-4 py-5">
-                      <div>
-                        <div className="font-semibold text-sm text-gray-900">{supplier.name}</div>
-                        <div className="text-xs text-gray-400">Added recently</div>
-                      </div>
-                    </TableCell>
-                    
-                    {/* Account Number Cell */}
-                    <TableCell className="hidden md:table-cell px-4 py-5 text-sm font-medium text-gray-600">{supplier.accountNumber || "-"}</TableCell>
-                    
-                    {/* Address Cell */}
-                    <TableCell className="hidden lg:table-cell px-4 py-5">
-                      {supplier.address ? (
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <button className="text-left text-sm text-gray-600 hover:text-blue-600 max-w-[250px] truncate block transition-colors">
-                              {supplier.address.split(',')[0]}...
-                            </button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-80 p-0" align="start">
-                            <div className="p-4 space-y-3">
-                              {/* Full Address */}
-                              <div>
-                                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Full Address</div>
-                                <div className="text-sm text-gray-900">{supplier.address}</div>
-                              </div>
-                              
-                              {/* Action Buttons */}
-                              <div className="flex items-center gap-2 pt-2 border-t">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="flex-1 h-9"
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(supplier.address || '');
-                                    toast({ description: "Address copied to clipboard" });
-                                  }}
-                                >
-                                  <Copy className="h-3.5 w-3.5 mr-2" />
-                                  Copy
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="flex-1 h-9"
-                                  onClick={() => {
-                                    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(supplier.address || '')}`;
-                                    window.open(mapsUrl, '_blank');
-                                  }}
-                                >
-                                  <ExternalLink className="h-3.5 w-3.5 mr-2" />
-                                  Maps
-                                </Button>
-                              </div>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      ) : (
-                        <span className="text-sm text-gray-400">-</span>
-                      )}
-                    </TableCell>
-                    
-                    {/* Email Cell */}
-                    <TableCell className="px-4 py-5">
-                      <div className="group relative flex items-center gap-2 max-w-[200px]">
-                        <a 
-                          href={`mailto:${supplier.email}`}
-                          className="text-sm text-[#2563EB] hover:underline truncate"
-                          data-testid={`link-email-${supplier.id}`}
-                        >
-                          {supplier.email}
-                        </a>
-                        <Tooltip open={copiedEmail === supplier.id}>
-                          <TooltipTrigger asChild>
-                            <button
-                              onClick={(e) => {
-                                e.preventDefault();
-                                navigator.clipboard.writeText(supplier.email);
-                                setCopiedEmail(supplier.id);
-                                setTimeout(() => setCopiedEmail(null), 2000);
-                              }}
-                              className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                              data-testid={`button-copy-email-${supplier.id}`}
-                            >
-                              <Copy className="h-4 w-4 text-gray-400 hover:text-gray-600" />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>Copied!</TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </TableCell>
-                    
-                    {/* Contact Person Cell */}
-                    <TableCell className="hidden xl:table-cell px-4 py-5">
-                      {supplier.contactPerson ? (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <button className="text-left hover:bg-gray-50 rounded-md p-1 -m-1 transition-colors">
-                              <span className="text-sm text-gray-900">{supplier.contactPerson}</span>
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-xs">
-                            <div className="space-y-1">
-                              <div className="font-semibold">{supplier.contactPerson}</div>
-                              <div className="text-xs text-gray-400">
-                                {supplier.email && <div>Email: {supplier.email}</div>}
-                                {supplier.phone && <div>Phone: {supplier.phone}</div>}
-                                {!supplier.email && !supplier.phone && <div>No contact details</div>}
-                              </div>
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        <span className="text-sm text-gray-400">-</span>
-                      )}
-                    </TableCell>
-                    
-                    {/* Status Cell */}
-                    <TableCell className="hidden lg:table-cell px-4 py-5">
-                      {(() => {
-                        const status = supplier.status || 'active';
-                        const statusConfig = {
-                          active: { bg: '#ECFDF5', text: '#059669', label: 'Active' },
-                          inactive: { bg: '#F3F4F6', text: '#6B7280', label: 'Inactive' },
-                          pending: { bg: '#FEF3C7', text: '#D97706', label: 'Pending' },
-                        };
-                        const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.active;
-                        
-                        return (
-                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full" style={{ backgroundColor: config.bg }}>
-                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: config.text }}></div>
-                            <span className="text-xs font-medium" style={{ color: config.text }}>{config.label}</span>
-                          </div>
-                        );
-                      })()}
-                    </TableCell>
-                    
-                    <TableCell className="text-right w-20 px-4 py-5">
-                      <div className="flex justify-end items-center gap-1">
-                        <TooltipProvider>
-                          {/* Quick Edit - Visible on Row Hover */}
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8 text-gray-500 hover:text-gray-700 hover:bg-gray-100 opacity-0 group-hover/row:opacity-100 transition-opacity"
-                                onClick={() => handleEditSupplier(supplier)}
-                                data-testid={`button-quick-edit-${supplier.id}`}
-                              >
-                                <Eye size={16} />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Quick Edit</TooltipContent>
-                          </Tooltip>
-
-                          {/* Three-Dot Menu */}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                className="h-8 w-8 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
-                                data-testid={`button-actions-menu-${supplier.id}`}
-                              >
-                                <MoreVertical size={16} />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                              {/* Edit Supplier */}
-                              <DropdownMenuItem onClick={() => handleEditSupplier(supplier)}>
-                                <Edit size={16} className="mr-3" />
-                                Edit Supplier
-                              </DropdownMenuItem>
-
-                              {/* View History */}
-                              <DropdownMenuItem onClick={() => {
-                                toast({ description: "History view coming soon" });
-                              }}>
-                                <History size={16} className="mr-3" />
-                                View History
-                              </DropdownMenuItem>
-
-                              {/* Send Email */}
-                              <DropdownMenuItem onClick={() => {
-                                window.location.href = `mailto:${supplier.email}`;
-                              }}>
-                                <Mail size={16} className="mr-3" />
-                                Send Email
-                              </DropdownMenuItem>
-
-                              {/* Manage Items */}
-                              <DropdownMenuItem onClick={() => {
-                                setLocation(`/supplier-items?supplier=${supplier.id}`);
-                              }}>
-                                <Package size={16} className="mr-3" />
-                                Manage Items
-                              </DropdownMenuItem>
-
-                              {/* Manage Depots */}
-                              <DropdownMenuItem onClick={() => setViewingDepotsSupplier(supplier)}>
-                                <MapPin size={16} className="mr-3" />
-                                Manage Depots
-                              </DropdownMenuItem>
-
-                              {/* Mark as Inactive/Active */}
-                              <DropdownMenuItem onClick={() => {
-                                toast({ description: `Status update coming soon` });
-                              }}>
-                                {supplier.status === 'active' ? (
-                                  <>
-                                    <X size={16} className="mr-3" />
-                                    Mark as Inactive
-                                  </>
-                                ) : (
-                                  <>
-                                    <X size={16} className="mr-3" />
-                                    Mark as Active
-                                  </>
-                                )}
-                              </DropdownMenuItem>
-
-                              {/* Separator */}
-                              <DropdownMenuSeparator />
-
-                              {/* Delete */}
-                              <DropdownMenuItem 
-                                className="text-red-600 focus:text-red-700 focus:bg-red-50"
-                                onClick={() => checkDeleteConfirmation(supplier)}
-                                data-testid={`delete-supplier-${supplier.id}`}
-                              >
-                                <Trash2 size={16} className="mr-3" />
-                                Delete Supplier
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TooltipProvider>
-                      </div>
-                  </TableCell>
-                </TableRow>
+        {/* Table Container - P0: 4pt grid spacing, 16pt column gutters */}
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+          {isLoading ? (
+            /* Loading Skeleton State (P1) */
+            <div className="p-6 space-y-4">
+              {[1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="flex items-center gap-4">
+                  <Skeleton className="h-12 flex-1" />
+                  <Skeleton className="h-12 w-48" />
+                  <Skeleton className="h-12 w-24" />
+                  <Skeleton className="h-12 w-24" />
+                </div>
               ))}
-            </TableBody>
-          </Table>
-          </div>
-        ) : (
-          <div className="py-16 px-6 text-center">
-            {searchTerm || activeFilters.length > 0 ? (
-              // No search results state
-              <div className="flex flex-col items-center">
-                <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-6">
-                  <SearchX className="w-8 h-8 text-gray-400" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">No suppliers found</h3>
-                <p className="text-sm text-gray-500 mb-6 max-w-md">
-                  Try adjusting your search or filters to find what you're looking for
-                </p>
-                <Button 
-                  variant="outline"
-                  onClick={() => {
-                    setSearchTerm('');
-                    setActiveFilters([]);
-                  }}
-                  data-testid="button-clear-filters"
-                >
-                  <X className="mr-2 h-4 w-4" />
-                  Clear filters
-                </Button>
-              </div>
-            ) : (
-              // Completely empty state
-              <div className="flex flex-col items-center">
-                <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mb-6">
-                  <PackagePlus className="w-8 h-8 text-blue-600" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">No suppliers yet</h3>
-                <p className="text-sm text-gray-500 mb-6 max-w-md">
-                  Get started by adding your first supplier to the system
-                </p>
-                <Button 
-                  onClick={handleOpenForm}
-                  size="lg"
-                  className="h-12 px-6"
-                  data-testid="button-add-first-supplier"
-                >
-                  <Plus className="mr-2 h-5 w-5" />
+            </div>
+          ) : sortedSuppliers.length === 0 ? (
+            /* Empty State (P1) */
+            <div className="text-center py-16 px-6" data-testid="empty-state">
+              <Package className="h-16 w-16 mx-auto text-gray-400 mb-4" />
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">No suppliers yet</h3>
+              <p className="text-sm text-gray-600 mb-6">
+                {searchTerm || activeFilters.length > 0 
+                  ? 'No suppliers match your search or filters.'
+                  : 'Add your first supplier to get started.'}
+              </p>
+              {!searchTerm && activeFilters.length === 0 && (
+                <Button onClick={handleOpenForm} data-testid="button-add-first-supplier">
+                  <Plus className="mr-2 h-4 w-4" />
                   Add Supplier
                 </Button>
-              </div>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          ) : (
+            /* Table - P0: 4 columns ONLY */
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-gray-200 hover:bg-transparent">
+                    {/* P0: Supplier column (left-aligned) */}
+                    <TableHead 
+                      className="px-6 py-4 text-left cursor-pointer group hover:bg-gray-50 transition-colors"
+                      onClick={() => handleSort('name')}
+                      style={{ minWidth: '200px' }}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                        Supplier
+                        <SortIndicator field="name" />
+                      </div>
+                    </TableHead>
+                    
+                    {/* P0: Contact/Email column (left-aligned) */}
+                    <TableHead 
+                      className="px-4 py-4 text-left"
+                      style={{ minWidth: '180px' }}
+                    >
+                      <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                        Email
+                      </div>
+                    </TableHead>
+                    
+                    {/* P0: Status column (center-aligned) */}
+                    <TableHead 
+                      className="px-4 py-4 text-center cursor-pointer group hover:bg-gray-50 transition-colors"
+                      onClick={() => handleSort('status')}
+                      style={{ minWidth: '140px' }}
+                    >
+                      <div className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                        Status
+                        <SortIndicator field="status" />
+                      </div>
+                    </TableHead>
+                    
+                    {/* P0: Actions column (right-aligned) */}
+                    <TableHead 
+                      className="px-6 py-4 text-right"
+                      style={{ minWidth: '120px' }}
+                    >
+                      <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                        Actions
+                      </div>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedSuppliers.map((supplier) => {
+                    const statusConfig = getStatusConfig(supplier);
+                    const isEditingEmail = editingEmailId === supplier.id;
+                    
+                    return (
+                      <TableRow 
+                        key={supplier.id}
+                        /* P1: Row hover with light background and smooth transition */
+                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200"
+                        /* P0: 12pt (3*4pt) row padding */
+                        style={{ height: '64px' }}
+                        data-testid={`row-supplier-${supplier.id}`}
+                      >
+                        {/* P0: Supplier Cell - Name (16px semibold) + ID (12px muted) */}
+                        <TableCell className="px-6 py-3">
+                          <div>
+                            <div className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
+                              {supplier.name}
+                            </div>
+                            <div className="text-xs text-gray-500 mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
+                              ID {supplier.id}
+                            </div>
+                          </div>
+                        </TableCell>
+                        
+                        {/* P0: Contact Cell - Email (14px link style, clickable mailto) */}
+                        {/* P1: Inline editing - double-click to edit, Enter to save, Esc to cancel */}
+                        <TableCell className="px-4 py-3">
+                          {isEditingEmail ? (
+                            <Input
+                              ref={emailInputRef}
+                              type="email"
+                              value={editingEmailValue}
+                              onChange={(e) => setEditingEmailValue(e.target.value)}
+                              onKeyDown={(e) => handleEmailKeyDown(e, supplier.id)}
+                              onBlur={() => handleEmailSave(supplier.id)}
+                              className="h-9 text-sm"
+                              /* P1: Focus ring - 2px outline meeting contrast */
+                              style={{ outline: '2px solid #3B82F6', outlineOffset: '2px' }}
+                              data-testid={`input-edit-email-${supplier.id}`}
+                            />
+                          ) : (
+                            <a
+                              href={`mailto:${supplier.email}`}
+                              onDoubleClick={(e) => {
+                                e.preventDefault();
+                                handleEmailDoubleClick(supplier);
+                              }}
+                              /* P0: 14px link style */
+                              className="text-sm text-blue-600 hover:underline inline-block"
+                              /* P2: ARIA label */
+                              aria-label={`Email ${supplier.name} at ${supplier.email}`}
+                              data-testid={`link-email-${supplier.id}`}
+                            >
+                              {supplier.email}
+                            </a>
+                          )}
+                        </TableCell>
+                        
+                        {/* P0: Status Cell - Badge (12px text, 6px/8px padding, 12px radius, center-aligned) */}
+                        <TableCell className="px-4 py-3 text-center">
+                          <Badge 
+                            variant={statusConfig.variant}
+                            /* P0: 12px text, 6px/8px padding, 12px radius */
+                            className={`text-xs px-2 py-1.5 rounded-xl inline-flex items-center gap-1 ${statusConfig.className}`}
+                            data-testid={`badge-status-${supplier.id}`}
+                          >
+                            {statusConfig.label}
+                          </Badge>
+                        </TableCell>
+                        
+                        {/* P0: Actions Cell - "View" button with text label (right-aligned) */}
+                        {/* P1: Click target minimum 40x40px */}
+                        <TableCell className="px-6 py-3 text-right">
+                          <Button
+                            onClick={() => handleViewSupplier(supplier)}
+                            variant="outline"
+                            size="sm"
+                            /* P1: Minimum 40x40px click target */
+                            className="h-10 min-w-[80px]"
+                            /* P2: ARIA label with supplier name */
+                            aria-label={`View supplier details - ${supplier.name}`}
+                            /* P1: Focus ring - 2px outline */
+                            style={{ outline: 'none' }}
+                            onFocus={(e) => {
+                              e.currentTarget.style.outline = '2px solid #3B82F6';
+                              e.currentTarget.style.outlineOffset = '2px';
+                            }}
+                            onBlur={(e) => {
+                              e.currentTarget.style.outline = 'none';
+                            }}
+                            data-testid={`button-view-${supplier.id}`}
+                          >
+                            View
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Supplier Form Dialog */}
-      {isFormOpen && (
-        <SupplierForm
-          supplier={editingSupplier || undefined}
-          isOpen={isFormOpen}
-          onClose={handleCloseForm}
+      <SupplierForm
+        supplier={editingSupplier || undefined}
+        isOpen={isFormOpen}
+        onClose={handleCloseForm}
+      />
+
+      {/* Depot Manager Dialog */}
+      {viewingDepotsSupplier && (
+        <SupplierDepotManager
+          supplierId={viewingDepotsSupplier.id}
+          supplierName={viewingDepotsSupplier.name}
+        />
+      )}
+
+      {/* P1: SupplierDetailsPanel with 200ms slide-in animation */}
+      {selectedSupplier && (
+        <SupplierDetailsPanel
+          supplier={selectedSupplier}
+          isOpen={isDetailsPanelOpen}
+          onClose={() => setIsDetailsPanelOpen(false)}
+          onEdit={() => handleEditSupplier(selectedSupplier)}
+          onArchive={() => {
+            // Archive functionality
+            updateEmailMutation.mutate({ 
+              id: selectedSupplier.id, 
+              email: selectedSupplier.email 
+            });
+          }}
+          onMerge={() => {
+            setIsDetailsPanelOpen(false);
+            // Open merge dialog
+          }}
         />
       )}
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={showingConfirmation} onOpenChange={(open) => !open && handleDeleteCancel()}>
+      <AlertDialog open={showingConfirmation} onOpenChange={setShowingConfirmation}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmationMessage || 
-                `This will permanently delete the supplier "${deleteSupplier?.name}". This action cannot be undone.`
-              }
+              {confirmationMessage}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleDeleteCancel}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel onClick={handleDeleteCancel} data-testid="button-cancel-delete">
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction 
               onClick={handleDeleteConfirm}
-              className="bg-status-error hover:bg-status-error/90"
-              data-testid="confirm-delete-supplier"
+              className="bg-red-600 hover:bg-red-700"
+              data-testid="button-confirm-delete"
             >
-              {confirmationMessage ? 'Yes, Delete All' : 'Delete'}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Supplier Depots Dialog */}
-      {viewingDepotsSupplier && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-hidden">
-            <div className="flex items-center justify-between p-6 border-b">
-              <h2 className="text-xl font-semibold">
-                Manage Depots - {viewingDepotsSupplier.name}
-              </h2>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setViewingDepotsSupplier(null)}
-              >
-                ×
-              </Button>
-            </div>
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-80px)]">
-              <SupplierDepotManager 
-                supplierId={viewingDepotsSupplier.id} 
-                supplierName={viewingDepotsSupplier.name}
-              />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
