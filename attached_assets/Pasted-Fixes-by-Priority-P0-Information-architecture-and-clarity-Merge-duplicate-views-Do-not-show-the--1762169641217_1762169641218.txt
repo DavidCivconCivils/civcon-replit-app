@@ -1,0 +1,178 @@
+Fixes by Priority
+P0 - Information architecture and clarity
+
+Merge duplicate views
+
+Do not show the email in a separate card with different columns. Keep one canonical row per supplier.
+
+Columns: Supplier, Contact, Status, Actions.
+
+Make hierarchy obvious
+
+Supplier name: 16 px, semibold.
+
+Supplier ID: 12 px, muted text directly under the name, prefixed with ID to make meaning clear.
+
+Email: 14 px link style.
+
+Status: short badge like Added recently.
+
+Replace ambiguous icons
+
+The eye icon should have a visible label View or a tooltip View supplier details on hover and focus.
+
+Use a button in the Actions column with text and an icon so it is scannable and accessible.
+
+Align, space, and size consistently
+
+Use a 4 pt spacing grid.
+
+Row vertical padding: 12 pt.
+
+Column gutters: 16 pt desktop, 12 pt tablet, 8 pt mobile.
+
+Left-align Supplier and Contact, centre Status badge, right-align Actions.
+
+Remove visual noise
+
+One table, minimal borders. Use a subtle row divider.
+
+Keep link colour consistent with your brand. No random blues.
+
+P1 - Interaction, feedback, and states
+
+Hover and focus feedback
+
+Row hover: very light background lift.
+
+Focus ring: 2 px outline that meets contrast rules.
+
+Click target sizes at least 40 x 40 px.
+
+Progressive disclosure
+
+Clicking View opens a right-side details panel rather than a full page load.
+
+Panel shows company details, contacts, activity, and actions like Edit, Archive, Merge.
+
+Sorting and filtering
+
+Sort by Supplier, Status, Date added.
+
+Filter chips: Recently added, Active, Inactive.
+
+Type-ahead search across Supplier name, ID, and email.
+
+Inline editing where safe
+
+Allow editing the email directly in the table with Enter to save and Esc to cancel.
+
+Show saving feedback with a short toast Saved.
+
+Empty, loading, and error states
+
+Empty state copy: No suppliers yet. Add your first supplier to get started.
+
+Skeleton rows during load.
+
+Error banner with retry and a link to contact support.
+
+P2 - Accessibility and copy
+
+Accessibility
+
+Colour contrast AA minimum: text 4.5:1, icons 3:1.
+
+ARIA: the View button has aria-label View supplier details - Alistair Flatman Planning Limited.
+
+Full keyboard support: Tab through columns, Enter to activate actions, Space to toggle checkboxes if you add batch actions.
+
+Microcopy
+
+Column headers: Supplier, Email, Status, Actions.
+
+Status values: Added recently, Active, Archived. Keep vocabulary short and consistent.
+
+Tooltips use verbs: Edit supplier, View details.
+
+P3 - Data quality and safety
+
+Validate email format and surfacing issues
+
+On paste, trim whitespace and lowercase the domain.
+
+If the email already exists in another supplier, flag a possible duplicate with a Merge option.
+
+Deduplicate suppliers
+
+When a new supplier is added, search by normalised name and email.
+
+If a match score is high, show a merge suggestion before saving.
+
+Audit trail
+
+In the details panel, show Added by, Date added, and Last updated. This reduces confusion and support tickets.
+
+Visual spec to hand to devs
+
+Table container: max width 1200 px, side padding 24 px.
+
+Typography:
+
+Name 16 px semibold, line-height 24 px.
+
+Subtext 12 px regular, line-height 16 px.
+
+Body 14 px regular, line-height 20 px.
+
+Badges: 12 px text, medium weight, 6 px vertical padding, 8 px horizontal padding, 12 px corner radius.
+
+Elevation and borders: flat surface, 1 px dividers in a neutral grey.
+
+Link style: underline on hover and focus only.
+
+Icons: 20 px, paired with text labels in buttons.
+
+Table row content example
+
+Supplier
+
+Alistair Flatman Planning Limited
+
+ID 10577299
+
+Contact
+
+alistairflatman@gmail.com
+
+Status
+
+Added recently
+
+Actions
+
+Button: View
+
+Menu: Edit, Merge, Archive
+
+Behavioural details
+
+Clicking the email opens the default mail client.
+
+View opens the details panel with a slide-in animation at 200 ms.
+
+The panel persists scroll position if you navigate away and back during the same session.
+
+When the list updates after an edit, keep the row in place and highlight it briefly so the user does not lose context.
+
+QA checklist
+
+Tab order cycles through table controls in a logical order.
+
+Screen reader reads each row as a group with name, ID, email, status, and actions.
+
+Sorting buttons announce the new sort state.
+
+The interface is usable at 200 percent zoom without horizontal scrolling on a laptop screen.
+
+All interactive elements have hit areas at least 40 px and visible focus.
