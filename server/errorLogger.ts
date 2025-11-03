@@ -142,6 +142,11 @@ export class ErrorLogger {
       };
 
       const logHttpError = () => {
+        // Skip logging 401 and 403 errors - these are expected authentication/authorization responses
+        if (statusCode === 401 || statusCode === 403) {
+          return;
+        }
+
         const user = (req as any).user;
         const details: ErrorDetails = {
           endpoint: req.path,
