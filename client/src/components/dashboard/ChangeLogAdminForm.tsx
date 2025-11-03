@@ -162,22 +162,24 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
 
   if (!isOpen) {
     return (
-      <div className="flex gap-2">
-        <Button onClick={() => setIsOpen(true)} className="gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
+        <Button onClick={() => setIsOpen(true)} className="gap-2" data-testid="button-add-changelog">
           <Plus className="h-4 w-4" />
-          Add Change Log Entry
+          <span className="sm:hidden">Add Entry</span>
+          <span className="hidden sm:inline">Add Change Log Entry</span>
         </Button>
         <Button 
           onClick={() => emailAllChangeLogsMutation.mutate()} 
           variant="outline" 
           className="gap-2"
           disabled={emailAllChangeLogsMutation.isPending}
+          data-testid="button-email-all-changes"
         >
           {emailAllChangeLogsMutation.isPending ? (
             <>Sending...</>
           ) : (
             <>
-              📧 Email All Changes
+              📧 <span className="sm:hidden">Email All</span><span className="hidden sm:inline">Email All Changes</span>
             </>
           )}
         </Button>
