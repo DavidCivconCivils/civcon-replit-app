@@ -74,6 +74,7 @@ export interface IStorage {
   createUser(user: UpsertUser): Promise<User>;
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
+  getActiveSessions(): Promise<string[]>; // Returns array of user IDs with active sessions
 
   // Project operations
   getProjects(): Promise<Project[]>;
@@ -319,6 +320,37 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("Error deleting user:", error);
       return false;
+    }
+  }
+
+  async getActiveSessions(): Promise<string[]> {
+    try {
+      // Get all non-expired sessions
+      const activeSessions = await db
+        .select()
+        .from(sessions)
+        .where(gte(sessions.expire, new Date()));
+
+      // Extract user IDs from session data
+      const userIds = activeSessions
+        .map((session: any) => {
+          try {
+            const sessData = session.sess;
+            // Passport stores user in sess.passport.user
+            return sessData?.passport?.user;
+          } catch (error) {
+            console.error("Error parsing session data:", error);
+            return null;
+          }
+        })
+        .filter((userId): userId is string => userId !== null && userId !== undefined);
+
+      // Return unique user IDs
+      return [...new Set(userIds)];
+    } catch (error) {
+      console.error("Error fetching active sessions:", error);
+      await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
+      return [];
     }
   }
 

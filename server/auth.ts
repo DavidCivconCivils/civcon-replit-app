@@ -7,7 +7,8 @@ import * as crypto from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
-import MemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
+import pg from "pg";
 
 declare global {
   namespace Express {
@@ -36,14 +37,24 @@ export function setupAuth(app: Express) {
     throw new Error('JWT_SECRET environment variable is required for secure authentication');
   }
 
-  const MemStore = MemoryStore(session);
+  // Create PostgreSQL pool for session storage
+  // connect-pg-simple requires a traditional pg.Pool, not Neon's HTTP client
+  const pgPool = new pg.Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined
+  });
+
+  // Use PostgreSQL-backed session store for persistent sessions
+  const PgStore = connectPgSimple(session);
   
   const sessionSettings: session.SessionOptions = {
     secret: process.env.JWT_SECRET,
     resave: false,
     saveUninitialized: false,
-    store: new MemStore({
-      checkPeriod: 86400000 // prune expired entries every 24h
+    store: new PgStore({
+      pool: pgPool, // Use pg.Pool for session storage
+      tableName: 'sessions', // Use the existing sessions table
+      pruneSessionInterval: 86400 // prune expired entries every 24h (in seconds)
     }),
     cookie: {
       httpOnly: true,
@@ -159,10 +170,18 @@ export function setupAuth(app: Express) {
       
       console.log("User authenticated successfully:", user.id);
       
-      req.login(user, (err) => {
+      req.login(user, async (err) => {
         if (err) {
           console.error("Login error:", err);
           return next(err);
+        }
+        
+        // Update last login time
+        try {
+          await storage.updateUser(user.id, { lastLoginAt: new Date() });
+        } catch (error) {
+          console.error("Error updating last login time:", error);
+          // Don't fail login if this fails
         }
         
         console.log("User logged in, session established");

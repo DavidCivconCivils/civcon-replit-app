@@ -144,6 +144,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get active sessions (admin only)
+  app.get('/api/users/active-sessions', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+
+      // Query active sessions from the database
+      const activeSessions = await storage.getActiveSessions();
+      
+      res.json(activeSessions);
+    } catch (error) {
+      console.error("Error fetching active sessions:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to fetch active sessions" });
+    }
+  });
+
   app.post('/api/users', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
