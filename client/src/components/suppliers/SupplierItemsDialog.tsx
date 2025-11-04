@@ -9,8 +9,6 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   Table, 
   TableBody, 
@@ -34,7 +32,6 @@ const itemSchema = z.object({
   description: z.string().optional(),
   unitPrice: z.coerce.number().min(0.01, "Price must be greater than 0"),
   unit: z.string().min(1, "Unit is required"),
-  vatType: z.string().default("VAT 20%"),
   keywords: z.string().optional(),
 });
 
@@ -63,7 +60,6 @@ export default function SupplierItemsDialog({
       description: "",
       unitPrice: 0,
       unit: "",
-      vatType: "VAT 20%",
       keywords: ""
     }
   });
@@ -201,7 +197,6 @@ export default function SupplierItemsDialog({
       description: item.description || "",
       unitPrice: parseFloat(item.unitPrice.toString()),
       unit: item.unit,
-      vatType: item.vatType,
       keywords: item.keywords || ""
     });
     setIsFormVisible(true);
@@ -225,7 +220,6 @@ export default function SupplierItemsDialog({
       description: "",
       unitPrice: 0,
       unit: "",
-      vatType: "VAT 20%",
       keywords: ""
     });
     setEditingItem(null);
@@ -302,32 +296,6 @@ export default function SupplierItemsDialog({
               
               <FormField
                 control={form.control}
-                name="vatType"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>VAT Type</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select VAT type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="VAT 20%">VAT 20%</SelectItem>
-                        <SelectItem value="VAT 0%">VAT 0%</SelectItem>
-                        <SelectItem value="20% RC CIS (0%)">20% RC CIS (0%)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={form.control}
                 name="keywords"
                 render={({ field }) => (
                   <FormItem>
@@ -378,7 +346,6 @@ export default function SupplierItemsDialog({
                       <TableHead>Description</TableHead>
                       <TableHead>Unit</TableHead>
                       <TableHead>Price</TableHead>
-                      <TableHead>VAT Type</TableHead>
                       <TableHead>Keywords</TableHead>
                       <TableHead className="w-[100px]">Actions</TableHead>
                     </TableRow>
@@ -390,7 +357,6 @@ export default function SupplierItemsDialog({
                         <TableCell>{item.description || "—"}</TableCell>
                         <TableCell>{item.unit}</TableCell>
                         <TableCell>{formatCurrency(parseFloat(item.unitPrice.toString()))}</TableCell>
-                        <TableCell>{item.vatType}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{item.keywords || "—"}</TableCell>
                         <TableCell>
                           <div className="flex space-x-1">

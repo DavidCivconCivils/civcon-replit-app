@@ -56,8 +56,7 @@ export const HELP_CONTENT = {
     requisitionFlow: "Requisitions follow this process: Draft → Submit for Approval → Pending → Approved/Rejected → Convert to Purchase Order",
     purchaseOrderFlow: "Purchase orders follow: Draft → Issue to Supplier → Confirmed → Delivered → Completed",
     approvalWorkflow: "Only users with Finance or Admin roles can approve requisitions and create purchase orders.",
-    deliveryMethod: "Choose how items will be delivered: to site, to office, or collected by your team.",
-    vatCalculation: "VAT is calculated automatically based on the VAT type selected for each item."
+    deliveryMethod: "Choose how items will be delivered: to site, to office, or collected by your team."
   },
 
   // Field explanations
@@ -66,7 +65,7 @@ export const HELP_CONTENT = {
     deliveryDate: "When you need the items delivered. Allow enough time for supplier processing and delivery.",
     deliveryMethod: "How the items will be delivered to you. This affects scheduling and logistics.",
     poNumber: "A unique purchase order number that suppliers use to reference this order.",
-    totalAmount: "The total cost including VAT. This is calculated automatically from all items.",
+    totalAmount: "The total cost (net amount). This is calculated automatically from all items.",
     supplierContact: "The supplier's contact information for questions about delivery or quality."
   },
 

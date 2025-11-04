@@ -103,7 +103,6 @@ export default function Catalog() {
                       <ResponsiveTableHeaderCell hideOnTablet>Keywords</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnMobile>Unit</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Price</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnMobile>VAT Type</ResponsiveTableHeaderCell>
                     </ResponsiveTableRow>
                   </ResponsiveTableHeader>
                   <ResponsiveTableBody>
@@ -124,7 +123,6 @@ export default function Catalog() {
                         <ResponsiveTableCell hideOnTablet className="max-w-xs truncate text-neutral-textLight">{item.keywords || "—"}</ResponsiveTableCell>
                         <ResponsiveTableCell hideOnMobile>{item.unit}</ResponsiveTableCell>
                         <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(item.unitPrice.toString()))}</ResponsiveTableCell>
-                        <ResponsiveTableCell hideOnMobile>{item.vatType}</ResponsiveTableCell>
                       </ResponsiveTableRow>
                     ))}
                   </ResponsiveTableBody>
@@ -153,9 +151,6 @@ export default function Catalog() {
                           <div className="text-right">
                             <p className="font-semibold text-neutral-text" data-testid={`text-price-${item.id}`}>
                               {formatCurrency(parseFloat(item.unitPrice.toString()))}
-                            </p>
-                            <p className="text-xs text-neutral-textLight mt-1">
-                              {item.vatType}
                             </p>
                           </div>
                         </div>

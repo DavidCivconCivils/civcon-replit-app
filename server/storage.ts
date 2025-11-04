@@ -1092,8 +1092,7 @@ export class DatabaseStorage implements IStorage {
               requisitionId: newRequisition.id,
               quantity: String(item.quantity),
               unitPrice: String(item.unitPrice), 
-              totalPrice: String(item.totalPrice || "0"),
-              vatAmount: String(item.vatAmount || "0")
+              totalPrice: String(item.totalPrice || "0")
             }))
           );
       }
@@ -1152,8 +1151,7 @@ export class DatabaseStorage implements IStorage {
             requisitionId,
             quantity: String(item.quantity),
             unitPrice: String(item.unitPrice),
-            totalPrice: String(item.totalPrice || "0"),
-            vatAmount: String(item.vatAmount || "0")
+            totalPrice: String(item.totalPrice || "0")
           }))
         );
     }

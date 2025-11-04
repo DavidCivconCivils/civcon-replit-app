@@ -668,8 +668,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     <TableHead>Quantity</TableHead>
                     <TableHead>Unit</TableHead>
                     <TableHead>Unit Price</TableHead>
-                    <TableHead>Total Price</TableHead>
-                    <TableHead>VAT</TableHead>
+                    <TableHead>Total</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -680,7 +679,6 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                       <TableCell>{item.unit}</TableCell>
                       <TableCell>{formatCurrency(parseFloat(item.unitPrice))}</TableCell>
                       <TableCell>{formatCurrency(parseFloat(item.totalPrice))}</TableCell>
-                      <TableCell>{formatCurrency(parseFloat(item.vatAmount || "0"))}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

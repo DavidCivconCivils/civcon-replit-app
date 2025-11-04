@@ -13,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { SupplierItem, Supplier } from "@shared/schema";
@@ -34,7 +33,6 @@ const itemSchema = z.object({
   keywords: z.string().optional(),
   unitPrice: z.coerce.number().min(0.01, "Price must be greater than 0"),
   unit: z.string().min(1, "Unit is required"),
-  vatType: z.string().default("VAT 20%"),
 });
 
 type ItemFormValues = z.infer<typeof itemSchema>;
@@ -77,8 +75,7 @@ export default function SupplierItems() {
       description: "",
       keywords: "",
       unitPrice: 0,
-      unit: "",
-      vatType: "VAT 20%"
+      unit: ""
     }
   });
 
@@ -244,8 +241,7 @@ export default function SupplierItems() {
       description: item.description || "",
       keywords: item.keywords || "",
       unitPrice: parseFloat(item.unitPrice.toString()),
-      unit: item.unit,
-      vatType: item.vatType
+      unit: item.unit
     });
     setIsFormVisible(true);
   };
@@ -268,8 +264,7 @@ export default function SupplierItems() {
       description: "",
       keywords: "",
       unitPrice: 0,
-      unit: "",
-      vatType: "VAT 20%"
+      unit: ""
     });
     setEditingItem(null);
     setIsFormVisible(true);
@@ -383,7 +378,7 @@ export default function SupplierItems() {
                   )}
                 />
                 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="unitPrice"
@@ -407,32 +402,6 @@ export default function SupplierItems() {
                         <FormControl>
                           <Input {...field} placeholder="each, kg, meter, etc." />
                         </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <FormField
-                    control={form.control}
-                    name="vatType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>VAT Type</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          defaultValue={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select VAT type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="VAT 20%">VAT 20%</SelectItem>
-                            <SelectItem value="VAT 0%">VAT 0%</SelectItem>
-                            <SelectItem value="20% RC CIS (0%)">20% RC CIS (0%)</SelectItem>
-                          </SelectContent>
-                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -475,9 +444,8 @@ export default function SupplierItems() {
                   <TableRow>
                     <TableHead>Item Name</TableHead>
                     <TableHead>Description</TableHead>
+                    <TableHead>Unit Price</TableHead>
                     <TableHead>Unit</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>VAT Type</TableHead>
                     <TableHead className="w-[100px]">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -486,9 +454,8 @@ export default function SupplierItems() {
                     <TableRow key={item.id}>
                       <TableCell className="font-medium">{item.itemName}</TableCell>
                       <TableCell>{item.description || "—"}</TableCell>
-                      <TableCell>{item.unit}</TableCell>
                       <TableCell>{formatCurrency(parseFloat(item.unitPrice.toString()))}</TableCell>
-                      <TableCell>{item.vatType}</TableCell>
+                      <TableCell>{item.unit}</TableCell>
                       <TableCell>
                         <div className="flex space-x-1">
                           <TooltipProvider>
