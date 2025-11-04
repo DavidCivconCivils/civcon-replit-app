@@ -17,12 +17,12 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
   const { bg, text } = getStatusColor(project.status);
 
   // Fetch requisitions to calculate outstanding count for this project
-  const { data: requisitions } = useQuery<Requisition[]>({
+  const { data: requisitionsData } = useQuery<{ requisitions: Requisition[]; totalCount: number; totalPages: number }>({
     queryKey: ['/api/requisitions'],
   });
 
   // Calculate outstanding (pending) requisitions for this project
-  const outstandingCount = requisitions?.filter(req => 
+  const outstandingCount = requisitionsData?.requisitions?.filter(req => 
     req.projectId === project.id && req.status.toLowerCase() === "pending"
   ).length || 0;
 
