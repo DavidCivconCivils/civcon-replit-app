@@ -186,9 +186,9 @@ export default function Orders() {
         const matchesSearch = (
           order.poNumber.toLowerCase().includes(searchLower) ||
           order.requisitionId.toString().includes(searchLower) ||
-          (suppliers.find(s => s.id === requisitions.find(r => r.id === order.requisitionId)?.supplierId)?.name || '').toLowerCase().includes(searchLower) ||
-          (projects.find(p => p.id === requisitions.find(r => r.id === order.requisitionId)?.projectId)?.contractNumber || '').toLowerCase().includes(searchLower) ||
-          (projects.find(p => p.id === requisitions.find(r => r.id === order.requisitionId)?.projectId)?.name || '').toLowerCase().includes(searchLower)
+          (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
+          (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
+          (order.project?.name || '').toLowerCase().includes(searchLower)
         );
         if (!matchesSearch) return false;
       }
@@ -200,16 +200,14 @@ export default function Orders() {
       
       // Supplier filter
       if (supplierFilter !== "all") {
-        const relatedReq = requisitions.find(r => r.id === order.requisitionId);
-        if (relatedReq?.supplierId?.toString() !== supplierFilter) {
+        if (order.supplier?.id?.toString() !== supplierFilter) {
           return false;
         }
       }
       
       // Project filter
       if (projectFilter !== "all") {
-        const relatedReq = requisitions.find(r => r.id === order.requisitionId);
-        if (relatedReq?.projectId?.toString() !== projectFilter) {
+        if (order.project?.id?.toString() !== projectFilter) {
           return false;
         }
       }
@@ -226,7 +224,7 @@ export default function Orders() {
       // Sort by date (newest first)
       return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
     });
-  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, requisitions, suppliers, projects]);
+  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter]);
 
   // Reset displayedCount when filters change
   useEffect(() => {
@@ -577,18 +575,14 @@ export default function Orders() {
 
     // Prepare data for Excel
     const excelData = ordersToExport.map(order => {
-      const relatedReq = requisitions.find(r => r.id === order.requisitionId);
-      const project = projects.find(p => p.id === relatedReq?.projectId);
-      const supplier = suppliers.find(s => s.id === relatedReq?.supplierId);
-
       return {
         'PO Number': order.poNumber || '',
         'Status': order.status || '',
         'Issue Date': formatDate(order.issueDate),
         'Total Amount': `£${order.totalAmount}`,
-        'Project': project?.name || '',
-        'Supplier': supplier?.name || '',
-        'Requisition Number': relatedReq?.requisitionNumber || '',
+        'Project': order.project?.name || '',
+        'Supplier': order.supplier?.name || '',
+        'Requisition Number': order.requisitionId || '',
         'Approved By': order.approvedById || '',
       };
     });
@@ -961,10 +955,10 @@ export default function Orders() {
                             <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{order.poNumber}</ResponsiveTableCell>
                             <ResponsiveTableCell hideOnMobile className="font-mono">{order.requisitionId}</ResponsiveTableCell>
                             <ResponsiveTableCell essential className="font-medium text-truncate-responsive">
-                              {suppliers.find(s => s.id === requisitions.find(r => r.id === order.requisitionId)?.supplierId)?.name || 'Unknown'}
+                              {order.supplier?.name || 'Unknown'}
                             </ResponsiveTableCell>
                             <ResponsiveTableCell hideOnTablet className="font-mono">
-                              {projects.find(p => p.id === requisitions.find(r => r.id === order.requisitionId)?.projectId)?.contractNumber || 'N/A'}
+                              {order.project?.contractNumber || 'N/A'}
                             </ResponsiveTableCell>
                             <ResponsiveTableCell hideOnMobile>{formatDate(order.issueDate)}</ResponsiveTableCell>
                             <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</ResponsiveTableCell>
@@ -1079,7 +1073,7 @@ export default function Orders() {
                             <div>
                               <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>
                               <p className="text-responsive-xs text-muted-foreground">
-                                {suppliers.find(s => s.id === requisitions.find(r => r.id === order.requisitionId)?.supplierId)?.name || 'Unknown Supplier'}
+                                {order.supplier?.name || 'Unknown Supplier'}
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
