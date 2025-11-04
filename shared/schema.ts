@@ -143,8 +143,6 @@ export const requisitionItems = pgTable("requisition_items", {
   unit: varchar("unit", { length: 50 }).notNull(),
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
-  vatType: varchar("vat_type", { length: 50 }).default("VAT 20%"),
-  vatAmount: numeric("vat_amount", { precision: 12, scale: 2 }).default("0"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -172,7 +170,6 @@ export const supplierItems = pgTable("supplier_items", {
   keywords: text("keywords"), // Comma-separated keywords for searching
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   unit: varchar("unit", { length: 50 }).notNull(), // e.g., each, meter, kg, etc.
-  vatType: varchar("vat_type", { length: 50 }).default("VAT 20%").notNull(), // VAT 20%, VAT 0%, 20% RC CIS (0%)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -339,7 +336,6 @@ export const requisitionItemBaseSchema = createInsertSchema(requisitionItems).om
   quantity: z.coerce.number().positive("Quantity must be positive"),
   unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater"), // Allow free items (£0.00)
   totalPrice: z.coerce.number().nonnegative("Total price must be non-negative"),
-  vatAmount: z.coerce.number().nonnegative("VAT amount must be non-negative").optional(),
 });
 
 // Refined schema for API validation

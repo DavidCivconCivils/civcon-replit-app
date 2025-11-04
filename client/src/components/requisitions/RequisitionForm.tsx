@@ -113,8 +113,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           unit: "Each",
           unitPrice: "0",
           totalPrice: "0",
-          vatType: "VAT 20%",
-          vatAmount: "0",
         },
       ],
       terms: false,
@@ -244,18 +242,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         const unitPrice = parseFloat(item.unitPrice);
         const totalPrice = quantity * unitPrice;
 
-        // Calculate VAT based on the selected type
-        let vatAmount = 0;
-        if (item.vatType === "VAT 20%") {
-          vatAmount = totalPrice * 0.2;
-        } else if (item.vatType === "20% RC CIS (0%)") {
-          // For RC CIS, we show the VAT amount in the display but it nets to zero
-          vatAmount = 0; // Net effect is zero
-        }
-
-        // Update the fields in the form
+        // Update the total price in the form
         form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
-        form.setValue(`items.${index}.vatAmount`, vatAmount.toFixed(2));
       });
 
       // Calculate grand total
@@ -297,8 +285,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       unit: "Each",
       unitPrice: "0",
       totalPrice: "0",
-      vatType: "VAT 20%",
-      vatAmount: "0",
     });
 
     // Move to items tab if we're not already on it
@@ -653,15 +639,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue(`items.${index}.unit`, itemToAdd.unit, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.vatType`, 'VAT 20%', {
-          shouldValidate: true,
-        });
 
         console.log("Form values set:", {
           description: itemToAdd.description,
           unitPrice: itemToAdd.unitPrice,
-          unit: itemToAdd.unit,
-          vatType: 'VAT 20%'
+          unit: itemToAdd.unit
         });
 
         // Force a form re-render and recalculate totals
@@ -669,7 +651,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           form.trigger(`items.${index}.description`);
           form.trigger(`items.${index}.unitPrice`);
           form.trigger(`items.${index}.unit`);
-          form.trigger(`items.${index}.vatType`);
           calculateTotals();
           console.log("Form triggered and totals calculated");
         }, 100);
@@ -715,8 +696,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       itemName: itemToAdd.description,
       description: itemToAdd.description,
       unit: itemToAdd.unit,
-      unitPrice: parseFloat(itemToAdd.unitPrice) || 0,
-      vatType: 'VAT 20%'
+      unitPrice: parseFloat(itemToAdd.unitPrice) || 0
     });
   };
 
@@ -922,7 +902,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">VAT</th>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
                         <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider w-16">Action</th>
                       </tr>
@@ -987,7 +966,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                     form.setValue(`items.${index}.unit`, item.unit || "Each", {
                                                       shouldValidate: true,
                                                     });
-                                                    form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
                                                     calculateTotals();
                                                     setDropdownOpen(null);
                                                   }}
@@ -1153,31 +1131,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               )}
                             />
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-center">
-                            <FormField
-                              control={form.control}
-                              name={`items.${index}.vatType`}
-                              render={({ field }) => (
-                                <Combobox
-                                  options={[
-                                    { value: "VAT 20%", label: "VAT 20%" },
-                                    { value: "VAT 0%", label: "VAT 0%" },
-                                    { value: "20% RC CIS (0%)", label: "20% RC CIS (0%)" }
-                                  ]}
-                                  value={field.value || "VAT 20%"}
-                                  onChange={(value) => {
-                                    field.onChange(value);
-                                    calculateTotals();
-                                  }}
-                                  placeholder="Select VAT type..."
-                                  emptyText="No VAT types found"
-                                  showAddNew={false}
-                                  width="w-32"
-                                  className="border-0 focus:ring-0 text-sm text-neutral-text text-center"
-                                />
-                              )}
-                            />
-                          </td>
                           <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">
                             {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
                           </td>
@@ -1207,7 +1160,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={6} className="px-4 py-3 text-right font-medium">Total:</td>
+                        <td colSpan={5} className="px-4 py-3 text-right font-medium">Total:</td>
                         <td className="px-4 py-3 font-medium">
                           {formatCurrency(parseFloat(form.watch("totalAmount")))}
                         </td>
@@ -1287,7 +1240,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                             field.onChange(item.itemName);
                                             form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", { shouldValidate: true });
                                             form.setValue(`items.${index}.unit`, item.unit || "Each", { shouldValidate: true });
-                                            form.setValue(`items.${index}.vatType`, item.vatType || 'VAT 20%');
                                             calculateTotals();
                                             setDropdownOpen(null);
                                           }}
@@ -1375,50 +1327,28 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           />
                         </div>
 
-                        {/* Unit Price and VAT Row */}
-                        <div className="grid grid-cols-2 gap-3">
-                          <FormField
-                            control={form.control}
-                            name={`items.${index}.unitPrice`}
-                            render={({ field }) => (
-                              <div>
-                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit Price</label>
-                                <Input 
-                                  {...field} 
-                                  type="number" 
-                                  min="0"
-                                  step="0.01"
-                                  className="text-sm"
-                                  placeholder="0.00"
-                                  onChange={(e) => {
-                                    field.onChange(e.target.value);
-                                    calculateTotals();
-                                  }}
-                                />
-                              </div>
-                            )}
-                          />
-
-                          <FormField
-                            control={form.control}
-                            name={`items.${index}.vatType`}
-                            render={({ field }) => (
-                              <div>
-                                <label className="text-sm font-medium text-neutral-700 mb-1 block">VAT</label>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                  <SelectTrigger className="text-sm">
-                                    <SelectValue placeholder="VAT" />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="VAT 20%">VAT 20%</SelectItem>
-                                    <SelectItem value="VAT 5%">VAT 5%</SelectItem>
-                                    <SelectItem value="VAT 0%">VAT 0%</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
-                            )}
-                          />
-                        </div>
+                        {/* Unit Price Row */}
+                        <FormField
+                          control={form.control}
+                          name={`items.${index}.unitPrice`}
+                          render={({ field }) => (
+                            <div>
+                              <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit Price</label>
+                              <Input 
+                                {...field} 
+                                type="number" 
+                                min="0"
+                                step="0.01"
+                                className="text-sm"
+                                placeholder="0.00"
+                                onChange={(e) => {
+                                  field.onChange(e.target.value);
+                                  calculateTotals();
+                                }}
+                              />
+                            </div>
+                          )}
+                        />
 
                         {/* Total Price Display */}
                         <div className="pt-2 border-t border-neutral-100">
@@ -1736,7 +1666,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             <th className="px-2 py-1 text-left text-xs">Quantity</th>
                             <th className="px-2 py-1 text-left text-xs">Unit</th>
                             <th className="px-2 py-1 text-left text-xs">Unit Price</th>
-                            <th className="px-2 py-1 text-left text-xs">VAT</th>
                             <th className="px-2 py-1 text-left text-xs">Total</th>
                           </tr>
                         </thead>
@@ -1748,12 +1677,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               <td className="px-2 py-1 text-xs">{item.quantity}</td>
                               <td className="px-2 py-1 text-xs">{item.unit}</td>
                               <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.unitPrice))}</td>
-                              <td className="px-2 py-1 text-xs">{item.vatType}</td>
                               <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.totalPrice))}</td>
                             </tr>
                           ))}
                           <tr>
-                            <td colSpan={6} className="px-2 py-1 text-right text-xs font-medium">Total:</td>
+                            <td colSpan={5} className="px-2 py-1 text-right text-xs font-medium">Total:</td>
                             <td className="px-2 py-1 text-xs font-medium">
                               {formatCurrency(parseFloat(form.getValues("totalAmount")))}
                             </td>
@@ -1775,7 +1703,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           <div className="space-y-1">
                             <div className="text-sm font-medium text-neutral-900">{item.description}</div>
                             <div className="text-xs text-neutral-600">
-                              {item.quantity} × {item.unit} @ {formatCurrency(parseFloat(item.unitPrice))} ({item.vatType})
+                              {item.quantity} × {item.unit} @ {formatCurrency(parseFloat(item.unitPrice))}
                             </div>
                           </div>
                         </div>

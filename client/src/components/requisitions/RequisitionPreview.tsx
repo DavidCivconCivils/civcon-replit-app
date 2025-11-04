@@ -41,8 +41,6 @@ interface RequisitionPreviewProps {
       unit: string;
       unitPrice: string;
       totalPrice: string;
-      vatType?: string;
-      vatAmount?: string;
     }[];
     totalAmount: string;
     user?: User | null;
@@ -147,7 +145,6 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
               <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
               <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
               <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">VAT</th>
               <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
             </tr>
           </thead>
@@ -167,100 +164,35 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
                     {formatCurrency(unitPrice)}
                   </td>
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
-                    {item.vatType || "VAT 20%"}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
                     {formatCurrency(totalPrice)}
                   </td>
                 </tr>
               );
             }) : (
               <tr>
-                <td colSpan={7} className="px-4 py-4 text-center text-sm text-neutral-textLight">
+                <td colSpan={6} className="px-4 py-4 text-center text-sm text-neutral-textLight">
                   No items found in this requisition.
                 </td>
               </tr>
             )}
           </tbody>
           <tfoot className="bg-neutral-secondary">
-            {/* Calculate subtotal and VAT amounts based on items */}
             {(() => {
-              // Safely access items array
               const items = requisition.items || [];
               
-              // Calculate totals
-              const subtotal = items.reduce((sum, item) => {
+              const total = items.reduce((sum, item) => {
                 const quantity = Number(item.quantity) || 0;
                 const unitPrice = parseFloat(item.unitPrice) || 0;
                 return sum + (quantity * unitPrice);
               }, 0);
               
-              // Calculate each VAT type amount
-              let vat20Amount = 0;
-              let vatCisAmount = 0;
-              let vat0Items = false;
-              
-              items.forEach(item => {
-                const quantity = Number(item.quantity) || 0;
-                const unitPrice = parseFloat(item.unitPrice) || 0;
-                const itemSubtotal = quantity * unitPrice;
-                
-                if (item.vatType === "VAT 20%") {
-                  vat20Amount += itemSubtotal * 0.2;
-                } else if (item.vatType === "20% RC CIS (0%)") {
-                  vatCisAmount += itemSubtotal * 0.2;
-                } else if (item.vatType === "VAT 0%") {
-                  vat0Items = true;
-                }
-              });
-              
               return (
-                <>
-                  <tr>
-                    <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">Subtotal:</td>
-                    <td className="px-4 py-2 text-sm font-medium">
-                      {formatCurrency(subtotal)}
-                    </td>
-                  </tr>
-                  {vat0Items && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">No VAT:</td>
-                      <td className="px-4 py-2 text-sm font-medium">
-                        {formatCurrency(0)}
-                      </td>
-                    </tr>
-                  )}
-                  {vat20Amount > 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">VAT 20%:</td>
-                      <td className="px-4 py-2 text-sm font-medium">
-                        {formatCurrency(vat20Amount)}
-                      </td>
-                    </tr>
-                  )}
-                  {vatCisAmount > 0 && (
-                    <>
-                      <tr>
-                        <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">VAT 20%:</td>
-                        <td className="px-4 py-2 text-sm font-medium">
-                          {formatCurrency(vatCisAmount)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">VAT -20%:</td>
-                        <td className="px-4 py-2 text-sm font-medium">
-                          {formatCurrency(-vatCisAmount)}
-                        </td>
-                      </tr>
-                    </>
-                  )}
-                  <tr className="bg-neutral-secondary/40">
-                    <td colSpan={6} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
-                    <td className="px-4 py-2 text-sm font-bold">
-                      {formatCurrency(subtotal + vat20Amount)}
-                    </td>
-                  </tr>
-                </>
+                <tr className="bg-neutral-secondary/40">
+                  <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
+                  <td className="px-4 py-2 text-sm font-bold">
+                    {formatCurrency(total)}
+                  </td>
+                </tr>
               );
             })()}
           </tfoot>
