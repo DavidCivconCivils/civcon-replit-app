@@ -4,6 +4,7 @@ import { User } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "date-fns";
 import {
   Table,
   TableBody,
@@ -45,6 +46,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen } from "lucide-react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -94,6 +96,12 @@ export default function UsersPage() {
   // Fetch all users
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["/api/users"],
+  });
+
+  // Fetch active sessions
+  const { data: activeSessions = [] } = useQuery<string[]>({
+    queryKey: ["/api/users/active-sessions"],
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // Form setup
@@ -244,6 +252,21 @@ export default function UsersPage() {
     }
   };
 
+  // Check if user is online
+  const isUserOnline = (userId: string) => {
+    return activeSessions.includes(userId);
+  };
+
+  // Format last login time
+  const formatLastLogin = (lastLoginAt: Date | string | null | undefined) => {
+    if (!lastLoginAt) return "Never";
+    try {
+      return formatDistanceToNow(new Date(lastLoginAt), { addSuffix: true });
+    } catch (error) {
+      return "Never";
+    }
+  };
+
   return (
     <>
       <div className="container mx-auto py-8">
@@ -299,82 +322,231 @@ export default function UsersPage() {
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
               </div>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredUsers.length === 0 ? (
+              <>
+              {/* Desktop table view - hidden on mobile */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8 text-neutral-text">
-                        No users found
-                      </TableCell>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Last Login</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
-                  ) : (
-                    filteredUsers.map((user: User) => (
-                      <TableRow key={user.id}>
-                        <TableCell className="font-medium">
-                          {user.firstName} {user.lastName}
-                        </TableCell>
-                        <TableCell>{user.email}</TableCell>
-                        <TableCell>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            user.role === "admin" 
-                              ? "bg-blue-100 text-blue-800" 
-                              : user.role === "finance" 
-                              ? "bg-purple-100 text-purple-800" 
-                              : user.role === "contracts_manager"
-                              ? "bg-orange-100 text-orange-800"
-                              : "bg-green-100 text-green-800"
-                          }`}>
-                            {getRoleDisplay(user.role)}
-                          </span>
-                        </TableCell>
-                        <TableCell>{formatDate(user.createdAt)}</TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEditUser(user)}
-                          >
-                            <Edit className="h-4 w-4 mr-2" />
-                            Edit
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedUserForEmails(user);
-                              setEmailLogsOpen(true);
-                            }}
-                          >
-                            <Mail className="h-4 w-4 mr-2" />
-                            Emails
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => {
-                              if (window.confirm("Are you sure you want to delete this user?")) {
-                                deleteUserMutation.mutate(user.id);
-                              }
-                            }}
-                          >
-                            <Trash className="h-4 w-4" />
-                          </Button>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredUsers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-neutral-text">
+                          No users found
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
+                    ) : (
+                      filteredUsers.map((user: User) => (
+                        <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
+                          <TableCell>
+                            {isUserOnline(user.id) ? (
+                              <Badge 
+                                variant="outline" 
+                                className="bg-green-50 text-green-700 border-green-200"
+                                data-testid={`status-online-${user.id}`}
+                              >
+                                <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
+                                Online
+                              </Badge>
+                            ) : (
+                              <Badge 
+                                variant="outline" 
+                                className="bg-neutral-50 text-neutral-600 border-neutral-200"
+                                data-testid={`status-offline-${user.id}`}
+                              >
+                                Offline
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-medium" data-testid={`text-username-${user.id}`}>
+                            {user.firstName} {user.lastName}
+                          </TableCell>
+                          <TableCell data-testid={`text-email-${user.id}`}>{user.email}</TableCell>
+                          <TableCell>
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              user.role === "admin" 
+                                ? "bg-blue-100 text-blue-800" 
+                                : user.role === "finance" 
+                                ? "bg-purple-100 text-purple-800" 
+                                : user.role === "contracts_manager"
+                                ? "bg-orange-100 text-orange-800"
+                                : "bg-green-100 text-green-800"
+                            }`} data-testid={`text-role-${user.id}`}>
+                              {getRoleDisplay(user.role)}
+                            </span>
+                          </TableCell>
+                          <TableCell data-testid={`text-last-login-${user.id}`}>
+                            {formatLastLogin(user.lastLoginAt)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex gap-2 justify-end">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEditUser(user)}
+                                data-testid={`button-edit-${user.id}`}
+                              >
+                                <Edit className="h-4 w-4 mr-2" />
+                                Edit
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedUserForEmails(user);
+                                  setEmailLogsOpen(true);
+                                }}
+                                data-testid={`button-emails-${user.id}`}
+                              >
+                                <Mail className="h-4 w-4 mr-2" />
+                                Emails
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => {
+                                  if (window.confirm("Are you sure you want to delete this user?")) {
+                                    deleteUserMutation.mutate(user.id);
+                                  }
+                                }}
+                                data-testid={`button-delete-${user.id}`}
+                              >
+                                <Trash className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile card view - shown on mobile only */}
+              <div className="md:hidden space-y-4">
+                {filteredUsers.length === 0 ? (
+                  <div className="text-center py-8 text-neutral-text">
+                    No users found
+                  </div>
+                ) : (
+                  filteredUsers.map((user: User) => (
+                    <Card key={user.id} data-testid={`card-user-${user.id}`}>
+                      <CardContent className="pt-6">
+                        <div className="space-y-3">
+                          {/* Online status and name */}
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                {isUserOnline(user.id) ? (
+                                  <Badge 
+                                    variant="outline" 
+                                    className="bg-green-50 text-green-700 border-green-200"
+                                    data-testid={`status-online-${user.id}`}
+                                  >
+                                    <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
+                                    Online
+                                  </Badge>
+                                ) : (
+                                  <Badge 
+                                    variant="outline" 
+                                    className="bg-neutral-50 text-neutral-600 border-neutral-200"
+                                    data-testid={`status-offline-${user.id}`}
+                                  >
+                                    Offline
+                                  </Badge>
+                                )}
+                              </div>
+                              <h3 className="font-semibold text-lg" data-testid={`text-username-${user.id}`}>
+                                {user.firstName} {user.lastName}
+                              </h3>
+                              <p className="text-sm text-neutral-text" data-testid={`text-email-${user.id}`}>
+                                {user.email}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Role */}
+                          <div>
+                            <span className="text-xs text-neutral-text">Role</span>
+                            <div className="mt-1">
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                user.role === "admin" 
+                                  ? "bg-blue-100 text-blue-800" 
+                                  : user.role === "finance" 
+                                  ? "bg-purple-100 text-purple-800" 
+                                  : user.role === "contracts_manager"
+                                  ? "bg-orange-100 text-orange-800"
+                                  : "bg-green-100 text-green-800"
+                              }`} data-testid={`text-role-${user.id}`}>
+                                {getRoleDisplay(user.role)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Last Login */}
+                          <div>
+                            <span className="text-xs text-neutral-text">Last Login</span>
+                            <p className="text-sm font-medium mt-1" data-testid={`text-last-login-${user.id}`}>
+                              {formatLastLogin(user.lastLoginAt)}
+                            </p>
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex flex-wrap gap-2 pt-2 border-t">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEditUser(user)}
+                              className="flex-1"
+                              data-testid={`button-edit-${user.id}`}
+                            >
+                              <Edit className="h-4 w-4 mr-2" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedUserForEmails(user);
+                                setEmailLogsOpen(true);
+                              }}
+                              className="flex-1"
+                              data-testid={`button-emails-${user.id}`}
+                            >
+                              <Mail className="h-4 w-4 mr-2" />
+                              Emails
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive hover:text-destructive w-full"
+                              onClick={() => {
+                                if (window.confirm("Are you sure you want to delete this user?")) {
+                                  deleteUserMutation.mutate(user.id);
+                                }
+                              }}
+                              data-testid={`button-delete-${user.id}`}
+                            >
+                              <Trash className="h-4 w-4 mr-2" />
+                              Delete User
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))
+                )}
+              </div>
+              </>
             )}
           </CardContent>
         </Card>
