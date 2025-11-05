@@ -72,7 +72,14 @@ export default function TrainingMatrix() {
       />
       
       <div className="mt-8">
-        {activeView === "dashboard" && <DashboardView employees={employees} certifications={certifications} certificationTypes={certificationTypes} />}
+        {activeView === "dashboard" && (
+          <DashboardView 
+            employees={employees} 
+            certifications={certifications} 
+            certificationTypes={certificationTypes}
+            onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+          />
+        )}
         {activeView === "employees" && (
           <EmployeesView 
             employees={employees}
@@ -81,6 +88,7 @@ export default function TrainingMatrix() {
             setSearchTerm={setSearchTerm}
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
+            onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
           />
         )}
         {activeView === "calendar" && <CalendarView certifications={certifications} />}
@@ -106,7 +114,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
   onAddEmployee: () => void;
 }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-all duration-200 border border-gray-200 dark:border-gray-700 p-6 md:p-8">
+    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 md:p-8">
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-6 mb-8">
         <div>
           <h1 className="text-4xl font-black text-gray-900 dark:text-white flex items-center gap-4">
@@ -121,20 +129,20 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
         <div className="flex flex-col sm:flex-row gap-3">
           <button 
             onClick={onAddEmployee}
-            className="px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium transition-colors active:scale-95"
+            className="px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium"
             data-testid="button-add-employee"
           >
             Add Employee
           </button>
           <button 
-            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all active:scale-95"
+            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
             data-testid="button-generate-report"
           >
             Generate Report
           </button>
           <button 
             onClick={onAddTraining}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all active:scale-95"
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-md"
             data-testid="button-add-training"
           >
             + Add Certification
@@ -171,9 +179,9 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
     <button
       onClick={onClick}
       className={`
-        relative px-6 py-3 rounded-lg font-semibold transition-all flex items-center gap-2 flex-1 sm:flex-initial active:scale-95
+        px-6 py-3 rounded-lg font-semibold flex items-center gap-2 flex-1 sm:flex-initial
         ${active 
-          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30" 
+          ? "bg-blue-600 text-white shadow-md" 
           : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
         }
       `}
@@ -181,17 +189,15 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
     >
       {icon}
       <span>{label}</span>
-      {active && (
-        <div className="absolute -bottom-[2px] left-0 right-0 h-1 bg-blue-600 rounded-full shadow-sm" />
-      )}
     </button>
   );
 }
 
-function DashboardView({ employees, certifications, certificationTypes }: { 
+function DashboardView({ employees, certifications, certificationTypes, onAddEmployee }: { 
   employees: Employee[]; 
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
+  onAddEmployee: () => void;
 }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -208,24 +214,20 @@ function DashboardView({ employees, certifications, certificationTypes }: {
   return (
     <div className="space-y-8">
       {stats.expired > 0 && (
-        <div className="relative bg-gradient-to-br from-red-50 via-red-50/50 to-white dark:from-red-900/20 dark:to-red-800/20 border-2 border-red-400 dark:border-red-700 ring-2 ring-red-200 dark:ring-red-900/50 p-6 rounded-2xl shadow-lg shadow-red-500/20">
+        <div className="relative bg-red-50 dark:from-red-900/20 dark:to-red-800/20 border-2 border-red-400 dark:border-red-700 p-6 rounded-2xl shadow-md">
           <div className="absolute top-4 right-4">
-            <span className="flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-            </span>
+            <span className="flex h-3 w-3 rounded-full bg-red-500"></span>
           </div>
           <div className="flex items-start gap-4">
-            <div className="relative w-14 h-14 bg-red-500 rounded-2xl flex items-center justify-center flex-shrink-0 ring-4 ring-red-200 dark:ring-red-900/50 shadow-lg shadow-red-500/30">
+            <div className="w-14 h-14 bg-red-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md">
               <AlertCircle className="h-8 w-8 text-white" />
-              <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl" />
             </div>
             <div className="flex-1">
               <h3 className="text-xl font-bold text-red-900 dark:text-red-100">Urgent Action Required</h3>
               <p className="text-red-800 dark:text-red-200 mt-1 leading-relaxed">
                 {stats.expired} certification{stats.expired !== 1 ? 's have' : ' has'} expired. Employees may not be compliant to work.
               </p>
-              <button className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-lg shadow-red-500/30 hover:shadow-xl transition-all active:scale-95">
+              <button className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-md">
                 View Expired Certifications →
               </button>
             </div>
@@ -257,7 +259,7 @@ function DashboardView({ employees, certifications, certificationTypes }: {
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.12)] hover:-translate-y-1 transition-all duration-200 p-8">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-8">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Certification Overview</h2>
         {certificationTypes.length === 0 ? (
           <EmptyState
@@ -265,7 +267,7 @@ function DashboardView({ employees, certifications, certificationTypes }: {
             title="No certification types configured"
             description="Get started by adding the certification types your employees need to track. You can customize validity periods and requirements for each role."
             actionLabel="Add Certification Type"
-            onAction={() => console.log('Add certification type - will implement in future')}
+            onAction={() => console.log('Add certification type feature coming soon')}
           />
         ) : (
           <div className="text-center py-12 text-gray-600 dark:text-gray-400">
@@ -312,18 +314,13 @@ function MetricCard({ title, value, icon, status, subtitle }: {
 
   return (
     <div className={`
-      rounded-2xl border-2 p-8 
-      shadow-[0_4px_12px_rgba(0,0,0,0.06)]
-      hover:shadow-[0_12px_32px_rgba(0,0,0,0.12)]
-      hover:-translate-y-1
-      transition-all duration-200
+      rounded-2xl border-2 p-8 shadow-md
       ${style.card}
     `}>
-      <div className={`relative w-16 h-16 rounded-2xl flex items-center justify-center ring-4 mb-6 shadow-lg ${style.iconBg} ${style.iconRing} ${style.iconShadow}`}>
-        <div className="text-white relative z-10">
+      <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-md ${style.iconBg}`}>
+        <div className="text-white">
           {icon}
         </div>
-        <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent rounded-2xl" />
       </div>
       
       <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
@@ -356,10 +353,9 @@ function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4">
-      <div className="relative mb-8">
-        <div className="absolute inset-0 bg-blue-500/10 rounded-full blur-2xl scale-150" />
-        <div className="relative w-32 h-32 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 dark:from-blue-900/40 dark:to-blue-800/40 flex items-center justify-center shadow-xl shadow-blue-500/20 ring-8 ring-blue-50 dark:ring-blue-900/30">
-          <span className="text-6xl filter drop-shadow-sm">{icon}</span>
+      <div className="mb-8">
+        <div className="w-32 h-32 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shadow-md">
+          <span className="text-6xl">{icon}</span>
         </div>
       </div>
       
@@ -373,7 +369,7 @@ function EmptyState({
       
       <button 
         onClick={onAction}
-        className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-lg shadow-blue-500/40 hover:shadow-xl hover:shadow-blue-500/50 hover:-translate-y-0.5 transition-all text-lg active:scale-95"
+        className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-md text-lg"
       >
         {actionLabel}
       </button>
@@ -381,13 +377,14 @@ function EmptyState({
   );
 }
 
-function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter }: {
+function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee }: {
   employees: Employee[];
   certifications: EmployeeCertification[];
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   statusFilter: string;
   setStatusFilter: (filter: string) => void;
+  onAddEmployee: () => void;
 }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -424,21 +421,21 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-6">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="md:col-span-2 relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
               placeholder="Search employee name, role, or ID..."
-              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all font-medium"
+              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:outline-none font-medium"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-search-employees"
             />
           </div>
           <select
-            className="px-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all font-medium"
+            className="px-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none font-medium"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             data-testid="select-status-filter"
@@ -464,14 +461,14 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
         {filteredEmployees.length === 0 ? (
           <EmptyState
             icon="👥"
             title="No employees found"
             description="Add employees to begin tracking their certifications and training compliance."
             actionLabel="Add Employee"
-            onAction={() => console.log('Add employee - will implement in future')}
+            onAction={onAddEmployee}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -488,7 +485,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
                 {filteredEmployees.map((employee) => {
                   const empCerts = certifications.filter(c => c.employeeId === employee.id);
                   return (
-                    <tr key={employee.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                    <tr key={employee.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
                       <td className="px-6 py-4">
                         <div>
                           <p className="font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
@@ -529,7 +526,7 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-[0_4px_12px_rgba(0,0,0,0.06)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.12)] hover:-translate-y-1 transition-all duration-200 p-8">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-8">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Upcoming Renewals (Next 30 Days)</h2>
         {upcomingRenewals.length === 0 ? (
           <EmptyState
@@ -549,10 +546,10 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
                 <div 
                   key={renewal.id} 
                   className={`
-                    flex items-center justify-between p-5 rounded-xl border-2 transition-all hover:-translate-y-0.5
+                    flex items-center justify-between p-5 rounded-xl border-2 shadow-sm
                     ${isUrgent 
-                      ? 'bg-gradient-to-br from-red-50 via-red-50/50 to-white dark:from-red-900/20 dark:to-gray-800 border-red-400 dark:border-red-700 ring-2 ring-red-200 dark:ring-red-900/50 shadow-[0_8px_24px_rgba(239,68,68,0.15)]' 
-                      : 'bg-gradient-to-br from-orange-50 via-orange-50/50 to-white dark:from-orange-900/20 dark:to-gray-800 border-orange-300 dark:border-orange-700 ring-2 ring-orange-100 dark:ring-orange-900/50 shadow-[0_4px_12px_rgba(0,0,0,0.06)]'
+                      ? 'bg-red-50 dark:from-red-900/20 dark:to-gray-800 border-red-400 dark:border-red-700' 
+                      : 'bg-orange-50 dark:from-orange-900/20 dark:to-gray-800 border-orange-300 dark:border-orange-700'
                     }
                   `}
                 >
@@ -564,10 +561,10 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
                   </div>
                   <div className="text-right">
                     <span className={`
-                      px-4 py-2 rounded-lg text-sm font-bold inline-block
+                      px-4 py-2 rounded-lg text-sm font-bold inline-block shadow-sm
                       ${isUrgent 
-                        ? "bg-red-500 text-white shadow-lg shadow-red-500/30" 
-                        : "bg-orange-500 text-white shadow-lg shadow-orange-500/30"
+                        ? "bg-red-500 text-white" 
+                        : "bg-orange-500 text-white"
                       }
                     `}>
                       {daysUntilExpiry} days
