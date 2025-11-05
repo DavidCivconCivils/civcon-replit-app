@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { GraduationCap, Download, FileText, Plus, Calendar, Users, CheckCircle2, AlertCircle, XCircle } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { GraduationCap, Download, FileText, Plus, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Search } from "lucide-react";
 
 type Employee = {
   id: number;
@@ -62,10 +60,10 @@ export default function TrainingMatrix() {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 md:p-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4 md:p-8">
       <PageHeader activeView={activeView} setActiveView={setActiveView} />
       
-      <div className="mt-6">
+      <div className="mt-8">
         {activeView === "dashboard" && <DashboardView employees={employees} certifications={certifications} certificationTypes={certificationTypes} />}
         {activeView === "employees" && (
           <EmployeesView 
@@ -86,35 +84,41 @@ export default function TrainingMatrix() {
 
 function PageHeader({ activeView, setActiveView }: { activeView: ActiveView; setActiveView: (view: ActiveView) => void }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-4 md:p-6">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-4 mb-6">
+    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-gray-200 dark:border-gray-700 p-6 md:p-8">
+      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-6 mb-8">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
-            <GraduationCap className="h-8 w-8 md:h-10 md:w-10" />
+          <h1 className="text-4xl font-black text-gray-900 dark:text-white flex items-center gap-4">
+            <GraduationCap className="h-10 w-10 md:h-12 md:w-12" />
             Training Matrix
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2 text-sm md:text-base">
+          <p className="text-gray-600 dark:text-gray-400 mt-3 text-base">
             Manage employee certifications, track compliance, and schedule renewals
           </p>
         </div>
         
         <div className="flex flex-col sm:flex-row gap-3">
-          <Button variant="outline" className="flex items-center gap-2" data-testid="button-export-excel">
-            <Download className="h-4 w-4" />
-            <span className="font-medium">Export Excel</span>
-          </Button>
-          <Button variant="outline" className="flex items-center gap-2" data-testid="button-generate-report">
-            <FileText className="h-4 w-4" />
-            <span className="font-medium">Generate Report</span>
-          </Button>
-          <Button className="flex items-center gap-2" data-testid="button-add-training">
-            <Plus className="h-4 w-4" />
-            <span className="font-medium">Add Training</span>
-          </Button>
+          <button 
+            className="px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium transition-colors"
+            data-testid="button-export-excel"
+          >
+            Export Excel
+          </button>
+          <button 
+            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all"
+            data-testid="button-generate-report"
+          >
+            Generate Report
+          </button>
+          <button 
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all"
+            data-testid="button-add-training"
+          >
+            + Add Training
+          </button>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2 border-t border-gray-200 dark:border-gray-700 pt-4">
+      <div className="flex flex-col sm:flex-row gap-2 border-t border-gray-200 dark:border-gray-700 pt-6">
         <ViewTab
           label="Dashboard"
           icon={<CheckCircle2 className="h-5 w-5" />}
@@ -143,16 +147,19 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
     <button
       onClick={onClick}
       className={`
-        px-4 md:px-6 py-3 rounded-lg font-medium flex items-center gap-2 flex-1 sm:flex-initial
+        relative px-6 py-3 rounded-lg font-semibold transition-all flex items-center gap-2 flex-1 sm:flex-initial
         ${active 
-          ? "bg-blue-600 text-white shadow-md" 
-          : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
+          ? "bg-blue-600 text-white shadow-lg shadow-blue-500/30" 
+          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
         }
       `}
       data-testid={`button-view-${label.toLowerCase().replace(' ', '-')}`}
     >
       {icon}
       <span>{label}</span>
+      {active && (
+        <div className="absolute -bottom-1 left-0 right-0 h-1 bg-blue-600 rounded-full" />
+      )}
     </button>
   );
 }
@@ -175,89 +182,164 @@ function DashboardView({ employees, certifications, certificationTypes }: {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {stats.expired > 0 && (
-        <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded-r-lg">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="h-6 w-6 text-red-600 dark:text-red-400 flex-shrink-0" />
-            <div>
-              <h3 className="font-bold text-red-900 dark:text-red-100">Urgent Action Required</h3>
-              <p className="text-red-800 dark:text-red-200 text-sm mt-1">
-                {stats.expired} certifications have expired. Employees may not be compliant to work.
+        <div className="bg-gradient-to-r from-red-50 to-red-100 dark:from-red-900/20 dark:to-red-800/20 border-2 border-red-300 dark:border-red-700 p-6 rounded-2xl shadow-lg shadow-red-500/20">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 bg-red-500 rounded-xl flex items-center justify-center flex-shrink-0 ring-4 ring-red-200 dark:ring-red-900/50">
+              <AlertCircle className="h-7 w-7 text-white" />
+            </div>
+            <div className="flex-1">
+              <h3 className="text-xl font-bold text-red-900 dark:text-red-100">Urgent Action Required</h3>
+              <p className="text-red-800 dark:text-red-200 mt-1">
+                {stats.expired} certification{stats.expired !== 1 ? 's have' : ' has'} expired. Employees may not be compliant to work.
               </p>
-              <Button variant="destructive" className="mt-3">
+              <button className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-lg shadow-red-500/30 hover:shadow-xl transition-all">
                 View Expired Certifications →
-              </Button>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <MetricCard
           title="Total Employees"
           value={stats.totalEmployees}
           icon={<Users className="h-8 w-8" />}
-          color="blue"
+          status="neutral"
           subtitle="In training matrix"
         />
         <MetricCard
           title="Expiring Soon"
           value={stats.expiringSoon}
           icon={<AlertCircle className="h-8 w-8" />}
-          color="orange"
+          status="warning"
           subtitle="Within 30 days"
         />
         <MetricCard
           title="Expired"
           value={stats.expired}
           icon={<XCircle className="h-8 w-8" />}
-          color="red"
+          status="danger"
           subtitle="Need immediate renewal"
-          urgent={stats.expired > 0}
         />
       </div>
 
-      <Card className="p-6">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Certification Overview</h3>
-        <div className="text-gray-600 dark:text-gray-400 text-center py-8">
-          {certificationTypes.length === 0 ? (
-            <p>No certification types configured yet. Add certification types to begin tracking.</p>
-          ) : (
-            <p>Certification breakdown will be displayed here based on {certificationTypes.length} certification types.</p>
-          )}
-        </div>
-      </Card>
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-8">
+        <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Certification Overview</h3>
+        {certificationTypes.length === 0 ? (
+          <EmptyState
+            icon="🎓"
+            title="No certification types configured"
+            description="Get started by adding the certification types your employees need to track. You can customize validity periods and requirements for each role."
+            actionLabel="Add Certification Type"
+            onAction={() => console.log('Add certification type')}
+          />
+        ) : (
+          <div className="text-center py-12 text-gray-600 dark:text-gray-400">
+            <p className="text-lg">Certification breakdown will be displayed here based on {certificationTypes.length} certification types.</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-function MetricCard({ title, value, icon, color, subtitle, urgent }: { 
+function MetricCard({ title, value, icon, status, subtitle }: { 
   title: string; 
   value: number; 
   icon: React.ReactNode; 
-  color: string; 
+  status: 'neutral' | 'warning' | 'danger';
   subtitle: string; 
-  urgent?: boolean;
 }) {
-  const colorStyles: { [key: string]: string } = {
-    blue: "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400",
-    green: "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400",
-    orange: "bg-orange-50 dark:bg-orange-900/20 border-orange-200 dark:border-orange-800 text-orange-600 dark:text-orange-400",
-    red: "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400",
+  const styles = {
+    neutral: {
+      card: 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700',
+      iconBg: 'bg-blue-500',
+      iconRing: 'ring-blue-100 dark:ring-blue-900/50',
+      number: 'text-gray-900 dark:text-white'
+    },
+    warning: {
+      card: 'bg-gradient-to-br from-orange-50 to-white dark:from-orange-900/20 dark:to-gray-800 border-orange-200 dark:border-orange-700 ring-2 ring-orange-100 dark:ring-orange-900/50',
+      iconBg: 'bg-orange-500',
+      iconRing: 'ring-orange-100 dark:ring-orange-900/50',
+      number: 'text-orange-900 dark:text-orange-200'
+    },
+    danger: {
+      card: 'bg-gradient-to-br from-red-50 to-white dark:from-red-900/20 dark:to-gray-800 border-red-200 dark:border-red-700 ring-2 ring-red-100 dark:ring-red-900/50',
+      iconBg: 'bg-red-500',
+      iconRing: 'ring-red-100 dark:ring-red-900/50',
+      number: 'text-red-900 dark:text-red-200'
+    }
   };
 
+  const style = styles[status];
+
   return (
-    <Card className={`p-6 ${urgent ? "shadow-lg" : ""}`}>
-      <div className="flex items-center justify-between mb-4">
-        <div className={`w-14 h-14 rounded-xl flex items-center justify-center ${colorStyles[color]}`}>
+    <div className={`
+      rounded-2xl border-2 p-8 
+      shadow-[0_2px_8px_rgba(0,0,0,0.04)]
+      hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]
+      hover:-translate-y-0.5
+      transition-all duration-200
+      ${style.card}
+    `}>
+      <div className={`w-16 h-16 rounded-xl flex items-center justify-center ring-4 mb-6 ${style.iconBg} ${style.iconRing}`}>
+        <div className="text-white">
           {icon}
         </div>
       </div>
-      <p className="text-gray-600 dark:text-gray-400 text-sm font-medium mb-1">{title}</p>
-      <p className="text-4xl font-bold text-gray-900 dark:text-white mb-1">{value}</p>
-      <p className="text-gray-500 dark:text-gray-500 text-xs">{subtitle}</p>
-    </Card>
+      
+      <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+        {title}
+      </p>
+      
+      <p className={`text-7xl font-black tracking-tighter mb-1 ${style.number}`}>
+        {value}
+      </p>
+      
+      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
+        {subtitle}
+      </p>
+    </div>
+  );
+}
+
+function EmptyState({ 
+  icon, 
+  title, 
+  description, 
+  actionLabel, 
+  onAction 
+}: {
+  icon: string;
+  title: string;
+  description: string;
+  actionLabel: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center py-16 px-4">
+      <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-100 to-blue-200 dark:from-blue-900/40 dark:to-blue-800/40 flex items-center justify-center mb-6 shadow-inner">
+        <span className="text-5xl">{icon}</span>
+      </div>
+      
+      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+        {title}
+      </h3>
+      
+      <p className="text-gray-600 dark:text-gray-400 text-center max-w-md mb-6">
+        {description}
+      </p>
+      
+      <button 
+        onClick={onAction}
+        className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl transition-all"
+      >
+        {actionLabel}
+      </button>
+    </div>
   );
 }
 
@@ -280,20 +362,21 @@ function EmployeesView({ employees, certifications, certificationTypes, searchTe
 
   return (
     <div className="space-y-6">
-      <Card className="p-4 md:p-6">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2">
-            <Input
+          <div className="md:col-span-2 relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
               type="text"
-              placeholder="🔍 Search employee name, role, or ID..."
-              className="w-full"
+              placeholder="Search employee name, role, or ID..."
+              className="w-full pl-12 pr-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 bg-white dark:bg-gray-700"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-search-employees"
             />
           </div>
           <select
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800"
+            className="px-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all font-medium"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             data-testid="select-status-filter"
@@ -304,45 +387,51 @@ function EmployeesView({ employees, certifications, certificationTypes, searchTe
             <option value="expired">❌ Expired</option>
           </select>
         </div>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-4">
+        <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mt-4">
           Showing {filteredEmployees.length} of {employees.length} employees
         </p>
-      </Card>
+      </div>
 
-      <Card className="overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-hidden">
         {filteredEmployees.length === 0 ? (
-          <div className="text-center py-12 text-gray-600 dark:text-gray-400">
-            No employees found. Add employees to begin tracking their certifications.
-          </div>
+          <EmptyState
+            icon="👥"
+            title="No employees found"
+            description="Add employees to begin tracking their certifications and training compliance."
+            actionLabel="Add Employee"
+            onAction={() => console.log('Add employee')}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+              <thead className="bg-gray-50 dark:bg-gray-900 border-b-2 border-gray-200 dark:border-gray-700">
                 <tr>
-                  <th className="text-left px-4 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">Employee</th>
-                  <th className="text-left px-4 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">Role</th>
-                  <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">Status</th>
-                  <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700 dark:text-gray-300">Certifications</th>
+                  <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employee</th>
+                  <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Role</th>
+                  <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Status</th>
+                  <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Certifications</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredEmployees.map((employee) => {
                   const empCerts = certifications.filter(c => c.employeeId === employee.id);
                   return (
-                    <tr key={employee.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <td className="px-4 py-4">
+                    <tr key={employee.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                      <td className="px-6 py-4">
                         <div>
-                          <p className="font-medium text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
                           <p className="text-sm text-gray-600 dark:text-gray-400">{employee.employeeNumber}</p>
                         </div>
                       </td>
-                      <td className="px-4 py-4 text-gray-900 dark:text-white">{employee.role}</td>
-                      <td className="px-4 py-4 text-center">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                      <td className="px-6 py-4 text-gray-900 dark:text-white font-medium">{employee.role}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
                           {employee.status}
                         </span>
                       </td>
-                      <td className="px-4 py-4 text-center text-gray-900 dark:text-white">{empCerts.length}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="text-2xl font-black text-gray-900 dark:text-white">{empCerts.length}</span>
+                      </td>
                     </tr>
                   );
                 })}
@@ -350,7 +439,7 @@ function EmployeesView({ employees, certifications, certificationTypes, searchTe
             </table>
           </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
@@ -368,42 +457,57 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
 
   return (
     <div className="space-y-6">
-      <Card className="p-6">
-        <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Upcoming Renewals (Next 30 Days)</h3>
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-[0_2px_8px_rgba(0,0,0,0.04)] p-8">
+        <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Upcoming Renewals (Next 30 Days)</h3>
         {upcomingRenewals.length === 0 ? (
-          <div className="text-center py-8 text-gray-600 dark:text-gray-400">
-            No certifications expiring in the next 30 days.
-          </div>
+          <EmptyState
+            icon="📅"
+            title="No upcoming renewals"
+            description="Great news! No certifications are expiring in the next 30 days. Your team is compliant."
+            actionLabel="View All Certifications"
+            onAction={() => console.log('View all')}
+          />
         ) : (
           <div className="space-y-3">
             {upcomingRenewals.map((renewal) => {
               const daysUntilExpiry = Math.ceil((new Date(renewal.expiryDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+              const isUrgent = daysUntilExpiry <= 15;
+              
               return (
-                <div key={renewal.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                <div 
+                  key={renewal.id} 
+                  className={`
+                    flex items-center justify-between p-5 rounded-xl border-2 transition-all
+                    ${isUrgent 
+                      ? 'bg-gradient-to-r from-red-50 to-white dark:from-red-900/20 dark:to-gray-800 border-red-200 dark:border-red-700 shadow-lg shadow-red-500/20' 
+                      : 'bg-gradient-to-r from-orange-50 to-white dark:from-orange-900/20 dark:to-gray-800 border-orange-200 dark:border-orange-700'
+                    }
+                  `}
+                >
                   <div className="flex-1">
-                    <p className="font-medium text-gray-900 dark:text-white">
+                    <p className="font-bold text-gray-900 dark:text-white text-lg">
                       {renewal.employee.firstName} {renewal.employee.lastName}
                     </p>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">{renewal.certificationType.name}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">{renewal.certificationType.name}</p>
                   </div>
                   <div className="text-right">
                     <span className={`
-                      px-3 py-1 rounded-full text-xs font-bold
-                      ${daysUntilExpiry <= 15 
-                        ? "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400" 
-                        : "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400"
+                      px-4 py-2 rounded-lg text-sm font-bold inline-block
+                      ${isUrgent 
+                        ? "bg-red-500 text-white shadow-lg shadow-red-500/30" 
+                        : "bg-orange-500 text-white shadow-lg shadow-orange-500/30"
                       }
                     `}>
                       {daysUntilExpiry} days
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">{renewal.expiryDate}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-2 font-medium">{renewal.expiryDate}</p>
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-      </Card>
+      </div>
     </div>
   );
 }
