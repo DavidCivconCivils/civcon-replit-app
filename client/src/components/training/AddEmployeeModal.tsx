@@ -4,6 +4,9 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeSchema } from "@shared/schema";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
+import { Combobox } from "@/components/ui/combobox";
+import type { JobRole } from "@shared/schema";
 
 type AddEmployeeModalProps = {
   isOpen: boolean;
@@ -13,25 +16,57 @@ type AddEmployeeModalProps = {
 export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
   const { toast } = useToast();
   const [formData, setFormData] = useState({
-    employeeNumber: "",
     firstName: "",
     lastName: "",
     email: "",
     phone: "",
-    role: "",
+    jobRoleId: 0,
     department: "",
     startDate: "",
-    status: "Active"
+    status: "active"
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Fetch job roles
+  const { data: jobRoles = [], isLoading: jobRolesLoading } = useQuery<JobRole[]>({
+    queryKey: ["/api/training/job-roles"],
+    enabled: isOpen,
+  });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const handleJobRoleChange = (value: string) => {
+    setFormData(prev => ({ ...prev, jobRoleId: parseInt(value) }));
+    if (errors.jobRoleId) {
+      setErrors(prev => ({ ...prev, jobRoleId: "" }));
+    }
+  };
+
+  const handleAddJobRole = async (roleName: string) => {
+    try {
+      const newJobRole: JobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName });
+      await queryClient.invalidateQueries({ queryKey: ["/api/training/job-roles"] });
+      
+      setFormData(prev => ({ ...prev, jobRoleId: newJobRole.id }));
+      
+      toast({
+        title: "Job Role Created",
+        description: `"${roleName}" has been added to job roles.`,
+      });
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to create job role. It may already exist.",
+      });
     }
   };
 
@@ -89,15 +124,14 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
       });
 
       setFormData({
-        employeeNumber: "",
         firstName: "",
         lastName: "",
         email: "",
         phone: "",
-        role: "",
+        jobRoleId: 0,
         department: "",
         startDate: "",
-        status: "Active"
+        status: "active"
       });
       
       onClose();
@@ -146,44 +180,20 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
 
           <form onSubmit={handleSubmit} className="p-8">
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Employee Number <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="employeeNumber"
-                    value={formData.employeeNumber}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                      errors.employeeNumber 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    }`}
-                    placeholder="EMP001"
-                    data-testid="input-employee-number"
-                  />
-                  {errors.employeeNumber && (
-                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.employeeNumber}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Status <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    name="status"
-                    value={formData.status}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    data-testid="select-status"
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Inactive">Inactive</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Status <span className="text-red-500">*</span>
+                </label>
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleChange}
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  data-testid="select-status"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -237,28 +247,27 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                   <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                     Job Role <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    name="role"
-                    value={formData.role}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                      errors.role 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    }`}
-                    data-testid="select-role"
-                  >
-                    <option value="">Select a role...</option>
-                    <option value="Groundworker">Groundworker</option>
-                    <option value="Dumper Driver">Dumper Driver</option>
-                    <option value="Labourer">Labourer</option>
-                    <option value="Site Engineer">Site Engineer</option>
-                    <option value="Plant Operator">Plant Operator</option>
-                    <option value="Foreman">Foreman</option>
-                    <option value="Site Manager">Site Manager</option>
-                  </select>
-                  {errors.role && (
-                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.role}</p>
+                  {jobRolesLoading ? (
+                    <div className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-700 flex items-center">
+                      <div className="h-4 bg-gray-300 dark:bg-gray-600 rounded w-full animate-pulse"></div>
+                    </div>
+                  ) : (
+                    <Combobox
+                      options={jobRoles.map((role) => ({
+                        value: role.id.toString(),
+                        label: role.name,
+                      }))}
+                      value={formData.jobRoleId ? formData.jobRoleId.toString() : ""}
+                      onChange={handleJobRoleChange}
+                      placeholder="Search or add job role..."
+                      emptyText="No job roles found"
+                      showAddNew={true}
+                      onAddNew={handleAddJobRole}
+                      width="w-full"
+                    />
+                  )}
+                  {errors.jobRoleId && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.jobRoleId}</p>
                   )}
                 </div>
 
