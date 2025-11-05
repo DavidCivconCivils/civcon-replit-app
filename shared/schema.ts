@@ -661,3 +661,69 @@ export type ChangeLog = typeof changeLogs.$inferSelect;
 export type InsertChangeLog = z.infer<typeof insertChangeLogSchema>;
 export type UserChangeLogRead = typeof userChangeLogReads.$inferSelect;
 export type InsertUserChangeLogRead = z.infer<typeof insertUserChangeLogReadSchema>;
+
+export const employees = pgTable("employees", {
+  id: serial("id").primaryKey(),
+  employeeNumber: varchar("employee_number", { length: 50 }).notNull().unique(),
+  firstName: varchar("first_name", { length: 255 }).notNull(),
+  lastName: varchar("last_name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }),
+  phone: varchar("phone", { length: 50 }),
+  role: varchar("role", { length: 100 }).notNull(),
+  department: varchar("department", { length: 100 }),
+  startDate: date("start_date"),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const certificationTypes = pgTable("certification_types", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull().unique(),
+  description: text("description"),
+  category: varchar("category", { length: 100 }),
+  validityPeriodMonths: integer("validity_period_months"),
+  isRequired: boolean("is_required").default(false).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const employeeCertifications = pgTable("employee_certifications", {
+  id: serial("id").primaryKey(),
+  employeeId: integer("employee_id").references(() => employees.id, { onDelete: 'cascade' }).notNull(),
+  certificationTypeId: integer("certification_type_id").references(() => certificationTypes.id, { onDelete: 'cascade' }).notNull(),
+  certificateNumber: varchar("certificate_number", { length: 100 }),
+  issueDate: date("issue_date").notNull(),
+  expiryDate: date("expiry_date").notNull(),
+  status: varchar("status", { length: 20 }).default("valid").notNull(),
+  documentUrl: varchar("document_url", { length: 500 }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertEmployeeSchema = createInsertSchema(employees).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCertificationTypeSchema = createInsertSchema(certificationTypes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEmployeeCertificationSchema = createInsertSchema(employeeCertifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Employee = typeof employees.$inferSelect;
+export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+export type CertificationType = typeof certificationTypes.$inferSelect;
+export type InsertCertificationType = z.infer<typeof insertCertificationTypeSchema>;
+export type EmployeeCertification = typeof employeeCertifications.$inferSelect;
+export type InsertEmployeeCertification = z.infer<typeof insertEmployeeCertificationSchema>;

@@ -20,7 +20,8 @@ import {
   Settings,
   Package,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  GraduationCap
 } from "lucide-react";
 
 interface SidebarProps {
@@ -87,6 +88,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                  <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
                 </>
               )}
             </div>
