@@ -285,7 +285,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   data-testid="select-employee"
                 >
                   <option value="">{isLoadingEmployees ? 'Loading employees...' : 'Select an employee...'}</option>
-                  {!isLoadingEmployees && employees.filter(e => e.status === "Active").map((employee) => (
+                  {!isLoadingEmployees && employees.filter(e => e.status === "active").map((employee) => (
                     <option key={employee.id} value={employee.id}>
                       {employee.firstName} {employee.lastName} - {employee.role}
                     </option>
