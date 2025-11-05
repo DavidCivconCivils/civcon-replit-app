@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle } from "lucide-react";
+import AddEmployeeModal from "@/components/training/AddEmployeeModal";
+import AddCertificationModal from "@/components/training/AddCertificationModal";
 
 type Employee = {
   id: number;
@@ -45,6 +47,8 @@ export default function TrainingMatrix() {
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
+  const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
@@ -60,7 +64,12 @@ export default function TrainingMatrix() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4 md:p-8">
-      <PageHeader activeView={activeView} setActiveView={setActiveView} />
+      <PageHeader 
+        activeView={activeView} 
+        setActiveView={setActiveView}
+        onAddTraining={() => setIsAddCertificationModalOpen(true)}
+        onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+      />
       
       <div className="mt-8">
         {activeView === "dashboard" && <DashboardView employees={employees} certifications={certifications} certificationTypes={certificationTypes} />}
@@ -76,11 +85,26 @@ export default function TrainingMatrix() {
         )}
         {activeView === "calendar" && <CalendarView certifications={certifications} />}
       </div>
+
+      <AddEmployeeModal 
+        isOpen={isAddEmployeeModalOpen}
+        onClose={() => setIsAddEmployeeModalOpen(false)}
+      />
+
+      <AddCertificationModal
+        isOpen={isAddCertificationModalOpen}
+        onClose={() => setIsAddCertificationModalOpen(false)}
+      />
     </div>
   );
 }
 
-function PageHeader({ activeView, setActiveView }: { activeView: ActiveView; setActiveView: (view: ActiveView) => void }) {
+function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }: { 
+  activeView: ActiveView; 
+  setActiveView: (view: ActiveView) => void;
+  onAddTraining: () => void;
+  onAddEmployee: () => void;
+}) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)] transition-all duration-200 border border-gray-200 dark:border-gray-700 p-6 md:p-8">
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-6 mb-8">
@@ -96,10 +120,11 @@ function PageHeader({ activeView, setActiveView }: { activeView: ActiveView; set
         
         <div className="flex flex-col sm:flex-row gap-3">
           <button 
+            onClick={onAddEmployee}
             className="px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium transition-colors active:scale-95"
-            data-testid="button-export-excel"
+            data-testid="button-add-employee"
           >
-            Export Excel
+            Add Employee
           </button>
           <button 
             className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all active:scale-95"
@@ -108,10 +133,11 @@ function PageHeader({ activeView, setActiveView }: { activeView: ActiveView; set
             Generate Report
           </button>
           <button 
+            onClick={onAddTraining}
             className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all active:scale-95"
             data-testid="button-add-training"
           >
-            + Add Training
+            + Add Certification
           </button>
         </div>
       </div>
@@ -239,7 +265,7 @@ function DashboardView({ employees, certifications, certificationTypes }: {
             title="No certification types configured"
             description="Get started by adding the certification types your employees need to track. You can customize validity periods and requirements for each role."
             actionLabel="Add Certification Type"
-            onAction={() => console.log('Add certification type')}
+            onAction={() => console.log('Add certification type - will implement in future')}
           />
         ) : (
           <div className="text-center py-12 text-gray-600 dark:text-gray-400">
@@ -445,7 +471,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
             title="No employees found"
             description="Add employees to begin tracking their certifications and training compliance."
             actionLabel="Add Employee"
-            onAction={() => console.log('Add employee')}
+            onAction={() => console.log('Add employee - will implement in future')}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -511,7 +537,7 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
             title="No upcoming renewals"
             description="Great news! No certifications are expiring in the next 30 days. Your team is compliant."
             actionLabel="View All Certifications"
-            onAction={() => console.log('View all')}
+            onAction={() => console.log('View all - will implement in future')}
           />
         ) : (
           <div className="space-y-3">
