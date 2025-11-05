@@ -19,6 +19,7 @@ import Reports from "@/pages/reports";
 import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
+import TrainingMatrix from "@/pages/training-matrix";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
@@ -118,7 +119,11 @@ function Router() {
         </MainLayout>
       </Route>
 
-
+      <Route path="/training-matrix">
+        <MainLayout>
+          <ProtectedRoute component={TrainingMatrix} />
+        </MainLayout>
+      </Route>
 
       {/* Catch-all route redirects to login */}
       <Route>

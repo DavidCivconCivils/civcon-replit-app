@@ -1,0 +1,1049 @@
+# Complete Training Matrix Module - Idiot-Proof Instructions for LLM
+
+## OBJECTIVE
+Build a single "Training Matrix" page in the Civcon Office SaaS app. This is ONE menu item in the sidebar that opens ONE comprehensive page for managing all employee training and certifications.
+
+---
+
+## PART 1: ADD TO SIDEBAR NAVIGATION
+
+### Step 1: Locate Your Sidebar File
+Find the file called `Sidebar.jsx` (it's probably in `components/layout/Sidebar.jsx`)
+
+### Step 2: Add Training Matrix Menu Item
+In the `menuItems` array, add this new item to the PROCUREMENT section:
+
+```jsx
+{
+  section: 'PROCUREMENT',
+  items: [
+    { name: 'Dashboard', icon: '📊', path: '/' },
+    { name: 'Projects', icon: '📁', path: '/projects' },
+    { name: 'Suppliers', icon: '🏢', path: '/suppliers' },
+    { name: 'Catalog', icon: '📚', path: '/catalog' },
+    { name: 'Subcontractors', icon: '👥', path: '/subcontractors' },
+    { name: 'Requisitions', icon: '📋', path: '/requisitions' },
+    { name: 'Purchase Orders', icon: '🛒', path: '/purchase-orders' },
+    { name: 'Training Matrix', icon: '🎓', path: '/training-matrix', badge: '12' }, // ADD THIS LINE
+  ]
+}
+```
+
+**What this does:**
+- Adds a new clickable menu item called "Training Matrix"
+- Uses a graduation cap emoji (🎓) as the icon
+- When clicked, navigates to `/training-matrix` page
+- Shows a red badge with "12" to indicate 12 certifications need attention
+
+---
+
+## PART 2: CREATE THE PAGE STRUCTURE
+
+### Step 3: Create New Page File
+Create a new file at: `pages/TrainingMatrix.jsx`
+
+### Step 4: Copy This Exact Code
+
+```jsx
+import React, { useState, useEffect } from 'react';
+
+const TrainingMatrix = () => {
+  // STATE MANAGEMENT
+  const [activeView, setActiveView] = useState('dashboard'); // dashboard, employees, or calendar
+  const [employees, setEmployees] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [loading, setLoading] = useState(true);
+
+  // LOAD DATA WHEN PAGE OPENS
+  useEffect(() => {
+    loadTrainingData();
+  }, []);
+
+  const loadTrainingData = async () => {
+    setLoading(true);
+    try {
+      // REPLACE THIS WITH YOUR ACTUAL API CALL
+      const response = await fetch('/api/training/employees');
+      const data = await response.json();
+      setEmployees(data);
+    } catch (error) {
+      console.error('Failed to load training data:', error);
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-8">
+      {/* PAGE HEADER */}
+      <PageHeader activeView={activeView} setActiveView={setActiveView} />
+      
+      {/* MAIN CONTENT AREA */}
+      <div className="mt-6">
+        {activeView === 'dashboard' && <DashboardView employees={employees} />}
+        {activeView === 'employees' && (
+          <EmployeesView 
+            employees={employees}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+          />
+        )}
+        {activeView === 'calendar' && <CalendarView employees={employees} />}
+      </div>
+    </div>
+  );
+};
+
+export default TrainingMatrix;
+```
+
+**What this does:**
+- Creates the main page container
+- Manages 3 different views: Dashboard, Employees List, Calendar
+- Loads employee training data from your API
+- Handles search and filtering
+
+---
+
+## PART 3: BUILD THE PAGE HEADER
+
+### Step 5: Add Header Component (in same file)
+
+```jsx
+const PageHeader = ({ activeView, setActiveView }) => {
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      {/* TOP ROW: Title and Action Buttons */}
+      <div className="flex justify-between items-start mb-6">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+            <span className="text-4xl">🎓</span>
+            Training Matrix
+          </h1>
+          <p className="text-gray-600 mt-2">
+            Manage employee certifications, track compliance, and schedule renewals
+          </p>
+        </div>
+        
+        {/* ACTION BUTTONS */}
+        <div className="flex gap-3">
+          <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 transition-colors">
+            <span>📥</span>
+            <span className="font-medium">Export Excel</span>
+          </button>
+          <button className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-2 transition-colors">
+            <span>📊</span>
+            <span className="font-medium">Generate Report</span>
+          </button>
+          <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2 transition-colors">
+            <span>➕</span>
+            <span className="font-medium">Add Training</span>
+          </button>
+        </div>
+      </div>
+
+      {/* BOTTOM ROW: View Switcher Tabs */}
+      <div className="flex gap-2 border-t border-gray-200 pt-4">
+        <ViewTab
+          label="Dashboard"
+          icon="📊"
+          active={activeView === 'dashboard'}
+          onClick={() => setActiveView('dashboard')}
+        />
+        <ViewTab
+          label="Employees"
+          icon="👥"
+          count={48}
+          active={activeView === 'employees'}
+          onClick={() => setActiveView('employees')}
+        />
+        <ViewTab
+          label="Renewal Calendar"
+          icon="📅"
+          active={activeView === 'calendar'}
+          onClick={() => setActiveView('calendar')}
+          badge="12"
+        />
+      </div>
+    </div>
+  );
+};
+
+// VIEW TAB BUTTON COMPONENT
+const ViewTab = ({ label, icon, active, onClick, count, badge }) => {
+  return (
+    <button
+      onClick={onClick}
+      className={`
+        px-6 py-3 rounded-lg font-medium transition-all flex items-center gap-2
+        ${active 
+          ? 'bg-blue-600 text-white shadow-md' 
+          : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+        }
+      `}
+    >
+      <span className="text-xl">{icon}</span>
+      <span>{label}</span>
+      {count && (
+        <span className={`text-sm px-2 py-0.5 rounded-full ${
+          active ? 'bg-blue-500' : 'bg-gray-300'
+        }`}>
+          {count}
+        </span>
+      )}
+      {badge && (
+        <span className="bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+};
+```
+
+**What this does:**
+- Shows page title and description
+- Provides 3 action buttons: Export, Report, Add Training
+- Has 3 clickable tabs to switch views: Dashboard, Employees, Calendar
+- Active tab is highlighted in blue
+
+---
+
+## PART 4: BUILD THE DASHBOARD VIEW
+
+### Step 6: Add Dashboard View Component
+
+```jsx
+const DashboardView = ({ employees }) => {
+  // CALCULATE STATISTICS FROM EMPLOYEE DATA
+  const stats = {
+    totalEmployees: employees.length,
+    fullyCompliant: employees.filter(e => e.status === 'compliant').length,
+    expiringSoon: employees.filter(e => e.status === 'expiring').length,
+    expired: employees.filter(e => e.status === 'expired').length,
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* ALERT BANNER - Shows if there are urgent items */}
+      {stats.expired > 0 && (
+        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg">
+          <div className="flex items-start gap-3">
+            <span className="text-2xl">🚨</span>
+            <div>
+              <h3 className="font-bold text-red-900">Urgent Action Required</h3>
+              <p className="text-red-800 text-sm mt-1">
+                {stats.expired} certifications have expired. Employees may not be compliant to work.
+              </p>
+              <button className="mt-3 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-sm font-medium">
+                View Expired Certifications →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4 METRIC CARDS IN A ROW */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <MetricCard
+          title="Total Employees"
+          value={stats.totalEmployees}
+          icon="👥"
+          color="blue"
+          subtitle="In training matrix"
+        />
+        <MetricCard
+          title="Fully Compliant"
+          value={stats.fullyCompliant}
+          icon="✅"
+          color="green"
+          subtitle="All certifications valid"
+          percentage={Math.round((stats.fullyCompliant / stats.totalEmployees) * 100)}
+        />
+        <MetricCard
+          title="Expiring Soon"
+          value={stats.expiringSoon}
+          icon="⚠️"
+          color="orange"
+          subtitle="Within 30 days"
+        />
+        <MetricCard
+          title="Expired"
+          value={stats.expired}
+          icon="❌"
+          color="red"
+          subtitle="Need immediate renewal"
+          urgent={true}
+        />
+      </div>
+
+      {/* TWO COLUMN LAYOUT */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* LEFT: Certification Breakdown */}
+        <CertificationBreakdown employees={employees} />
+        
+        {/* RIGHT: Upcoming Renewals */}
+        <UpcomingRenewals employees={employees} />
+      </div>
+
+      {/* FULL WIDTH: Compliance by Role */}
+      <ComplianceByRole employees={employees} />
+    </div>
+  );
+};
+
+// METRIC CARD COMPONENT
+const MetricCard = ({ title, value, icon, color, subtitle, percentage, urgent }) => {
+  const colorStyles = {
+    blue: 'bg-blue-50 border-blue-200 text-blue-600',
+    green: 'bg-green-50 border-green-200 text-green-600',
+    orange: 'bg-orange-50 border-orange-200 text-orange-600',
+    red: 'bg-red-50 border-red-200 text-red-600',
+  };
+
+  return (
+    <div className={`rounded-xl border-2 p-6 ${urgent ? 'shadow-lg animate-pulse' : 'shadow'} bg-white`}>
+      <div className="flex items-center justify-between mb-4">
+        <div className={`w-14 h-14 rounded-xl flex items-center justify-center text-3xl ${colorStyles[color]}`}>
+          {icon}
+        </div>
+        {percentage && (
+          <div className="text-right">
+            <span className="text-2xl font-bold text-gray-900">{percentage}%</span>
+          </div>
+        )}
+      </div>
+      <p className="text-gray-600 text-sm font-medium mb-1">{title}</p>
+      <p className="text-4xl font-bold text-gray-900 mb-1">{value}</p>
+      <p className="text-gray-500 text-xs">{subtitle}</p>
+    </div>
+  );
+};
+
+// CERTIFICATION BREAKDOWN COMPONENT
+const CertificationBreakdown = ({ employees }) => {
+  // Count certifications by status
+  const certTypes = [
+    { name: 'CSCS', total: 48, expiring: 5, expired: 2 },
+    { name: 'CPCS', total: 35, expiring: 3, expired: 1 },
+    { name: 'NPORS', total: 28, expiring: 2, expired: 0 },
+    { name: 'First Aid', total: 48, expiring: 8, expired: 4 },
+    { name: 'Manual Handling', total: 48, expiring: 4, expired: 1 },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <h3 className="text-lg font-bold text-gray-900 mb-4">Certification Overview</h3>
+      <div className="space-y-4">
+        {certTypes.map((cert, idx) => (
+          <div key={idx} className="border-b border-gray-100 pb-3 last:border-0">
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-medium text-gray-900">{cert.name}</span>
+              <span className="text-sm text-gray-600">{cert.total} total</span>
+            </div>
+            <div className="flex gap-2">
+              <div className="flex-1 bg-green-500 h-2 rounded-full" style={{ width: '70%' }}></div>
+              {cert.expiring > 0 && (
+                <div className="bg-orange-500 h-2 rounded-full" style={{ width: '20%' }}></div>
+              )}
+              {cert.expired > 0 && (
+                <div className="bg-red-500 h-2 rounded-full" style={{ width: '10%' }}></div>
+              )}
+            </div>
+            <div className="flex gap-4 mt-2 text-xs">
+              <span className="text-green-600">✓ Valid</span>
+              {cert.expiring > 0 && <span className="text-orange-600">⚠ {cert.expiring} expiring</span>}
+              {cert.expired > 0 && <span className="text-red-600">✗ {cert.expired} expired</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+// UPCOMING RENEWALS COMPONENT
+const UpcomingRenewals = ({ employees }) => {
+  const renewals = [
+    { employee: 'Ian Henderson', cert: 'CSCS', expires: '2025-11-15', days: 10 },
+    { employee: 'David Bradford', cert: 'First Aid', expires: '2025-11-20', days: 15 },
+    { employee: 'Dan Cunningham', cert: 'CPCS', expires: '2025-11-25', days: 20 },
+    { employee: 'Alan Jones', cert: 'Manual Handling', expires: '2025-11-28', days: 23 },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <h3 className="text-lg font-bold text-gray-900 mb-4">Upcoming Renewals (Next 30 Days)</h3>
+      <div className="space-y-3">
+        {renewals.map((renewal, idx) => (
+          <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+            <div className="flex-1">
+              <p className="font-medium text-gray-900">{renewal.employee}</p>
+              <p className="text-sm text-gray-600">{renewal.cert}</p>
+            </div>
+            <div className="text-right">
+              <span className={`
+                px-3 py-1 rounded-full text-xs font-bold
+                ${renewal.days <= 15 
+                  ? 'bg-red-100 text-red-700' 
+                  : 'bg-orange-100 text-orange-700'
+                }
+              `}>
+                {renewal.days} days
+              </span>
+              <p className="text-xs text-gray-500 mt-1">{renewal.expires}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+      <button className="w-full mt-4 px-4 py-2 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 font-medium">
+        View All Renewals
+      </button>
+    </div>
+  );
+};
+
+// COMPLIANCE BY ROLE COMPONENT
+const ComplianceByRole = ({ employees }) => {
+  const roles = [
+    { name: 'Groundworkers', total: 15, compliant: 12, expiring: 2, expired: 1 },
+    { name: 'Dumper Drivers', total: 8, compliant: 7, expiring: 1, expired: 0 },
+    { name: 'Labourers', total: 10, compliant: 8, expiring: 1, expired: 1 },
+    { name: 'Site Engineers', total: 6, compliant: 5, expiring: 1, expired: 0 },
+    { name: 'Plant Operators', total: 9, compliant: 6, expiring: 2, expired: 1 },
+  ];
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-6">
+      <h3 className="text-lg font-bold text-gray-900 mb-4">Compliance by Role</h3>
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+        {roles.map((role, idx) => {
+          const complianceRate = Math.round((role.compliant / role.total) * 100);
+          return (
+            <div key={idx} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+              <p className="font-medium text-gray-900 mb-2">{role.name}</p>
+              <p className="text-3xl font-bold text-gray-900 mb-1">{complianceRate}%</p>
+              <p className="text-sm text-gray-600 mb-3">{role.compliant} of {role.total}</p>
+              <div className="flex gap-1 text-xs">
+                <span className="text-green-600">✓{role.compliant}</span>
+                {role.expiring > 0 && <span className="text-orange-600">⚠{role.expiring}</span>}
+                {role.expired > 0 && <span className="text-red-600">✗{role.expired}</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+```
+
+**What this does:**
+- Shows 4 big metric cards at the top (Total, Compliant, Expiring, Expired)
+- Shows certification breakdown by type (CSCS, CPCS, etc.)
+- Lists upcoming renewals in the next 30 days
+- Shows compliance percentage for each job role
+- Red alert banner if anything is expired
+
+---
+
+## PART 5: BUILD THE EMPLOYEES VIEW
+
+### Step 7: Add Employees List View
+
+```jsx
+const EmployeesView = ({ employees, searchTerm, setSearchTerm, statusFilter, setStatusFilter }) => {
+  const [expandedEmployee, setExpandedEmployee] = useState(null);
+  const [selectedEmployees, setSelectedEmployees] = useState([]);
+
+  // FILTER EMPLOYEES BASED ON SEARCH AND STATUS
+  const filteredEmployees = employees.filter(emp => {
+    const matchesSearch = emp.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || emp.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* FILTERS BAR */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* SEARCH BOX */}
+          <div className="md:col-span-2">
+            <input
+              type="text"
+              placeholder="🔍 Search employee name, role, or ID..."
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          {/* STATUS FILTER */}
+          <select
+            className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">All Statuses</option>
+            <option value="compliant">✅ Compliant Only</option>
+            <option value="expiring">⚠️ Expiring Soon</option>
+            <option value="expired">❌ Expired</option>
+          </select>
+
+          {/* SORT BY */}
+          <select className="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+            <option>Sort by Name</option>
+            <option>Sort by Role</option>
+            <option>Sort by Status</option>
+            <option>Sort by Expiry Date</option>
+          </select>
+        </div>
+
+        {/* RESULTS COUNT */}
+        <p className="text-sm text-gray-600 mt-4">
+          Showing {filteredEmployees.length} of {employees.length} employees
+        </p>
+      </div>
+
+      {/* BULK ACTIONS BAR (shows when employees selected) */}
+      {selectedEmployees.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center justify-between">
+          <span className="font-medium text-blue-900">
+            {selectedEmployees.length} employee{selectedEmployees.length > 1 ? 's' : ''} selected
+          </span>
+          <div className="flex gap-2">
+            <button className="px-4 py-2 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 font-medium">
+              📧 Send Reminders
+            </button>
+            <button className="px-4 py-2 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 font-medium">
+              📅 Schedule Training
+            </button>
+            <button className="px-4 py-2 bg-white border border-blue-300 rounded-lg hover:bg-blue-50 font-medium">
+              📥 Export Selected
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* EMPLOYEE TABLE */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <table className="w-full">
+          <thead className="bg-gray-50 border-b border-gray-200">
+            <tr>
+              <th className="w-12 px-4 py-4">
+                <input 
+                  type="checkbox" 
+                  className="w-4 h-4 rounded border-gray-300"
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedEmployees(filteredEmployees.map(emp => emp.id));
+                    } else {
+                      setSelectedEmployees([]);
+                    }
+                  }}
+                />
+              </th>
+              <th className="text-left px-4 py-4 text-sm font-semibold text-gray-700">Employee</th>
+              <th className="text-left px-4 py-4 text-sm font-semibold text-gray-700">Role</th>
+              <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700">Status</th>
+              <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700">Valid</th>
+              <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700">Expiring</th>
+              <th className="text-center px-4 py-4 text-sm font-semibold text-gray-700">Expired</th>
+              <th className="text-right px-4 py-4 text-sm font-semibold text-gray-700">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredEmployees.map((employee) => (
+              <EmployeeRow
+                key={employee.id}
+                employee={employee}
+                expanded={expandedEmployee === employee.id}
+                onToggle={() => setExpandedEmployee(
+                  expandedEmployee === employee.id ? null : employee.id
+                )}
+                selected={selectedEmployees.includes(employee.id)}
+                onSelect={(selected) => {
+                  if (selected) {
+                    setSelectedEmployees([...selectedEmployees, employee.id]);
+                  } else {
+                    setSelectedEmployees(selectedEmployees.filter(id => id !== employee.id));
+                  }
+                }}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+// EMPLOYEE ROW COMPONENT (with expand/collapse)
+const EmployeeRow = ({ employee, expanded, onToggle, selected, onSelect }) => {
+  const statusConfig = {
+    compliant: { bg: 'bg-green-100', text: 'text-green-700', icon: '✅', label: 'Compliant' },
+    expiring: { bg: 'bg-orange-100', text: 'text-orange-700', icon: '⚠️', label: 'Expiring' },
+    expired: { bg: 'bg-red-100', text: 'text-red-700', icon: '❌', label: 'Expired' }
+  };
+
+  const status = statusConfig[employee.status];
+
+  return (
+    <>
+      {/* MAIN ROW */}
+      <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+        <td className="px-4 py-4">
+          <input 
+            type="checkbox" 
+            className="w-4 h-4 rounded border-gray-300"
+            checked={selected}
+            onChange={(e) => onSelect(e.target.checked)}
+          />
+        </td>
+        <td className="px-4 py-4">
+          <div className="flex items-center gap-3">
+            {/* EMPLOYEE INITIALS AVATAR */}
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center font-bold text-white text-sm shadow-md">
+              {employee.name.split(' ').map(n => n[0]).join('')}
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900">{employee.name}</p>
+              <p className="text-sm text-gray-500">{employee.phone || 'No phone'}</p>
+            </div>
+          </div>
+        </td>
+        <td className="px-4 py-4 text-sm text-gray-700 font-medium">{employee.role}</td>
+        <td className="px-4 py-4">
+          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold ${status.bg} ${status.text}`}>
+            <span>{status.icon}</span>
+            <span>{status.label}</span>
+          </span>
+        </td>
+        <td className="px-4 py-4 text-center">
+          <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-green-100 text-green-700 font-bold">
+            {employee.validCerts}
+          </span>
+        </td>
+        <td className="px-4 py-4 text-center">
+          {employee.expiringCerts > 0 && (
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-orange-100 text-orange-700 font-bold">
+              {employee.expiringCerts}
+            </span>
+          )}
+        </td>
+        <td className="px-4 py-4 text-center">
+          {employee.expiredCerts > 0 && (
+            <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-red-100 text-red-700 font-bold">
+              {employee.expiredCerts}
+            </span>
+          )}
+        </td>
+        <td className="px-4 py-4 text-right">
+          <button
+            onClick={onToggle}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium text-sm transition-colors"
+          >
+            {expanded ? 'Hide ▲' : 'View Details ▼'}
+          </button>
+        </td>
+      </tr>
+
+      {/* EXPANDED DETAILS ROW */}
+      {expanded && (
+        <tr className="bg-gradient-to-r from-gray-50 to-gray-100">
+          <td colSpan="8" className="px-8 py-8">
+            <div className="max-w-6xl">
+              <h4 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
+                <span>📋</span>
+                Certification Details for {employee.name}
+              </h4>
+              
+              {/* CERTIFICATION CARDS GRID */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                {employee.certifications.map((cert, idx) => (
+                  <CertificationCard key={idx} cert={cert} />
+                ))}
+              </div>
+
+              {/* ACTION BUTTONS */}
+              <div className="flex gap-3 pt-4 border-t border-gray-300">
+                <button className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium flex items-center gap-2">
+                  <span>➕</span>
+                  Add Certification
+                </button>
+                <button className="px-6 py-3 border border-gray-300 bg-white rounded-lg hover:bg-gray-50 font-medium flex items-center gap-2">
+                  <span>📧</span>
+                  Send Reminder
+                </button>
+                <button className="px-6 py-3 border border-gray-300 bg-white rounded-lg hover:bg-gray-50 font-medium flex items-center gap-2">
+                  <span>📥</span>
+                  Download Record
+                </button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+};
+
+// CERTIFICATION CARD COMPONENT
+const CertificationCard = ({ cert }) => {
+  // Calculate days until expiry
+  const expiryDate = new Date(cert.expires);
+  const today = new Date();
+  const daysUntilExpiry = Math.floor((expiryDate - today) / (1000 * 60 * 60 * 24));
+  
+  // Determine status and styling
+  let statusColor = 'border-green-400 bg-green-50';
+  let statusIcon = '✅';
+  let statusText = 'Valid';
+  
+  if (daysUntilExpiry < 0) {
+    statusColor = 'border-red-400 bg-red-50';
+    statusIcon = '❌';
+    statusText = 'EXPIRED';
+  } else if (daysUntilExpiry <= 30) {
+    statusColor = 'border-orange-400 bg-orange-50';
+    statusIcon = '⚠️';
+    statusText = 'Expiring Soon';
+  }
+
+  return (
+    <div className={`border-2 rounded-xl p-5 ${statusColor} transition-all hover:shadow-lg`}>
+      <div className="flex items-start justify-between mb-3">
+        <h5 className="font-bold text-gray-900 text-lg">{cert.name}</h5>
+        <span className="text-2xl">{statusIcon}</span>
+      </div>
+      
+      <div className="space-y-2 text-sm mb-4">
+        <div className="flex justify-between">
+          <span className="text-gray-600">ID Number:</span>
+          <span className="font-semibold text-gray-900">{cert.id}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-600">Completed:</span>
+          <span className="font-medium text-gray-900">{cert.completed}</span>
+        </div>
+        <div className="flex justify-between">
+          <span className="text-gray-600">Expires:</span>
+          <span className="font-medium text-gray-900">{cert.expires}</span>
+        </div>
+      </div>
+
+      {/* STATUS BADGE */}
+      <div className="pt-3 border-t border-gray-300">
+        {daysUntilExpiry >= 0 ? (
+          <p className="font-bold text-center text-gray-900">
+            {daysUntilExpiry} days remaining
+          </p>
+        ) : (
+          <p className="font-bold text-center text-red-600">
+            Expired {Math.abs(daysUntilExpiry)} days ago
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
+```
+
+**What this does:**
+- Shows search box and filters at the top
+- Lists all employees in a table
+- Each row shows: name, role, status, count of valid/expiring/expired certs
+- Click "View Details" to expand and see all certifications
+- Each certification shown in a card with expiry date
+- Can select multiple employees for bulk actions
+
+---
+
+## PART 6: BUILD THE CALENDAR VIEW
+
+### Step 8: Add Calendar View
+
+```jsx
+const CalendarView = ({ employees }) => {
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+
+  // Get all certifications expiring in selected month
+  const expiringCertifications = [];
+  employees.forEach(emp => {
+    emp.certifications.forEach(cert => {
+      const expDate = new Date(cert.expires);
+      if (expDate.getMonth() === selectedMonth && expDate.getFullYear() === selectedYear) {
+        expiringCertifications.push({
+          ...cert,
+          employeeName: emp.name,
+          employeeRole: emp.role,
+          date: expDate.getDate()
+        });
+      }
+    });
+  });
+
+  // Group by date
+  const certsByDate = {};
+  expiringCertifications.forEach(cert => {
+    if (!certsByDate[cert.date]) {
+      certsByDate[cert.date] = [];
+    }
+    certsByDate[cert.date].push(cert);
+  });
+
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 
+                  'July', 'August', 'September', 'October', 'November', 'December'];
+
+  return (
+    <div className="space-y-6">
+      {/* MONTH/YEAR SELECTOR */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xl font-bold text-gray-900">Renewal Calendar</h3>
+          <div className="flex gap-3">
+            <select 
+              className="px-4 py-2 border border-gray-300 rounded-lg"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+            >
+              {months.map((month, idx) => (
+                <option key={idx} value={idx}>{month}</option>
+              ))}
+            </select>
+            <select 
+              className="px-4 py-2 border border-gray-300 rounded-lg"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+            >
+              <option value={2024}>2024</option>
+              <option value={2025}>2025</option>
+              <option value={2026}>2026</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* SUMMARY STATS FOR SELECTED MONTH */}
+      <div className="grid grid-cols-3 gap-6">
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <p className="text-gray-600 text-sm mb-2">Expiring This Month</p>
+          <p className="text-4xl font-bold text-gray-900">{expiringCertifications.length}</p>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <p className="text-gray-600 text-sm mb-2">Employees Affected</p>
+          <p className="text-4xl font-bold text-gray-900">
+            {new Set(expiringCertifications.map(c => c.employeeName)).size}
+          </p>
+        </div>
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <p className="text-gray-600 text-sm mb-2">Est. Renewal Cost</p>
+          <p className="text-4xl font-bold text-gray-900">£{expiringCertifications.length * 150}</p>
+        </div>
+      </div>
+
+      {/* DAILY BREAKDOWN */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h4 className="font-bold text-gray-900 mb-4">Certifications by Date</h4>
+        {Object.keys(certsByDate).length === 0 ? (
+          <p className="text-gray-500 text-center py-8">
+            No certifications expiring in {months[selectedMonth]} {selectedYear}
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {Object.keys(certsByDate).sort((a, b) => a - b).map(date => (
+              <div key={date} className="border border-gray-200 rounded-lg p-4">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+                    <span className="font-bold text-blue-700">{date}</span>
+                  </div>
+                  <div>
+                    <p className="font-bold text-gray-900">
+                      {months[selectedMonth]} {date}, {selectedYear}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      {certsByDate[date].length} certification{certsByDate[date].length > 1 ? 's' : ''} expiring
+                    </p>
+                  </div>
+                </div>
+                <div className="ml-15 space-y-2">
+                  {certsByDate[date].map((cert, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                      <div>
+                        <p className="font-medium text-gray-900">{cert.employeeName}</p>
+                        <p className="text-sm text-gray-600">{cert.name} • {cert.employeeRole}</p>
+                      </div>
+                      <button className="px-3 py-1 bg-orange-100 text-orange-700 rounded-lg text-sm font-medium hover:bg-orange-200">
+                        Schedule Renewal
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+```
+
+**What this does:**
+- Shows a month/year selector
+- Lists all certifications expiring in that month
+- Groups them by date
+- Shows summary: total expiring, employees affected, estimated cost
+- Each day shows which employee's certification expires
+
+---
+
+## PART 7: ADD MOCK DATA FOR TESTING
+
+### Step 9: Add Test Data
+
+```jsx
+// ADD THIS CONSTANT AT THE TOP OF YOUR FILE (after imports)
+const MOCK_EMPLOYEES = [
+  {
+    id: 1,
+    name: 'Ian Henderson',
+    phone: '07902 932596',
+    role: 'Dumper Driver',
+    status: 'compliant',
+    validCerts: 6,
+    expiringCerts: 0,
+    expiredCerts: 0,
+    certifications: [
+      { name: 'CSCS', id: '01263441', completed: '31/Jan/2025', expires: '2030-01-31' },
+      { name: 'CPCS', id: '30001765', completed: '31/Jan/2025', expires: '2030-01-31' },
+      { name: 'NPORS', id: '30091', completed: '30/Jun/2026', expires: '2031-06-30' },
+      { name: 'Driving License', id: 'HENDA639RS82', completed: '03/Feb/2025', expires: '2035-03-03' },
+      { name: 'Abrasive Wheels', id: '34/00/1426', completed: '04/Sep/2025', expires: '2027-09-04' },
+      { name: 'Highways Passport', id: '34/00/1426', completed: '01/May/2025', expires: '2026-05-01' }
+    ]
+  },
+  {
+    id: 2,
+    name: 'David Bradford',
+    phone: '',
+    role: 'Labourer',
+    status: 'expiring',
+    validCerts: 4,
+    expiringCerts: 2,
+    expiredCerts: 0,
+    certifications: [
+      { name: 'CSCS', id: '34357134', completed: '28/Feb/2027', expires: '2032-02-28' },
+      { name: 'First Aid', id: '56012', completed: '10/Sep/2023', expires: '2025-11-20' },
+      { name: 'Manual Handling', id: 'MH456', completed: '15/Jan/2024', expires: '2025-12-15' },
+      { name: 'Highways Passport', id: '54213', completed: '01/Feb/2024', expires: '2026-02-01' }
+    ]
+  },
+  {
+    id: 3,
+    name: 'Dan Cunningham',
+    phone: '',
+    role: 'Groundworker',
+    status: 'expired',
+    validCerts: 2,
+    expiringCerts: 1,
+    expiredCerts: 2,
+    certifications: [
+      { name: 'CSCS', id: '45900021', completed: '30/Jun/2018', expires: '2023-06-30' },
+      { name: 'CPCS', id: '45052101', completed: '30/Jun/2023', expires: '2028-06-30' },
+      { name: 'Manual Handling', id: 'MH123', completed: '01/Mar/2022', expires: '2024-03-01' },
+      { name: 'First Aid', id: 'FA789', completed: '20/Apr/2024', expires: '2027-04-20' }
+    ]
+  }
+];
+
+// Then in your component, use this mock data:
+const [employees, setEmployees] = useState(MOCK_EMPLOYEES); // Replace the empty array
+```
+
+---
+
+## PART 8: CONNECT TO YOUR ROUTER
+
+### Step 10: Add Route to App
+
+In your `App.jsx` or routing file:
+
+```jsx
+import TrainingMatrix from './pages/TrainingMatrix';
+
+// In your Routes:
+<Route path="/training-matrix" element={<TrainingMatrix />} />
+```
+
+---
+
+## PART 9: API ENDPOINTS NEEDED
+
+### Step 11: Create These API Endpoints
+
+Your backend needs these endpoints:
+
+```
+GET /api/training/employees
+- Returns all employees with certifications
+- Response format: array of employee objects
+
+GET /api/training/statistics
+- Returns dashboard statistics
+- Response: { totalEmployees, compliant, expiring, expired }
+
+POST /api/training/certification
+- Add new certification for employee
+- Body: { employeeId, certType, certNumber, completed, expires }
+
+PUT /api/training/certification/:id
+- Update existing certification
+- Body: { expires, certNumber, etc }
+
+DELETE /api/training/certification/:id
+- Remove certification
+
+POST /api/training/reminder
+- Send email reminder to employee(s)
+- Body: { employeeIds: [1,2,3] }
+```
+
+---
+
+## SUMMARY OF WHAT YOU'VE BUILT
+
+### ✅ ONE menu item: "Training Matrix"
+### ✅ THREE views in one page:
+1. **Dashboard**: Shows metrics, charts, upcoming renewals
+2. **Employees**: Full list with search, filters, expandable rows
+3. **Calendar**: Shows renewals by month/date
+
+### ✅ KEY FUNCTIONS:
+- ✅ Search employees by name
+- ✅ Filter by compliance status
+- ✅ View all certifications for each employee
+- ✅ See expiry dates and days remaining
+- ✅ Visual alerts (red/orange/green)
+- ✅ Bulk select employees
+- ✅ Export functionality (buttons ready)
+- ✅ Add new certifications (buttons ready)
+- ✅ Send email reminders (buttons ready)
+- ✅ Calendar view of upcoming renewals
+
+---
+
+## NEXT STEPS TO MAKE IT LIVE
+
+1. **Connect to real API** - Replace MOCK_EMPLOYEES with actual API calls
+2. **Add export function** - Wire up the Export Excel button to generate XLSX files
+3. **Add email system** - Wire up Send Reminder buttons to send actual emails
+4. **Add form modals** - Create popup forms for "Add Training" button
+5. **Add authentication** - Only managers can see Training Matrix
+6. **Add mobile responsive** - Test on mobile devices
+
+Done! You now have a complete, beautiful training matrix in ONE menu item.

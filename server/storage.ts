@@ -19,6 +19,9 @@ import {
   sessions,
   errorLogs,
   supplierAuditTrail,
+  employees,
+  certificationTypes,
+  employeeCertifications,
   type User, 
   type Project, 
   type ProjectDeliveryAddress,
@@ -36,7 +39,10 @@ import {
   type ProjectPreferredSuppliers,
   type ErrorLog,
   type SupplierAuditTrail,
-  type PurchaseOrderAuditTrail
+  type PurchaseOrderAuditTrail,
+  type Employee,
+  type CertificationType,
+  type EmployeeCertification
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -56,7 +62,10 @@ import type {
   InsertProjectPreferredSuppliers,
   InsertErrorLog,
   InsertSupplierAuditTrail,
-  InsertPurchaseOrderAuditTrail
+  InsertPurchaseOrderAuditTrail,
+  InsertEmployee,
+  InsertCertificationType,
+  InsertEmployeeCertification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte, inArray } from "drizzle-orm";
@@ -233,6 +242,27 @@ export interface IStorage {
     downloadRate: number;
   }>;
   createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string>;
+
+  // Training Matrix - Employee operations
+  getEmployees(): Promise<Employee[]>;
+  getEmployee(id: number): Promise<Employee | undefined>;
+  createEmployee(employee: InsertEmployee): Promise<Employee>;
+  updateEmployee(id: number, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
+  deleteEmployee(id: number): Promise<boolean>;
+
+  // Training Matrix - Certification Type operations
+  getCertificationTypes(): Promise<CertificationType[]>;
+  getCertificationType(id: number): Promise<CertificationType | undefined>;
+  createCertificationType(certType: InsertCertificationType): Promise<CertificationType>;
+  updateCertificationType(id: number, certType: Partial<InsertCertificationType>): Promise<CertificationType | undefined>;
+  deleteCertificationType(id: number): Promise<boolean>;
+
+  // Training Matrix - Employee Certification operations
+  getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]>;
+  getAllEmployeeCertifications(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]>;
+  createEmployeeCertification(certification: InsertEmployeeCertification): Promise<EmployeeCertification>;
+  updateEmployeeCertification(id: number, certification: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined>;
+  deleteEmployeeCertification(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1923,6 +1953,174 @@ export class DatabaseStorage implements IStorage {
       return trackingToken;
     } catch (error) {
       console.error("Error creating tracking token:", error);
+      throw error;
+    }
+  }
+
+  async getEmployees(): Promise<Employee[]> {
+    try {
+      return await db.select().from(employees).orderBy(employees.lastName, employees.firstName);
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmployees', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async getEmployee(id: number): Promise<Employee | undefined> {
+    try {
+      const [employee] = await db.select().from(employees).where(eq(employees.id, id));
+      return employee;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async createEmployee(employeeData: InsertEmployee): Promise<Employee> {
+    try {
+      const [employee] = await db.insert(employees).values(employeeData).returning();
+      return employee;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createEmployee', error instanceof Error ? error : new Error(String(error)), undefined, undefined, employeeData);
+      throw error;
+    }
+  }
+
+  async updateEmployee(id: number, employeeData: Partial<InsertEmployee>): Promise<Employee | undefined> {
+    try {
+      const [employee] = await db
+        .update(employees)
+        .set({ ...employeeData, updatedAt: new Date() })
+        .where(eq(employees.id, id))
+        .returning();
+      return employee;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id), employeeData);
+      throw error;
+    }
+  }
+
+  async deleteEmployee(id: number): Promise<boolean> {
+    try {
+      await db.delete(employees).where(eq(employees.id, id));
+      return true;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('deleteEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async getCertificationTypes(): Promise<CertificationType[]> {
+    try {
+      return await db.select().from(certificationTypes).orderBy(certificationTypes.sortOrder, certificationTypes.name);
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getCertificationTypes', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async getCertificationType(id: number): Promise<CertificationType | undefined> {
+    try {
+      const [certType] = await db.select().from(certificationTypes).where(eq(certificationTypes.id, id));
+      return certType;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async createCertificationType(certTypeData: InsertCertificationType): Promise<CertificationType> {
+    try {
+      const [certType] = await db.insert(certificationTypes).values(certTypeData).returning();
+      return certType;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, undefined, certTypeData);
+      throw error;
+    }
+  }
+
+  async updateCertificationType(id: number, certTypeData: Partial<InsertCertificationType>): Promise<CertificationType | undefined> {
+    try {
+      const [certType] = await db
+        .update(certificationTypes)
+        .set({ ...certTypeData, updatedAt: new Date() })
+        .where(eq(certificationTypes.id, id))
+        .returning();
+      return certType;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id), certTypeData);
+      throw error;
+    }
+  }
+
+  async deleteCertificationType(id: number): Promise<boolean> {
+    try {
+      await db.delete(certificationTypes).where(eq(certificationTypes.id, id));
+      return true;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('deleteCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]> {
+    try {
+      return await db.select().from(employeeCertifications).where(eq(employeeCertifications.employeeId, employeeId));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmployeeCertifications', error instanceof Error ? error : new Error(String(error)), undefined, String(employeeId));
+      throw error;
+    }
+  }
+
+  async getAllEmployeeCertifications(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]> {
+    try {
+      const results = await db
+        .select()
+        .from(employeeCertifications)
+        .leftJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
+      
+      return results.map(row => ({
+        ...row.employee_certifications,
+        employee: row.employees!,
+        certificationType: row.certification_types!
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getAllEmployeeCertifications', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
+    try {
+      const [certification] = await db.insert(employeeCertifications).values(certificationData).returning();
+      return certification;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, undefined, certificationData);
+      throw error;
+    }
+  }
+
+  async updateEmployeeCertification(id: number, certificationData: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined> {
+    try {
+      const [certification] = await db
+        .update(employeeCertifications)
+        .set({ ...certificationData, updatedAt: new Date() })
+        .where(eq(employeeCertifications.id, id))
+        .returning();
+      return certification;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, String(id), certificationData);
+      throw error;
+    }
+  }
+
+  async deleteEmployeeCertification(id: number): Promise<boolean> {
+    try {
+      await db.delete(employeeCertifications).where(eq(employeeCertifications.id, id));
+      return true;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('deleteEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
       throw error;
     }
   }
