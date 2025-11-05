@@ -129,23 +129,23 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
         <div className="flex flex-col sm:flex-row gap-3">
           <button 
             onClick={onAddEmployee}
-            className="px-4 py-2.5 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium"
+            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-md"
             data-testid="button-add-employee"
           >
-            Add Employee
-          </button>
-          <button 
-            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
-            data-testid="button-generate-report"
-          >
-            Generate Report
+            + Add Employee
           </button>
           <button 
             onClick={onAddTraining}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-md"
+            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
             data-testid="button-add-training"
           >
-            + Add Certification
+            Add Certification
+          </button>
+          <button 
+            className="px-4 py-2.5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium"
+            data-testid="button-generate-report"
+          >
+            Generate Report
           </button>
         </div>
       </div>
@@ -369,7 +369,7 @@ function EmptyState({
       
       <button 
         onClick={onAction}
-        className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold shadow-md text-lg"
+        className="px-8 py-3.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-xl font-semibold text-lg"
       >
         {actionLabel}
       </button>

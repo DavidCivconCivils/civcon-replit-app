@@ -43,12 +43,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: employees = [] } = useQuery<Employee[]>({
+  const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
+    enabled: isOpen,
   });
 
-  const { data: certificationTypes = [] } = useQuery<CertificationType[]>({
+  const { data: certificationTypes = [], isLoading: isLoadingCertTypes } = useQuery<CertificationType[]>({
     queryKey: ["/api/training/certification-types"],
+    enabled: isOpen,
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -207,15 +209,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="employeeId"
                   value={formData.employeeId}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                  disabled={isLoadingEmployees}
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                     errors.employeeId 
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
-                  }`}
+                      ? 'border-red-300 focus:border-red-500' 
+                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                  } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
                   data-testid="select-employee"
                 >
-                  <option value="">Select an employee...</option>
-                  {employees.filter(e => e.status === "Active").map((employee) => (
+                  <option value="">{isLoadingEmployees ? 'Loading employees...' : 'Select an employee...'}</option>
+                  {!isLoadingEmployees && employees.filter(e => e.status === "Active").map((employee) => (
                     <option key={employee.id} value={employee.id}>
                       {employee.firstName} {employee.lastName} - {employee.role}
                     </option>
@@ -234,15 +237,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="certificationTypeId"
                   value={formData.certificationTypeId}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                  disabled={isLoadingCertTypes}
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                     errors.certificationTypeId 
-                      ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
-                  }`}
+                      ? 'border-red-300 focus:border-red-500' 
+                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                  } ${isLoadingCertTypes ? 'opacity-50 cursor-wait' : ''}`}
                   data-testid="select-certification-type"
                 >
-                  <option value="">Select a certification...</option>
-                  {certificationTypes.map((certType) => (
+                  <option value="">{isLoadingCertTypes ? 'Loading certifications...' : 'Select a certification...'}</option>
+                  {!isLoadingCertTypes && certificationTypes.map((certType) => (
                     <option key={certType.id} value={certType.id}>
                       {certType.name}
                       {certType.validityPeriodMonths && ` (${certType.validityPeriodMonths} months validity)`}
