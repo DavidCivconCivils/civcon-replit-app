@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useState, useRef } from "react";
+import { X, Plus } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeSchema } from "@shared/schema";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import type { JobRole } from "@shared/schema";
+import { DropdownPortal } from "@/components/ui/dropdown-portal";
 
 type AddEmployeeModalProps = {
   isOpen: boolean;
@@ -27,6 +28,9 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [jobRoleInput, setJobRoleInput] = useState("");
+  const jobRoleTriggerRef = useRef<HTMLInputElement>(null);
 
   // Fetch job roles
   const { data: jobRoles = [], isLoading: jobRolesLoading } = useQuery<JobRole[]>({
@@ -42,8 +46,10 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
     }
   };
 
-  const handleJobRoleChange = (value: string) => {
-    setFormData(prev => ({ ...prev, jobRoleId: parseInt(value) }));
+  const handleSelectJobRole = (role: JobRole) => {
+    setFormData(prev => ({ ...prev, jobRoleId: role.id }));
+    setJobRoleInput(role.name);
+    setDropdownOpen(false);
     if (errors.jobRoleId) {
       setErrors(prev => ({ ...prev, jobRoleId: "" }));
     }
@@ -55,6 +61,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
       await queryClient.invalidateQueries({ queryKey: ["/api/training/job-roles"] });
       
       setFormData(prev => ({ ...prev, jobRoleId: newJobRole.id }));
+      setJobRoleInput(newJobRole.name);
+      setDropdownOpen(false);
       
       toast({
         title: "Job Role Created",
@@ -246,43 +254,81 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                   <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                     Job Role <span className="text-red-500">*</span>
                   </label>
-                  {jobRolesLoading ? (
-                    <div className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-700 flex items-center">
-                      <div className="h-4 bg-gray-300 dark:bg-gray-600 rounded w-full animate-pulse"></div>
-                    </div>
-                  ) : (
-                    <>
-                      <select
-                        value={formData.jobRoleId || ""}
-                        onChange={(e) => handleJobRoleChange(e.target.value)}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                          errors.jobRoleId 
-                            ? 'border-red-300 focus:border-red-500' 
-                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                        }`}
-                        data-testid="select-job-role"
+                  <div className="relative">
+                    <input
+                      ref={jobRoleTriggerRef}
+                      type="text"
+                      value={jobRoleInput}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setJobRoleInput(value);
+                        if (!dropdownOpen && value.length > 0) {
+                          setDropdownOpen(true);
+                        }
+                      }}
+                      onFocus={() => setDropdownOpen(true)}
+                      placeholder="Type to search or add job role..."
+                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                        errors.jobRoleId 
+                          ? 'border-red-300 focus:border-red-500' 
+                          : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                      }`}
+                      data-testid="input-job-role"
+                    />
+
+                    {dropdownOpen && (
+                      <DropdownPortal
+                        isOpen={true}
+                        onClose={() => setDropdownOpen(false)}
+                        triggerRef={jobRoleTriggerRef}
+                        maxHeight="18rem"
                       >
-                        <option value="">Select a role...</option>
-                        {jobRoles.map((role) => (
-                          <option key={role.id} value={role.id}>
-                            {role.name}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const roleName = prompt("Enter new job role name:");
-                          if (roleName && roleName.trim()) {
-                            handleAddJobRole(roleName.trim());
-                          }
-                        }}
-                        className="mt-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium"
-                      >
-                        + Add New Job Role
-                      </button>
-                    </>
-                  )}
+                        {(() => {
+                          const filteredRoles = jobRoles.filter((role) =>
+                            !jobRoleInput || role.name.toLowerCase().includes(jobRoleInput.toLowerCase())
+                          );
+                          
+                          return (
+                            <>
+                              {jobRoles && jobRoles.length > 0 ? (
+                                filteredRoles.map((role) => (
+                                  <div
+                                    key={role.id}
+                                    className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 border-b border-neutral-100 dark:border-gray-700 last:border-b-0"
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      handleSelectJobRole(role);
+                                    }}
+                                  >
+                                    <div className="font-medium text-neutral-900 dark:text-white">{role.name}</div>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="px-4 py-3 text-sm text-neutral-500 dark:text-gray-400 text-center">
+                                  {jobRolesLoading ? 'Loading roles...' : 'No job roles found'}
+                                </div>
+                              )}
+
+                              {jobRoleInput && jobRoleInput.trim() && !jobRoles.some(role => 
+                                role.name.toLowerCase() === jobRoleInput.toLowerCase()
+                              ) && (
+                                <div
+                                  className="px-4 py-3 text-sm cursor-pointer hover:bg-green-50 dark:hover:bg-green-900/20 border-t-2 border-green-200 dark:border-green-700 text-green-700 dark:text-green-400 flex items-center font-medium"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleAddJobRole(jobRoleInput.trim());
+                                  }}
+                                >
+                                  <Plus className="mr-2 h-4 w-4" />
+                                  Add "{jobRoleInput.trim()}"
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </DropdownPortal>
+                    )}
+                  </div>
                   {errors.jobRoleId && (
                     <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.jobRoleId}</p>
                   )}
