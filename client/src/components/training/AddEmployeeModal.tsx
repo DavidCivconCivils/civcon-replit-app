@@ -5,7 +5,6 @@ import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeSchema } from "@shared/schema";
 import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
-import { Combobox } from "@/components/ui/combobox";
 import type { JobRole } from "@shared/schema";
 
 type AddEmployeeModalProps = {
@@ -52,7 +51,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
 
   const handleAddJobRole = async (roleName: string) => {
     try {
-      const newJobRole: JobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName });
+      const newJobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName }) as JobRole;
       await queryClient.invalidateQueries({ queryKey: ["/api/training/job-roles"] });
       
       setFormData(prev => ({ ...prev, jobRoleId: newJobRole.id }));
@@ -252,19 +251,37 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                       <div className="h-4 bg-gray-300 dark:bg-gray-600 rounded w-full animate-pulse"></div>
                     </div>
                   ) : (
-                    <Combobox
-                      options={jobRoles.map((role) => ({
-                        value: role.id.toString(),
-                        label: role.name,
-                      }))}
-                      value={formData.jobRoleId ? formData.jobRoleId.toString() : ""}
-                      onChange={handleJobRoleChange}
-                      placeholder="Search or add job role..."
-                      emptyText="No job roles found"
-                      showAddNew={true}
-                      onAddNew={handleAddJobRole}
-                      width="w-full"
-                    />
+                    <>
+                      <select
+                        value={formData.jobRoleId || ""}
+                        onChange={(e) => handleJobRoleChange(e.target.value)}
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                          errors.jobRoleId 
+                            ? 'border-red-300 focus:border-red-500' 
+                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                        }`}
+                        data-testid="select-job-role"
+                      >
+                        <option value="">Select a role...</option>
+                        {jobRoles.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const roleName = prompt("Enter new job role name:");
+                          if (roleName && roleName.trim()) {
+                            handleAddJobRole(roleName.trim());
+                          }
+                        }}
+                        className="mt-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 font-medium"
+                      >
+                        + Add New Job Role
+                      </button>
+                    </>
                   )}
                   {errors.jobRoleId && (
                     <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.jobRoleId}</p>
