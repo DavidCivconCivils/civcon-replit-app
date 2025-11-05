@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useState, useRef } from "react";
+import { X, ChevronDown, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeCertificationSchema } from "@shared/schema";
 import { z } from "zod";
+import { DropdownPortal } from "@/components/ui/dropdown-portal";
 
 type Employee = {
   id: number;
@@ -42,6 +43,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [certTypeInput, setCertTypeInput] = useState("");
+  const certTypeTriggerRef = useRef<HTMLInputElement>(null);
+
+  const handleClose = () => {
+    setCertTypeInput("");
+    setDropdownOpen(false);
+    setErrors({});
+    onClose();
+  };
 
   const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
@@ -52,6 +63,60 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     queryKey: ["/api/training/certification-types"],
     enabled: isOpen,
   });
+
+  const filteredCertTypes = certificationTypes.filter(certType =>
+    certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
+  );
+
+  const handleSelectCertType = (certType: CertificationType) => {
+    setFormData(prev => ({ ...prev, certificationTypeId: String(certType.id) }));
+    setCertTypeInput(certType.name);
+    setDropdownOpen(false);
+    
+    if (certType.validityPeriodMonths && formData.issueDate) {
+      const issue = new Date(formData.issueDate);
+      const expiry = new Date(issue);
+      expiry.setMonth(expiry.getMonth() + certType.validityPeriodMonths);
+      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
+    }
+    
+    if (errors.certificationTypeId) {
+      setErrors(prev => ({ ...prev, certificationTypeId: "" }));
+    }
+  };
+
+  const handleAddNewCertType = async () => {
+    if (!certTypeInput.trim()) return;
+
+    try {
+      const newCertType = await apiRequest("POST", "/api/training/certification-types", {
+        name: certTypeInput.trim(),
+        description: null,
+        validityPeriodMonths: null
+      }) as unknown as CertificationType;
+
+      await queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
+
+      setFormData(prev => ({ ...prev, certificationTypeId: String(newCertType.id) }));
+      setCertTypeInput(newCertType.name);
+      setDropdownOpen(false);
+
+      if (errors.certificationTypeId) {
+        setErrors(prev => ({ ...prev, certificationTypeId: "" }));
+      }
+
+      toast({
+        title: "Certification Type Created",
+        description: `${newCertType.name} has been added to the system.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to create certification type. Please try again.",
+      });
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -154,6 +219,8 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
         documentUrl: "",
         notes: ""
       });
+      setCertTypeInput("");
+      setDropdownOpen(false);
       
       onClose();
     } catch (error) {
@@ -173,7 +240,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     <>
       <div 
         className="fixed inset-0 bg-black/60 z-40"
-        onClick={onClose}
+        onClick={handleClose}
       />
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -190,7 +257,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 </p>
               </div>
               <button
-                onClick={onClose}
+                onClick={handleClose}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                 data-testid="button-close-modal"
               >
@@ -229,30 +296,87 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 )}
               </div>
 
-              <div>
+              <div className="relative">
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                   Certification Type <span className="text-red-500">*</span>
                 </label>
-                <select
-                  name="certificationTypeId"
-                  value={formData.certificationTypeId}
-                  onChange={handleChange}
-                  disabled={isLoadingCertTypes}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                    errors.certificationTypeId 
-                      ? 'border-red-300 focus:border-red-500' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                  } ${isLoadingCertTypes ? 'opacity-50 cursor-wait' : ''}`}
-                  data-testid="select-certification-type"
-                >
-                  <option value="">{isLoadingCertTypes ? 'Loading certifications...' : 'Select a certification...'}</option>
-                  {!isLoadingCertTypes && certificationTypes.map((certType) => (
-                    <option key={certType.id} value={certType.id}>
-                      {certType.name}
-                      {certType.validityPeriodMonths && ` (${certType.validityPeriodMonths} months validity)`}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <input
+                    ref={certTypeTriggerRef}
+                    type="text"
+                    value={certTypeInput}
+                    onChange={(e) => {
+                      setCertTypeInput(e.target.value);
+                      setDropdownOpen(true);
+                    }}
+                    onFocus={() => setDropdownOpen(true)}
+                    placeholder={isLoadingCertTypes ? "Loading certifications..." : "Search or add certification type..."}
+                    disabled={isLoadingCertTypes}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                      errors.certificationTypeId 
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                    } ${isLoadingCertTypes ? 'opacity-50 cursor-wait' : ''}`}
+                    data-testid="input-certification-type"
+                  />
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                </div>
+
+                {dropdownOpen && !isLoadingCertTypes && (
+                  <DropdownPortal
+                    isOpen={dropdownOpen}
+                    triggerRef={certTypeTriggerRef}
+                    onClose={() => setDropdownOpen(false)}
+                  >
+                    <div className="max-h-[280px] overflow-y-auto">
+                      {certificationTypes && certificationTypes.length > 0 ? (
+                        <>
+                          {filteredCertTypes.length > 0 ? (
+                            filteredCertTypes.map((certType) => (
+                              <button
+                                key={certType.id}
+                                type="button"
+                                onClick={() => handleSelectCertType(certType)}
+                                className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                                data-testid={`option-cert-type-${certType.id}`}
+                              >
+                                <div className="font-medium">{certType.name}</div>
+                                {certType.validityPeriodMonths && (
+                                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                    {certType.validityPeriodMonths} months validity
+                                  </div>
+                                )}
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                              No certification types found
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                          {isLoadingCertTypes ? 'Loading certification types...' : 'No certification types found'}
+                        </div>
+                      )}
+
+                      {certTypeInput && certTypeInput.trim() && !certificationTypes.some(certType => 
+                        certType.name.toLowerCase() === certTypeInput.toLowerCase()
+                      ) && (
+                        <button
+                          type="button"
+                          onClick={handleAddNewCertType}
+                          className="w-full text-left px-4 py-3 hover:bg-green-50 dark:hover:bg-green-900/20 text-green-700 dark:text-green-400 font-medium border-t-2 border-green-200 dark:border-green-700 flex items-center"
+                          data-testid="option-add-new-cert-type"
+                        >
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add "{certTypeInput.trim()}"
+                        </button>
+                      )}
+                    </div>
+                  </DropdownPortal>
+                )}
+                
                 {errors.certificationTypeId && (
                   <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.certificationTypeId}</p>
                 )}
@@ -353,7 +477,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
             <div className="flex gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
                 data-testid="button-cancel"
               >
