@@ -32,6 +32,13 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
   const [jobRoleInput, setJobRoleInput] = useState("");
   const jobRoleTriggerRef = useRef<HTMLInputElement>(null);
 
+  const handleClose = () => {
+    setJobRoleInput("");
+    setDropdownOpen(false);
+    setErrors({});
+    onClose();
+  };
+
   // Fetch job roles
   const { data: jobRoles = [], isLoading: jobRolesLoading } = useQuery<JobRole[]>({
     queryKey: ["/api/training/job-roles"],
@@ -57,7 +64,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
 
   const handleAddJobRole = async (roleName: string) => {
     try {
-      const newJobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName }) as JobRole;
+      const newJobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName }) as unknown as JobRole;
       await queryClient.invalidateQueries({ queryKey: ["/api/training/job-roles"] });
       
       setFormData(prev => ({ ...prev, jobRoleId: newJobRole.id }));
@@ -140,6 +147,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
         startDate: "",
         status: "active"
       });
+      setJobRoleInput("");
+      setDropdownOpen(false);
       
       onClose();
     } catch (error) {
@@ -159,7 +168,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
     <>
       <div 
         className="fixed inset-0 bg-black/60 z-40"
-        onClick={onClose}
+        onClick={handleClose}
       />
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -176,7 +185,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                 </p>
               </div>
               <button
-                onClick={onClose}
+                onClick={handleClose}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                 data-testid="button-close-modal"
               >
@@ -400,7 +409,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
             <div className="flex gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
                 data-testid="button-cancel"
               >
