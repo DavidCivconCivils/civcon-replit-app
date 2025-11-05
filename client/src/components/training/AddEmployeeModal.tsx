@@ -1,0 +1,351 @@
+import { useState } from "react";
+import { X } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { insertEmployeeSchema } from "@shared/schema";
+import { z } from "zod";
+
+type AddEmployeeModalProps = {
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalProps) {
+  const { toast } = useToast();
+  const [formData, setFormData] = useState({
+    employeeNumber: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    role: "",
+    department: "",
+    startDate: "",
+    status: "Active"
+  });
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const validate = () => {
+    try {
+      const dataToValidate = {
+        ...formData,
+        email: formData.email || null,
+        phone: formData.phone || null,
+        department: formData.department || null,
+        startDate: formData.startDate || null,
+      };
+      insertEmployeeSchema.parse(dataToValidate);
+      setErrors({});
+      return true;
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        const newErrors: Record<string, string> = {};
+        error.errors.forEach((err) => {
+          if (err.path[0]) {
+            newErrors[err.path[0] as string] = err.message;
+          }
+        });
+        setErrors(newErrors);
+      }
+      return false;
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validate()) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const dataToSubmit = {
+        ...formData,
+        email: formData.email || null,
+        phone: formData.phone || null,
+        department: formData.department || null,
+        startDate: formData.startDate || null,
+      };
+
+      await apiRequest("POST", "/api/training/employees", dataToSubmit);
+
+      await queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
+
+      toast({
+        title: "Employee Added",
+        description: `${formData.firstName} ${formData.lastName} has been added successfully.`,
+      });
+
+      setFormData({
+        employeeNumber: "",
+        firstName: "",
+        lastName: "",
+        email: "",
+        phone: "",
+        role: "",
+        department: "",
+        startDate: "",
+        status: "Active"
+      });
+      
+      onClose();
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to add employee. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <>
+      <div 
+        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity"
+        onClick={onClose}
+      />
+      
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div 
+          className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Add New Employee</h2>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  Enter employee details to add them to the training matrix
+                </p>
+              </div>
+              <button
+                onClick={onClose}
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                data-testid="button-close-modal"
+              >
+                <X className="w-6 h-6 text-gray-400" />
+              </button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-8">
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Employee Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="employeeNumber"
+                    value={formData.employeeNumber}
+                    onChange={handleChange}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                      errors.employeeNumber 
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                    }`}
+                    placeholder="EMP001"
+                    data-testid="input-employee-number"
+                  />
+                  {errors.employeeNumber && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.employeeNumber}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Status <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    data-testid="select-status"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    First Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="firstName"
+                    value={formData.firstName}
+                    onChange={handleChange}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                      errors.firstName 
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                    }`}
+                    placeholder="John"
+                    data-testid="input-first-name"
+                  />
+                  {errors.firstName && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.firstName}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Last Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="lastName"
+                    value={formData.lastName}
+                    onChange={handleChange}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                      errors.lastName 
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                    }`}
+                    placeholder="Smith"
+                    data-testid="input-last-name"
+                  />
+                  {errors.lastName && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.lastName}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Job Role <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    name="role"
+                    value={formData.role}
+                    onChange={handleChange}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                      errors.role 
+                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                    }`}
+                    data-testid="select-role"
+                  >
+                    <option value="">Select a role...</option>
+                    <option value="Groundworker">Groundworker</option>
+                    <option value="Dumper Driver">Dumper Driver</option>
+                    <option value="Labourer">Labourer</option>
+                    <option value="Site Engineer">Site Engineer</option>
+                    <option value="Plant Operator">Plant Operator</option>
+                    <option value="Foreman">Foreman</option>
+                    <option value="Site Manager">Site Manager</option>
+                  </select>
+                  {errors.role && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.role}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Department <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="department"
+                    value={formData.department}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    placeholder="Operations"
+                    data-testid="input-department"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Phone Number <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    placeholder="07123 456789"
+                    data-testid="input-phone"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Email Address <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    placeholder="john.smith@example.com"
+                    data-testid="input-email"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Start Date <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="date"
+                  name="startDate"
+                  value={formData.startDate}
+                  onChange={handleChange}
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  data-testid="input-start-date"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all active:scale-95"
+                data-testid="button-cancel"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all active:scale-95 disabled:cursor-not-allowed"
+                data-testid="button-submit"
+              >
+                {isSubmitting ? "Adding..." : "Add Employee"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </>
+  );
+}
