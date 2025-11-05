@@ -717,6 +717,8 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  jobRoleId: z.number().int().positive("Please select a job role"),
 });
 
 export const insertCertificationTypeSchema = createInsertSchema(certificationTypes).omit({
