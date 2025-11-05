@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -4437,6 +4437,37 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error("Failed to fetch pending changes:", error);
       res.status(500).json({ message: "Failed to fetch pending changes" });
+    }
+  });
+
+  // Training Matrix - Job Role routes
+  app.get('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
+    try {
+      const jobRoles = await storage.getJobRoles();
+      res.json(jobRoles);
+    } catch (error) {
+      console.error("Failed to fetch job roles:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to fetch job roles" });
+    }
+  });
+
+  app.post('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can add job roles" });
+      }
+
+      const validatedData = insertJobRoleSchema.parse(req.body);
+      const jobRole = await storage.createJobRole(validatedData);
+      res.json(jobRole);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Failed to create job role:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to create job role" });
     }
   });
 

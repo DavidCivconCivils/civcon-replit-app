@@ -19,6 +19,7 @@ import {
   sessions,
   errorLogs,
   supplierAuditTrail,
+  jobRoles,
   employees,
   certificationTypes,
   employeeCertifications,
@@ -40,6 +41,7 @@ import {
   type ErrorLog,
   type SupplierAuditTrail,
   type PurchaseOrderAuditTrail,
+  type JobRole,
   type Employee,
   type CertificationType,
   type EmployeeCertification
@@ -63,6 +65,7 @@ import type {
   InsertErrorLog,
   InsertSupplierAuditTrail,
   InsertPurchaseOrderAuditTrail,
+  InsertJobRole,
   InsertEmployee,
   InsertCertificationType,
   InsertEmployeeCertification
@@ -242,6 +245,10 @@ export interface IStorage {
     downloadRate: number;
   }>;
   createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string>;
+
+  // Training Matrix - Job Role operations
+  getJobRoles(): Promise<JobRole[]>;
+  createJobRole(jobRole: InsertJobRole): Promise<JobRole>;
 
   // Training Matrix - Employee operations
   getEmployees(): Promise<Employee[]>;
@@ -1953,6 +1960,25 @@ export class DatabaseStorage implements IStorage {
       return trackingToken;
     } catch (error) {
       console.error("Error creating tracking token:", error);
+      throw error;
+    }
+  }
+
+  async getJobRoles(): Promise<JobRole[]> {
+    try {
+      return await db.select().from(jobRoles).orderBy(jobRoles.name);
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getJobRoles', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async createJobRole(jobRoleData: InsertJobRole): Promise<JobRole> {
+    try {
+      const [jobRole] = await db.insert(jobRoles).values(jobRoleData).returning();
+      return jobRole;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createJobRole', error instanceof Error ? error : new Error(String(error)), undefined, undefined, jobRoleData);
       throw error;
     }
   }

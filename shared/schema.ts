@@ -662,14 +662,19 @@ export type InsertChangeLog = z.infer<typeof insertChangeLogSchema>;
 export type UserChangeLogRead = typeof userChangeLogReads.$inferSelect;
 export type InsertUserChangeLogRead = z.infer<typeof insertUserChangeLogReadSchema>;
 
+export const jobRoles = pgTable("job_roles", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull().unique(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const employees = pgTable("employees", {
   id: serial("id").primaryKey(),
-  employeeNumber: varchar("employee_number", { length: 50 }).notNull().unique(),
   firstName: varchar("first_name", { length: 255 }).notNull(),
   lastName: varchar("last_name", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }),
   phone: varchar("phone", { length: 50 }),
-  role: varchar("role", { length: 100 }).notNull(),
+  jobRoleId: integer("job_role_id").references(() => jobRoles.id).notNull(),
   department: varchar("department", { length: 100 }),
   startDate: date("start_date"),
   status: varchar("status", { length: 20 }).default("active").notNull(),
@@ -703,6 +708,11 @@ export const employeeCertifications = pgTable("employee_certifications", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const insertJobRoleSchema = createInsertSchema(jobRoles).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
   id: true,
   createdAt: true,
@@ -721,6 +731,8 @@ export const insertEmployeeCertificationSchema = createInsertSchema(employeeCert
   updatedAt: true,
 });
 
+export type JobRole = typeof jobRoles.$inferSelect;
+export type InsertJobRole = z.infer<typeof insertJobRoleSchema>;
 export type Employee = typeof employees.$inferSelect;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type CertificationType = typeof certificationTypes.$inferSelect;
