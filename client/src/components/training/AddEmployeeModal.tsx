@@ -117,13 +117,13 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
   return (
     <>
       <div 
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity"
+        className="fixed inset-0 bg-black/60 z-40"
         onClick={onClose}
       />
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div 
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
@@ -136,7 +136,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                 data-testid="button-close-modal"
               >
                 <X className="w-6 h-6 text-gray-400" />
@@ -156,10 +156,10 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="employeeNumber"
                     value={formData.employeeNumber}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.employeeNumber 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     placeholder="EMP001"
                     data-testid="input-employee-number"
@@ -177,7 +177,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="status"
                     value={formData.status}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                     data-testid="select-status"
                   >
                     <option value="Active">Active</option>
@@ -196,10 +196,10 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="firstName"
                     value={formData.firstName}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.firstName 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     placeholder="John"
                     data-testid="input-first-name"
@@ -218,10 +218,10 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="lastName"
                     value={formData.lastName}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.lastName 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     placeholder="Smith"
                     data-testid="input-last-name"
@@ -241,10 +241,10 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="role"
                     value={formData.role}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.role 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     data-testid="select-role"
                   >
@@ -271,7 +271,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="department"
                     value={formData.department}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                     placeholder="Operations"
                     data-testid="input-department"
                   />
@@ -288,7 +288,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="phone"
                     value={formData.phone}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                     placeholder="07123 456789"
                     data-testid="input-phone"
                   />
@@ -303,7 +303,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                     name="email"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                     placeholder="john.smith@example.com"
                     data-testid="input-email"
                   />
@@ -319,7 +319,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                   name="startDate"
                   value={formData.startDate}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                   data-testid="input-start-date"
                 />
               </div>
@@ -329,7 +329,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all active:scale-95"
+                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
                 data-testid="button-cancel"
               >
                 Cancel
@@ -337,7 +337,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all active:scale-95 disabled:cursor-not-allowed"
+                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-md disabled:cursor-not-allowed"
                 data-testid="button-submit"
               >
                 {isSubmitting ? "Adding..." : "Add Employee"}

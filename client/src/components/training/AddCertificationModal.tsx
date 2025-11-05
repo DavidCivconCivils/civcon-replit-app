@@ -172,13 +172,13 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   return (
     <>
       <div 
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity"
+        className="fixed inset-0 bg-black/60 z-40"
         onClick={onClose}
       />
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div 
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
@@ -191,7 +191,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                 data-testid="button-close-modal"
               >
                 <X className="w-6 h-6 text-gray-400" />
@@ -267,7 +267,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="certificateNumber"
                   value={formData.certificateNumber}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                   placeholder="CERT-12345"
                   data-testid="input-certificate-number"
                 />
@@ -283,10 +283,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                     name="issueDate"
                     value={formData.issueDate}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.issueDate 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     data-testid="input-issue-date"
                   />
@@ -304,10 +304,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                     name="expiryDate"
                     value={formData.expiryDate}
                     onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-4 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
                       errors.expiryDate 
-                        ? 'border-red-300 focus:border-red-500 focus:ring-red-500/10' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500 focus:ring-blue-500/10'
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
                     }`}
                     data-testid="input-expiry-date"
                   />
@@ -325,7 +325,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="status"
                   value={formData.status}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
                   data-testid="select-status"
                 >
                   <option value="Valid">Valid</option>
@@ -343,7 +343,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   value={formData.notes}
                   onChange={handleChange}
                   rows={3}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-4 focus:border-blue-500 focus:ring-blue-500/10 transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white resize-none"
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white resize-none"
                   placeholder="Additional notes about this certification..."
                   data-testid="textarea-notes"
                 />
@@ -354,7 +354,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium transition-all active:scale-95"
+                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
                 data-testid="button-cancel"
               >
                 Cancel
@@ -362,7 +362,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40 transition-all active:scale-95 disabled:cursor-not-allowed"
+                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-md disabled:cursor-not-allowed"
                 data-testid="button-submit"
               >
                 {isSubmitting ? "Adding..." : "Add Certification"}
