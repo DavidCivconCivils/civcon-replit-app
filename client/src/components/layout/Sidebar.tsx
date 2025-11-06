@@ -41,6 +41,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
     return saved !== null ? saved === "true" : true; // Default to expanded
   });
 
+  const [isManagementExpanded, setIsManagementExpanded] = useState(() => {
+    const saved = localStorage.getItem("managementExpanded");
+    return saved !== null ? saved === "true" : true; // Default to expanded
+  });
+
   // Persist state to localStorage
   useEffect(() => {
     localStorage.setItem("procurementExpanded", isProcurementExpanded.toString());
@@ -49,6 +54,10 @@ export default function Sidebar({ isOpen }: SidebarProps) {
   useEffect(() => {
     localStorage.setItem("devToolsExpanded", isDevToolsExpanded.toString());
   }, [isDevToolsExpanded]);
+
+  useEffect(() => {
+    localStorage.setItem("managementExpanded", isManagementExpanded.toString());
+  }, [isManagementExpanded]);
 
   return (
     <div className={cn(
@@ -88,6 +97,26 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                </>
+              )}
+            </div>
+
+            {/* Management Section */}
+            <div className="space-y-1 pt-2 border-t border-primary-light/30">
+              <button
+                onClick={() => setIsManagementExpanded(!isManagementExpanded)}
+                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                data-testid="button-toggle-management"
+              >
+                <span>Management</span>
+                {isManagementExpanded ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </button>
+              {isManagementExpanded && (
+                <>
                   <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
                 </>
               )}
