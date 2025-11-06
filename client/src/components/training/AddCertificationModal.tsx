@@ -65,7 +65,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   });
 
   const filteredCertTypes = certificationTypes.filter(certType =>
-    certType.name && certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
+    certType?.name && certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
   );
 
   const handleSelectCertType = (certType: CertificationType) => {
