@@ -1,0 +1,210 @@
+import { useState, useEffect } from "react";
+import { X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+
+type CertificationType = {
+  id: number;
+  name: string;
+  description: string | null;
+  category: string | null;
+  validityPeriodMonths: number | null;
+  isRequired: boolean;
+  sortOrder: number;
+};
+
+type EditCertificationModalProps = {
+  certificationType: CertificationType | null;
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+export default function EditCertificationModal({
+  certificationType,
+  isOpen,
+  onClose
+}: EditCertificationModalProps) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
+  const [validityPeriodMonths, setValidityPeriodMonths] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  // Populate form when certification type changes
+  useEffect(() => {
+    if (certificationType) {
+      setName(certificationType.name);
+      setDescription(certificationType.description || "");
+      setCategory(certificationType.category || "");
+      setValidityPeriodMonths(certificationType.validityPeriodMonths?.toString() || "");
+    }
+  }, [certificationType]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!certificationType) return;
+    if (!name.trim()) {
+      toast({
+        title: "Error",
+        description: "Certification name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      
+      await apiRequest(`/api/training/certification-types/${certificationType.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: name.trim(),
+          description: description.trim() || null,
+          category: category.trim() || null,
+          validityPeriodMonths: validityPeriodMonths ? parseInt(validityPeriodMonths) : null,
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+
+      toast({
+        title: "Success",
+        description: "Certification updated successfully",
+      });
+
+      onClose();
+    } catch (error) {
+      console.error("Failed to update certification:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update certification. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (!isSubmitting) {
+      onClose();
+    }
+  };
+
+  if (!isOpen || !certificationType) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div 
+        className="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Edit Certification
+          </h2>
+          <button
+            onClick={handleClose}
+            disabled={isSubmitting}
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
+            data-testid="button-close-edit-cert"
+          >
+            <X className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              Certification Name *
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
+              placeholder="e.g., CPCS - Construction Plant Competence Scheme"
+              required
+              data-testid="input-cert-name"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              Description
+            </label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              disabled={isSubmitting}
+              rows={3}
+              className="w-full px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
+              placeholder="Brief description of the certification"
+              data-testid="input-cert-description"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              Category
+            </label>
+            <input
+              type="text"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
+              placeholder="e.g., Safety, Technical, Management"
+              data-testid="input-cert-category"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+              Validity Period (months)
+            </label>
+            <input
+              type="number"
+              value={validityPeriodMonths}
+              onChange={(e) => setValidityPeriodMonths(e.target.value)}
+              disabled={isSubmitting}
+              min="1"
+              className="w-full px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white disabled:opacity-50"
+              placeholder="e.g., 36"
+              data-testid="input-cert-validity"
+            />
+          </div>
+
+          <div className="flex gap-3 pt-4">
+            <button
+              type="button"
+              onClick={handleClose}
+              disabled={isSubmitting}
+              className="flex-1 px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg font-semibold disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-50"
+              data-testid="button-save-cert"
+            >
+              {isSubmitting ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

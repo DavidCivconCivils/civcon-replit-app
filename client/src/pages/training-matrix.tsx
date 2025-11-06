@@ -1,9 +1,13 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 import AddEmployeeModal from "@/components/training/AddEmployeeModal";
 import AddCertificationModal from "@/components/training/AddCertificationModal";
 import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
+import CertificationDetailsPanel from "@/components/training/CertificationDetailsPanel";
+import EditCertificationModal from "@/components/training/EditCertificationModal";
 
 type Employee = {
   id: number;
@@ -42,7 +46,7 @@ type EmployeeCertification = {
   certificationType: CertificationType;
 };
 
-type ActiveView = "dashboard" | "employees" | "calendar";
+type ActiveView = "dashboard" | "employees" | "certifications" | "calendar";
 
 export default function TrainingMatrix() {
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
@@ -52,6 +56,9 @@ export default function TrainingMatrix() {
   const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [isEmployeeDetailsOpen, setIsEmployeeDetailsOpen] = useState(false);
+  const [selectedCertType, setSelectedCertType] = useState<CertificationType | null>(null);
+  const [isCertDetailsOpen, setIsCertDetailsOpen] = useState(false);
+  const [isEditCertModalOpen, setIsEditCertModalOpen] = useState(false);
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
@@ -98,6 +105,20 @@ export default function TrainingMatrix() {
             }}
           />
         )}
+        {activeView === "certifications" && (
+          <CertificationsView 
+            certificationTypes={certificationTypes}
+            certifications={certifications}
+            onCertTypeClick={(certType) => {
+              setSelectedCertType(certType);
+              setIsCertDetailsOpen(true);
+            }}
+            onEditCertType={(certType) => {
+              setSelectedCertType(certType);
+              setIsEditCertModalOpen(true);
+            }}
+          />
+        )}
         {activeView === "calendar" && <CalendarView certifications={certifications} />}
       </div>
 
@@ -118,6 +139,24 @@ export default function TrainingMatrix() {
         onClose={() => {
           setIsEmployeeDetailsOpen(false);
           setSelectedEmployee(null);
+        }}
+      />
+
+      <CertificationDetailsPanel
+        certificationType={selectedCertType}
+        isOpen={isCertDetailsOpen}
+        onClose={() => {
+          setIsCertDetailsOpen(false);
+          setSelectedCertType(null);
+        }}
+      />
+
+      <EditCertificationModal
+        certificationType={selectedCertType}
+        isOpen={isEditCertModalOpen}
+        onClose={() => {
+          setIsEditCertModalOpen(false);
+          setSelectedCertType(null);
         }}
       />
     </div>
@@ -179,6 +218,12 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
           icon={<Users className="h-5 w-5" />}
           active={activeView === "employees"}
           onClick={() => setActiveView("employees")}
+        />
+        <ViewTab
+          label="Certifications"
+          icon={<Award className="h-5 w-5" />}
+          active={activeView === "certifications"}
+          onClick={() => setActiveView("certifications")}
         />
         <ViewTab
           label="Renewal Calendar"
@@ -531,6 +576,347 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
             </table>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function CertificationsView({ certificationTypes, certifications, onCertTypeClick, onEditCertType }: {
+  certificationTypes: CertificationType[];
+  certifications: EmployeeCertification[];
+  onCertTypeClick: (certType: CertificationType) => void;
+  onEditCertType: (certType: CertificationType) => void;
+}) {
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const certTypesWithCounts = certificationTypes.map(certType => {
+    const certsForType = certifications.filter(c => c.certificationTypeId === certType.id);
+    const uniqueEmployees = new Set(certsForType.map(c => c.employeeId));
+    return {
+      ...certType,
+      employeeCount: uniqueEmployees.size
+    };
+  });
+
+  const filteredCertTypes = certTypesWithCounts.filter(cert =>
+    cert.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (cert.category && cert.category.toLowerCase().includes(searchTerm.toLowerCase()))
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-6">
+        <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Certification Types ({certificationTypes.length})
+          </h2>
+          
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search certifications..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+              data-testid="input-search-certifications"
+            />
+          </div>
+        </div>
+
+        {filteredCertTypes.length === 0 ? (
+          <EmptyState
+            icon="🏆"
+            title="No certifications found"
+            description={searchTerm ? "No certifications match your search." : "Start by adding certification types to track employee training and compliance."}
+            actionLabel="Clear Search"
+            onAction={() => setSearchTerm("")}
+          />
+        ) : (
+          <>
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 dark:bg-gray-900 border-b-2 border-gray-200 dark:border-gray-700">
+                  <tr>
+                    <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Certification</th>
+                    <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Category</th>
+                    <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Validity</th>
+                    <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employees</th>
+                    <th className="text-right px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCertTypes.map((certType) => (
+                    <CertificationRow
+                      key={certType.id}
+                      certType={certType}
+                      onView={() => onCertTypeClick(certType)}
+                      onEdit={() => onEditCertType(certType)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-4">
+              {filteredCertTypes.map((certType) => (
+                <CertificationCard
+                  key={certType.id}
+                  certType={certType}
+                  onView={() => onCertTypeClick(certType)}
+                  onEdit={() => onEditCertType(certType)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CertificationRow({ certType, onView, onEdit }: {
+  certType: CertificationType & { employeeCount: number };
+  onView: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <tr 
+      className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+      onClick={onView}
+      data-testid={`certification-row-${certType.id}`}
+    >
+      <td className="px-6 py-4">
+        <div>
+          <p className="font-semibold text-gray-900 dark:text-white">{certType.name}</p>
+          {certType.description && (
+            <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1">{certType.description}</p>
+          )}
+        </div>
+      </td>
+      <td className="px-6 py-4">
+        {certType.category ? (
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+            {certType.category}
+          </span>
+        ) : (
+          <span className="text-gray-400 text-sm">-</span>
+        )}
+      </td>
+      <td className="px-6 py-4 text-center text-gray-900 dark:text-white font-medium">
+        {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
+      </td>
+      <td className="px-6 py-4 text-center">
+        <span className="text-2xl font-black text-gray-900 dark:text-white">{certType.employeeCount}</span>
+      </td>
+      <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+        <CertificationActions certType={certType} onEdit={onEdit} />
+      </td>
+    </tr>
+  );
+}
+
+function CertificationCard({ certType, onView, onEdit }: {
+  certType: CertificationType & { employeeCount: number };
+  onView: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <div 
+      className="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors cursor-pointer"
+      onClick={onView}
+      data-testid={`certification-card-${certType.id}`}
+    >
+      <div className="flex justify-between items-start mb-3">
+        <div className="flex-1">
+          <h3 className="font-semibold text-gray-900 dark:text-white text-lg">{certType.name}</h3>
+          {certType.category && (
+            <span className="inline-block mt-1 px-2 py-1 rounded-full text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+              {certType.category}
+            </span>
+          )}
+        </div>
+        <div onClick={(e) => e.stopPropagation()}>
+          <CertificationActions certType={certType} onEdit={onEdit} />
+        </div>
+      </div>
+      
+      {certType.description && (
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-2">{certType.description}</p>
+      )}
+      
+      <div className="flex justify-between items-center pt-3 border-t border-gray-200 dark:border-gray-700">
+        <div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">Validity Period</p>
+          <p className="font-semibold text-gray-900 dark:text-white">
+            {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-gray-500 dark:text-gray-400">Employees</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white">{certType.employeeCount}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CertificationActions({ certType, onEdit }: {
+  certType: CertificationType & { employeeCount: number };
+  onEdit: () => void;
+}) {
+  const [showMenu, setShowMenu] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
+  return (
+    <>
+      <div className="relative">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowMenu(!showMenu);
+          }}
+          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+          data-testid={`button-more-actions-${certType.id}`}
+        >
+          <svg className="w-5 h-5 text-gray-600 dark:text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/>
+          </svg>
+        </button>
+
+        {showMenu && (
+          <>
+            <div 
+              className="fixed inset-0 z-10" 
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowMenu(false);
+              }}
+            />
+            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border-2 border-gray-200 dark:border-gray-700 z-20">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowMenu(false);
+                  onEdit();
+                }}
+                className="w-full text-left px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-medium rounded-t-lg"
+                data-testid={`button-edit-${certType.id}`}
+              >
+                Edit Certification
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowMenu(false);
+                  setShowDeleteDialog(true);
+                }}
+                className="w-full text-left px-4 py-2.5 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 font-medium rounded-b-lg"
+                data-testid={`button-delete-${certType.id}`}
+              >
+                Delete Certification
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <DeleteCertificationDialog
+        certType={certType}
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+      />
+    </>
+  );
+}
+
+function DeleteCertificationDialog({ certType, isOpen, onClose }: {
+  certType: CertificationType & { employeeCount: number };
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const handleDelete = async () => {
+    try {
+      setIsDeleting(true);
+      await apiRequest(`/api/training/certification-types/${certType.id}`, {
+        method: 'DELETE',
+      });
+
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+
+      toast({
+        title: "Certification deleted",
+        description: `${certType.name} has been deleted successfully.`,
+      });
+
+      onClose();
+    } catch (error) {
+      console.error("Failed to delete certification:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete certification. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div 
+      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+      onClick={onClose}
+    >
+      <div 
+        className="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start gap-4 mb-4">
+          <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center flex-shrink-0">
+            <XCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
+              Delete {certType.name}?
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              This will permanently delete this certification type and remove it from all {certType.employeeCount} employee{certType.employeeCount !== 1 ? 's' : ''}.
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800 rounded-lg p-4 mb-6">
+          <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+            ⚠️ This action cannot be undone
+          </p>
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            onClick={onClose}
+            disabled={isDeleting}
+            className="flex-1 px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg font-semibold disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDelete}
+            disabled={isDeleting}
+            className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold disabled:opacity-50"
+            data-testid="button-confirm-delete"
+          >
+            {isDeleting ? 'Deleting...' : 'Delete'}
+          </button>
+        </div>
       </div>
     </div>
   );
