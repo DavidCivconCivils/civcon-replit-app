@@ -186,22 +186,25 @@ export default function CertificationDetailsPanel({
             </div>
           ) : (
             <div className="space-y-3">
-              {employeeCertifications.map((cert) => (
-                <div
-                  key={cert.id}
-                  className="bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <div>
-                      <p className="font-semibold text-gray-900 dark:text-white">
-                        {cert.employee.firstName} {cert.employee.lastName}
-                      </p>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {cert.employee.role}
-                      </p>
+              {employeeCertifications
+                .filter(cert => cert.employee != null)
+                .map((cert) => {
+                return (
+                  <div
+                    key={cert.id}
+                    className="bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div>
+                        <p className="font-semibold text-gray-900 dark:text-white">
+                          {cert.employee.firstName} {cert.employee.lastName}
+                        </p>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {cert.employee.role}
+                        </p>
+                      </div>
+                      {getStatusBadge(cert)}
                     </div>
-                    {getStatusBadge(cert)}
-                  </div>
 
                   <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
                     <div>
@@ -227,7 +230,8 @@ export default function CertificationDetailsPanel({
                     </div>
                   )}
                 </div>
-              ))}
+              );
+            })}
             </div>
           )}
         </div>
