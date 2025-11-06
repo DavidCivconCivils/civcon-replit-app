@@ -60,17 +60,11 @@ export default function EditCertificationModal({
     try {
       setIsSubmitting(true);
       
-      await apiRequest(`/api/training/certification-types/${certificationType.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          name: name.trim(),
-          description: description.trim() || null,
-          category: category.trim() || null,
-          validityPeriodMonths: validityPeriodMonths ? parseInt(validityPeriodMonths) : null,
-        }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      await apiRequest('PUT', `/api/training/certification-types/${certificationType.id}`, {
+        name: name.trim(),
+        description: description.trim() || null,
+        category: category.trim() || null,
+        validityPeriodMonths: validityPeriodMonths ? parseInt(validityPeriodMonths) : null,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
