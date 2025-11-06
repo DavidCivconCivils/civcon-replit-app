@@ -4583,6 +4583,53 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can update certification types" });
+      }
+
+      const validatedData = insertCertificationTypeSchema.partial().parse(req.body);
+      const certType = await storage.updateCertificationType(Number(req.params.id), validatedData);
+      if (!certType) {
+        return res.status(404).json({ message: "Certification type not found" });
+      }
+      res.json(certType);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Failed to update certification type:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to update certification type" });
+    }
+  });
+
+  app.delete('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can delete certification types" });
+      }
+
+      await storage.deleteCertificationType(Number(req.params.id));
+      res.json({ message: "Certification type deleted successfully" });
+    } catch (error) {
+      console.error("Failed to delete certification type:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to delete certification type" });
+    }
+  });
+
+  app.get('/api/training/certification-types/:id/employees', isAuthenticated, async (req, res) => {
+    try {
+      const certifications = await storage.getCertificationsByType(Number(req.params.id));
+      res.json(certifications);
+    } catch (error) {
+      console.error("Failed to fetch employees with certification:", error);
+      res.status(500).json({ message: "Failed to fetch employees with certification" });
+    }
+  });
+
   // Training Matrix - Employee Certification routes
   app.get('/api/training/certifications', isAuthenticated, async (req: any, res) => {
     try {
