@@ -263,6 +263,7 @@ export interface IStorage {
   createCertificationType(certType: InsertCertificationType): Promise<CertificationType>;
   updateCertificationType(id: number, certType: Partial<InsertCertificationType>): Promise<CertificationType | undefined>;
   deleteCertificationType(id: number): Promise<boolean>;
+  getCertificationsByType(certificationTypeId: number): Promise<(EmployeeCertification & { employee: Employee })[]>;
 
   // Training Matrix - Employee Certification operations
   getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]>;
@@ -2081,10 +2082,32 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCertificationType(id: number): Promise<boolean> {
     try {
+      // First delete all employee certifications with this type (cascade delete)
+      await db.delete(employeeCertifications).where(eq(employeeCertifications.certificationTypeId, id));
+      
+      // Then delete the certification type itself
       await db.delete(certificationTypes).where(eq(certificationTypes.id, id));
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async getCertificationsByType(certificationTypeId: number): Promise<(EmployeeCertification & { employee: Employee })[]> {
+    try {
+      const results = await db
+        .select()
+        .from(employeeCertifications)
+        .leftJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .where(eq(employeeCertifications.certificationTypeId, certificationTypeId));
+      
+      return results.map(row => ({
+        ...row.employee_certifications,
+        employee: row.employees!
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getCertificationsByType', error instanceof Error ? error : new Error(String(error)), undefined, String(certificationTypeId));
       throw error;
     }
   }
