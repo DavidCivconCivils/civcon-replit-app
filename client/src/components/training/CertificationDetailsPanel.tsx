@@ -186,13 +186,9 @@ export default function CertificationDetailsPanel({
             </div>
           ) : (
             <div className="space-y-3">
-              {employeeCertifications.map((cert) => {
-                // Safety check: ensure employee object exists
-                if (!cert.employee) {
-                  console.warn(`Certification ${cert.id} is missing employee data`);
-                  return null;
-                }
-                
+              {employeeCertifications
+                .filter(cert => cert.employee != null)
+                .map((cert) => {
                 return (
                   <div
                     key={cert.id}
