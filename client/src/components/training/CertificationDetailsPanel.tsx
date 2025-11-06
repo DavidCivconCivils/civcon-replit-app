@@ -49,7 +49,7 @@ export default function CertificationDetailsPanel({
   onClose
 }: CertificationDetailsPanelProps) {
   const { data: employeeCertifications = [] } = useQuery<EmployeeCertificationWithEmployee[]>({
-    queryKey: ["/api/training/certification-types", certificationType?.id, "employees"],
+    queryKey: [`/api/training/certification-types/${certificationType?.id}/employees`],
     enabled: !!certificationType?.id && isOpen,
   });
 
