@@ -2097,20 +2097,15 @@ export class DatabaseStorage implements IStorage {
   async getCertificationsByType(certificationTypeId: number): Promise<(EmployeeCertification & { employee: Employee })[]> {
     try {
       const results = await db
-        .select({
-          certification: employeeCertifications,
-          employee: employees
-        })
+        .select()
         .from(employeeCertifications)
         .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
         .where(eq(employeeCertifications.certificationTypeId, certificationTypeId));
       
-      return results
-        .filter(row => row.employee !== null)
-        .map(row => ({
-          ...row.certification,
-          employee: row.employee!
-        }));
+      return results.map(row => ({
+        ...row.employee_certifications,
+        employee: row.employees
+      }));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getCertificationsByType', error instanceof Error ? error : new Error(String(error)), undefined, String(certificationTypeId));
       throw error;

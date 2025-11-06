@@ -186,10 +186,7 @@ export default function CertificationDetailsPanel({
             </div>
           ) : (
             <div className="space-y-3">
-              {employeeCertifications
-                .filter(cert => cert.employee != null)
-                .map((cert) => {
-                return (
+              {employeeCertifications.map((cert) => (
                   <div
                     key={cert.id}
                     className="bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
@@ -230,8 +227,7 @@ export default function CertificationDetailsPanel({
                     </div>
                   )}
                 </div>
-              );
-            })}
+              ))}
             </div>
           )}
         </div>
