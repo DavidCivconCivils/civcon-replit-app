@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle } from "lucide-react";
 import AddEmployeeModal from "@/components/training/AddEmployeeModal";
 import AddCertificationModal from "@/components/training/AddCertificationModal";
+import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
 
 type Employee = {
   id: number;
@@ -49,6 +50,8 @@ export default function TrainingMatrix() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
   const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
+  const [isEmployeeDetailsOpen, setIsEmployeeDetailsOpen] = useState(false);
 
   const { data: employees = [] } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
@@ -89,6 +92,10 @@ export default function TrainingMatrix() {
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
             onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+            onEmployeeClick={(employee) => {
+              setSelectedEmployee(employee);
+              setIsEmployeeDetailsOpen(true);
+            }}
           />
         )}
         {activeView === "calendar" && <CalendarView certifications={certifications} />}
@@ -102,6 +109,16 @@ export default function TrainingMatrix() {
       <AddCertificationModal
         isOpen={isAddCertificationModalOpen}
         onClose={() => setIsAddCertificationModalOpen(false)}
+      />
+
+      <EmployeeDetailsPanel
+        employee={selectedEmployee}
+        certifications={certifications}
+        isOpen={isEmployeeDetailsOpen}
+        onClose={() => {
+          setIsEmployeeDetailsOpen(false);
+          setSelectedEmployee(null);
+        }}
       />
     </div>
   );
@@ -377,7 +394,7 @@ function EmptyState({
   );
 }
 
-function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee }: {
+function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick }: {
   employees: Employee[];
   certifications: EmployeeCertification[];
   searchTerm: string;
@@ -385,6 +402,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
   statusFilter: string;
   setStatusFilter: (filter: string) => void;
   onAddEmployee: () => void;
+  onEmployeeClick: (employee: Employee) => void;
 }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -485,7 +503,12 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
                 {filteredEmployees.map((employee) => {
                   const empCerts = certifications.filter(c => c.employeeId === employee.id);
                   return (
-                    <tr key={employee.id} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                    <tr 
+                      key={employee.id} 
+                      className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+                      onClick={() => onEmployeeClick(employee)}
+                      data-testid={`employee-row-${employee.id}`}
+                    >
                       <td className="px-6 py-4">
                         <div>
                           <p className="font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
