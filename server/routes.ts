@@ -4622,10 +4622,26 @@ All updates are now active in your Civcon Office system.
 
   app.get('/api/training/certification-types/:id/employees', isAuthenticated, async (req, res) => {
     try {
-      const certifications = await storage.getCertificationsByType(Number(req.params.id));
+      const certificationTypeId = Number(req.params.id);
+      if (isNaN(certificationTypeId)) {
+        return res.status(400).json({ message: "Invalid certification type ID" });
+      }
+      
+      const certifications = await storage.getCertificationsByType(certificationTypeId);
+      
+      // Log if any certifications are missing employee data
+      const missingEmployees = certifications.filter(cert => !cert.employee);
+      if (missingEmployees.length > 0) {
+        console.warn(`Found ${missingEmployees.length} certifications without employee data for certification type ${certificationTypeId}`);
+      }
+      
       res.json(certifications);
     } catch (error) {
       console.error("Failed to fetch employees with certification:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
       res.status(500).json({ message: "Failed to fetch employees with certification" });
     }
   });
