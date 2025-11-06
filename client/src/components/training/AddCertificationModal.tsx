@@ -65,7 +65,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   });
 
   const filteredCertTypes = certificationTypes.filter(certType =>
-    certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
+    certType.name && certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
   );
 
   const handleSelectCertType = (certType: CertificationType) => {
@@ -361,7 +361,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                       )}
 
                       {certTypeInput && certTypeInput.trim() && !certificationTypes.some(certType => 
-                        certType.name.toLowerCase() === certTypeInput.toLowerCase()
+                        certType.name && certType.name.toLowerCase() === certTypeInput.toLowerCase()
                       ) && (
                         <button
                           type="button"
