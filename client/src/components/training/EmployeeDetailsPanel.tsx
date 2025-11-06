@@ -52,20 +52,35 @@ export default function EmployeeDetailsPanel({
 }: EmployeeDetailsPanelProps) {
   if (!employee) return null;
 
+  // Normalize to start-of-day to avoid time-of-day comparison issues
   const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   const employeeCerts = certifications.filter(cert => cert.employeeId === employee.id);
 
-  const validCerts = employeeCerts.filter(cert => new Date(cert.expiryDate) > today);
+  const expiredCerts = employeeCerts.filter(cert => {
+    const expiryDate = new Date(cert.expiryDate);
+    expiryDate.setHours(0, 0, 0, 0);
+    return expiryDate < today;
+  });
+  
   const expiringSoonCerts = employeeCerts.filter(cert => {
     const expiryDate = new Date(cert.expiryDate);
-    return expiryDate > today && expiryDate <= thirtyDaysFromNow;
+    expiryDate.setHours(0, 0, 0, 0);
+    return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
   });
-  const expiredCerts = employeeCerts.filter(cert => new Date(cert.expiryDate) < today);
+  
+  const validCerts = employeeCerts.filter(cert => {
+    const expiryDate = new Date(cert.expiryDate);
+    expiryDate.setHours(0, 0, 0, 0);
+    return expiryDate > thirtyDaysFromNow;
+  });
 
   const getStatusBadge = (cert: EmployeeCertification) => {
     const expiryDate = new Date(cert.expiryDate);
+    expiryDate.setHours(0, 0, 0, 0);
     
     if (expiryDate < today) {
       return (
