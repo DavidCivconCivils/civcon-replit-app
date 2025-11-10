@@ -1,8 +1,9 @@
-import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2 } from "lucide-react";
+import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import EditEmployeeModal from "./EditEmployeeModal";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +14,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type Employee = {
   id: number;
@@ -66,6 +73,9 @@ export default function EmployeeDetailsPanel({
 }: EmployeeDetailsPanelProps) {
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertification | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isSendReminderConfirmOpen, setIsSendReminderConfirmOpen] = useState(false);
 
   const deleteMutation = useMutation({
     mutationFn: async (certId: number) => {
@@ -93,6 +103,49 @@ export default function EmployeeDetailsPanel({
       deleteMutation.mutate(certToDelete.id);
     }
   };
+
+  const deleteEmployeeMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/training/employees/${employee!.id}`, null);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+      toast({
+        title: "Employee Deleted",
+        description: `${employee!.firstName} ${employee!.lastName} and all certifications have been removed.`,
+      });
+      setIsDeleteConfirmOpen(false);
+      onClose();
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to delete employee. Please try again.",
+      });
+    },
+  });
+
+  const sendReminderMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/training/employees/${employee!.id}/send-reminder`, null);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Reminder Sent",
+        description: `Certification reminder email sent to ${employee!.firstName} ${employee!.lastName}.`,
+      });
+      setIsSendReminderConfirmOpen(false);
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to send reminder. Please try again.",
+      });
+    },
+  });
 
   if (!employee) return null;
 
@@ -184,7 +237,7 @@ export default function EmployeeDetailsPanel({
                 {employee.firstName} {employee.lastName}
               </h2>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
-                {employee.role} • {employee.employeeNumber}
+                {employee.role || 'No Role'} • {employee.employeeNumber}
               </p>
             </div>
             <button
@@ -215,6 +268,69 @@ export default function EmployeeDetailsPanel({
                 {expiredCerts.length}
               </div>
               <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">Expired</div>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+            {/* Desktop: Inline Buttons */}
+            <div className="hidden md:flex gap-3">
+              <button
+                onClick={() => setIsEditModalOpen(true)}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                data-testid="button-edit-employee"
+              >
+                <Edit className="w-4 h-4" />
+                Edit
+              </button>
+              <button
+                onClick={() => setIsSendReminderConfirmOpen(true)}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
+                data-testid="button-send-reminder"
+              >
+                <Mail className="w-4 h-4" />
+                Send Reminder
+              </button>
+              <button
+                onClick={() => setIsDeleteConfirmOpen(true)}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
+                data-testid="button-delete-employee"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete
+              </button>
+            </div>
+
+            {/* Mobile: Full-width Edit + Overflow Menu */}
+            <div className="flex md:hidden gap-3">
+              <button
+                onClick={() => setIsEditModalOpen(true)}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                data-testid="button-edit-employee-mobile"
+              >
+                <Edit className="w-4 h-4" />
+                Edit
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center justify-center p-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg transition-colors"
+                    data-testid="button-more-actions"
+                  >
+                    <MoreVertical className="w-5 h-5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem onClick={() => setIsSendReminderConfirmOpen(true)} data-testid="menu-send-reminder">
+                    <Mail className="w-4 h-4 mr-2" />
+                    Send Reminder
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setIsDeleteConfirmOpen(true)} className="text-red-600 dark:text-red-400" data-testid="menu-delete-employee">
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete Employee
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
 
@@ -346,6 +462,109 @@ export default function EmployeeDetailsPanel({
                 </>
               ) : (
                 "Remove Certification"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Edit Employee Modal */}
+      <EditEmployeeModal
+        employee={employee}
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+      />
+
+      {/* Delete Employee Confirmation */}
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <Trash2 className="w-5 h-5" />
+              Delete Employee
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <div className="space-y-2">
+                <p>
+                  Are you sure you want to delete <strong>{employee?.firstName} {employee?.lastName}</strong>?
+                </p>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  This will permanently delete the employee and all {employeeCerts.length} certification records. This action cannot be undone.
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-employee">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteEmployeeMutation.mutate()}
+              disabled={deleteEmployeeMutation.isPending}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              data-testid="button-confirm-delete-employee"
+            >
+              {deleteEmployeeMutation.isPending ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Employee"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Send Reminder Confirmation */}
+      <AlertDialog open={isSendReminderConfirmOpen} onOpenChange={setIsSendReminderConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-green-600 dark:text-green-400">
+              <Mail className="w-5 h-5" />
+              Send Certification Reminder
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <div className="space-y-2">
+                <p>
+                  Send a certification status email to <strong>{employee?.firstName} {employee?.lastName}</strong>?
+                </p>
+                {employee?.email ? (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Email will be sent to: <strong>{employee.email}</strong>
+                    <br />
+                    CC: adam/alex jones
+                  </p>
+                ) : (
+                  <p className="text-sm text-red-500 dark:text-red-400">
+                    <strong>Warning:</strong> This employee has no email address on file.
+                  </p>
+                )}
+                {(expiredCerts.length > 0 || expiringSoonCerts.length > 0) && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    The email will include:
+                    {expiredCerts.length > 0 && ` ${expiredCerts.length} expired certification(s)`}
+                    {expiredCerts.length > 0 && expiringSoonCerts.length > 0 && ' and'}
+                    {expiringSoonCerts.length > 0 && ` ${expiringSoonCerts.length} expiring soon`}
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-send-reminder">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => sendReminderMutation.mutate()}
+              disabled={sendReminderMutation.isPending || !employee?.email}
+              className="bg-green-600 hover:bg-green-700 focus:ring-green-600"
+              data-testid="button-confirm-send-reminder"
+            >
+              {sendReminderMutation.isPending ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                  Sending...
+                </>
+              ) : (
+                "Send Reminder"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

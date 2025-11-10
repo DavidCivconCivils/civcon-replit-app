@@ -737,6 +737,10 @@ export type JobRole = typeof jobRoles.$inferSelect;
 export type InsertJobRole = z.infer<typeof insertJobRoleSchema>;
 export type Employee = typeof employees.$inferSelect;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+export type EmployeeWithDetails = Omit<Employee, 'jobRoleId' | 'createdAt' | 'updatedAt'> & {
+  employeeNumber: string;
+  role: string | null;
+};
 export type CertificationType = typeof certificationTypes.$inferSelect;
 export type InsertCertificationType = z.infer<typeof insertCertificationTypeSchema>;
 export type EmployeeCertification = typeof employeeCertifications.$inferSelect;

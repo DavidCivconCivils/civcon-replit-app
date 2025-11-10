@@ -43,6 +43,7 @@ import {
   type PurchaseOrderAuditTrail,
   type JobRole,
   type Employee,
+  type EmployeeWithDetails,
   type CertificationType,
   type EmployeeCertification
 } from "@shared/schema";
@@ -251,8 +252,8 @@ export interface IStorage {
   createJobRole(jobRole: InsertJobRole): Promise<JobRole>;
 
   // Training Matrix - Employee operations
-  getEmployees(): Promise<Employee[]>;
-  getEmployee(id: number): Promise<Employee | undefined>;
+  getEmployees(): Promise<EmployeeWithDetails[]>;
+  getEmployee(id: number): Promise<EmployeeWithDetails | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
   updateEmployee(id: number, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
   deleteEmployee(id: number): Promise<boolean>;
@@ -1984,19 +1985,50 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getEmployees(): Promise<Employee[]> {
+  async getEmployees(): Promise<EmployeeWithDetails[]> {
     try {
-      return await db.select().from(employees).orderBy(employees.lastName, employees.firstName);
+      const result = await db
+        .select({
+          id: employees.id,
+          employeeNumber: sql<string>`'EMP-' || LPAD(${employees.id}::text, 4, '0')`,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
+          email: employees.email,
+          phone: employees.phone,
+          role: jobRoles.name,
+          department: employees.department,
+          startDate: employees.startDate,
+          status: employees.status,
+        })
+        .from(employees)
+        .leftJoin(jobRoles, eq(employees.jobRoleId, jobRoles.id))
+        .orderBy(employees.lastName, employees.firstName);
+      return result as EmployeeWithDetails[];
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmployees', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
 
-  async getEmployee(id: number): Promise<Employee | undefined> {
+  async getEmployee(id: number): Promise<EmployeeWithDetails | undefined> {
     try {
-      const [employee] = await db.select().from(employees).where(eq(employees.id, id));
-      return employee;
+      const [employee] = await db
+        .select({
+          id: employees.id,
+          employeeNumber: sql<string>`'EMP-' || LPAD(${employees.id}::text, 4, '0')`,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
+          email: employees.email,
+          phone: employees.phone,
+          role: jobRoles.name,
+          department: employees.department,
+          startDate: employees.startDate,
+          status: employees.status,
+        })
+        .from(employees)
+        .leftJoin(jobRoles, eq(employees.jobRoleId, jobRoles.id))
+        .where(eq(employees.id, id));
+      return employee as EmployeeWithDetails | undefined;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
       throw error;
@@ -2029,7 +2061,10 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployee(id: number): Promise<boolean> {
     try {
-      await db.delete(employees).where(eq(employees.id, id));
+      await db.transaction(async (tx) => {
+        await tx.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
+        await tx.delete(employees).where(eq(employees.id, id));
+      });
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));

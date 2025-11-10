@@ -74,8 +74,8 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     .filter(emp => {
       const searchText = employeeInput.toLowerCase();
       const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
-      const empNum = emp.employeeNumber.toLowerCase();
-      const role = emp.role.toLowerCase();
+      const empNum = (emp.employeeNumber ?? "").toLowerCase();
+      const role = (emp.role ?? "").toLowerCase();
       return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
     });
 
