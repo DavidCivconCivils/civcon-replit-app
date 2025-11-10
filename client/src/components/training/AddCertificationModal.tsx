@@ -65,7 +65,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   });
 
   const filteredCertTypes = certificationTypes.filter(certType =>
-    certType?.name && certType.name.toLowerCase().includes(certTypeInput.toLowerCase())
+    (certType?.name ?? "").toLowerCase().includes(certTypeInput.toLowerCase())
   );
 
   const handleSelectCertType = (certType: CertificationType) => {
@@ -149,6 +149,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
   const validate = () => {
     try {
+      if (!formData.employeeId || formData.employeeId === "0") {
+        setErrors({ employeeId: "Please select an employee" });
+        return false;
+      }
+      
+      if (!formData.certificationTypeId || formData.certificationTypeId === "0") {
+        setErrors({ certificationTypeId: "Please select a certification type" });
+        return false;
+      }
+      
       const dataToValidate = {
         employeeId: Number(formData.employeeId),
         certificationTypeId: Number(formData.certificationTypeId),

@@ -1,5 +1,18 @@
-import { X, Calendar, User, CheckCircle, XCircle, AlertCircle } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { X, Calendar, User, CheckCircle, XCircle, AlertCircle, Trash2 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type CertificationType = {
   id: number;
@@ -48,10 +61,41 @@ export default function CertificationDetailsPanel({
   isOpen,
   onClose
 }: CertificationDetailsPanelProps) {
+  const { toast } = useToast();
+  const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
+
   const { data: employeeCertifications = [] } = useQuery<EmployeeCertificationWithEmployee[]>({
     queryKey: [`/api/training/certification-types/${certificationType?.id}/employees`],
     enabled: !!certificationType?.id && isOpen,
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (certId: number) => {
+      await apiRequest("DELETE", `/api/training/certifications/${certId}`, null);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/training/certification-types/${certificationType?.id}/employees`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+      toast({
+        title: "Certification Removed",
+        description: "The certification has been removed from the employee.",
+      });
+      setCertToDelete(null);
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to remove certification. Please try again.",
+      });
+    },
+  });
+
+  const handleDeleteConfirm = () => {
+    if (certToDelete) {
+      deleteMutation.mutate(certToDelete.id);
+    }
+  };
 
   if (!isOpen || !certificationType) return null;
 
@@ -192,7 +236,7 @@ export default function CertificationDetailsPanel({
                     className="bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
                   >
                     <div className="flex justify-between items-start mb-2">
-                      <div>
+                      <div className="flex-1">
                         <p className="font-semibold text-gray-900 dark:text-white">
                           {cert.employee.firstName} {cert.employee.lastName}
                         </p>
@@ -200,7 +244,17 @@ export default function CertificationDetailsPanel({
                           {cert.employee.role}
                         </p>
                       </div>
-                      {getStatusBadge(cert)}
+                      <div className="flex items-center gap-2">
+                        {getStatusBadge(cert)}
+                        <button
+                          onClick={() => setCertToDelete(cert)}
+                          className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
+                          title="Remove certification"
+                          data-testid={`button-delete-cert-${cert.id}`}
+                        >
+                          <Trash2 className="w-4 h-4 text-gray-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
+                        </button>
+                      </div>
                     </div>
 
                   <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
@@ -232,6 +286,48 @@ export default function CertificationDetailsPanel({
           )}
         </div>
       </div>
+
+      <AlertDialog open={!!certToDelete} onOpenChange={(open) => !open && setCertToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <Trash2 className="w-5 h-5" />
+              Remove Certification
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {certToDelete && (
+                <div className="space-y-2">
+                  <p>
+                    Are you sure you want to remove <strong>{certificationType?.name}</strong> from{" "}
+                    <strong>{certToDelete.employee.firstName} {certToDelete.employee.lastName}</strong>?
+                  </p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    This action cannot be undone. The certification record will be permanently deleted from the system.
+                  </p>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              disabled={deleteMutation.isPending}
+              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
+                  Removing...
+                </>
+              ) : (
+                "Remove Certification"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
