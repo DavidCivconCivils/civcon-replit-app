@@ -1,9 +1,10 @@
-import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical } from "lucide-react";
+import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import EditEmployeeModal from "./EditEmployeeModal";
+import EditEmployeeCertificationModal from "./EditEmployeeCertificationModal";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,6 +74,7 @@ export default function EmployeeDetailsPanel({
 }: EmployeeDetailsPanelProps) {
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertification | null>(null);
+  const [certToEdit, setCertToEdit] = useState<EmployeeCertification | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isSendReminderConfirmOpen, setIsSendReminderConfirmOpen] = useState(false);
@@ -376,6 +378,14 @@ export default function EmployeeDetailsPanel({
                         <div className="flex items-center gap-2">
                           {getStatusBadge(cert)}
                           <button
+                            onClick={() => setCertToEdit(cert)}
+                            className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors group"
+                            title="Edit certification"
+                            data-testid={`button-edit-cert-${cert.id}`}
+                          >
+                            <Pencil className="w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                          </button>
+                          <button
                             onClick={() => setCertToDelete(cert)}
                             className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
                             title="Remove certification"
@@ -570,6 +580,13 @@ export default function EmployeeDetailsPanel({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Edit Certification Modal */}
+      <EditEmployeeCertificationModal
+        certification={certToEdit}
+        isOpen={!!certToEdit}
+        onClose={() => setCertToEdit(null)}
+      />
     </>
   );
 }
