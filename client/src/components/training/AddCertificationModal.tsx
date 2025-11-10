@@ -46,10 +46,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [certTypeInput, setCertTypeInput] = useState("");
   const certTypeTriggerRef = useRef<HTMLInputElement>(null);
+  const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
+  const [employeeInput, setEmployeeInput] = useState("");
+  const employeeTriggerRef = useRef<HTMLInputElement>(null);
 
   const handleClose = () => {
     setCertTypeInput("");
     setDropdownOpen(false);
+    setEmployeeInput("");
+    setEmployeeDropdownOpen(false);
     setErrors({});
     onClose();
   };
@@ -64,9 +69,29 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     enabled: isOpen,
   });
 
+  const filteredEmployees = employees
+    .filter(e => e.status === "active")
+    .filter(emp => {
+      const searchText = employeeInput.toLowerCase();
+      const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
+      const empNum = emp.employeeNumber.toLowerCase();
+      const role = emp.role.toLowerCase();
+      return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
+    });
+
   const filteredCertTypes = certificationTypes.filter(certType =>
     (certType?.name ?? "").toLowerCase().includes(certTypeInput.toLowerCase())
   );
+
+  const handleSelectEmployee = (employee: Employee) => {
+    setFormData(prev => ({ ...prev, employeeId: String(employee.id) }));
+    setEmployeeInput(`${employee.firstName} ${employee.lastName}`);
+    setEmployeeDropdownOpen(false);
+    
+    if (errors.employeeId) {
+      setErrors(prev => ({ ...prev, employeeId: "" }));
+    }
+  };
 
   const handleSelectCertType = (certType: CertificationType) => {
     setFormData(prev => ({ ...prev, certificationTypeId: String(certType.id) }));
@@ -231,6 +256,8 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       });
       setCertTypeInput("");
       setDropdownOpen(false);
+      setEmployeeInput("");
+      setEmployeeDropdownOpen(false);
       
       onClose();
     } catch (error) {
@@ -278,29 +305,66 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
           <form onSubmit={handleSubmit} className="p-8">
             <div className="space-y-6">
-              <div>
+              <div className="relative">
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                   Employee <span className="text-red-500">*</span>
                 </label>
-                <select
-                  name="employeeId"
-                  value={formData.employeeId}
-                  onChange={handleChange}
-                  disabled={isLoadingEmployees}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                    errors.employeeId 
-                      ? 'border-red-300 focus:border-red-500' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                  } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
-                  data-testid="select-employee"
-                >
-                  <option value="">{isLoadingEmployees ? 'Loading employees...' : 'Select an employee...'}</option>
-                  {!isLoadingEmployees && employees.filter(e => e.status === "active").map((employee) => (
-                    <option key={employee.id} value={employee.id}>
-                      {employee.firstName} {employee.lastName} - {employee.role}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <input
+                    ref={employeeTriggerRef}
+                    type="text"
+                    value={employeeInput}
+                    onChange={(e) => {
+                      setEmployeeInput(e.target.value);
+                      setEmployeeDropdownOpen(true);
+                      if (e.target.value === "") {
+                        setFormData(prev => ({ ...prev, employeeId: "" }));
+                      }
+                    }}
+                    onFocus={() => setEmployeeDropdownOpen(true)}
+                    placeholder={isLoadingEmployees ? "Loading employees..." : "Search employees..."}
+                    disabled={isLoadingEmployees}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                      errors.employeeId 
+                        ? 'border-red-300 focus:border-red-500' 
+                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                    } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
+                    data-testid="input-employee"
+                  />
+                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                </div>
+
+                {employeeDropdownOpen && !isLoadingEmployees && (
+                  <DropdownPortal
+                    isOpen={employeeDropdownOpen}
+                    triggerRef={employeeTriggerRef}
+                    onClose={() => setEmployeeDropdownOpen(false)}
+                  >
+                    <div className="max-h-[280px] overflow-y-auto">
+                      {filteredEmployees.length > 0 ? (
+                        filteredEmployees.map((employee) => (
+                          <button
+                            key={employee.id}
+                            type="button"
+                            onClick={() => handleSelectEmployee(employee)}
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                            data-testid={`option-employee-${employee.id}`}
+                          >
+                            <div className="font-medium">{employee.firstName} {employee.lastName}</div>
+                            <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                              {employee.role} • {employee.employeeNumber}
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                          No employees found
+                        </div>
+                      )}
+                    </div>
+                  </DropdownPortal>
+                )}
+                
                 {errors.employeeId && (
                   <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.employeeId}</p>
                 )}
