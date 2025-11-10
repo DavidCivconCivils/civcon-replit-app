@@ -2061,10 +2061,8 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployee(id: number): Promise<boolean> {
     try {
-      await db.transaction(async (tx) => {
-        await tx.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
-        await tx.delete(employees).where(eq(employees.id, id));
-      });
+      await db.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
+      await db.delete(employees).where(eq(employees.id, id));
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
