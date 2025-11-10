@@ -95,6 +95,10 @@ export default function TrainingMatrix() {
             certifications={certifications} 
             certificationTypes={certificationTypes}
             onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+            onViewExpired={() => {
+              setActiveView("employees");
+              setStatusFilter("expired");
+            }}
           />
         )}
         {activeView === "employees" && (
@@ -262,11 +266,12 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
   );
 }
 
-function DashboardView({ employees, certifications, certificationTypes, onAddEmployee }: { 
+function DashboardView({ employees, certifications, certificationTypes, onAddEmployee, onViewExpired }: { 
   employees: Employee[]; 
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
   onAddEmployee: () => void;
+  onViewExpired: () => void;
 }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -296,7 +301,11 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
               <p className="text-red-800 dark:text-red-200 mt-1 leading-relaxed">
                 {stats.expired} certification{stats.expired !== 1 ? 's have' : ' has'} expired. Employees may not be compliant to work.
               </p>
-              <button className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-md">
+              <button 
+                onClick={onViewExpired}
+                className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-md"
+                data-testid="button-view-expired-certifications"
+              >
                 View Expired Certifications →
               </button>
             </div>
