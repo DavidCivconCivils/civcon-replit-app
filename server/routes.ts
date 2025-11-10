@@ -4552,6 +4552,139 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  app.post('/api/training/employees/:id/send-reminder', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admin users can send reminders" });
+      }
+
+      const employeeId = Number(req.params.id);
+      const employee = await storage.getEmployee(employeeId);
+      
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+
+      if (!employee.email) {
+        return res.status(400).json({ message: "Employee has no email address on file" });
+      }
+
+      const certifications = await storage.getEmployeeCertifications(employeeId);
+      const certTypes = await storage.getCertificationTypes();
+      
+      const certTypesMap = new Map(certTypes.map(ct => [ct.id, ct]));
+      
+      const certificationsWithTypes = certifications.map(cert => ({
+        ...cert,
+        certificationType: certTypesMap.get(cert.certificationTypeId)!
+      }));
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const thirtyDaysFromNow = new Date(today);
+      thirtyDaysFromNow.setDate(today.getDate() + 30);
+
+      const expiredCerts = certificationsWithTypes.filter(cert => {
+        const expiryDate = new Date(cert.expiryDate);
+        expiryDate.setHours(0, 0, 0, 0);
+        return expiryDate < today;
+      });
+
+      const expiringSoonCerts = certificationsWithTypes.filter(cert => {
+        const expiryDate = new Date(cert.expiryDate);
+        expiryDate.setHours(0, 0, 0, 0);
+        return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
+      });
+
+      const validCerts = certificationsWithTypes.filter(cert => {
+        const expiryDate = new Date(cert.expiryDate);
+        expiryDate.setHours(0, 0, 0, 0);
+        return expiryDate > thirtyDaysFromNow;
+      });
+
+      let emailHtml = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #1e40af;">Certification Status Reminder</h2>
+          <p>Hi ${employee.firstName},</p>
+          <p>This is a reminder about your certification status:</p>
+      `;
+
+      if (expiredCerts.length > 0) {
+        emailHtml += `
+          <div style="background-color: #fee2e2; border-left: 4px solid #dc2626; padding: 12px; margin: 16px 0;">
+            <h3 style="color: #dc2626; margin-top: 0;">⚠️ Expired Certifications (${expiredCerts.length})</h3>
+            <ul style="margin: 8px 0;">
+              ${expiredCerts.map(cert => `
+                <li><strong>${cert.certificationType.name}</strong> - Expired on ${cert.expiryDate}</li>
+              `).join('')}
+            </ul>
+            <p style="color: #991b1b; margin-bottom: 0;"><strong>Action Required:</strong> Please renew these certifications as soon as possible.</p>
+          </div>
+        `;
+      }
+
+      if (expiringSoonCerts.length > 0) {
+        emailHtml += `
+          <div style="background-color: #fed7aa; border-left: 4px solid #ea580c; padding: 12px; margin: 16px 0;">
+            <h3 style="color: #ea580c; margin-top: 0;">⏰ Expiring Soon (${expiringSoonCerts.length})</h3>
+            <ul style="margin: 8px 0;">
+              ${expiringSoonCerts.map(cert => `
+                <li><strong>${cert.certificationType.name}</strong> - Expires on ${cert.expiryDate}</li>
+              `).join('')}
+            </ul>
+            <p style="color: #c2410c; margin-bottom: 0;"><strong>Action Recommended:</strong> Plan to renew these certifications within the next 30 days.</p>
+          </div>
+        `;
+      }
+
+      if (validCerts.length > 0) {
+        emailHtml += `
+          <div style="background-color: #d1fae5; border-left: 4px solid #10b981; padding: 12px; margin: 16px 0;">
+            <h3 style="color: #10b981; margin-top: 0;">✓ Valid Certifications (${validCerts.length})</h3>
+            <ul style="margin: 8px 0;">
+              ${validCerts.map(cert => `
+                <li><strong>${cert.certificationType.name}</strong> - Expires on ${cert.expiryDate}</li>
+              `).join('')}
+            </ul>
+          </div>
+        `;
+      }
+
+      if (certifications.length === 0) {
+        emailHtml += `
+          <div style="background-color: #f3f4f6; border-left: 4px solid #6b7280; padding: 12px; margin: 16px 0;">
+            <p style="color: #374151; margin: 0;">No certifications on record. Please contact your supervisor if you believe this is an error.</p>
+          </div>
+        `;
+      }
+
+      emailHtml += `
+          <p style="margin-top: 24px;">If you have any questions or need assistance with certification renewal, please contact your supervisor.</p>
+          <p style="color: #6b7280; font-size: 12px; margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 16px;">
+            This is an automated message from the Civcon Office Training Matrix system.
+          </p>
+        </div>
+      `;
+
+      await sendEmail({
+        to: employee.email,
+        cc: 'adam@civcon.com,alex.jones@civcon.com',
+        subject: `Certification Status Reminder - ${employee.firstName} ${employee.lastName}`,
+        html: emailHtml,
+        text: `Hi ${employee.firstName}, this is a reminder about your certification status. Please check your email for details.`,
+        emailType: 'certification_reminder',
+        entityId: employeeId,
+        createdBy: req.user.email
+      });
+
+      res.json({ message: "Reminder email sent successfully" });
+    } catch (error) {
+      console.error("Failed to send reminder:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to send reminder" });
+    }
+  });
+
   // Training Matrix - Certification Type routes
   app.get('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
     try {

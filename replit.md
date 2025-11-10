@@ -40,6 +40,14 @@ Preferred communication style: Simple, everyday language.
 - 8px gap between buttons, all touch targets 44px minimum
 - Responsive: inline layout on desktop (\u2265768px)
 
+**Mobile-First Design (Training Matrix - Employee Details Panel)**:
+- Priority-plus action bar pattern consistent with Supplier Details
+- Desktop: inline Edit, Send Reminder, Delete buttons
+- Mobile: full-width Edit button (48px height) + overflow menu for Send Reminder and Delete
+- Touch-optimized action buttons with proper spacing
+- Confirmation dialogs for destructive actions
+- Individual employee actions work consistently across all devices
+
 ## System Architecture
 
 ### Frontend
