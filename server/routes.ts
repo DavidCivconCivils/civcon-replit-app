@@ -3105,6 +3105,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const recipientEmail = depot ? depot.email : supplier.email;
       const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
       
+      // CRITICAL VALIDATION: Ensure supplier/depot has an email address
+      if (!recipientEmail) {
+        const missingEmailEntity = depot ? `depot "${depot.name}"` : `supplier "${supplier.name}"`;
+        return res.status(400).json({ 
+          message: `Cannot send purchase order email: ${missingEmailEntity} has no email address on file. Please add an email address and try again.`,
+          error: 'MISSING_RECIPIENT_EMAIL',
+          entity: depot ? 'depot' : 'supplier',
+          entityName: depot ? depot.name : supplier.name
+        });
+      }
+      
       console.log(`IMMEDIATE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
       
       // Send email immediately using the new email queue service
@@ -3151,7 +3162,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       if (emailResult.success) {
-        console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${emailResult.messageId}`);
+        console.log(`✅ PURCHASE ORDER EMAIL SENT - PO: ${purchaseOrder.poNumber}, Message ID: ${emailResult.messageId}, To: ${recipientEmail}`);
         res.json({ 
           message: "Purchase order email sent successfully",
           recipients: [recipientEmail, procurementEmail, requesterEmail].filter(Boolean),
@@ -3161,10 +3172,27 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           success: true
         });
       } else {
-        console.log(`IMMEDIATE EMAIL FAILED: ${emailResult.error}`);
+        // Log detailed error information for debugging
+        console.error(`❌ PURCHASE ORDER EMAIL FAILED - PO: ${purchaseOrder.poNumber}, Error: ${emailResult.error}`);
+        await ErrorLogger.logError(
+          new Error(`Failed to send purchase order email: ${emailResult.error}`),
+          req.user.id,
+          req.user.email,
+          req.originalUrl,
+          {
+            endpoint: '/api/purchase-orders/:id/email',
+            method: 'POST',
+            poNumber: purchaseOrder.poNumber,
+            recipientEmail,
+            recipientType: depot ? 'depot' : 'supplier',
+            error: emailResult.error
+          }
+        );
+        
         res.status(500).json({ 
-          message: "Failed to send purchase order email",
+          message: "Failed to send purchase order email. The email service encountered an error. Please try again or contact support.",
           error: emailResult.error,
+          poNumber: purchaseOrder.poNumber,
           success: false
         });
       }
@@ -3297,6 +3325,20 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const requesterEmail = requester.email;
           const recipientEmail = depot ? depot.email : supplier.email;
           const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
+          
+          // CRITICAL VALIDATION: Ensure supplier/depot has an email address
+          if (!recipientEmail) {
+            const missingEmailEntity = depot ? `depot "${depot.name}"` : `supplier "${supplier.name}"`;
+            failed++;
+            results.push({ 
+              orderId, 
+              status: 'failed', 
+              error: `${missingEmailEntity} has no email address on file`,
+              poNumber: purchaseOrder.poNumber
+            });
+            console.error(`❌ Cannot email PO ${purchaseOrder.poNumber}: ${missingEmailEntity} has no email address`);
+            continue;
+          }
           
           console.log(`Queueing email for PO ${purchaseOrder.poNumber} to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
           

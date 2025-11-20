@@ -370,6 +370,12 @@ export default function Orders() {
     mutationFn: async (id: number) => {
       const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
       const data = await res.json();
+      
+      // Check if response indicates failure
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || "Failed to send email");
+      }
+      
       return data;
     },
     onSuccess: (data) => {
@@ -382,11 +388,14 @@ export default function Orders() {
       // Invalidate email status to show updated status
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
     },
-    onError: (error: Error) => {
+    onError: (error: any) => {
+      // Show detailed error message to help users understand the issue
+      const errorMessage = error.message || "Failed to send purchase order email.";
       toast({
         title: "Email failed",
-        description: error.message || "Failed to send purchase order email.",
+        description: errorMessage,
         variant: "destructive",
+        duration: 7000, // Show longer for important errors
       });
     },
   });
