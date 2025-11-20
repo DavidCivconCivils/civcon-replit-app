@@ -1,11 +1,12 @@
 import { useState, useRef } from "react";
-import { X, ChevronDown, Plus } from "lucide-react";
+import { X, ChevronDown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeCertificationSchema } from "@shared/schema";
 import { z } from "zod";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
+import { CERTIFICATION_SCHEMES, CERTIFICATION_CATEGORIES, COMMON_VARIANTS } from "@shared/certificationConstants";
 
 type Employee = {
   id: number;
@@ -18,6 +19,9 @@ type Employee = {
 
 type CertificationType = {
   id: number;
+  scheme: string | null;
+  category: string | null;
+  variant: string | null;
   name: string;
   description: string | null;
   validityPeriodMonths: number | null;
@@ -32,40 +36,54 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const { toast } = useToast();
   const [formData, setFormData] = useState({
     employeeId: "",
-    certificationTypeId: "",
+    scheme: "",
+    category: "",
+    variant: "",
     certificateNumber: "",
     issueDate: "",
     expiryDate: "",
     status: "Valid",
     documentUrl: "",
-    notes: ""
+    notes: "",
+    validityPeriodMonths: ""
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [certTypeInput, setCertTypeInput] = useState("");
-  const certTypeTriggerRef = useRef<HTMLInputElement>(null);
   const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
   const [employeeInput, setEmployeeInput] = useState("");
   const employeeTriggerRef = useRef<HTMLInputElement>(null);
+  const [schemeDropdownOpen, setSchemeDropdownOpen] = useState(false);
+  const schemeTriggerRef = useRef<HTMLInputElement>(null);
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [categoryInput, setCategoryInput] = useState("");
+  const categoryTriggerRef = useRef<HTMLInputElement>(null);
 
   const handleClose = () => {
-    setCertTypeInput("");
-    setDropdownOpen(false);
+    setFormData({
+      employeeId: "",
+      scheme: "",
+      category: "",
+      variant: "",
+      certificateNumber: "",
+      issueDate: "",
+      expiryDate: "",
+      status: "Valid",
+      documentUrl: "",
+      notes: "",
+      validityPeriodMonths: ""
+    });
     setEmployeeInput("");
+    setCategoryInput("");
     setEmployeeDropdownOpen(false);
+    setSchemeDropdownOpen(false);
+    setCategoryDropdownOpen(false);
     setErrors({});
     onClose();
   };
 
   const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
-    enabled: isOpen,
-  });
-
-  const { data: certificationTypes = [], isLoading: isLoadingCertTypes } = useQuery<CertificationType[]>({
-    queryKey: ["/api/training/certification-types"],
     enabled: isOpen,
   });
 
@@ -79,8 +97,12 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
     });
 
-  const filteredCertTypes = certificationTypes.filter(certType =>
-    (certType?.name ?? "").toLowerCase().includes(certTypeInput.toLowerCase())
+  const availableCategories = formData.scheme 
+    ? CERTIFICATION_CATEGORIES[formData.scheme] || []
+    : [];
+
+  const filteredCategories = availableCategories.filter(cat =>
+    cat.toLowerCase().includes(categoryInput.toLowerCase())
   );
 
   const handleSelectEmployee = (employee: Employee) => {
@@ -93,53 +115,28 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     }
   };
 
-  const handleSelectCertType = (certType: CertificationType) => {
-    setFormData(prev => ({ ...prev, certificationTypeId: String(certType.id) }));
-    setCertTypeInput(certType.name);
-    setDropdownOpen(false);
+  const handleSelectScheme = (scheme: string) => {
+    setFormData(prev => ({ 
+      ...prev, 
+      scheme,
+      category: "",
+      variant: ""
+    }));
+    setCategoryInput("");
+    setSchemeDropdownOpen(false);
     
-    if (certType.validityPeriodMonths && formData.issueDate) {
-      const issue = new Date(formData.issueDate);
-      const expiry = new Date(issue);
-      expiry.setMonth(expiry.getMonth() + certType.validityPeriodMonths);
-      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
-    }
-    
-    if (errors.certificationTypeId) {
-      setErrors(prev => ({ ...prev, certificationTypeId: "" }));
+    if (errors.scheme) {
+      setErrors(prev => ({ ...prev, scheme: "" }));
     }
   };
 
-  const handleAddNewCertType = async () => {
-    if (!certTypeInput.trim()) return;
-
-    try {
-      const newCertType = await apiRequest("POST", "/api/training/certification-types", {
-        name: certTypeInput.trim(),
-        description: null,
-        validityPeriodMonths: null
-      }) as unknown as CertificationType;
-
-      await queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
-
-      setFormData(prev => ({ ...prev, certificationTypeId: String(newCertType.id) }));
-      setCertTypeInput(newCertType.name);
-      setDropdownOpen(false);
-
-      if (errors.certificationTypeId) {
-        setErrors(prev => ({ ...prev, certificationTypeId: "" }));
-      }
-
-      toast({
-        title: "Certification Type Created",
-        description: `${newCertType.name} has been added to the system.`,
-      });
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: error.message || "Failed to create certification type. Please try again.",
-      });
+  const handleSelectCategory = (category: string) => {
+    setFormData(prev => ({ ...prev, category }));
+    setCategoryInput(category);
+    setCategoryDropdownOpen(false);
+    
+    if (errors.category) {
+      setErrors(prev => ({ ...prev, category: "" }));
     }
   };
 
@@ -147,24 +144,18 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     
-    if (name === "certificationTypeId" && value) {
-      const selectedType = certificationTypes.find(t => t.id === Number(value));
-      if (selectedType && selectedType.validityPeriodMonths && formData.issueDate) {
-        const issue = new Date(formData.issueDate);
-        const expiry = new Date(issue);
-        expiry.setMonth(expiry.getMonth() + selectedType.validityPeriodMonths);
-        setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
-      }
+    if (name === "issueDate" && value && formData.validityPeriodMonths) {
+      const issue = new Date(value);
+      const expiry = new Date(issue);
+      expiry.setMonth(expiry.getMonth() + Number(formData.validityPeriodMonths));
+      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
     }
-    
-    if (name === "issueDate" && value && formData.certificationTypeId) {
-      const selectedType = certificationTypes.find(t => t.id === Number(formData.certificationTypeId));
-      if (selectedType && selectedType.validityPeriodMonths) {
-        const issue = new Date(value);
-        const expiry = new Date(issue);
-        expiry.setMonth(expiry.getMonth() + selectedType.validityPeriodMonths);
-        setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
-      }
+
+    if (name === "validityPeriodMonths" && value && formData.issueDate) {
+      const issue = new Date(formData.issueDate);
+      const expiry = new Date(issue);
+      expiry.setMonth(expiry.getMonth() + Number(value));
+      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
     }
     
     if (errors[name]) {
@@ -173,42 +164,35 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   };
 
   const validate = () => {
-    try {
-      if (!formData.employeeId || formData.employeeId === "0") {
-        setErrors({ employeeId: "Please select an employee" });
-        return false;
-      }
-      
-      if (!formData.certificationTypeId || formData.certificationTypeId === "0") {
-        setErrors({ certificationTypeId: "Please select a certification type" });
-        return false;
-      }
-      
-      const dataToValidate = {
-        employeeId: Number(formData.employeeId),
-        certificationTypeId: Number(formData.certificationTypeId),
-        certificateNumber: formData.certificateNumber || null,
-        issueDate: formData.issueDate,
-        expiryDate: formData.expiryDate,
-        status: formData.status,
-        documentUrl: formData.documentUrl || null,
-        notes: formData.notes || null,
-      };
-      insertEmployeeCertificationSchema.parse(dataToValidate);
-      setErrors({});
-      return true;
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        const newErrors: Record<string, string> = {};
-        error.errors.forEach((err) => {
-          if (err.path[0]) {
-            newErrors[err.path[0] as string] = err.message;
-          }
-        });
-        setErrors(newErrors);
-      }
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.employeeId || formData.employeeId === "0") {
+      newErrors.employeeId = "Please select an employee";
+    }
+    
+    if (!formData.scheme) {
+      newErrors.scheme = "Please select a certification scheme";
+    }
+
+    if (!formData.category || !categoryInput) {
+      newErrors.category = "Please select or enter a category";
+    }
+    
+    if (!formData.issueDate) {
+      newErrors.issueDate = "Please enter an issue date";
+    }
+    
+    if (!formData.expiryDate) {
+      newErrors.expiryDate = "Please enter an expiry date";
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return false;
     }
+
+    setErrors({});
+    return true;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -221,9 +205,29 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     setIsSubmitting(true);
 
     try {
+      // Build the full certification name
+      const certificationName = [
+        formData.scheme,
+        formData.category,
+        formData.variant
+      ].filter(Boolean).join(" - ");
+
+      // Find or create the certification type
+      const certTypeResponse = await apiRequest("POST", "/api/training/certification-types/find-or-create", {
+        scheme: formData.scheme,
+        category: categoryInput,
+        variant: formData.variant || null,
+        name: certificationName,
+        validityPeriodMonths: formData.validityPeriodMonths ? Number(formData.validityPeriodMonths) : null,
+        description: null
+      });
+
+      const certType = await certTypeResponse.json();
+
+      // Create the employee certification
       const dataToSubmit = {
         employeeId: Number(formData.employeeId),
-        certificationTypeId: Number(formData.certificationTypeId),
+        certificationTypeId: certType.id,
         certificateNumber: formData.certificateNumber || null,
         issueDate: formData.issueDate,
         expiryDate: formData.expiryDate,
@@ -235,36 +239,21 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       await apiRequest("POST", "/api/training/certifications", dataToSubmit);
 
       await queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
 
       const employee = employees.find(e => e.id === Number(formData.employeeId));
-      const certType = certificationTypes.find(c => c.id === Number(formData.certificationTypeId));
 
       toast({
         title: "Certification Added",
-        description: `${certType?.name} added for ${employee?.firstName} ${employee?.lastName}.`,
+        description: `${certificationName} added for ${employee?.firstName} ${employee?.lastName}.`,
       });
 
-      setFormData({
-        employeeId: "",
-        certificationTypeId: "",
-        certificateNumber: "",
-        issueDate: "",
-        expiryDate: "",
-        status: "Valid",
-        documentUrl: "",
-        notes: ""
-      });
-      setCertTypeInput("");
-      setDropdownOpen(false);
-      setEmployeeInput("");
-      setEmployeeDropdownOpen(false);
-      
-      onClose();
-    } catch (error) {
+      handleClose();
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to add certification. Please try again.",
+        description: error.message || "Failed to add certification. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -290,7 +279,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Add Certification</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                  Assign a certification to an employee
+                  Assign a UK Construction certification to an employee
                 </p>
               </div>
               <button
@@ -305,6 +294,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
           <form onSubmit={handleSubmit} className="p-8">
             <div className="space-y-6">
+              {/* Employee Selection */}
               <div className="relative">
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                   Employee <span className="text-red-500">*</span>
@@ -370,154 +360,224 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 )}
               </div>
 
+              {/* Scheme Selection */}
               <div className="relative">
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                  Certification Type <span className="text-red-500">*</span>
+                  Certification Scheme <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <input
-                    ref={certTypeTriggerRef}
+                    ref={schemeTriggerRef}
                     type="text"
-                    value={certTypeInput}
-                    onChange={(e) => {
-                      setCertTypeInput(e.target.value);
-                      setDropdownOpen(true);
-                    }}
-                    onFocus={() => setDropdownOpen(true)}
-                    placeholder={isLoadingCertTypes ? "Loading certifications..." : "Search or add certification type..."}
-                    disabled={isLoadingCertTypes}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
-                      errors.certificationTypeId 
+                    value={formData.scheme}
+                    onFocus={() => setSchemeDropdownOpen(true)}
+                    readOnly
+                    placeholder="Select scheme (NPORS, CPCS, CSCS, etc.)"
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 cursor-pointer ${
+                      errors.scheme 
                         ? 'border-red-300 focus:border-red-500' 
                         : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    } ${isLoadingCertTypes ? 'opacity-50 cursor-wait' : ''}`}
-                    data-testid="input-certification-type"
+                    }`}
+                    data-testid="input-scheme"
                   />
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
                 </div>
 
-                {dropdownOpen && !isLoadingCertTypes && (
+                {schemeDropdownOpen && (
                   <DropdownPortal
-                    isOpen={dropdownOpen}
-                    triggerRef={certTypeTriggerRef}
-                    onClose={() => setDropdownOpen(false)}
+                    isOpen={schemeDropdownOpen}
+                    triggerRef={schemeTriggerRef}
+                    onClose={() => setSchemeDropdownOpen(false)}
                   >
                     <div className="max-h-[280px] overflow-y-auto">
-                      {certificationTypes && certificationTypes.length > 0 ? (
-                        <>
-                          {filteredCertTypes.length > 0 ? (
-                            filteredCertTypes.map((certType) => (
-                              <button
-                                key={certType.id}
-                                type="button"
-                                onClick={() => handleSelectCertType(certType)}
-                                className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
-                                data-testid={`option-cert-type-${certType.id}`}
-                              >
-                                <div className="font-medium">{certType.name}</div>
-                                {certType.validityPeriodMonths && (
-                                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                    {certType.validityPeriodMonths} months validity
-                                  </div>
-                                )}
-                              </button>
-                            ))
-                          ) : (
-                            <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
-                              No certification types found
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
-                          {isLoadingCertTypes ? 'Loading certification types...' : 'No certification types found'}
-                        </div>
-                      )}
-
-                      {certTypeInput && certTypeInput.trim() && !certificationTypes.some(certType => 
-                        certType.name && certType.name.toLowerCase() === certTypeInput.toLowerCase()
-                      ) && (
+                      {CERTIFICATION_SCHEMES.map((scheme) => (
                         <button
+                          key={scheme}
                           type="button"
-                          onClick={handleAddNewCertType}
-                          className="w-full text-left px-4 py-3 hover:bg-green-50 dark:hover:bg-green-900/20 text-green-700 dark:text-green-400 font-medium border-t-2 border-green-200 dark:border-green-700 flex items-center"
-                          data-testid="option-add-new-cert-type"
+                          onClick={() => handleSelectScheme(scheme)}
+                          className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                          data-testid={`option-scheme-${scheme}`}
                         >
-                          <Plus className="mr-2 h-4 w-4" />
-                          Add "{certTypeInput.trim()}"
+                          <div className="font-medium">{scheme}</div>
                         </button>
-                      )}
+                      ))}
                     </div>
                   </DropdownPortal>
                 )}
                 
-                {errors.certificationTypeId && (
-                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.certificationTypeId}</p>
+                {errors.scheme && (
+                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.scheme}</p>
                 )}
               </div>
 
+              {/* Category Selection */}
+              {formData.scheme && (
+                <div className="relative">
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Category <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      ref={categoryTriggerRef}
+                      type="text"
+                      value={categoryInput}
+                      onChange={(e) => {
+                        setCategoryInput(e.target.value);
+                        setFormData(prev => ({ ...prev, category: e.target.value }));
+                        setCategoryDropdownOpen(true);
+                      }}
+                      onFocus={() => setCategoryDropdownOpen(true)}
+                      placeholder={availableCategories.length > 0 ? "Select or type category..." : "Enter category..."}
+                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                        errors.category 
+                          ? 'border-red-300 focus:border-red-500' 
+                          : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                      }`}
+                      data-testid="input-category"
+                    />
+                    {availableCategories.length > 0 && (
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                    )}
+                  </div>
+
+                  {categoryDropdownOpen && availableCategories.length > 0 && (
+                    <DropdownPortal
+                      isOpen={categoryDropdownOpen}
+                      triggerRef={categoryTriggerRef}
+                      onClose={() => setCategoryDropdownOpen(false)}
+                    >
+                      <div className="max-h-[280px] overflow-y-auto">
+                        {filteredCategories.length > 0 ? (
+                          filteredCategories.map((category) => (
+                            <button
+                              key={category}
+                              type="button"
+                              onClick={() => handleSelectCategory(category)}
+                              className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                              data-testid={`option-category-${category}`}
+                            >
+                              <div className="font-medium text-sm">{category}</div>
+                            </button>
+                          ))
+                        ) : (
+                          <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                            No matching categories. Type to add custom category.
+                          </div>
+                        )}
+                      </div>
+                    </DropdownPortal>
+                  )}
+                  
+                  {errors.category && (
+                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.category}</p>
+                  )}
+                </div>
+              )}
+
+              {/* Variant/Restriction (Optional) */}
+              {formData.scheme && formData.category && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                    Variant/Restriction <span className="text-gray-400 text-xs">(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="variant"
+                    value={formData.variant}
+                    onChange={handleChange}
+                    placeholder="e.g., All Sizes, Up to 5 Tonnes, Wheeled Only"
+                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    data-testid="input-variant"
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Common: {COMMON_VARIANTS.slice(0, 3).join(", ")}
+                  </p>
+                </div>
+              )}
+
+              {/* Certificate Number */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                  Certificate Number <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                  Certificate Number
                 </label>
                 <input
                   type="text"
                   name="certificateNumber"
                   value={formData.certificateNumber}
                   onChange={handleChange}
+                  placeholder="Enter certificate number"
                   className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                  placeholder="CERT-12345"
                   data-testid="input-certificate-number"
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Issue Date <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    name="issueDate"
-                    value={formData.issueDate}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                      errors.issueDate 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    }`}
-                    data-testid="input-issue-date"
-                  />
-                  {errors.issueDate && (
-                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.issueDate}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Expiry Date <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    name="expiryDate"
-                    value={formData.expiryDate}
-                    onChange={handleChange}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
-                      errors.expiryDate 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    }`}
-                    data-testid="input-expiry-date"
-                  />
-                  {errors.expiryDate && (
-                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.expiryDate}</p>
-                  )}
-                </div>
-              </div>
-
+              {/* Validity Period */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                  Status <span className="text-red-500">*</span>
+                  Validity Period (Months)
+                </label>
+                <input
+                  type="number"
+                  name="validityPeriodMonths"
+                  value={formData.validityPeriodMonths}
+                  onChange={handleChange}
+                  placeholder="e.g., 12, 36, 60"
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  data-testid="input-validity-months"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  Will auto-calculate expiry date from issue date
+                </p>
+              </div>
+
+              {/* Issue Date */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Issue Date <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  name="issueDate"
+                  value={formData.issueDate}
+                  onChange={handleChange}
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    errors.issueDate 
+                      ? 'border-red-300 focus:border-red-500' 
+                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                  }`}
+                  data-testid="input-issue-date"
+                />
+                {errors.issueDate && (
+                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.issueDate}</p>
+                )}
+              </div>
+
+              {/* Expiry Date */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Expiry Date <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  name="expiryDate"
+                  value={formData.expiryDate}
+                  onChange={handleChange}
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                    errors.expiryDate 
+                      ? 'border-red-300 focus:border-red-500' 
+                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                  }`}
+                  data-testid="input-expiry-date"
+                />
+                {errors.expiryDate && (
+                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.expiryDate}</p>
+                )}
+              </div>
+
+              {/* Status */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Status
                 </label>
                 <select
                   name="status"
@@ -529,21 +589,39 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   <option value="Valid">Valid</option>
                   <option value="Expired">Expired</option>
                   <option value="Pending">Pending</option>
+                  <option value="Revoked">Revoked</option>
                 </select>
               </div>
 
+              {/* Document URL */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                  Notes <span className="text-gray-400 text-xs font-normal">(Optional)</span>
+                  Document URL
+                </label>
+                <input
+                  type="url"
+                  name="documentUrl"
+                  value={formData.documentUrl}
+                  onChange={handleChange}
+                  placeholder="https://..."
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  data-testid="input-document-url"
+                />
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  Notes
                 </label>
                 <textarea
                   name="notes"
                   value={formData.notes}
                   onChange={handleChange}
                   rows={3}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white resize-none"
-                  placeholder="Additional notes about this certification..."
-                  data-testid="textarea-notes"
+                  placeholder="Add any additional notes..."
+                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  data-testid="input-notes"
                 />
               </div>
             </div>
@@ -552,7 +630,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <button
                 type="button"
                 onClick={handleClose}
-                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
+                className="flex-1 px-6 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl font-semibold"
                 data-testid="button-cancel"
               >
                 Cancel
@@ -560,7 +638,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-md disabled:cursor-not-allowed"
+                className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-submit"
               >
                 {isSubmitting ? "Adding..." : "Add Certification"}
