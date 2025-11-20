@@ -640,16 +640,29 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
     };
   });
 
-  // Apply search filter
-  const filteredSchemeData = schemeData.map(schemeGroup => ({
-    ...schemeGroup,
-    certTypes: schemeGroup.certTypes.filter(cert =>
+  // Apply search filter and recalculate totals
+  const filteredSchemeData = schemeData.map(schemeGroup => {
+    const filteredCertTypes = schemeGroup.certTypes.filter(cert =>
       cert.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (cert.category && cert.category.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (cert.variant && cert.variant.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (cert.scheme && cert.scheme.toLowerCase().includes(searchTerm.toLowerCase()))
-    )
-  })).filter(schemeGroup => schemeGroup.certTypes.length > 0);
+    );
+
+    // Recalculate employee count based on filtered certifications
+    const filteredEmployeeIds = new Set<number>();
+    filteredCertTypes.forEach(certType => {
+      const certsForType = certifications.filter(c => c.certificationTypeId === certType.id);
+      certsForType.forEach(cert => filteredEmployeeIds.add(cert.employeeId));
+    });
+
+    return {
+      scheme: schemeGroup.scheme,
+      certTypes: filteredCertTypes,
+      totalEmployees: filteredEmployeeIds.size,
+      totalTypes: filteredCertTypes.length
+    };
+  }).filter(schemeGroup => schemeGroup.certTypes.length > 0);
 
   const hasResults = filteredSchemeData.length > 0;
 
@@ -658,7 +671,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
       <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-6">
         <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Certification Schemes ({schemeData.length})
+            Certification Schemes ({filteredSchemeData.length}{searchTerm && filteredSchemeData.length !== schemeData.length ? ` of ${schemeData.length}` : ''})
           </h2>
           
           <div className="relative flex-1 max-w-md">
