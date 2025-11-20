@@ -4758,6 +4758,45 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  app.post('/api/training/certification-types/find-or-create', isAuthenticated, async (req: any, res) => {
+    try {
+      const { scheme, category, variant, name, validityPeriodMonths, description } = req.body;
+
+      // Find existing certification type with matching scheme, category, and variant
+      const existingType = await storage.findCertificationTypeByHierarchy(
+        scheme,
+        category,
+        variant || null
+      );
+
+      if (existingType) {
+        return res.json(existingType);
+      }
+
+      // Create new certification type
+      const validatedData = insertCertificationTypeSchema.parse({
+        scheme,
+        category,
+        variant: variant || null,
+        name,
+        validityPeriodMonths: validityPeriodMonths || null,
+        description: description || null,
+        isRequired: false,
+        sortOrder: 0
+      });
+
+      const certType = await storage.createCertificationType(validatedData);
+      res.json(certType);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Failed to find or create certification type:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to find or create certification type" });
+    }
+  });
+
   app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
       if (req.user.role !== 'admin') {

@@ -2089,6 +2089,31 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async findCertificationTypeByHierarchy(scheme: string, category: string, variant: string | null): Promise<CertificationType | undefined> {
+    try {
+      const conditions = [
+        eq(certificationTypes.scheme, scheme),
+        eq(certificationTypes.category, category)
+      ];
+
+      if (variant) {
+        conditions.push(eq(certificationTypes.variant, variant));
+      } else {
+        conditions.push(sql`${certificationTypes.variant} IS NULL`);
+      }
+
+      const [certType] = await db
+        .select()
+        .from(certificationTypes)
+        .where(and(...conditions));
+      
+      return certType;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('findCertificationTypeByHierarchy', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { scheme, category, variant });
+      throw error;
+    }
+  }
+
   async createCertificationType(certTypeData: InsertCertificationType): Promise<CertificationType> {
     try {
       const [certType] = await db.insert(certificationTypes).values(certTypeData).returning();

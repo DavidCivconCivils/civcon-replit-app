@@ -684,9 +684,11 @@ export const employees = pgTable("employees", {
 
 export const certificationTypes = pgTable("certification_types", {
   id: serial("id").primaryKey(),
-  name: varchar("name", { length: 255 }).notNull().unique(),
+  scheme: varchar("scheme", { length: 100 }),
+  category: varchar("category", { length: 255 }),
+  variant: varchar("variant", { length: 255 }),
+  name: varchar("name", { length: 500 }).notNull(),
   description: text("description"),
-  category: varchar("category", { length: 100 }),
   validityPeriodMonths: integer("validity_period_months"),
   isRequired: boolean("is_required").default(false).notNull(),
   sortOrder: integer("sort_order").default(0).notNull(),
