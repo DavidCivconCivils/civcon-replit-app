@@ -209,7 +209,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
             Add Certification
           </button>
           <button 
-            className="px-4 py-2.5 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg font-medium"
+            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
             data-testid="button-generate-report"
           >
             Generate Report
@@ -217,7 +217,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-2 border-t border-gray-200 dark:border-gray-700 pt-6">
+      <div className="flex flex-col sm:flex-row gap-1 border-t border-gray-200 dark:border-gray-700 pt-6">
         <ViewTab
           label="Dashboard"
           icon={<CheckCircle2 className="h-5 w-5" />}
@@ -252,16 +252,19 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
     <button
       onClick={onClick}
       className={`
-        px-6 py-3 rounded-lg font-semibold flex items-center gap-2 flex-1 sm:flex-initial
+        relative px-6 py-3 font-medium flex items-center justify-center gap-2 flex-1 sm:flex-initial
         ${active 
-          ? "bg-blue-600 text-white shadow-md" 
-          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+          ? "text-blue-600 dark:text-blue-400" 
+          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
         }
       `}
       data-testid={`button-view-${label.toLowerCase().replace(' ', '-')}`}
     >
       {icon}
       <span>{label}</span>
+      {active && (
+        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
+      )}
     </button>
   );
 }
@@ -287,32 +290,6 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
 
   return (
     <div className="space-y-8">
-      {stats.expired > 0 && (
-        <div className="relative bg-red-50 dark:from-red-900/20 dark:to-red-800/20 border-2 border-red-400 dark:border-red-700 p-6 rounded-2xl shadow-md">
-          <div className="absolute top-4 right-4">
-            <span className="flex h-3 w-3 rounded-full bg-red-500"></span>
-          </div>
-          <div className="flex items-start gap-4">
-            <div className="w-14 h-14 bg-red-500 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md">
-              <AlertCircle className="h-8 w-8 text-white" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-xl font-bold text-red-900 dark:text-red-100">Urgent Action Required</h3>
-              <p className="text-red-800 dark:text-red-200 mt-1 leading-relaxed">
-                {stats.expired} certification{stats.expired !== 1 ? 's have' : ' has'} expired. Employees may not be compliant to work.
-              </p>
-              <button 
-                onClick={onViewExpired}
-                className="mt-4 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold shadow-md"
-                data-testid="button-view-expired-certifications"
-              >
-                View Expired Certifications →
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <MetricCard
           title="Total Employees"
@@ -334,6 +311,8 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
           icon={<XCircle className="h-8 w-8" />}
           status="danger"
           subtitle="Need immediate renewal"
+          showAction={stats.expired > 0}
+          onAction={onViewExpired}
         />
       </div>
 
@@ -357,12 +336,14 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
   );
 }
 
-function MetricCard({ title, value, icon, status, subtitle }: { 
+function MetricCard({ title, value, icon, status, subtitle, showAction, onAction }: { 
   title: string; 
   value: number; 
   icon: React.ReactNode; 
   status: 'neutral' | 'warning' | 'danger';
-  subtitle: string; 
+  subtitle: string;
+  showAction?: boolean;
+  onAction?: () => void;
 }) {
   const styles = {
     neutral: {
@@ -392,10 +373,10 @@ function MetricCard({ title, value, icon, status, subtitle }: {
 
   return (
     <div className={`
-      rounded-2xl border-2 p-8 shadow-md
+      rounded-2xl border-2 p-5 shadow-md
       ${style.card}
     `}>
-      <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-6 shadow-md ${style.iconBg}`}>
+      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 shadow-md ${style.iconBg}`}>
         <div className="text-white">
           {icon}
         </div>
@@ -405,13 +386,23 @@ function MetricCard({ title, value, icon, status, subtitle }: {
         {title}
       </p>
       
-      <p className={`text-8xl font-black tracking-tighter leading-none mb-2 ${style.number}`}>
+      <p className={`text-6xl font-black tracking-tighter leading-none mb-2 ${style.number}`}>
         {value}
       </p>
       
-      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
+      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mb-3">
         {subtitle}
       </p>
+
+      {showAction && onAction && (
+        <button 
+          onClick={onAction}
+          className="w-full mt-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg shadow-sm"
+          data-testid="button-view-expired-details"
+        >
+          View Details
+        </button>
+      )}
     </div>
   );
 }
