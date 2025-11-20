@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2 } from "lucide-react";
+import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import AddEmployeeModal from "@/components/training/AddEmployeeModal";
 import AddCertificationModal from "@/components/training/AddCertificationModal";
 import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
@@ -33,7 +39,9 @@ type CertificationType = {
   id: number;
   name: string;
   description: string | null;
+  scheme: string | null;
   category: string | null;
+  variant: string | null;
   validityPeriodMonths: number | null;
   isRequired: boolean;
   sortOrder: number;
@@ -596,6 +604,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
 }) {
   const [searchTerm, setSearchTerm] = useState("");
 
+  // Calculate employee counts for each certification type
   const certTypesWithCounts = certificationTypes.map(certType => {
     const certsForType = certifications.filter(c => c.certificationTypeId === certType.id);
     const uniqueEmployees = new Set(certsForType.map(c => c.employeeId));
@@ -605,24 +614,58 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
     };
   });
 
-  const filteredCertTypes = certTypesWithCounts.filter(cert =>
-    cert.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (cert.category && cert.category.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  // Group certifications by scheme
+  const groupedByScheme = certTypesWithCounts.reduce((acc, certType) => {
+    const scheme = certType.scheme || 'Other';
+    if (!acc[scheme]) {
+      acc[scheme] = [];
+    }
+    acc[scheme].push(certType);
+    return acc;
+  }, {} as Record<string, Array<CertificationType & { employeeCount: number }>>);
+
+  // Calculate total employees per scheme
+  const schemeData = Object.entries(groupedByScheme).map(([scheme, certTypes]) => {
+    const allEmployeeIds = new Set<number>();
+    certTypes.forEach(certType => {
+      const certsForType = certifications.filter(c => c.certificationTypeId === certType.id);
+      certsForType.forEach(cert => allEmployeeIds.add(cert.employeeId));
+    });
+    
+    return {
+      scheme,
+      certTypes,
+      totalEmployees: allEmployeeIds.size,
+      totalTypes: certTypes.length
+    };
+  });
+
+  // Apply search filter
+  const filteredSchemeData = schemeData.map(schemeGroup => ({
+    ...schemeGroup,
+    certTypes: schemeGroup.certTypes.filter(cert =>
+      cert.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (cert.category && cert.category.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (cert.variant && cert.variant.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (cert.scheme && cert.scheme.toLowerCase().includes(searchTerm.toLowerCase()))
+    )
+  })).filter(schemeGroup => schemeGroup.certTypes.length > 0);
+
+  const hasResults = filteredSchemeData.length > 0;
 
   return (
     <div className="space-y-6">
       <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-6">
         <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Certification Types ({certificationTypes.length})
+            Certification Schemes ({schemeData.length})
           </h2>
           
           <div className="relative flex-1 max-w-md">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             <input
               type="text"
-              placeholder="Search certifications..."
+              placeholder="Search schemes, categories, variants..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
@@ -631,7 +674,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
           </div>
         </div>
 
-        {filteredCertTypes.length === 0 ? (
+        {!hasResults ? (
           <EmptyState
             icon="🏆"
             title="No certifications found"
@@ -640,131 +683,133 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
             onAction={() => setSearchTerm("")}
           />
         ) : (
-          <>
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-gray-900 border-b-2 border-gray-200 dark:border-gray-700">
-                  <tr>
-                    <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Certification</th>
-                    <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Category</th>
-                    <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Validity</th>
-                    <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employees</th>
-                    <th className="text-right px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredCertTypes.map((certType) => (
-                    <CertificationRow
-                      key={certType.id}
-                      certType={certType}
-                      onView={() => onCertTypeClick(certType)}
-                      onEdit={() => onEditCertType(certType)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <Accordion type="multiple" className="space-y-4">
+            {filteredSchemeData.map((schemeGroup) => (
+              <AccordionItem
+                key={schemeGroup.scheme}
+                value={schemeGroup.scheme}
+                className="border-2 border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden"
+                data-testid={`accordion-scheme-${schemeGroup.scheme}`}
+              >
+                <AccordionTrigger className="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 [&[data-state=open]]:bg-blue-50 dark:[&[data-state=open]]:bg-blue-900/20">
+                  <div className="flex items-center justify-between w-full pr-4">
+                    <div className="flex items-center gap-4">
+                      <Award className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                      <div className="text-left">
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                          {schemeGroup.scheme}
+                        </h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {schemeGroup.totalTypes} certification type{schemeGroup.totalTypes !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <div className="text-right">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Total Employees</p>
+                        <p className="text-2xl font-black text-gray-900 dark:text-white">
+                          {schemeGroup.totalEmployees}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-6 pb-4">
+                  <div className="pt-2">
+                    {/* Desktop Table View */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full">
+                        <thead className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                          <tr>
+                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Category</th>
+                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Variant</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Validity</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employees</th>
+                            <th className="text-right px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {schemeGroup.certTypes.map((certType) => (
+                            <tr 
+                              key={certType.id}
+                              className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
+                              onClick={() => onCertTypeClick(certType)}
+                              data-testid={`certification-row-${certType.id}`}
+                            >
+                              <td className="px-4 py-3">
+                                <p className="font-semibold text-gray-900 dark:text-white">
+                                  {certType.category || '-'}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3">
+                                <p className="text-gray-700 dark:text-gray-300">
+                                  {certType.variant || '-'}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3 text-center text-gray-900 dark:text-white font-medium">
+                                {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
+                              </td>
+                              <td className="px-4 py-3 text-center">
+                                <span className="text-xl font-black text-gray-900 dark:text-white">
+                                  {certType.employeeCount}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-4">
-              {filteredCertTypes.map((certType) => (
-                <CertificationCard
-                  key={certType.id}
-                  certType={certType}
-                  onView={() => onCertTypeClick(certType)}
-                  onEdit={() => onEditCertType(certType)}
-                />
-              ))}
-            </div>
-          </>
+                    {/* Mobile Card View */}
+                    <div className="md:hidden space-y-3">
+                      {schemeGroup.certTypes.map((certType) => (
+                        <div
+                          key={certType.id}
+                          className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 cursor-pointer"
+                          onClick={() => onCertTypeClick(certType)}
+                          data-testid={`certification-card-${certType.id}`}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <div className="flex-1">
+                              <p className="font-semibold text-gray-900 dark:text-white">
+                                {certType.category || 'Uncategorized'}
+                              </p>
+                              {certType.variant && (
+                                <p className="text-sm text-gray-600 dark:text-gray-400">
+                                  {certType.variant}
+                                </p>
+                              )}
+                            </div>
+                            <div onClick={(e) => e.stopPropagation()}>
+                              <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />
+                            </div>
+                          </div>
+                          <div className="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
+                            <div>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">Validity</p>
+                              <p className="font-semibold text-gray-900 dark:text-white">
+                                {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-xs text-gray-500 dark:text-gray-400">Employees</p>
+                              <p className="text-xl font-black text-gray-900 dark:text-white">
+                                {certType.employeeCount}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
         )}
-      </div>
-    </div>
-  );
-}
-
-function CertificationRow({ certType, onView, onEdit }: {
-  certType: CertificationType & { employeeCount: number };
-  onView: () => void;
-  onEdit: () => void;
-}) {
-  return (
-    <tr 
-      className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
-      onClick={onView}
-      data-testid={`certification-row-${certType.id}`}
-    >
-      <td className="px-6 py-4">
-        <div>
-          <p className="font-semibold text-gray-900 dark:text-white">{certType.name}</p>
-          {certType.description && (
-            <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-1">{certType.description}</p>
-          )}
-        </div>
-      </td>
-      <td className="px-6 py-4">
-        {certType.category ? (
-          <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-            {certType.category}
-          </span>
-        ) : (
-          <span className="text-gray-400 text-sm">-</span>
-        )}
-      </td>
-      <td className="px-6 py-4 text-center text-gray-900 dark:text-white font-medium">
-        {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
-      </td>
-      <td className="px-6 py-4 text-center">
-        <span className="text-2xl font-black text-gray-900 dark:text-white">{certType.employeeCount}</span>
-      </td>
-      <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
-        <CertificationActions certType={certType} onEdit={onEdit} />
-      </td>
-    </tr>
-  );
-}
-
-function CertificationCard({ certType, onView, onEdit }: {
-  certType: CertificationType & { employeeCount: number };
-  onView: () => void;
-  onEdit: () => void;
-}) {
-  return (
-    <div 
-      className="bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors cursor-pointer"
-      onClick={onView}
-      data-testid={`certification-card-${certType.id}`}
-    >
-      <div className="flex justify-between items-start mb-3">
-        <div className="flex-1">
-          <h3 className="font-semibold text-gray-900 dark:text-white text-lg">{certType.name}</h3>
-          {certType.category && (
-            <span className="inline-block mt-1 px-2 py-1 rounded-full text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
-              {certType.category}
-            </span>
-          )}
-        </div>
-        <div onClick={(e) => e.stopPropagation()}>
-          <CertificationActions certType={certType} onEdit={onEdit} />
-        </div>
-      </div>
-      
-      {certType.description && (
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-2">{certType.description}</p>
-      )}
-      
-      <div className="flex justify-between items-center pt-3 border-t border-gray-200 dark:border-gray-700">
-        <div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">Validity Period</p>
-          <p className="font-semibold text-gray-900 dark:text-white">
-            {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-xs text-gray-500 dark:text-gray-400">Employees</p>
-          <p className="text-2xl font-black text-gray-900 dark:text-white">{certType.employeeCount}</p>
-        </div>
       </div>
     </div>
   );
