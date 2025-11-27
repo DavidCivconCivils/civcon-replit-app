@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
   Dialog, 
@@ -35,6 +35,12 @@ export default function RequisitionApprovalDialog({
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const { toast } = useToast();
+  
+  // Use a ref to always have access to the latest shouldSendEmail value in callbacks
+  const shouldSendEmailRef = useRef(shouldSendEmail);
+  useEffect(() => {
+    shouldSendEmailRef.current = shouldSendEmail;
+  }, [shouldSendEmail]);
   const { user } = useAuth();
   
   // Check user permissions for the new workflow
@@ -165,7 +171,15 @@ export default function RequisitionApprovalDialog({
       handleClose();
       
       // Send email in background if requested (asynchronous but with proper error handling)
-      if (shouldSendEmail && data.purchaseOrder) {
+      // Use ref to ensure we have the latest shouldSendEmail value (fixes closure issue)
+      console.log('Checking email send condition:', { 
+        shouldSendEmailRef: shouldSendEmailRef.current, 
+        hasPurchaseOrder: !!data.purchaseOrder,
+        purchaseOrderId: data.purchaseOrder?.id
+      });
+      
+      if (shouldSendEmailRef.current && data.purchaseOrder) {
+        console.log('Sending PO email to supplier for PO:', data.purchaseOrder.id);
         // Send email asynchronously with proper error handling
         (async () => {
           try {
@@ -184,6 +198,14 @@ export default function RequisitionApprovalDialog({
               
               // Invalidate email status to show updated status
               queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
+            } else {
+              const errorData = await emailResponse.json().catch(() => ({}));
+              console.error('Email response not OK:', emailResponse.status, errorData);
+              toast({
+                title: "Email failed",
+                description: errorData.message || "Failed to send purchase order email.",
+                variant: "destructive",
+              });
             }
           } catch (error) {
             console.error('Email sending failed:', error);
