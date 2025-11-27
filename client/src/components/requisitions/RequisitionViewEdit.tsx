@@ -202,16 +202,17 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   });
 
   const handleEdit = () => {
-    setIsEditing(true);
-    // Populate form data when entering edit mode
+    // Populate form data BEFORE entering edit mode to ensure data is set
     if (requisition && items.length > 0) {
       form.reset({
         projectId: requisition.projectId,
         supplierId: requisition.supplierId,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
+        deliveryMethod: requisition.deliveryMethod || "delivered",
         deliveryAddress: requisition.deliveryAddress,
         deliveryInstructions: requisition.deliveryInstructions || "",
+        totalAmount: requisition.totalAmount,
         items: items.map(item => ({
           id: item.id,
           description: item.description,
@@ -221,6 +222,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         }))
       });
     }
+    setIsEditing(true);
   };
 
   const handleCancel = () => {
@@ -231,6 +233,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         supplierId: requisition.supplierId,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
+        deliveryMethod: requisition.deliveryMethod || "delivered",
         deliveryAddress: requisition.deliveryAddress,
         deliveryInstructions: requisition.deliveryInstructions || "",
         totalAmount: requisition.totalAmount,
