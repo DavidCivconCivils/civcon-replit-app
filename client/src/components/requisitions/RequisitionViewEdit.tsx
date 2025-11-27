@@ -366,18 +366,30 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
 
       {isEditing ? (
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSave)} className="space-y-6">
-            {/* Project and Supplier Selection */}
-            <div className="grid grid-cols-2 gap-4">
+          <form onSubmit={form.handleSubmit(handleSave)} className="print-container">
+            {/* Requisition Header - Same as preview */}
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+              <div className="order-2 sm:order-1">
+                <h2 className="text-lg sm:text-xl font-bold text-neutral-text">Purchase Requisition</h2>
+                <p className="text-sm text-neutral-textLight font-mono">{requisition.requisitionNumber}</p>
+                <span className="inline-block mt-1 px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded">Editing</span>
+              </div>
+              <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
+                <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-full object-contain" />
+              </div>
+            </div>
+
+            {/* Project & Date Info - Matching preview grid layout */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
               <FormField
                 control={form.control}
                 name="projectId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Project</FormLabel>
+                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Project:</p>
                     <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue placeholder="Select project" />
                         </SelectTrigger>
                       </FormControl>
@@ -393,16 +405,53 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="requestDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Date:</p>
+                    <FormControl>
+                      <Input type="date" {...field} className="h-9" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div>
+                <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
+                <p className="text-sm sm:text-base font-medium">
+                  {requisition.status === "pending" ? "Sent for Approval" : 
+                   requisition.status === "rejected" ? "Rejected" : 
+                   requisition.status || "Draft"}
+                </p>
+              </div>
+              <FormField
+                control={form.control}
+                name="deliveryDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Required By:</p>
+                    <FormControl>
+                      <Input type="date" {...field} className="h-9" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
+            {/* Supplier Info - Matching preview card */}
+            <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+              <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
               <FormField
                 control={form.control}
                 name="supplierId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Supplier</FormLabel>
                     <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="h-9">
                           <SelectValue placeholder="Select supplier" />
                         </SelectTrigger>
                       </FormControl>
@@ -418,103 +467,141 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                   </FormItem>
                 )}
               />
-            </div>
-
-            {/* Dates and Delivery */}
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="requestDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Request Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="deliveryDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Delivery Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="deliveryAddress"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Delivery Address</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="Enter delivery address" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="deliveryInstructions"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Delivery Instructions</FormLabel>
-                  <FormControl>
-                    <Textarea {...field} value={field.value || ""} placeholder="Enter delivery instructions" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            {/* Items */}
-            <Card>
-              <CardHeader>
-                <div className="flex justify-between items-center">
-                  <CardTitle>Items</CardTitle>
-                  <Button type="button" onClick={addItem} variant="outline" size="sm">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Item
-                  </Button>
+              {requisition.depot && (
+                <div className="mt-2 text-xs text-neutral-textLight">
+                  <p className="text-blue-600">(Current Depot: {requisition.depot.name})</p>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Qty</TableHead>
-                      <TableHead>Unit</TableHead>
-                      <TableHead>Unit Price</TableHead>
-                      <TableHead>Total</TableHead>
-                      <TableHead></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {form.getValues("items").map((item, index) => (
-                      <TableRow key={item.id || (item as any).tempId || `item-${index}`}>
-                        <TableCell>
+              )}
+            </div>
+
+            {/* Items Summary Header with Add Button */}
+            <div className="flex justify-between items-center mb-2">
+              <h4 className="text-sm sm:text-base font-medium">Items Summary</h4>
+              <Button type="button" onClick={addItem} variant="outline" size="sm" className="h-8">
+                <Plus className="h-4 w-4 mr-1" />
+                Add Item
+              </Button>
+            </div>
+
+            {/* Mobile Card Layout for Items - visible on small screens */}
+            <div className="block sm:hidden space-y-3 mb-6">
+              {form.watch("items").map((item, index) => {
+                const quantity = Number(item.quantity) || 0;
+                const unitPrice = Number(item.unitPrice) || 0;
+                const totalPrice = quantity * unitPrice;
+                
+                return (
+                  <div key={item.id || (item as any).tempId || `item-${index}`} className="bg-white border border-neutral-secondary rounded-lg p-3">
+                    <div className="flex justify-between items-start mb-2">
+                      <span className="text-xs text-neutral-textLight">#{index + 1}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
+                        <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => removeItem(index)}>
+                          <Trash2 className="h-3 w-3 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                    <FormField
+                      control={form.control}
+                      name={`items.${index}.description`}
+                      render={({ field }) => (
+                        <Input {...field} placeholder="Item description" className="mb-2 text-sm" />
+                      )}
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.quantity`}
+                        render={({ field }) => (
+                          <div>
+                            <p className="text-xs text-neutral-textLight mb-1">Qty</p>
+                            <Input 
+                              type="number" 
+                              step="0.001"
+                              {...field} 
+                              onChange={(e) => {
+                                field.onChange(parseFloat(e.target.value) || 0);
+                                setTimeout(calculateTotals, 0);
+                              }}
+                              className="text-sm h-8"
+                            />
+                          </div>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.unit`}
+                        render={({ field }) => (
+                          <div>
+                            <p className="text-xs text-neutral-textLight mb-1">Unit</p>
+                            <Input {...field} className="text-sm h-8" />
+                          </div>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`items.${index}.unitPrice`}
+                        render={({ field }) => (
+                          <div>
+                            <p className="text-xs text-neutral-textLight mb-1">Price</p>
+                            <Input 
+                              type="number"
+                              step="0.01"
+                              {...field} 
+                              onChange={(e) => {
+                                field.onChange(parseFloat(e.target.value) || 0);
+                                setTimeout(calculateTotals, 0);
+                              }}
+                              className="text-sm h-8"
+                            />
+                          </div>
+                        )}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              
+              {/* Mobile Total */}
+              <div className="bg-neutral-secondary/40 rounded-lg p-3 flex justify-between items-center">
+                <span className="text-sm font-medium">Total Amount:</span>
+                <span className="text-base font-bold">{formatCurrency(parseFloat(form.watch("totalAmount") || "0"))}</span>
+              </div>
+            </div>
+
+            {/* Desktop Table Layout for Items - hidden on small screens */}
+            <div className="hidden sm:block overflow-x-auto mb-6">
+              <table className="min-w-full divide-y divide-neutral-secondary border border-neutral-secondary rounded-md">
+                <thead className="bg-neutral-secondary">
+                  <tr>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-8">#</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-20">Qty</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-20">Unit</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-24">Unit Price</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-24">Total</th>
+                    <th scope="col" className="px-2 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-10"></th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-neutral-secondary">
+                  {form.watch("items").map((item, index) => {
+                    const quantity = Number(item.quantity) || 0;
+                    const unitPrice = Number(item.unitPrice) || 0;
+                    const totalPrice = quantity * unitPrice;
+                    
+                    return (
+                      <tr key={item.id || (item as any).tempId || `item-${index}`}>
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
+                        <td className="px-3 py-2 text-sm text-neutral-text">
                           <FormField
                             control={form.control}
                             name={`items.${index}.description`}
                             render={({ field }) => (
-                              <Input {...field} placeholder="Item description" />
+                              <Input {...field} placeholder="Item description" className="h-8" />
                             )}
                           />
-                        </TableCell>
-                        <TableCell>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
                           <FormField
                             control={form.control}
                             name={`items.${index}.quantity`}
@@ -527,68 +614,100 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                                   field.onChange(parseFloat(e.target.value) || 0);
                                   setTimeout(calculateTotals, 0);
                                 }}
-                                className="w-20"
+                                className="w-16 h-8"
                               />
                             )}
                           />
-                        </TableCell>
-                        <TableCell>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
                           <FormField
                             control={form.control}
                             name={`items.${index}.unit`}
                             render={({ field }) => (
-                              <Input {...field} className="w-20" />
+                              <Input {...field} className="w-16 h-8" />
                             )}
                           />
-                        </TableCell>
-                        <TableCell>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
                           <FormField
                             control={form.control}
                             name={`items.${index}.unitPrice`}
                             render={({ field }) => (
                               <Input 
-                              type="number"
-                              step="0.01"
-                              {...field} 
-                              onChange={(e) => {
-                                field.onChange(parseFloat(e.target.value) || 0);
-                                setTimeout(calculateTotals, 0);
-                              }}
-                              className="w-24" 
-                            />
+                                type="number"
+                                step="0.01"
+                                {...field} 
+                                onChange={(e) => {
+                                  field.onChange(parseFloat(e.target.value) || 0);
+                                  setTimeout(calculateTotals, 0);
+                                }}
+                                className="w-20 h-8"
+                              />
                             )}
                           />
-                        </TableCell>
-                        <TableCell>
-                          <div className="w-24 px-3 py-2 bg-gray-50 border rounded text-sm">
-                            £{((item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeItem(index)}
-                          >
-                            <Trash2 className="h-4 w-4" />
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-neutral-text">
+                          {formatCurrency(totalPrice)}
+                        </td>
+                        <td className="px-2 py-2 whitespace-nowrap">
+                          <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => removeItem(index)}>
+                            <Trash2 className="h-4 w-4 text-red-500" />
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                
-                {/* Grand Total */}
-                <div className="mt-4 pt-4 border-t">
-                  <div className="flex justify-end">
-                    <div className="text-lg font-semibold">
-                      Total: £{form.watch("totalAmount") || "0.00"}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot className="bg-neutral-secondary">
+                  <tr className="bg-neutral-secondary/40">
+                    <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
+                    <td colSpan={2} className="px-4 py-2 text-sm font-bold">
+                      {formatCurrency(parseFloat(form.watch("totalAmount") || "0"))}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            {/* Delivery Info - Matching preview layout */}
+            <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
+              <FormField
+                control={form.control}
+                name="deliveryAddress"
+                render={({ field }) => (
+                  <FormItem>
+                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Delivery Address:</p>
+                    <FormControl>
+                      <Textarea {...field} placeholder="Enter delivery address" className="min-h-[60px]" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="deliveryInstructions"
+                render={({ field }) => (
+                  <FormItem>
+                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Delivery Instructions (Optional):</p>
+                    <FormControl>
+                      <Textarea {...field} value={field.value || ""} placeholder="Enter delivery instructions" className="min-h-[60px]" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Signature Section - Read only */}
+            <div className="border-t border-neutral-secondary pt-4 mb-6">
+              <div>
+                <p className="text-xs sm:text-sm text-neutral-textLight">Requested By:</p>
+                <p className="text-sm sm:text-base font-medium">
+                  {requisition.user?.firstName} {requisition.user?.lastName}
+                </p>
+              </div>
+            </div>
           </form>
         </Form>
       ) : (
