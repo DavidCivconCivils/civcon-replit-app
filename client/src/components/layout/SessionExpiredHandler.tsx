@@ -12,7 +12,7 @@ export function SessionExpiredHandler() {
     if (sessionExpired === 'true') {
       toast({
         title: "Session Expired",
-        description: "Your session expired due to a system update. Please log in again.",
+        description: "You were logged out due to inactivity. Please log in again to continue.",
         variant: "default",
         duration: 6000,
       });
