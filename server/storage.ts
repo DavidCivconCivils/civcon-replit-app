@@ -88,6 +88,7 @@ export interface IStorage {
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   getActiveSessions(): Promise<string[]>; // Returns array of user IDs with active sessions
+  deleteUserSessions(userId: string): Promise<number>; // Deletes all sessions for a user, returns count deleted
 
   // Project operations
   getProjects(): Promise<Project[]>;
@@ -390,6 +391,43 @@ export class DatabaseStorage implements IStorage {
       console.error("Error fetching active sessions:", error);
       await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
       return [];
+    }
+  }
+
+  async deleteUserSessions(userId: string): Promise<number> {
+    try {
+      // Get all sessions and filter by user ID
+      const allSessions = await db
+        .select()
+        .from(sessions);
+      
+      // Find sessions belonging to this user
+      const userSessionIds = allSessions
+        .filter((session: any) => {
+          try {
+            const sessData = session.sess;
+            return sessData?.passport?.user === userId;
+          } catch {
+            return false;
+          }
+        })
+        .map((session: any) => session.sid);
+      
+      if (userSessionIds.length === 0) {
+        return 0;
+      }
+      
+      // Delete the sessions
+      await db
+        .delete(sessions)
+        .where(inArray(sessions.sid, userSessionIds));
+      
+      console.log(`Force logout: Deleted ${userSessionIds.length} session(s) for user ${userId}`);
+      return userSessionIds.length;
+    } catch (error) {
+      console.error("Error deleting user sessions:", error);
+      await ErrorLogger.logDatabaseError('deleteUserSessions', error instanceof Error ? error : new Error(String(error)), userId, undefined, {});
+      throw error;
     }
   }
 

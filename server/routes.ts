@@ -166,6 +166,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Force logout a user by deleting their sessions (admin only)
+  app.post('/api/users/:id/force-logout', isAuthenticated, async (req: any, res) => {
+    try {
+      // Check if user is admin
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+
+      const targetUserId = req.params.id;
+      
+      // Prevent admin from logging out themselves
+      if (targetUserId === req.user.id) {
+        return res.status(400).json({ message: "You cannot force logout yourself" });
+      }
+
+      // Get the target user to include their name in the response
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Delete all sessions for this user
+      const deletedCount = await storage.deleteUserSessions(targetUserId);
+      
+      console.log(`Admin ${req.user.email} force logged out user ${targetUser.email} (${deletedCount} sessions deleted)`);
+      
+      res.json({ 
+        success: true, 
+        message: `${targetUser.firstName} ${targetUser.lastName} has been logged out`,
+        sessionsDeleted: deletedCount
+      });
+    } catch (error) {
+      console.error("Error forcing user logout:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
+        req.user?.id, req.user?.email, req.originalUrl, { 
+        endpoint: req.path, method: req.method, statusCode: 500 
+      });
+      res.status(500).json({ message: "Failed to force logout user" });
+    }
+  });
+
   app.post('/api/users', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
