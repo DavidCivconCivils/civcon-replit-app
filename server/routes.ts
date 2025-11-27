@@ -3492,27 +3492,44 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const requester = await storage.getUser(requisition.requestedById);
       const items = await storage.getRequisitionItems(requisition.id);
       
-      if (project && supplier && requester) {
-        // Generate PDF
+      // Check if requisition has a depot selected - if so, use depot email
+      let depot = null;
+      if (requisition.supplierDepotId) {
+        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+      }
+      
+      // Determine recipient email: use depot email if available, otherwise supplier email
+      const recipientEmail = depot?.email || supplier?.email;
+      const recipientName = depot?.name || supplier?.name;
+      
+      if (project && supplier && requester && recipientEmail) {
+        // Generate PDF with depot info
         const pdfBuffer = await generatePDF('purchaseOrder', {
           purchaseOrder,
           requisition,
           items,
           project,
           supplier,
-          depot: null, // This route doesn't use depot-specific logic
+          depot: depot,
           approver: user,
           user: requester
         });
         
-        // Send email to supplier
-        await sendEmail({
-          to: supplier.email,
+        // Import email service for immediate sending
+        const { emailQueueService } = await import('./emailQueue');
+        const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+        
+        // Send email to supplier/depot immediately
+        console.log(`AUTO-SEND PO EMAIL: Sending ${purchaseOrder.poNumber} to ${recipientEmail}${depot ? ` (depot: ${depot.name})` : ''}`);
+        
+        const supplierEmailResult = await emailQueueService.sendEmailImmediately({
+          to: recipientEmail,
+          cc: procurementEmail,
           subject: `Purchase Order: ${purchaseOrder.poNumber}`,
           text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
           html: `
             <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-            <p>Dear ${supplier.name},</p>
+            <p>Dear ${recipientName},</p>
             <p>We are pleased to issue the attached purchase order for the following:</p>
             <ul>
               <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
@@ -3527,27 +3544,49 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               filename: `${purchaseOrder.poNumber}.pdf`,
               content: pdfBuffer
             }
-          ]
+          ],
+          emailType: 'purchase_order',
+          entityId: purchaseOrder.id,
+          createdBy: userId
         });
         
-        // Send email to requester
-        await sendEmail({
-          to: requester.email || 'requester@example.com',
-          subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
-          text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
-          html: `
-            <h1>Requisition Approved</h1>
-            <p>Your purchase requisition (${requisition.requisitionNumber}) has been approved.</p>
-            <p>Purchase Order ${purchaseOrder.poNumber} has been issued to ${supplier.name}.</p>
-            <p>Please see the attached purchase order for details.</p>
-          `,
-          attachments: [
-            {
-              filename: `${purchaseOrder.poNumber}.pdf`,
-              content: pdfBuffer
-            }
-          ]
-        });
+        if (supplierEmailResult.success) {
+          console.log(`✅ AUTO-SEND PO EMAIL SUCCESS: ${purchaseOrder.poNumber} sent to ${recipientEmail}`);
+        } else {
+          console.error(`❌ AUTO-SEND PO EMAIL FAILED: ${purchaseOrder.poNumber} to ${recipientEmail}:`, supplierEmailResult.error);
+        }
+        
+        // Send email to requester immediately
+        if (requester.email) {
+          const requesterEmailResult = await emailQueueService.sendEmailImmediately({
+            to: requester.email,
+            subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
+            text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
+            html: `
+              <h1>Requisition Approved</h1>
+              <p>Your purchase requisition (${requisition.requisitionNumber}) has been approved.</p>
+              <p>Purchase Order ${purchaseOrder.poNumber} has been issued to ${recipientName}.</p>
+              <p>Please see the attached purchase order for details.</p>
+            `,
+            attachments: [
+              {
+                filename: `${purchaseOrder.poNumber}.pdf`,
+                content: pdfBuffer
+              }
+            ],
+            emailType: 'requisition_approved',
+            entityId: requisition.id,
+            createdBy: userId
+          });
+          
+          if (requesterEmailResult.success) {
+            console.log(`✅ AUTO-SEND REQUESTER EMAIL SUCCESS: ${requisition.requisitionNumber} notification sent to ${requester.email}`);
+          } else {
+            console.error(`❌ AUTO-SEND REQUESTER EMAIL FAILED:`, requesterEmailResult.error);
+          }
+        }
+      } else if (!recipientEmail) {
+        console.warn(`⚠️ AUTO-SEND PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
       }
       
       res.status(201).json(purchaseOrder);
