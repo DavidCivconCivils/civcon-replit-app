@@ -47,7 +47,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut } from "lucide-react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -182,6 +182,28 @@ export default function UsersPage() {
     onError: (error: Error) => {
       toast({
         title: "Error deleting user",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
+  // Force logout mutation
+  const forceLogoutMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("POST", `/api/users/${id}/force-logout`);
+      return await res.json();
+    },
+    onSuccess: (data: { message: string; sessionsDeleted: number }) => {
+      toast({
+        title: "User logged out",
+        description: data.message,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/active-sessions"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error logging out user",
         description: error.message,
         variant: "destructive",
       });
@@ -409,6 +431,23 @@ export default function UsersPage() {
                                 <Mail className="h-4 w-4 mr-2" />
                                 Emails
                               </Button>
+                              {isUserOnline(user.id) && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                  onClick={() => {
+                                    if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
+                                      forceLogoutMutation.mutate(user.id);
+                                    }
+                                  }}
+                                  disabled={forceLogoutMutation.isPending}
+                                  data-testid={`button-force-logout-${user.id}`}
+                                >
+                                  <LogOut className="h-4 w-4 mr-2" />
+                                  Log Out
+                                </Button>
+                              )}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -525,6 +564,23 @@ export default function UsersPage() {
                               <Mail className="h-4 w-4 mr-2" />
                               Emails
                             </Button>
+                            {isUserOnline(user.id) && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 w-full"
+                                onClick={() => {
+                                  if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
+                                    forceLogoutMutation.mutate(user.id);
+                                  }
+                                }}
+                                disabled={forceLogoutMutation.isPending}
+                                data-testid={`button-force-logout-${user.id}`}
+                              >
+                                <LogOut className="h-4 w-4 mr-2" />
+                                Log Out User
+                              </Button>
+                            )}
                             <Button
                               variant="outline"
                               size="sm"
