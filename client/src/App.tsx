@@ -24,6 +24,7 @@ import TrainingMatrix from "@/pages/training-matrix";
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "@/providers/AuthProvider";
+import { SessionTimeoutProvider } from "@/components/SessionTimeoutProvider";
 
 function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>, [key: string]: any }) {
   const { isAuthenticated, isLoading } = useAuth();
@@ -133,15 +134,26 @@ function Router() {
   );
 }
 
+function SessionTimeoutWrapper({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated } = useAuth();
+  return (
+    <SessionTimeoutProvider isAuthenticated={isAuthenticated}>
+      {children}
+    </SessionTimeoutProvider>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <TooltipProvider>
-          <WebSocketProvider />
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <SessionTimeoutWrapper>
+          <TooltipProvider>
+            <WebSocketProvider />
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </SessionTimeoutWrapper>
       </AuthProvider>
     </QueryClientProvider>
   );

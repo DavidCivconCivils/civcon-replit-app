@@ -114,6 +114,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Session heartbeat endpoint - extends session and returns timeout config
+  app.post('/api/session/heartbeat', isAuthenticated, async (req: any, res) => {
+    try {
+      // Touch the session to extend it (express-session will update the expire time)
+      if (req.session) {
+        req.session.lastActivity = Date.now();
+        req.session.touch();
+      }
+      
+      // Return session timeout configuration (30 minutes in milliseconds)
+      const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+      const WARNING_BEFORE_MS = 5 * 60 * 1000; // 5 minutes before timeout
+      
+      res.json({
+        success: true,
+        sessionTimeout: SESSION_TIMEOUT_MS,
+        warningBefore: WARNING_BEFORE_MS,
+        serverTime: Date.now()
+      });
+    } catch (error) {
+      console.error("Error in session heartbeat:", error);
+      res.status(500).json({ message: "Failed to extend session" });
+    }
+  });
+
   // User management routes (admin only)
   app.get('/api/users', isAuthenticated, async (req: any, res) => {
     try {
