@@ -342,6 +342,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
               <Button 
                 onClick={() => {
                   console.log("Save button clicked!");
+                  // Calculate totals before submitting to ensure totalAmount is set
+                  calculateTotals();
                   console.log("Form values:", form.getValues());
                   console.log("Form errors:", form.formState.errors);
                   form.handleSubmit(handleSave)();
