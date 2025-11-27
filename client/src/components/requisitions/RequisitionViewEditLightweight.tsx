@@ -3,6 +3,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { formatCurrency, formatDate } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -19,102 +25,6 @@ interface ItemData {
   unitPrice: number;
 }
 
-// Hyper-optimized item row with minimal re-renders
-const ItemRowLightweight = React.memo(({ 
-  item, 
-  index, 
-  onUpdate, 
-  onDelete 
-}: { 
-  item: ItemData; 
-  index: number; 
-  onUpdate: (index: number, field: keyof ItemData, value: any) => void;
-  onDelete: (index: number) => void;
-}) => {
-  const total = (item.quantity || 0) * (item.unitPrice || 0);
-  
-  // Shared input style object to reduce object creation
-  const inputStyle = {
-    width: '100%', 
-    height: '28px',
-    padding: '2px 4px', 
-    border: '1px solid #ccc', 
-    borderRadius: '0',
-    fontSize: '13px',
-    outline: 'none',
-    backgroundColor: '#fff'
-  };
-  
-  return (
-    <tr style={{ height: '32px' }}>
-      <td style={{ padding: '2px', width: '40%' }}>
-        <input 
-          value={item.description || ""} 
-          onChange={(e) => onUpdate(index, 'description', e.target.value)}
-          style={inputStyle}
-        />
-      </td>
-      <td style={{ padding: '2px', width: '10%' }}>
-        <input 
-          type="number" 
-          step="0.001"
-          value={item.quantity || 0}
-          onChange={(e) => onUpdate(index, 'quantity', parseFloat(e.target.value) || 0)}
-          style={inputStyle}
-        />
-      </td>
-      <td style={{ padding: '2px', width: '10%' }}>
-        <input 
-          value={item.unit || ""} 
-          onChange={(e) => onUpdate(index, 'unit', e.target.value)}
-          style={inputStyle}
-        />
-      </td>
-      <td style={{ padding: '2px', width: '15%' }}>
-        <input 
-          type="number"
-          step="0.01"
-          value={item.unitPrice || 0}
-          onChange={(e) => onUpdate(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-          style={inputStyle}
-        />
-      </td>
-      <td style={{ padding: '2px 4px', width: '15%', textAlign: 'right', fontSize: '13px', backgroundColor: '#f8f9fa' }}>
-        £{total.toFixed(2)}
-      </td>
-      <td style={{ padding: '2px', width: '10%', textAlign: 'center' }}>
-        <button
-          onClick={() => onDelete(index)}
-          style={{
-            width: '24px',
-            height: '24px',
-            backgroundColor: '#dc2626',
-            color: 'white',
-            border: 'none',
-            borderRadius: '0',
-            cursor: 'pointer',
-            fontSize: '14px',
-            lineHeight: '1'
-          }}
-        >
-          ×
-        </button>
-      </td>
-    </tr>
-  );
-}, (prevProps, nextProps) => {
-  // Custom comparison for better memoization
-  return (
-    prevProps.item.description === nextProps.item.description &&
-    prevProps.item.quantity === nextProps.item.quantity &&
-    prevProps.item.unit === nextProps.item.unit &&
-    prevProps.item.unitPrice === nextProps.item.unitPrice &&
-    prevProps.index === nextProps.index
-  );
-});
-
-ItemRowLightweight.displayName = "ItemRowLightweight";
-
 export default function RequisitionViewEditLightweight({ 
   requisitionId, 
   onClose, 
@@ -124,17 +34,20 @@ export default function RequisitionViewEditLightweight({
   const [items, setItems] = useState<ItemData[]>([]);
   const [projectId, setProjectId] = useState(0);
   const [supplierId, setSupplierId] = useState(0);
+  const [requestDate, setRequestDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const { toast } = useToast();
 
-  // Smart caching for collaboration - balance between performance and live updates
   const { data: requisition, isLoading } = useQuery({
     queryKey: [`req-${requisitionId}`],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}`);
       return res.json();
     },
-    staleTime: 30 * 1000, // 30 seconds for collaboration
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 30 * 1000,
+    gcTime: 5 * 60 * 1000,
     enabled: !!requisitionId,
   });
 
@@ -144,35 +57,51 @@ export default function RequisitionViewEditLightweight({
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
       return res.json();
     },
-    staleTime: 30 * 1000, // 30 seconds for collaboration
-    gcTime: 5 * 60 * 1000, // 5 minutes in memory
+    staleTime: 30 * 1000,
+    gcTime: 5 * 60 * 1000,
     enabled: !!requisitionId,
   });
 
-  const { data: projects = [] } = useQuery({
-    queryKey: ['projects-minimal'],
+  const { data: projects = [] } = useQuery<Project[]>({
+    queryKey: ['/api/projects'],
     enabled: isEditing,
-    staleTime: Infinity,
   });
 
-  const { data: suppliers = [] } = useQuery({
-    queryKey: ['suppliers-minimal'],
+  const { data: suppliers = [] } = useQuery<Supplier[]>({
+    queryKey: ['/api/suppliers'],
     enabled: isEditing,
-    staleTime: Infinity,
   });
 
-  // Reset items when requisition changes
+  const sortedProjects = React.useMemo(() => {
+    return [...projects].sort((a, b) => {
+      const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
+      const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
+      return aNum - bNum;
+    });
+  }, [projects]);
+
+  const sortedSuppliers = React.useMemo(() => {
+    return [...suppliers].sort((a, b) => a.name.localeCompare(b.name));
+  }, [suppliers]);
+
   useEffect(() => {
     setItems([]);
     setProjectId(0);
     setSupplierId(0);
+    setRequestDate("");
+    setDeliveryDate("");
+    setDeliveryAddress("");
+    setDeliveryInstructions("");
   }, [requisitionId]);
 
-  // Initialize only once
   useEffect(() => {
     if (requisition && !projectId) {
       setProjectId(requisition.projectId);
       setSupplierId(requisition.supplierId);
+      setRequestDate(requisition.requestDate || "");
+      setDeliveryDate(requisition.deliveryDate || "");
+      setDeliveryAddress(requisition.deliveryAddress || "");
+      setDeliveryInstructions(requisition.deliveryInstructions || "");
     }
   }, [requisition, projectId]);
 
@@ -188,12 +117,28 @@ export default function RequisitionViewEditLightweight({
     }
   }, [rawItems]);
 
-  // Hyper-optimized handlers with batched updates
+  const handleEdit = () => {
+    if (requisition) {
+      setProjectId(requisition.projectId);
+      setSupplierId(requisition.supplierId);
+      setRequestDate(requisition.requestDate || "");
+      setDeliveryDate(requisition.deliveryDate || "");
+      setDeliveryAddress(requisition.deliveryAddress || "");
+      setDeliveryInstructions(requisition.deliveryInstructions || "");
+      setItems(rawItems.map((item: RequisitionItem) => ({
+        id: item.id,
+        description: item.description,
+        quantity: Number(item.quantity),
+        unit: item.unit,
+        unitPrice: Number(item.unitPrice)
+      })));
+    }
+    setIsEditing(true);
+  };
+
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
     setItems(prev => {
-      // Early return if value hasn't changed
       if (prev[index] && prev[index][field] === value) return prev;
-      
       const newItems = [...prev];
       newItems[index] = { ...newItems[index], [field]: value };
       return newItems;
@@ -205,14 +150,13 @@ export default function RequisitionViewEditLightweight({
   }, []);
 
   const addItem = useCallback(() => {
-    const newItem = {
+    setItems(prev => [...prev, {
       description: "",
       quantity: 1,
       unit: "Each",
       unitPrice: 0,
       tempId: Date.now() + Math.random()
-    };
-    setItems(prev => [...prev, newItem]);
+    }]);
   }, []);
 
   const total = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
@@ -223,6 +167,11 @@ export default function RequisitionViewEditLightweight({
         projectId,
         supplierId,
         requestedById: requisition?.requestedById,
+        requestDate,
+        deliveryDate,
+        deliveryAddress,
+        deliveryInstructions,
+        deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
         items: items.map(item => ({
           ...item,
@@ -232,8 +181,10 @@ export default function RequisitionViewEditLightweight({
       });
     },
     onSuccess: () => {
-      toast({ title: "Success", description: "Requisition updated" });
+      toast({ title: "Success", description: "Requisition updated successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: [`req-${requisitionId}`] });
+      queryClient.invalidateQueries({ queryKey: [`req-items-${requisitionId}`] });
       setIsEditing(false);
     },
     onError: (error: Error) => {
@@ -242,244 +193,363 @@ export default function RequisitionViewEditLightweight({
   });
 
   if (isLoading) {
-    return <div style={{ padding: '20px', textAlign: 'center' }}>Loading...</div>;
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+      </div>
+    );
   }
 
   if (!requisition) {
-    return <div style={{ padding: '20px', textAlign: 'center' }}>Not found</div>;
+    return <div className="text-center p-8 text-neutral-textLight">Requisition not found.</div>;
   }
 
-  // Pre-computed static styles to avoid recalculation
-  const containerStyle = {
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-    fontSize: '13px',
-    lineHeight: '1.3',
-    color: '#1f2937',
-    backgroundColor: '#ffffff',
-    padding: '12px',
-    height: '100%',
-    overflow: 'auto'
-  };
-
-  const headerStyle = {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '16px',
-    paddingBottom: '8px',
-    borderBottom: '1px solid #e5e7eb'
-  };
-
-  const buttonStyle = {
-    padding: '6px 12px',
-    margin: '0 2px',
-    border: 'none',
-    borderRadius: '2px',
-    cursor: 'pointer',
-    fontSize: '13px',
-    fontWeight: '500'
-  };
-
-  const tableStyle = {
-    width: '100%',
-    borderCollapse: 'collapse' as const,
-    marginTop: '8px'
-  };
-
-  const thStyle = {
-    padding: '4px 2px',
-    backgroundColor: '#f9fafb',
-    border: '1px solid #e5e7eb',
-    textAlign: 'left' as const,
-    fontWeight: '600',
-    fontSize: '12px',
-    height: '24px'
-  };
-
   return (
-    <div style={containerStyle}>
-      <div style={headerStyle}>
-        <div>
-          <h2 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '700' }}>
-            {requisition.requisitionNumber}
-          </h2>
-          <span style={{ 
-            padding: '1px 6px', 
-            backgroundColor: requisition.status === 'approved' ? '#10b981' : '#f59e0b',
-            color: 'white',
-            borderRadius: '2px',
-            fontSize: '11px'
-          }}>
-            {requisition.status}
-          </span>
-        </div>
-        <div>
-          {allowEdit && !isEditing && (
-            <button 
-              onClick={() => setIsEditing(true)}
-              style={{ ...buttonStyle, backgroundColor: '#3b82f6', color: 'white' }}
-            >
-              Edit
-            </button>
-          )}
+    <div className="print-container">
+      {/* Header with buttons */}
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
+        <div className="order-2 sm:order-1">
+          <h2 className="text-lg sm:text-xl font-bold text-neutral-text">Purchase Requisition</h2>
+          <p className="text-sm text-neutral-textLight font-mono">{requisition.requisitionNumber}</p>
           {isEditing && (
-            <>
-              <button 
-                onClick={() => setIsEditing(false)}
-                style={{ ...buttonStyle, backgroundColor: '#6b7280', color: 'white' }}
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={() => saveMutation.mutate()}
-                style={{ ...buttonStyle, backgroundColor: '#10b981', color: 'white' }}
-                disabled={saveMutation.isPending}
-              >
-                Save
-              </button>
-            </>
+            <span className="inline-block mt-1 px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded">Editing</span>
           )}
-          <button 
-            onClick={onClose}
-            style={{ ...buttonStyle, backgroundColor: '#e5e7eb', color: '#374151' }}
-          >
-            Close
-          </button>
+        </div>
+        <div className="order-1 sm:order-2 flex items-center gap-2">
+          <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-10 sm:h-12 object-contain" />
+          <div className="flex gap-2 ml-4">
+            {allowEdit && !isEditing && (
+              <Button onClick={handleEdit} variant="default" size="sm">
+                <Edit2 className="h-4 w-4 mr-1" />
+                Edit
+              </Button>
+            )}
+            {isEditing && (
+              <>
+                <Button onClick={() => setIsEditing(false)} variant="outline" size="sm">
+                  <X className="h-4 w-4 mr-1" />
+                  Cancel
+                </Button>
+                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} size="sm">
+                  <Save className="h-4 w-4 mr-1" />
+                  {saveMutation.isPending ? "Saving..." : "Save"}
+                </Button>
+              </>
+            )}
+            <Button onClick={onClose} variant="outline" size="sm">Close</Button>
+          </div>
         </div>
       </div>
 
-      {isEditing ? (
+      {/* Project & Date Info Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '2px', fontWeight: '500', fontSize: '12px' }}>Project</label>
-              <select 
-                value={projectId} 
-                onChange={(e) => setProjectId(Number(e.target.value))}
-                style={{ width: '100%', padding: '4px', border: '1px solid #d1d5db', borderRadius: '2px', fontSize: '13px', height: '28px' }}
-              >
-                {projects.map((p: Project) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Project:</p>
+          {isEditing ? (
+            <Select onValueChange={(value) => setProjectId(parseInt(value))} value={projectId?.toString()}>
+              <SelectTrigger className="h-9 mt-1">
+                <SelectValue placeholder="Select project" />
+              </SelectTrigger>
+              <SelectContent>
+                {sortedProjects.map((project) => (
+                  <SelectItem key={project.id} value={project.id.toString()}>
+                    {project.name} ({project.contractNumber})
+                  </SelectItem>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', marginBottom: '2px', fontWeight: '500', fontSize: '12px' }}>Supplier</label>
-              <select 
-                value={supplierId}
-                onChange={(e) => setSupplierId(Number(e.target.value))}
-                style={{ width: '100%', padding: '4px', border: '1px solid #d1d5db', borderRadius: '2px', fontSize: '13px', height: '28px' }}
-              >
-                {suppliers.map((s: Supplier) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+              </SelectContent>
+            </Select>
+          ) : (
+            <p className="text-sm sm:text-base font-medium">
+              {requisition.project?.name} ({requisition.project?.contractNumber})
+            </p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Date:</p>
+          {isEditing ? (
+            <Input type="date" value={requestDate} onChange={(e) => setRequestDate(e.target.value)} className="h-9 mt-1" />
+          ) : (
+            <p className="text-sm sm:text-base font-medium">{formatDate(requisition.requestDate)}</p>
+          )}
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
+          <p className="text-sm sm:text-base font-medium">
+            {requisition.status === "pending" ? "Sent for Approval" : 
+             requisition.status === "contracts_approved" ? "Contracts Approved" :
+             requisition.status === "rejected" ? "Rejected" : 
+             requisition.status || "Draft"}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Required By:</p>
+          {isEditing ? (
+            <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} className="h-9 mt-1" />
+          ) : (
+            <p className="text-sm sm:text-base font-medium">{formatDate(requisition.deliveryDate)}</p>
+          )}
+        </div>
+      </div>
 
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '14px', fontWeight: '600' }}>Items ({items.length})</h3>
-              <button 
-                onClick={addItem}
-                style={{ ...buttonStyle, backgroundColor: '#3b82f6', color: 'white' }}
-              >
-                Add
-              </button>
-            </div>
-            
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>Description</th>
-                  <th style={thStyle}>Qty</th>
-                  <th style={thStyle}>Unit</th>
-                  <th style={thStyle}>Price</th>
-                  <th style={thStyle}>Total</th>
-                  <th style={thStyle}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item, index) => (
-                  <ItemRowLightweight
-                    key={item.id || item.tempId || index}
-                    item={item}
-                    index={index}
-                    onUpdate={updateItem}
-                    onDelete={deleteItem}
+      {/* Supplier Info */}
+      <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+        <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
+        {isEditing ? (
+          <Select onValueChange={(value) => setSupplierId(parseInt(value))} value={supplierId?.toString()}>
+            <SelectTrigger className="h-9">
+              <SelectValue placeholder="Select supplier" />
+            </SelectTrigger>
+            <SelectContent>
+              {sortedSuppliers.map((supplier) => (
+                <SelectItem key={supplier.id} value={supplier.id.toString()}>
+                  {supplier.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : requisition.supplier ? (
+          <>
+            {requisition.depot ? (
+              <>
+                <p className="text-sm sm:text-base font-medium">{requisition.supplier.name} - {requisition.depot.name}</p>
+                <p className="text-xs text-blue-600 mb-1">(Depot Location)</p>
+                {requisition.depot.address && <p className="text-xs sm:text-sm">{requisition.depot.address}</p>}
+                {requisition.depot.email && <p className="text-xs sm:text-sm text-primary break-all">{requisition.depot.email}</p>}
+              </>
+            ) : (
+              <>
+                <p className="text-sm sm:text-base font-medium">{requisition.supplier.name}</p>
+                {requisition.supplier.address && <p className="text-xs sm:text-sm">{requisition.supplier.address}</p>}
+                {requisition.supplier.email && <p className="text-xs sm:text-sm text-primary break-all">{requisition.supplier.email}</p>}
+              </>
+            )}
+          </>
+        ) : (
+          <p className="text-xs sm:text-sm text-neutral-textLight">No supplier selected</p>
+        )}
+      </div>
+
+      {/* Items Summary */}
+      <div className="flex justify-between items-center mb-2">
+        <h4 className="text-sm sm:text-base font-medium">Items Summary</h4>
+        {isEditing && (
+          <Button type="button" onClick={addItem} variant="outline" size="sm" className="h-8">
+            <Plus className="h-4 w-4 mr-1" />
+            Add Item
+          </Button>
+        )}
+      </div>
+
+      {/* Mobile Card Layout */}
+      <div className="block sm:hidden space-y-3 mb-6">
+        {(isEditing ? items : rawItems).map((item: any, index: number) => {
+          const quantity = Number(item.quantity) || 0;
+          const unitPrice = Number(item.unitPrice) || 0;
+          const totalPrice = quantity * unitPrice;
+          
+          return (
+            <div key={item.id || item.tempId || index} className="bg-white border border-neutral-secondary rounded-lg p-3">
+              <div className="flex justify-between items-start mb-2">
+                <span className="text-xs text-neutral-textLight">#{index + 1}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
+                  {isEditing && (
+                    <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteItem(index)}>
+                      <Trash2 className="h-3 w-3 text-red-500" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {isEditing ? (
+                <>
+                  <Input 
+                    value={item.description} 
+                    onChange={(e) => updateItem(index, 'description', e.target.value)}
+                    placeholder="Item description" 
+                    className="mb-2 text-sm" 
                   />
-                ))}
-              </tbody>
-            </table>
-            
-            <div style={{ 
-              marginTop: '12px', 
-              paddingTop: '12px', 
-              borderTop: '1px solid #e5e7eb',
-              textAlign: 'right'
-            }}>
-              <strong style={{ fontSize: '16px' }}>Total: £{total.toFixed(2)}</strong>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <p className="text-xs text-neutral-textLight mb-1">Qty</p>
+                      <Input 
+                        type="number" 
+                        step="0.001"
+                        value={item.quantity}
+                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                        className="text-sm h-8"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-textLight mb-1">Unit</p>
+                      <Input 
+                        value={item.unit}
+                        onChange={(e) => updateItem(index, 'unit', e.target.value)}
+                        className="text-sm h-8" 
+                      />
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-textLight mb-1">Price</p>
+                      <Input 
+                        type="number"
+                        step="0.01"
+                        value={item.unitPrice}
+                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
+                        className="text-sm h-8"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-medium text-neutral-text mb-2 line-clamp-2">{item.description}</p>
+                  <div className="flex justify-between text-xs text-neutral-textLight">
+                    <span>{quantity} {item.unit}</span>
+                    <span>@ {formatCurrency(unitPrice)} each</span>
+                  </div>
+                </>
+              )}
             </div>
-          </div>
+          );
+        })}
+        
+        {/* Mobile Total */}
+        <div className="bg-neutral-secondary/40 rounded-lg p-3 flex justify-between items-center">
+          <span className="text-sm font-medium">Total Amount:</span>
+          <span className="text-base font-bold">{formatCurrency(isEditing ? total : parseFloat(requisition.totalAmount))}</span>
         </div>
-      ) : (
-        <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '600' }}>Project</h3>
-              <p style={{ margin: 0 }}>{requisition.project?.name}</p>
-            </div>
-            <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: '600' }}>Supplier</h3>
-              <p style={{ margin: 0 }}>{requisition.supplier?.name}</p>
-            </div>
-          </div>
+      </div>
 
-          <div style={{ border: '1px solid #e5e7eb', borderRadius: '6px', padding: '12px' }}>
-            <h3 style={{ margin: '0 0 12px 0', fontSize: '14px', fontWeight: '600' }}>
-              Items ({rawItems.length})
-            </h3>
-            <table style={tableStyle}>
-              <thead>
-                <tr>
-                  <th style={thStyle}>Description</th>
-                  <th style={thStyle}>Quantity</th>
-                  <th style={thStyle}>Unit</th>
-                  <th style={thStyle}>Unit Price</th>
-                  <th style={thStyle}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rawItems.length > 0 ? (
-                  rawItems.map((item: RequisitionItem) => (
-                    <tr key={item.id} style={{ height: '36px' }}>
-                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.description}</td>
-                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.quantity}</td>
-                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>{item.unit}</td>
-                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{Number(item.unitPrice).toFixed(2)}</td>
-                      <td style={{ padding: '4px', border: '1px solid #e5e7eb' }}>£{item.totalPrice}</td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '12px', textAlign: 'center', border: '1px solid #e5e7eb' }}>
-                      No items found
+      {/* Desktop Table Layout */}
+      <div className="hidden sm:block overflow-x-auto mb-6">
+        <table className="min-w-full divide-y divide-neutral-secondary border border-neutral-secondary rounded-md">
+          <thead className="bg-neutral-secondary">
+            <tr>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">#</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
+              {isEditing && <th className="px-2 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-10"></th>}
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-neutral-secondary">
+            {(isEditing ? items : rawItems).map((item: any, index: number) => {
+              const quantity = Number(item.quantity) || 0;
+              const unitPrice = Number(item.unitPrice) || 0;
+              const totalPrice = quantity * unitPrice;
+              
+              return (
+                <tr key={item.id || item.tempId || index}>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
+                  <td className="px-4 py-2 text-sm text-neutral-text">
+                    {isEditing ? (
+                      <Input 
+                        value={item.description}
+                        onChange={(e) => updateItem(index, 'description', e.target.value)}
+                        placeholder="Item description"
+                        className="h-8"
+                      />
+                    ) : item.description}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {isEditing ? (
+                      <Input 
+                        type="number"
+                        step="0.001"
+                        value={item.quantity}
+                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                        className="w-20 h-8"
+                      />
+                    ) : quantity}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {isEditing ? (
+                      <Input 
+                        value={item.unit}
+                        onChange={(e) => updateItem(index, 'unit', e.target.value)}
+                        className="w-20 h-8"
+                      />
+                    ) : item.unit}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                    {isEditing ? (
+                      <Input 
+                        type="number"
+                        step="0.01"
+                        value={item.unitPrice}
+                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
+                        className="w-24 h-8"
+                      />
+                    ) : formatCurrency(unitPrice)}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{formatCurrency(totalPrice)}</td>
+                  {isEditing && (
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteItem(index)}>
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
                     </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            <div style={{ 
-              marginTop: '12px', 
-              paddingTop: '12px', 
-              borderTop: '1px solid #e5e7eb',
-              textAlign: 'right'
-            }}>
-              <strong style={{ fontSize: '16px' }}>Total: £{requisition.totalAmount}</strong>
-            </div>
-          </div>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot className="bg-neutral-secondary">
+            <tr className="bg-neutral-secondary/40">
+              <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
+              <td colSpan={isEditing ? 2 : 1} className="px-4 py-2 text-sm font-bold">
+                {formatCurrency(isEditing ? total : parseFloat(requisition.totalAmount))}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* Delivery Info */}
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
+        <div>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Address:</p>
+          {isEditing ? (
+            <Textarea 
+              value={deliveryAddress}
+              onChange={(e) => setDeliveryAddress(e.target.value)}
+              placeholder="Enter delivery address"
+              className="mt-1 min-h-[60px]"
+            />
+          ) : (
+            <p className="text-sm sm:text-base font-medium">{requisition.deliveryAddress || "N/A"}</p>
+          )}
         </div>
-      )}
+        {(isEditing || requisition.deliveryInstructions) && (
+          <div>
+            <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Instructions:</p>
+            {isEditing ? (
+              <Textarea 
+                value={deliveryInstructions}
+                onChange={(e) => setDeliveryInstructions(e.target.value)}
+                placeholder="Enter delivery instructions (optional)"
+                className="mt-1 min-h-[60px]"
+              />
+            ) : (
+              <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Signature Section */}
+      <div className="border-t border-neutral-secondary pt-4">
+        <p className="text-xs sm:text-sm text-neutral-textLight">Requested By:</p>
+        <p className="text-sm sm:text-base font-medium">
+          {requisition.user 
+            ? `${requisition.user.firstName || ''} ${requisition.user.lastName || ''}`.trim() || requisition.user.email
+            : requisition.requestedByName 
+              ? requisition.requestedByName
+              : "Unknown User"}
+        </p>
+        <p className="text-xs text-neutral-textLight">{formatDate(requisition.requestDate)}</p>
+      </div>
     </div>
   );
 }
