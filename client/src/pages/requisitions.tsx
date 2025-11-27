@@ -1077,6 +1077,9 @@ export default function Requisitions() {
           {/* Requisition Edit Dialog */}
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
             <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Edit Requisition</DialogTitle>
+              </DialogHeader>
               {editingRequisition && (
                 <RequisitionViewEditLightweight 
                   requisitionId={editingRequisition} 
