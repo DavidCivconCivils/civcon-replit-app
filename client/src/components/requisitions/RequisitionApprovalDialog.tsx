@@ -96,6 +96,9 @@ export default function RequisitionApprovalDialog({
       return `As ${roleText}, approve this requisition to send it to Finance for final approval.`;
     } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'contracts_approved') {
       const roleText = user?.role === 'admin' ? 'Administrator' : 'Finance';
+      if (shouldSendEmail) {
+        return `As ${roleText}, provide a PO number to create the purchase order and email it to the supplier.`;
+      }
       return `As ${roleText}, provide a PO number to give final approval and create the purchase order.`;
     } else {
       return "Review this requisition and take appropriate action.";
@@ -107,7 +110,8 @@ export default function RequisitionApprovalDialog({
     if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
       return "Approve (Send to Finance)";
     } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'contracts_approved') {
-      return "Final Approval & Create PO";
+      // Show different button text based on whether we're sending email or not
+      return shouldSendEmail ? "Final Approval & Send PO" : "Final Approval & Create PO";
     } else {
       return "Approve";
     }
