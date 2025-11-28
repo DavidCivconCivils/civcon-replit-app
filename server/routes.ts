@@ -5063,13 +5063,17 @@ All updates are now active in your Civcon Office system.
       const approvedRequisitions = requisitions.filter(r => r.status === 'approved').length;
       const totalPurchaseOrders = purchaseOrders.length;
 
-      // Calculate monthly spend (current month purchase orders)
-      const currentMonth = new Date().getMonth();
-      const currentYear = new Date().getFullYear();
+      // Calculate monthly spend (current month purchase orders only)
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      const monthStart = new Date(currentYear, currentMonth, 1);
+      const monthEnd = new Date(currentYear, currentMonth + 1, 0);
+      
       const monthlySpend = purchaseOrders
         .filter(po => {
           const poDate = new Date(po.issueDate);
-          return poDate.getMonth() === currentMonth && poDate.getFullYear() === currentYear;
+          return poDate >= monthStart && poDate <= monthEnd;
         })
         .reduce((total, po) => total + parseFloat(String(po.totalAmount) || '0'), 0);
 
