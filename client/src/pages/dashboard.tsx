@@ -48,14 +48,14 @@ interface ExpiringCertification {
   status: 'critical' | 'warning' | 'upcoming';
 }
 
-interface PendingPO {
+interface RequisitionAwaitingPO {
   id: number;
-  poNumber: string;
+  requisitionNumber: string;
   supplierName: string;
   projectName: string;
   totalAmount: string;
-  issueDate: string;
-  daysSinceIssued: number;
+  approvedDate: string;
+  daysSinceApproval: number;
 }
 
 interface DashboardStats {
@@ -69,7 +69,7 @@ interface DashboardStats {
   monthlySpend: number;
   agingRequisitions: AgingRequisition[];
   expiringCertifications: ExpiringCertification[];
-  pendingPOs: PendingPO[];
+  requisitionsAwaitingPO: RequisitionAwaitingPO[];
 }
 
 export default function Dashboard() {
@@ -89,6 +89,9 @@ export default function Dashboard() {
   if (statsLoading || !stats) {
     return <div className="p-6">Loading dashboard...</div>;
   }
+
+  // Ensure requisitionsAwaitingPO is always an array (for backwards compatibility with cached data)
+  const requisitionsAwaitingPO = stats.requisitionsAwaitingPO || [];
 
   const handleNavigation = (path: string) => {
     setLocation(path);
@@ -277,7 +280,7 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* POs Awaiting Confirmation */}
+        {/* Requisitions Awaiting Purchase Order */}
         <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between">
@@ -285,46 +288,46 @@ export default function Dashboard() {
                 <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center">
                   <Package className="w-4 h-4 text-blue-600" />
                 </div>
-                <CardTitle className="text-sm font-medium text-gray-700">PO's Awaiting Order Number</CardTitle>
+                <CardTitle className="text-sm font-medium text-gray-700">Requisitions Awaiting PO</CardTitle>
               </div>
-              {stats.pendingPOs.length > 0 && (
+              {requisitionsAwaitingPO.length > 0 && (
                 <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                  {stats.pendingPOs.length}
+                  {requisitionsAwaitingPO.length}
                 </Badge>
               )}
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-2">
-            {stats.pendingPOs.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-4">All POs delivered</p>
+            {requisitionsAwaitingPO.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">No requisitions awaiting PO</p>
             ) : (
               <div className="space-y-2">
-                {stats.pendingPOs.map((po) => (
+                {requisitionsAwaitingPO.map((req) => (
                   <div 
-                    key={po.id} 
+                    key={req.id} 
                     className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-gray-100 cursor-pointer"
                     onClick={() => handleNavigation('/orders')}
-                    data-testid={`pending-po-${po.id}`}
+                    data-testid={`req-awaiting-po-${req.id}`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-gray-900 truncate">{po.poNumber}</p>
-                      <p className="text-xs text-gray-500 truncate">{po.supplierName}</p>
+                      <p className="text-sm font-medium text-gray-900 truncate">{req.requisitionNumber}</p>
+                      <p className="text-xs text-gray-500 truncate">{req.supplierName}</p>
                     </div>
                     <div className="flex items-center gap-2 ml-2">
                       <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
-                        {po.daysSinceIssued}d ago
+                        {req.daysSinceApproval}d ago
                       </Badge>
                     </div>
                   </div>
                 ))}
-                {stats.pendingPOs.length > 0 && (
+                {requisitionsAwaitingPO.length > 0 && (
                   <Button 
                     variant="ghost" 
                     size="sm" 
                     className="w-full text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                     onClick={() => handleNavigation('/orders')}
                   >
-                    View all orders
+                    View orders page
                   </Button>
                 )}
               </div>
