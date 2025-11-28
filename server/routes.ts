@@ -5044,7 +5044,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, async (_req, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, async (req: any, res) => {
     try {
       // Get counts for dashboard
       const users = await storage.getUsers();
@@ -5052,6 +5052,7 @@ All updates are now active in your Civcon Office system.
       const suppliers = await storage.getSuppliers();
       const requisitions = await storage.getRequisitions();
       const purchaseOrders = await storage.getPurchaseOrders();
+      const certifications = await storage.getAllEmployeeCertifications();
 
       // Calculate stats
       const totalUsers = users.length;
@@ -5067,10 +5068,74 @@ All updates are now active in your Civcon Office system.
       const currentYear = new Date().getFullYear();
       const monthlySpend = purchaseOrders
         .filter(po => {
-          const poDate = new Date(po.orderDate);
+          const poDate = new Date(po.issueDate);
           return poDate.getMonth() === currentMonth && poDate.getFullYear() === currentYear;
         })
-        .reduce((total, po) => total + (po.totalAmount || 0), 0);
+        .reduce((total, po) => total + parseFloat(String(po.totalAmount) || '0'), 0);
+
+      // Aging requisitions - pending for more than 3 days
+      const threeDaysAgo = new Date();
+      threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+      const agingRequisitions = requisitions.filter(r => {
+        if (r.status !== 'pending') return false;
+        if (!r.createdAt) return false;
+        const createdDate = new Date(r.createdAt);
+        return createdDate < threeDaysAgo;
+      }).map(r => {
+        const project = projects.find(p => p.id === r.projectId);
+        const supplier = suppliers.find(s => s.id === r.supplierId);
+        const daysAging = r.createdAt ? Math.floor((Date.now() - new Date(r.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+        return {
+          id: r.id,
+          requisitionNumber: r.requisitionNumber,
+          projectName: project?.name || 'Unknown',
+          supplierName: supplier?.name || 'Unknown',
+          totalAmount: r.totalAmount,
+          createdAt: r.createdAt,
+          daysAging
+        };
+      }).sort((a, b) => b.daysAging - a.daysAging).slice(0, 5);
+
+      // Training expirations - certificates expiring in next 30 days
+      const thirtyDaysFromNow = new Date();
+      thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
+      const today = new Date();
+      const expiringCertifications = certifications.filter(c => {
+        const expiryDate = new Date(c.expiryDate);
+        return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
+      }).map(c => {
+        const daysUntilExpiry = Math.ceil((new Date(c.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        return {
+          id: c.id,
+          employeeName: c.employee ? `${c.employee.firstName} ${c.employee.lastName}` : 'Unknown',
+          certificationName: c.certificationType?.name || 'Unknown',
+          expiryDate: c.expiryDate,
+          daysUntilExpiry,
+          status: daysUntilExpiry <= 7 ? 'critical' : daysUntilExpiry <= 14 ? 'warning' : 'upcoming'
+        };
+      }).sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry).slice(0, 5);
+
+      // POs awaiting supplier confirmation - orders issued but no delivery confirmed
+      const pendingPOs = purchaseOrders.filter(po => {
+        // Find related requisition
+        const req = requisitions.find(r => r.id === po.requisitionId);
+        // PO is pending if it exists but requisition hasn't been marked as delivered
+        return req && !req.deliveryDate;
+      }).map(po => {
+        const req = requisitions.find(r => r.id === po.requisitionId);
+        const supplier = req ? suppliers.find(s => s.id === req.supplierId) : null;
+        const project = req ? projects.find(p => p.id === req.projectId) : null;
+        const daysSinceIssued = Math.floor((Date.now() - new Date(po.issueDate).getTime()) / (1000 * 60 * 60 * 24));
+        return {
+          id: po.id,
+          poNumber: po.poNumber,
+          supplierName: supplier?.name || 'Unknown',
+          projectName: project?.name || 'Unknown',
+          totalAmount: po.totalAmount,
+          issueDate: po.issueDate,
+          daysSinceIssued
+        };
+      }).sort((a, b) => b.daysSinceIssued - a.daysSinceIssued).slice(0, 5);
 
       const stats = {
         totalUsers,
@@ -5080,7 +5145,10 @@ All updates are now active in your Civcon Office system.
         pendingRequisitions,
         approvedRequisitions,
         totalPurchaseOrders,
-        monthlySpend
+        monthlySpend,
+        agingRequisitions,
+        expiringCertifications,
+        pendingPOs
       };
 
       res.json(stats);

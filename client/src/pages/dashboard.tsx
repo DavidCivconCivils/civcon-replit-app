@@ -8,21 +8,55 @@ import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
-  Users, 
   ShoppingCart, 
-  Package, 
   TrendingUp, 
-  Building2, 
   FileText,
   PoundSterling,
-  ArrowRight,
   Plus,
-  RefreshCw
+  RefreshCw,
+  Clock,
+  AlertTriangle,
+  GraduationCap,
+  Package,
+  ChevronDown,
+  ChevronUp,
+  Eye
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
-import { format } from "date-fns";
+import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
+import { format, formatDistanceToNow } from "date-fns";
+import { formatCurrency } from "@/lib/utils";
+
+interface AgingRequisition {
+  id: number;
+  requisitionNumber: string;
+  projectName: string;
+  supplierName: string;
+  totalAmount: string;
+  createdAt: string;
+  daysAging: number;
+}
+
+interface ExpiringCertification {
+  id: number;
+  employeeName: string;
+  certificationName: string;
+  expiryDate: string;
+  daysUntilExpiry: number;
+  status: 'critical' | 'warning' | 'upcoming';
+}
+
+interface PendingPO {
+  id: number;
+  poNumber: string;
+  supplierName: string;
+  projectName: string;
+  totalAmount: string;
+  issueDate: string;
+  daysSinceIssued: number;
+}
 
 interface DashboardStats {
   totalUsers: number;
@@ -33,6 +67,9 @@ interface DashboardStats {
   approvedRequisitions: number;
   totalPurchaseOrders: number;
   monthlySpend: number;
+  agingRequisitions: AgingRequisition[];
+  expiringCertifications: ExpiringCertification[];
+  pendingPOs: PendingPO[];
 }
 
 export default function Dashboard() {
@@ -41,11 +78,12 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showChangeLogs, setShowChangeLogs] = useState(false);
 
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats'],
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
-    gcTime: 10 * 60 * 1000, // Keep in memory for 10 minutes
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
   });
 
   if (statsLoading || !stats) {
@@ -66,9 +104,21 @@ export default function Dashboard() {
     setTimeout(() => setIsRefreshing(false), 500);
   };
 
+  const getUrgencyBadge = (daysAging: number) => {
+    if (daysAging >= 7) return <Badge variant="destructive" className="text-xs">Critical</Badge>;
+    if (daysAging >= 5) return <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">Urgent</Badge>;
+    return <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">Aging</Badge>;
+  };
+
+  const getExpiryBadge = (status: string, days: number) => {
+    if (status === 'critical') return <Badge variant="destructive" className="text-xs">{days}d left</Badge>;
+    if (status === 'warning') return <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">{days}d left</Badge>;
+    return <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{days}d left</Badge>;
+  };
+
   return (
     <div className="space-y-5 container-responsive">
-      {/* Dashboard title with refresh button - 32px bold #1A1A1A */}
+      {/* Dashboard title with refresh button */}
       <div className="flex items-center justify-between">
         <h1 className="text-[32px] font-bold" style={{ color: '#1A1A1A' }}>Dashboard</h1>
         
@@ -90,133 +140,201 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Stats Cards - 20px gaps between cards */}
+      {/* Key Metrics - Only actionable stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <StatsCard
-          title="Total Users"
-          value={stats.totalUsers.toString()}
-          icon={Users}
-          description="Active system users"
-          trend="positive"
-          trendValue="+12%"
-        />
-        <StatsCard
-          title="Active Projects"
-          value={stats.totalProjects.toString()}
-          icon={Building2}
-          description="Projects in progress"
-          trend="positive"
-          trendValue="+8%"
-        />
-        <StatsCard
-          title="Suppliers"
-          value={stats.totalSuppliers.toString()}
-          icon={Package}
-          description="Registered suppliers"
-          trend="positive"
-          trendValue="+5%"
-        />
         <StatsCard
           title="Monthly Spend"
           value={`£${stats.monthlySpend.toLocaleString()}`}
           icon={PoundSterling}
           description="Current month expenditure"
-          trend="positive"
-          trendValue="+15%"
         />
-      </div>
-
-      {/* Requisition Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <StatsCard
+          title="Pending Approval"
+          value={stats.pendingRequisitions.toString()}
+          icon={Clock}
+          description="Requisitions awaiting approval"
+          trend={stats.pendingRequisitions > 5 ? "warning" : undefined}
+        />
+        <StatsCard
+          title="Purchase Orders"
+          value={stats.totalPurchaseOrders.toString()}
+          icon={TrendingUp}
+          description="Total orders created"
+        />
         <StatsCard
           title="Total Requisitions"
           value={stats.totalRequisitions.toString()}
           icon={FileText}
           description="All time requisitions"
         />
-        <StatsCard
-          title="Pending Approval"
-          value={stats.pendingRequisitions.toString()}
-          icon={ShoppingCart}
-          description="Awaiting approval"
-          trend="warning"
-          trendValue="-3%"
-        />
-        <StatsCard
-          title="Purchase Orders"
-          value={stats.totalPurchaseOrders.toString()}
-          icon={TrendingUp}
-          description="Generated this month"
-          trend="positive"
-          trendValue="+18%"
-        />
       </div>
 
-      {/* Performance Stats and Quick Actions */}
-      <div className="grid-responsive-2">
-        <OrderPerformanceStats />
-        
-        <Card 
-          className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
-          style={{ borderRadius: '12px' }}
-        >
-          <CardHeader className="p-6 pb-4">
-            <CardTitle className="text-sm font-medium text-gray-500">Quick Actions</CardTitle>
+      {/* Actionable Alerts Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Aging Requisitions */}
+        <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
+          <CardHeader className="p-4 pb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center">
+                  <AlertTriangle className="w-4 h-4 text-orange-600" />
+                </div>
+                <CardTitle className="text-sm font-medium text-gray-700">Aging Requisitions</CardTitle>
+              </div>
+              {stats.agingRequisitions.length > 0 && (
+                <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                  {stats.agingRequisitions.length}
+                </Badge>
+              )}
+            </div>
           </CardHeader>
-          <CardContent className="p-6 pt-2 space-y-3">
-            {/* Create Requisition Card */}
-            <div 
-              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
-              onClick={() => handleNavigation('/requisitions')}
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-                  <FileText className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Create Requisition</p>
-                  <p className="text-[13px] text-gray-400">Submit new purchase request</p>
-                </div>
-                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
+          <CardContent className="p-4 pt-2">
+            {stats.agingRequisitions.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">No aging requisitions</p>
+            ) : (
+              <div className="space-y-2">
+                {stats.agingRequisitions.map((req) => (
+                  <div 
+                    key={req.id} 
+                    className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-gray-100 cursor-pointer"
+                    onClick={() => handleNavigation('/requisitions')}
+                    data-testid={`aging-req-${req.id}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">{req.requisitionNumber}</p>
+                      <p className="text-xs text-gray-500 truncate">{req.supplierName}</p>
+                    </div>
+                    <div className="flex items-center gap-2 ml-2">
+                      {getUrgencyBadge(req.daysAging)}
+                    </div>
+                  </div>
+                ))}
+                {stats.agingRequisitions.length > 0 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                    onClick={() => handleNavigation('/requisitions')}
+                  >
+                    View all pending
+                  </Button>
+                )}
               </div>
-            </div>
+            )}
+          </CardContent>
+        </Card>
 
-            {/* Manage Projects Card */}
-            <div 
-              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
-              onClick={() => handleNavigation('/projects')}
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center flex-shrink-0">
-                  <Building2 className="w-6 h-6 text-green-600" />
+        {/* Training Expirations */}
+        <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
+          <CardHeader className="p-4 pb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center">
+                  <GraduationCap className="w-4 h-4 text-red-600" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Manage Projects</p>
-                  <p className="text-[13px] text-gray-400">View and edit projects</p>
-                </div>
-                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-green-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
+                <CardTitle className="text-sm font-medium text-gray-700">Training Expirations</CardTitle>
               </div>
+              {stats.expiringCertifications.length > 0 && (
+                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                  {stats.expiringCertifications.length}
+                </Badge>
+              )}
             </div>
+          </CardHeader>
+          <CardContent className="p-4 pt-2">
+            {stats.expiringCertifications.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">No expiring certifications</p>
+            ) : (
+              <div className="space-y-2">
+                {stats.expiringCertifications.map((cert) => (
+                  <div 
+                    key={cert.id} 
+                    className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-gray-100 cursor-pointer"
+                    onClick={() => handleNavigation('/training-matrix')}
+                    data-testid={`expiring-cert-${cert.id}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">{cert.employeeName}</p>
+                      <p className="text-xs text-gray-500 truncate">{cert.certificationName}</p>
+                    </div>
+                    <div className="flex items-center gap-2 ml-2">
+                      {getExpiryBadge(cert.status, cert.daysUntilExpiry)}
+                    </div>
+                  </div>
+                ))}
+                {stats.expiringCertifications.length > 0 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                    onClick={() => handleNavigation('/training-matrix')}
+                  >
+                    View training matrix
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-            {/* Supplier Management Card */}
-            <div 
-              className="group cursor-pointer bg-white border-0 rounded-xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:shadow-[0_4px_12px_rgba(0,0,0,0.15)] transition-all duration-200 hover:scale-[1.02]"
-              onClick={() => handleNavigation('/suppliers')}
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center flex-shrink-0">
-                  <Package className="w-6 h-6 text-orange-600" />
+        {/* POs Awaiting Confirmation */}
+        <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
+          <CardHeader className="p-4 pb-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center">
+                  <Package className="w-4 h-4 text-blue-600" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 mb-0.5">Supplier Management</p>
-                  <p className="text-[13px] text-gray-400">Add and manage suppliers</p>
-                </div>
-                <ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-orange-600 group-hover:translate-x-1 transition-all duration-200 flex-shrink-0" />
+                <CardTitle className="text-sm font-medium text-gray-700">POs Awaiting Delivery</CardTitle>
               </div>
+              {stats.pendingPOs.length > 0 && (
+                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                  {stats.pendingPOs.length}
+                </Badge>
+              )}
             </div>
+          </CardHeader>
+          <CardContent className="p-4 pt-2">
+            {stats.pendingPOs.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-4">All POs delivered</p>
+            ) : (
+              <div className="space-y-2">
+                {stats.pendingPOs.map((po) => (
+                  <div 
+                    key={po.id} 
+                    className="flex items-center justify-between p-2 rounded-lg bg-gray-50 hover:bg-gray-100 cursor-pointer"
+                    onClick={() => handleNavigation('/orders')}
+                    data-testid={`pending-po-${po.id}`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">{po.poNumber}</p>
+                      <p className="text-xs text-gray-500 truncate">{po.supplierName}</p>
+                    </div>
+                    <div className="flex items-center gap-2 ml-2">
+                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        {po.daysSinceIssued}d ago
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+                {stats.pendingPOs.length > 0 && (
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                    onClick={() => handleNavigation('/orders')}
+                  >
+                    View all orders
+                  </Button>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Performance Stats */}
+      <OrderPerformanceStats />
 
       {/* Recent Activity */}
       <RecentRequisitions />
@@ -224,8 +342,18 @@ export default function Dashboard() {
       {/* Projects Overview */}
       <ProjectsTable />
 
-      {/* System Updates - Bottom of Dashboard */}
-      <ChangeLogSection />
+      {/* System Updates - Collapsible */}
+      <div className="space-y-2">
+        <Button 
+          variant="ghost" 
+          onClick={() => setShowChangeLogs(!showChangeLogs)}
+          className="w-full flex items-center justify-between p-4 bg-white rounded-xl shadow-[0_2px_8px_rgba(0,0,0,0.08)] hover:bg-gray-50"
+        >
+          <span className="text-sm font-medium text-gray-500">System Updates</span>
+          {showChangeLogs ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
+        {showChangeLogs && <ChangeLogSection />}
+      </div>
 
       {/* Floating Action Button */}
       <FloatingActionButton 
