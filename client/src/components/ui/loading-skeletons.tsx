@@ -60,43 +60,6 @@ export function LoadingCommandList({ itemCount = 5, showSearch = true, className
   );
 }
 
-interface LoadingDropdownMenuProps {
-  itemCount?: number;
-  showIcons?: boolean;
-  className?: string;
-}
-
-export function LoadingDropdownMenu({ itemCount = 3, showIcons = true, className }: LoadingDropdownMenuProps) {
-  return (
-    <div className={cn("min-w-[180px] rounded-md border bg-popover p-1 shadow-md", className)}>
-      {Array.from({ length: itemCount }).map((_, i) => (
-        <div key={i} className="flex items-center gap-2 rounded-sm px-2 py-1.5">
-          {showIcons && <Skeleton className="h-4 w-4" />}
-          <Skeleton className="h-4 flex-1" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-interface LoadingFilterChipsProps {
-  chipCount?: number;
-  className?: string;
-}
-
-export function LoadingFilterChips({ chipCount = 4, className }: LoadingFilterChipsProps) {
-  return (
-    <div className={cn("flex items-center gap-2 overflow-x-auto", className)}>
-      {Array.from({ length: chipCount }).map((_, i) => (
-        <Skeleton 
-          key={i} 
-          className={cn("h-8 rounded-full flex-shrink-0", i === 0 ? "w-16" : i === 1 ? "w-24" : i === 2 ? "w-20" : "w-28")} 
-        />
-      ))}
-    </div>
-  );
-}
-
 interface LoadingTableRowsProps {
   rowCount?: number;
   columnCount?: number;
@@ -146,54 +109,3 @@ export function LoadingCardGrid({ cardCount = 6, className }: LoadingCardGridPro
   );
 }
 
-interface LoadingUserMenuProps {
-  className?: string;
-}
-
-export function LoadingUserMenu({ className }: LoadingUserMenuProps) {
-  return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <Skeleton className="h-8 w-8 rounded-full" />
-      <div className="hidden sm:flex flex-col gap-1">
-        <Skeleton className="h-3 w-20" />
-        <Skeleton className="h-2.5 w-16" />
-      </div>
-    </div>
-  );
-}
-
-interface LoadingSidebarProps {
-  itemCount?: number;
-  className?: string;
-}
-
-export function LoadingSidebar({ itemCount = 6, className }: LoadingSidebarProps) {
-  return (
-    <div className={cn("flex flex-col gap-1 p-2", className)}>
-      {Array.from({ length: itemCount }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-md px-3 py-2">
-          <Skeleton className="h-5 w-5" />
-          <Skeleton className="h-4 flex-1" />
-          {i < 2 && <Skeleton className="h-5 w-8 rounded-full" />}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-interface LoadingSelectItemsProps {
-  itemCount?: number;
-  className?: string;
-}
-
-export function LoadingSelectItems({ itemCount = 5, className }: LoadingSelectItemsProps) {
-  return (
-    <div className={cn("flex flex-col gap-0.5 p-1", className)}>
-      {Array.from({ length: itemCount }).map((_, i) => (
-        <div key={i} className="flex items-center px-2 py-1.5">
-          <Skeleton className={cn("h-4", i % 2 === 0 ? "w-3/4" : "w-1/2")} />
-        </div>
-      ))}
-    </div>
-  );
-}
