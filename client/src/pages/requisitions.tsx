@@ -21,6 +21,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical, Filter } from "lucide-react";
+import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -580,10 +581,16 @@ export default function Requisitions() {
             <TabsContent value={activeTab} className="mt-4">
               <div className="bg-white rounded-lg shadow overflow-hidden">
                 {isLoading ? (
-                  <div className="p-8 text-center">
-                    <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-                    <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
-                  </div>
+                  <>
+                    {/* Desktop skeleton */}
+                    <div className="hidden sm:block p-4">
+                      <LoadingTableRows rowCount={8} columnCount={6} />
+                    </div>
+                    {/* Mobile skeleton */}
+                    <div className="block sm:hidden p-4">
+                      <LoadingCardGrid cardCount={4} />
+                    </div>
+                  </>
                 ) : requisitions && requisitions.length > 0 ? (
                   <>
                     {/* Desktop Table */}

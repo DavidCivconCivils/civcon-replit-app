@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
+import { LoadingSelectTrigger, LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -62,12 +64,12 @@ export default function RequisitionViewEditLightweight({
     enabled: !!requisitionId,
   });
 
-  const { data: projects = [] } = useQuery<Project[]>({
+  const { data: projects = [], isLoading: isLoadingProjects } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
     enabled: isEditing,
   });
 
-  const { data: suppliers = [] } = useQuery<Supplier[]>({
+  const { data: suppliers = [], isLoading: isLoadingSuppliers } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
     enabled: isEditing,
   });
@@ -246,18 +248,22 @@ export default function RequisitionViewEditLightweight({
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Project:</p>
           {isEditing ? (
-            <Select onValueChange={(value) => setProjectId(parseInt(value))} value={projectId?.toString()}>
-              <SelectTrigger className="h-9 mt-1">
-                <SelectValue placeholder="Select project" />
-              </SelectTrigger>
-              <SelectContent>
-                {sortedProjects.map((project) => (
-                  <SelectItem key={project.id} value={project.id.toString()}>
-                    {project.name} ({project.contractNumber})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            isLoadingProjects ? (
+              <LoadingSelectTrigger className="mt-1" />
+            ) : (
+              <Select onValueChange={(value) => setProjectId(parseInt(value))} value={projectId?.toString()}>
+                <SelectTrigger className="h-9 mt-1">
+                  <SelectValue placeholder="Select project" />
+                </SelectTrigger>
+                <SelectContent>
+                  {sortedProjects.map((project) => (
+                    <SelectItem key={project.id} value={project.id.toString()}>
+                      {project.name} ({project.contractNumber})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )
           ) : (
             <p className="text-sm sm:text-base font-medium">
               {requisition.project?.name} ({requisition.project?.contractNumber})
@@ -295,18 +301,22 @@ export default function RequisitionViewEditLightweight({
       <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
         <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
         {isEditing ? (
-          <Select onValueChange={(value) => setSupplierId(parseInt(value))} value={supplierId?.toString()}>
-            <SelectTrigger className="h-9">
-              <SelectValue placeholder="Select supplier" />
-            </SelectTrigger>
-            <SelectContent>
-              {sortedSuppliers.map((supplier) => (
-                <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                  {supplier.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          isLoadingSuppliers ? (
+            <LoadingSelectTrigger />
+          ) : (
+            <Select onValueChange={(value) => setSupplierId(parseInt(value))} value={supplierId?.toString()}>
+              <SelectTrigger className="h-9">
+                <SelectValue placeholder="Select supplier" />
+              </SelectTrigger>
+              <SelectContent>
+                {sortedSuppliers.map((supplier) => (
+                  <SelectItem key={supplier.id} value={supplier.id.toString()}>
+                    {supplier.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )
         ) : requisition.supplier ? (
           <>
             {requisition.depot ? (
