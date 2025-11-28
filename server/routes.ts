@@ -5119,25 +5119,23 @@ All updates are now active in your Civcon Office system.
         };
       }).sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry).slice(0, 5);
 
-      // POs awaiting order number - open POs without a supplier order number assigned
-      const pendingPOs = purchaseOrders.filter(po => {
-        // Show if status is not completed and no order number assigned yet
-        return po.status !== 'completed' && (!po.orderNumber || po.orderNumber.trim() === '');
-      }).map(po => {
-        const req = requisitions.find(r => r.id === po.requisitionId);
-        const supplier = req ? suppliers.find(s => s.id === req.supplierId) : null;
-        const project = req ? projects.find(p => p.id === req.projectId) : null;
-        const daysSinceIssued = Math.floor((Date.now() - new Date(po.issueDate).getTime()) / (1000 * 60 * 60 * 24));
+      // Requisitions awaiting purchase order - contracts_approved status
+      const requisitionsAwaitingPO = requisitions.filter(r => {
+        return r.status === 'contracts_approved';
+      }).map(r => {
+        const project = projects.find(p => p.id === r.projectId);
+        const supplier = suppliers.find(s => s.id === r.supplierId);
+        const daysSinceApproval = r.updatedAt ? Math.floor((Date.now() - new Date(r.updatedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
         return {
-          id: po.id,
-          poNumber: po.poNumber,
+          id: r.id,
+          requisitionNumber: r.requisitionNumber,
           supplierName: supplier?.name || 'Unknown',
           projectName: project?.name || 'Unknown',
-          totalAmount: po.totalAmount,
-          issueDate: po.issueDate,
-          daysSinceIssued
+          totalAmount: r.totalAmount,
+          approvedDate: r.updatedAt,
+          daysSinceApproval
         };
-      }).sort((a, b) => b.daysSinceIssued - a.daysSinceIssued).slice(0, 5);
+      }).sort((a, b) => b.daysSinceApproval - a.daysSinceApproval).slice(0, 5);
 
       const stats = {
         totalUsers,
@@ -5150,7 +5148,7 @@ All updates are now active in your Civcon Office system.
         monthlySpend,
         agingRequisitions,
         expiringCertifications,
-        pendingPOs
+        requisitionsAwaitingPO
       };
 
       res.json(stats);
