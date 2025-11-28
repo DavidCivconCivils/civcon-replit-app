@@ -285,7 +285,7 @@ export default function Dashboard() {
                 <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center">
                   <Package className="w-4 h-4 text-blue-600" />
                 </div>
-                <CardTitle className="text-sm font-medium text-gray-700">POs Awaiting Delivery</CardTitle>
+                <CardTitle className="text-sm font-medium text-gray-700">PO's Awaiting Order Number</CardTitle>
               </div>
               {stats.pendingPOs.length > 0 && (
                 <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
