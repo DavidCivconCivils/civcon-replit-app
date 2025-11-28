@@ -156,6 +156,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
   approvedById: varchar("approved_by_id").references(() => users.id, { onDelete: 'set null' }),
   approvedByName: varchar("approved_by_name", { length: 255 }), // Stored name for historical purposes
   issueDate: date("issue_date").notNull(),
+  orderNumber: varchar("order_number", { length: 50 }), // Supplier's order number
   status: varchar("status", { length: 50 }).notNull().default("issued"),
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
