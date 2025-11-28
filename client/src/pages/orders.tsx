@@ -31,6 +31,7 @@ import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
 import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2, Download, MoreVertical } from "lucide-react";
+import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
@@ -902,10 +903,16 @@ export default function Orders() {
               </div>
             </div>
             {isLoading ? (
-              <div className="p-8 text-center">
-                <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-                <p className="mt-2 text-neutral-textLight">Loading purchase orders...</p>
-              </div>
+              <>
+                {/* Desktop skeleton */}
+                <div className="hidden sm:block p-4">
+                  <LoadingTableRows rowCount={8} columnCount={7} />
+                </div>
+                {/* Mobile skeleton */}
+                <div className="block sm:hidden p-4">
+                  <LoadingCardGrid cardCount={4} />
+                </div>
+              </>
             ) : filteredOrders.length > 0 ? (
               <>
                 {/* Desktop Table */}
@@ -1239,9 +1246,8 @@ export default function Orders() {
             </div>
 
             {isLoadingRequisitions ? (
-              <div className="text-center py-8">
-                <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-                <p className="mt-2 text-neutral-textLight">Loading requisitions...</p>
+              <div className="bg-white rounded-lg shadow p-4">
+                <LoadingTableRows rowCount={5} columnCount={6} />
               </div>
             ) : contractsApprovedRequisitions.length > 0 ? (
               <div className="bg-white rounded-lg shadow overflow-hidden">
