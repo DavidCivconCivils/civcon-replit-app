@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -75,17 +76,19 @@ export default function TrainingMatrix() {
   const [isCertDetailsOpen, setIsCertDetailsOpen] = useState(false);
   const [isEditCertModalOpen, setIsEditCertModalOpen] = useState(false);
 
-  const { data: employees = [] } = useQuery<Employee[]>({
+  const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
   });
 
-  const { data: certifications = [] } = useQuery<EmployeeCertification[]>({
+  const { data: certifications = [], isLoading: isLoadingCerts } = useQuery<EmployeeCertification[]>({
     queryKey: ["/api/training/certifications"],
   });
 
-  const { data: certificationTypes = [] } = useQuery<CertificationType[]>({
+  const { data: certificationTypes = [], isLoading: isLoadingTypes } = useQuery<CertificationType[]>({
     queryKey: ["/api/training/certification-types"],
   });
+
+  const isLoading = isLoadingEmployees || isLoadingCerts || isLoadingTypes;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4 md:p-8">
@@ -97,48 +100,61 @@ export default function TrainingMatrix() {
       />
       
       <div className="mt-8">
-        {activeView === "dashboard" && (
-          <DashboardView 
-            employees={employees} 
-            certifications={certifications} 
-            certificationTypes={certificationTypes}
-            onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
-            onViewExpired={() => {
-              setActiveView("employees");
-              setStatusFilter("expired");
-            }}
-          />
+        {isLoading ? (
+          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+            <div className="hidden md:block">
+              <LoadingCardGrid cardCount={6} />
+            </div>
+            <div className="block md:hidden">
+              <LoadingCardGrid cardCount={3} />
+            </div>
+          </div>
+        ) : (
+          <>
+            {activeView === "dashboard" && (
+              <DashboardView 
+                employees={employees} 
+                certifications={certifications} 
+                certificationTypes={certificationTypes}
+                onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+                onViewExpired={() => {
+                  setActiveView("employees");
+                  setStatusFilter("expired");
+                }}
+              />
+            )}
+            {activeView === "employees" && (
+              <EmployeesView 
+                employees={employees}
+                certifications={certifications}
+                searchTerm={searchTerm}
+                setSearchTerm={setSearchTerm}
+                statusFilter={statusFilter}
+                setStatusFilter={setStatusFilter}
+                onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+                onEmployeeClick={(employee) => {
+                  setSelectedEmployee(employee);
+                  setIsEmployeeDetailsOpen(true);
+                }}
+              />
+            )}
+            {activeView === "certifications" && (
+              <CertificationsView 
+                certificationTypes={certificationTypes}
+                certifications={certifications}
+                onCertTypeClick={(certType) => {
+                  setSelectedCertType(certType);
+                  setIsCertDetailsOpen(true);
+                }}
+                onEditCertType={(certType) => {
+                  setSelectedCertType(certType);
+                  setIsEditCertModalOpen(true);
+                }}
+              />
+            )}
+            {activeView === "calendar" && <CalendarView certifications={certifications} />}
+          </>
         )}
-        {activeView === "employees" && (
-          <EmployeesView 
-            employees={employees}
-            certifications={certifications}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
-            statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
-            onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
-            onEmployeeClick={(employee) => {
-              setSelectedEmployee(employee);
-              setIsEmployeeDetailsOpen(true);
-            }}
-          />
-        )}
-        {activeView === "certifications" && (
-          <CertificationsView 
-            certificationTypes={certificationTypes}
-            certifications={certifications}
-            onCertTypeClick={(certType) => {
-              setSelectedCertType(certType);
-              setIsCertDetailsOpen(true);
-            }}
-            onEditCertType={(certType) => {
-              setSelectedCertType(certType);
-              setIsEditCertModalOpen(true);
-            }}
-          />
-        )}
-        {activeView === "calendar" && <CalendarView certifications={certifications} />}
       </div>
 
       <AddEmployeeModal 

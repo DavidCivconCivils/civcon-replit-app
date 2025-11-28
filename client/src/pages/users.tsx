@@ -48,6 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut } from "lucide-react";
+import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -340,9 +341,16 @@ export default function UsersPage() {
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="flex justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-              </div>
+              <>
+                {/* Desktop skeleton */}
+                <div className="hidden md:block">
+                  <LoadingTableRows rowCount={6} columnCount={6} />
+                </div>
+                {/* Mobile skeleton */}
+                <div className="block md:hidden">
+                  <LoadingCardGrid cardCount={4} />
+                </div>
+              </>
             ) : (
               <>
               {/* Desktop table view - hidden on mobile */}
