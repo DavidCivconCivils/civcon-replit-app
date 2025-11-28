@@ -5119,12 +5119,10 @@ All updates are now active in your Civcon Office system.
         };
       }).sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry).slice(0, 5);
 
-      // POs awaiting supplier confirmation - orders issued but no delivery confirmed
+      // POs awaiting order number - open POs without a supplier order number assigned
       const pendingPOs = purchaseOrders.filter(po => {
-        // Find related requisition
-        const req = requisitions.find(r => r.id === po.requisitionId);
-        // PO is pending if it exists but requisition hasn't been marked as delivered
-        return req && !req.deliveryDate;
+        // Show if status is not completed and no order number assigned yet
+        return po.status !== 'completed' && (!po.orderNumber || po.orderNumber.trim() === '');
       }).map(po => {
         const req = requisitions.find(r => r.id === po.requisitionId);
         const supplier = req ? suppliers.find(s => s.id === req.supplierId) : null;
