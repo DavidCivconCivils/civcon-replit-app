@@ -64,12 +64,12 @@ export default function Suppliers() {
     }
   }, [location, setLocation]);
 
-  // Fetch suppliers with keyword search support
+  // Fetch suppliers with search support
   const { data: suppliers, isLoading, isError, error, refetch } = useQuery<SupplierWithCreator[]>({
     queryKey: ['/api/suppliers', debouncedSearchTerm],
     queryFn: async () => {
       const searchParams = debouncedSearchTerm 
-        ? new URLSearchParams({ keywords: debouncedSearchTerm })
+        ? new URLSearchParams({ search: debouncedSearchTerm })
         : new URLSearchParams();
       
       const response = await fetch(`/api/suppliers?${searchParams.toString()}`);

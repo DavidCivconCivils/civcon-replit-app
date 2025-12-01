@@ -39,7 +39,6 @@ export default function Catalog() {
     return (
       item.itemName.toLowerCase().includes(searchLower) ||
       (item.description && item.description.toLowerCase().includes(searchLower)) ||
-      (item.keywords && item.keywords.toLowerCase().includes(searchLower)) ||
       item.supplier.name.toLowerCase().includes(searchLower) ||
       item.unit.toLowerCase().includes(searchLower)
     );
@@ -68,7 +67,7 @@ export default function Catalog() {
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
         <Input 
-          placeholder="Search by product, supplier, keywords..." 
+          placeholder="Search by product, supplier..." 
           className="pl-10"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -100,7 +99,6 @@ export default function Catalog() {
                       <ResponsiveTableHeaderCell essential>Product Name</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnMobile>Description</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnTablet>Keywords</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnMobile>Unit</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Price</ResponsiveTableHeaderCell>
                     </ResponsiveTableRow>
@@ -120,7 +118,6 @@ export default function Catalog() {
                           </span>
                         </ResponsiveTableCell>
                         <ResponsiveTableCell hideOnMobile className="max-w-xs truncate">{item.description || "—"}</ResponsiveTableCell>
-                        <ResponsiveTableCell hideOnTablet className="max-w-xs truncate text-neutral-textLight">{item.keywords || "—"}</ResponsiveTableCell>
                         <ResponsiveTableCell hideOnMobile>{item.unit}</ResponsiveTableCell>
                         <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(item.unitPrice.toString()))}</ResponsiveTableCell>
                       </ResponsiveTableRow>
@@ -164,12 +161,6 @@ export default function Catalog() {
                         {item.description && (
                           <p className="text-sm text-neutral-textLight line-clamp-2">
                             {item.description}
-                          </p>
-                        )}
-                        
-                        {item.keywords && (
-                          <p className="text-xs text-neutral-textLight">
-                            <span className="font-medium">Keywords:</span> {item.keywords}
                           </p>
                         )}
                       </div>

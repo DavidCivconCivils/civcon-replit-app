@@ -30,7 +30,6 @@ import { useDebounce } from "@/hooks/useDebounce";
 const itemSchema = z.object({
   itemName: z.string().min(1, "Item name is required"),
   description: z.string().optional(),
-  keywords: z.string().optional(),
   unitPrice: z.coerce.number().min(0.01, "Price must be greater than 0"),
   unit: z.string().min(1, "Unit is required"),
 });
@@ -73,7 +72,6 @@ export default function SupplierItems() {
     defaultValues: {
       itemName: "",
       description: "",
-      keywords: "",
       unitPrice: 0,
       unit: ""
     }
@@ -112,7 +110,7 @@ export default function SupplierItems() {
     placeholderData: [], // Show empty list immediately
   });
 
-  // Filter items based on search term (includes keywords)
+  // Filter items based on search term
   const filteredItems = items?.filter(item => {
     if (!debouncedSearchTerm) return true;
     
@@ -120,7 +118,6 @@ export default function SupplierItems() {
     return (
       item.itemName.toLowerCase().includes(searchLower) ||
       (item.description && item.description.toLowerCase().includes(searchLower)) ||
-      (item.keywords && item.keywords.toLowerCase().includes(searchLower)) ||
       item.unit.toLowerCase().includes(searchLower)
     );
   });
@@ -239,7 +236,6 @@ export default function SupplierItems() {
     form.reset({
       itemName: item.itemName,
       description: item.description || "",
-      keywords: item.keywords || "",
       unitPrice: parseFloat(item.unitPrice.toString()),
       unit: item.unit
     });
@@ -262,7 +258,6 @@ export default function SupplierItems() {
     form.reset({
       itemName: "",
       description: "",
-      keywords: "",
       unitPrice: 0,
       unit: ""
     });
@@ -311,7 +306,7 @@ export default function SupplierItems() {
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
           <Input 
-            placeholder="Search by name, description, or keywords..." 
+            placeholder="Search by name or description..." 
             className="pl-10"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -363,20 +358,6 @@ export default function SupplierItems() {
                     )}
                   />
                 </div>
-
-                <FormField
-                  control={form.control}
-                  name="keywords"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Keywords (comma-separated for search)</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="e.g., concrete, cement, building material" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField

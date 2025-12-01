@@ -170,7 +170,6 @@ export const supplierItems = pgTable("supplier_items", {
   supplierId: integer("supplier_id").references(() => suppliers.id, { onDelete: 'cascade' }).notNull(),
   itemName: varchar("item_name", { length: 255 }).notNull(),
   description: text("description"),
-  keywords: text("keywords"), // Comma-separated keywords for searching
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   unit: varchar("unit", { length: 50 }).notNull(), // e.g., each, meter, kg, etc.
   createdAt: timestamp("created_at").defaultNow(),
