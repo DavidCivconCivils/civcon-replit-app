@@ -1,0 +1,65 @@
+Role: You are a Senior Product Manager and System Architect for "Civcon Office," a construction ERP.
+Task: Design the logic, database schema, and UI workflow for a new critical module: "The RedButton: Emergency Breakdown PO."
+Context:
+Currently, getting a PO requires a Contracts Manager's approval and Finance processing. In the event of a Plant Breakdown (e.g., Excavator hose burst, Crane failure), this delay costs the company money in downtime. We are building a "Bypass Circuit" that allows Site Managers to instantly order repairs.
+Constraint Checklist & Business Logic:
+1.	Single Use Case: This system is strictly for Plant Maintenance/Breakdowns.
+2.	The "Golden Key" (PO Format): CCE-EPO-[DDMMYY]-[Sequence]. Sequence resets daily.
+3.	The Quota System:
+o	Default Limit: A user can raise max 3 Emergency POs per week (Mon-Sun).
+o	Admin Override: Admins must be able to change this limit per user (e.g., set a Senior Foreman to 10/week).
+4.	The Workflow: User -> Bypass -> Supplier (Email) -> Finance (Notification to raise in QuickBooks).
+________________________________________
+Part 1: The User Experience (The "Stupid-Proof" Wizard)
+Design a modal that appears when the user clicks a Red "EMERGENCY BREAKDOWN" button in the main sidebar. It must be 4 steps, optimized for mobile (dirty hands/site use).
+Step 1: The "Where" (Project & Context)
+•	Input: Select Project / Depot (Dropdown filtered by Active Projects).
+•	Input: Select Supplier
+•	Input: Select Plant Asset (Free Text).
+o	Placeholder: "e.g. 13T Excavator or Crusher Unit 4"
+•	Validation: System checks the User's "Weekly Allowance." If they have used 3/3, block them here with a message: "Weekly Emergency Limit Reached. Call HQ."
+Step 2: The "Who" (Supplier)
+•	Input: Select Supplier (Dropdown from approved Vendor List).
+•	Smart Filter: Prioritize suppliers tagged with "Maintenance," "Parts," or "Plant Hire."
+Step 3: The "What" (The Justification)
+•	Input: Description of Breakdown (Voice-to-text enabled or text field).
+•	Input: Estimated Cost (Sets the "Not-To-Exceed" limit on the PDF).
+•	Mandatory Checkbox: "I confirm this machine is down and requires immediate repair to prevent site stoppage." (This is the legal "Plausible Reason").
+Step 4: Execute
+•	Action: Big button: [GENERATE PO & EMAIL SUPPLIER]
+________________________________________
+Part 2: The Backend Logic (The Brain)
+A. The PO Generator (CCE-EPO-DDMMYY-XXX)
+•	Write the pseudocode logic that:
+1.	Gets today's date (e.g., 011225).
+2.	Queries the DB for the last sequence number used today.
+3.	Increments by 1 (or starts at 001).
+4.	Concatenates string.
+B. The Quota Engine (The Police)
+•	Logic:
+o	Check table emergency_po_log for user_id logs created WHERE created_at >= [Start of Week].
+o	Compare count against users.emergency_limit (Default: 3).
+•	Admin Feature: In the "Users" panel, add a field to edit emergency_limit.
+________________________________________
+Part 3: The Output & Integrations
+A. Supplier Communication
+•	System generates a PDF.
+•	Header: "CONFIRMATION ORDER - EMERGENCY PLANT REPAIR"
+•	Body: "Please proceed immediately with repairs to [Plant Asset] at [Project Location]. Limit: [Cost]. Invoice must reference [PO Number]."
+•	Tracking: Log open rates via the Email Dashboard.
+B. The Finance Loop (Closing the Gap)
+•	Trigger: As soon as the PO is sent.
+•	Action: Send an internal notification (Email) to the Finance Team.
+•	Content: "User [Name] raised [PO#] for [Supplier]. Amount: [Cost]. Please create a corresponding entry in QuickBooks mapped to [Project Code]."
+•	Dashboard: Create a "Pending Reconciliation" table in the Admin view. It lists Emergency POs that Finance hasn't ticked off as "Entered in QuickBooks" yet.
+________________________________________
+Part 4: The Admin Reporting (The Audit)
+Design a "Usage & Abuse" Dashboard widget:
+1.	Usage Heatmap: Which Project is having the most breakdowns?
+2.	Top Spenders: Which User is consistently hitting their limit?
+3.	Supplier Frequency: Which mechanic are we calling out most often? (Helps Procurement negotiate better rates later).
+Deliverables:
+1.	Visual Mockup: The 4-step "Breakdown Wizard."
+2.	DB Schema: The SQL changes for the users table limits and po_logs.
+3.	System Prompt: The exact instruction to send to the notification engine for Finance
+

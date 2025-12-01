@@ -1,0 +1,70 @@
+Objective:
+Design a complete specification for a new feature module: "RedButton: Emergency PO System."
+This feature allows site managers to bypass standard Contracts Manager approval and Finance Team creation to generate a legal Purchase Order immediately in crisis situations.
+Core Workflow:
+User Action: Site Manager hits "Emergency PO."
+Creation: User selects Project/Depot, Supplier, and Justification.
+Generation: System generates PO (Format: CCE-EPO-DDMMYY-XXX) and emails it directly to the Supplier.
+Notification: Finance Team receives a "Reconciliation Alert" to manually/automatically enter this into QuickBooks.
+Audit: The system tracks usage against a strict user limit.
+Section 1: The User Interface (UI) Design
+A. Entry Point
+Add a prominent, high-contrast "Emergency PO" button to the main Sidebar (likely red/orange to distinct from standard "Purchase Orders").
+Also, place a "Quick Action" floating button on the Mobile View for site access.
+B. The "Wizard" Modal (The Stupid-Proof Flow)
+Design a 4-step modal that requires minimal typing. Use big touch-friendly targets.
+Step 1: Context (Where?)
+Dropdown: Select Project / Depot (Pull from existing Active Projects list, see input_file_1.png).
+Smart Feature: Auto-detect "Nearest Project" based on user GPS if allowed.
+Step 2: The Supplier (Who?)
+Searchable Dropdown: Select Supplier (Pull from input_file_2.png).
+Include a "Quick Filter" for: Plumbing, Electrical, Plant Hire, Safety.
+Step 3: The Justification (The "Plausible Reason")
+CRITICAL: Do not use a text box. Use 4 large Icon Buttons to categorize the emergency (this automates the "Reason" for Finance).
+
+HSE Risk (Safety/Life)
+
+Asset Damage (Flooding/Fire)
+
+Production Stop (Line Down)
+
+Security Breach (Theft/Access)
+Sub-text: "By clicking, you declare delay will cause significant loss."
+Step 4: The Limit (Cost)
+Field: "Estimated Cost" (Sets the Not-To-Exceed limit).
+Action: "GENERATE & SEND PO"
+Section 2: The Backend Logic & Controls
+A. PO Numbering Engine
+Format: CCE-EPO-[DDMMYY]-[Sequence]
+Logic: The sequence must reset daily.
+Example: The first PO on Dec 1st, 2025 is CCE-EPO-011225-001.
+B. The "3-Strike" Limit System
+Rule: A standard user is limited to raising 3 Emergency POs per rolling 7 days.
+Enforcement:
+If User has raised 0, 1, or 2 → Allow.
+If User has raised 3 → Block Action. Show message: "Emergency Limit Reached. Contact Admin."
+Admin Override: Create a setting in the User Profile (see input_file_0.png) to adjust this integer (e.g., Change "Adam McCormick" to 5/week).
+C. The Email Trigger
+System must generate a PDF PO.
+Email Subject: "URGENT: Emergency Order [PO Number] - Approval Pre-Cleared"
+Email Body: Include the Supplier Name, Site Location, and the specific "Justification" text generated from Step 3.
+Tracking: Log the email open status in the existing Email Tracking Dashboard (input_file_3.png).
+Section 3: The Admin & Finance Dashboard
+Create a new view under "Management" called "Emergency Control Center."
+A. The Reconciliation Queue (For Finance)
+A list of all Emergency POs raised that have not yet been synced to QuickBooks.
+Status Column: Sent to Supplier | Supplier Confirmed | Synced to QB.
+Action Button: "Mark as Synced" (or "Push to QB" if API integration exists).
+B. Usage Analytics
+Graph: "Emergency POs by User (Last 30 Days)."
+Table: "Reason Breakdown" (e.g., 60% Safety, 10% Production).
+Heatmap: Which Project/Depot is generating the most emergencies?
+Section 4: Database Schema Updates
+Please specify the SQL/Schema changes required to support this:
+Table: emergency_orders (Foreign Keys: user_id, project_id, supplier_id, justification_category).
+Alter Table: users → Add column emergency_weekly_limit (Default: 3).
+Alter Table: users → Add column emergency_privilege_enabled (Boolean).
+Deliverables Required
+Wireframes: Visual layout of the 4-Step Wizard and the Admin "Control Center."
+Workflow Diagram: A flowchart showing the path from "User Click" to "Finance QuickBooks Entry."
+Logic Code Snippet: Python/Node.js logic for the Daily PO Counter and the Weekly Limit Check.
