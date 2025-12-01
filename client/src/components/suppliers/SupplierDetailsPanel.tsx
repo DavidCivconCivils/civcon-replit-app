@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical } from 'lucide-react';
+import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -157,12 +157,35 @@ export function SupplierDetailsPanel({
             )}
           </div>
 
-          <Separator />
+          {/* Capabilities / Categories */}
+          {supplier.categories && supplier.categories.length > 0 && (
+            <>
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                  <Tag className="h-4 w-4" />
+                  Capabilities
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                  {supplier.categories.map((category) => (
+                    <Badge 
+                      key={category} 
+                      variant="secondary" 
+                      className="px-3 py-1.5 text-sm bg-gray-100 text-gray-800 rounded-full"
+                      data-testid={`badge-category-${category.replace(/\s+/g, '-').toLowerCase()}`}
+                    >
+                      {category}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+              <Separator />
+            </>
+          )}
 
-          {/* Company Details */}
+          {/* Contact & Head Office */}
           <div className="space-y-4">
             <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-              Company Details
+              Contact & Head Office
             </h4>
 
             {/* Email */}

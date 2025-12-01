@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6,12 +7,28 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertSupplierSchema, Supplier } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { X, Plus } from "lucide-react";
 
-// P3: Enhanced email validation schema
+const DEFAULT_CATEGORIES = [
+  "Materials",
+  "PPE",
+  "Plant Hire",
+  "Waste Mgmt",
+  "Aggregates",
+  "Concrete",
+  "Steel",
+  "Timber",
+  "Electrical",
+  "Plumbing",
+  "Safety Equipment",
+  "Tools",
+];
+
 const formSchema = insertSupplierSchema.extend({
   email: z.string()
     .min(1, "Email is required")
@@ -27,6 +44,7 @@ const formSchema = insertSupplierSchema.extend({
       const [localPart, domain] = trimmedEmail.split('@');
       return `${localPart}@${domain.toLowerCase()}`;
     }),
+  categories: z.array(z.string()).optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -40,12 +58,19 @@ interface SupplierFormProps {
 export default function SupplierForm({ supplier, isOpen, onClose }: SupplierFormProps) {
   const { toast } = useToast();
   const isEditing = !!supplier;
+  const [categoryInput, setCategoryInput] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Fetch all suppliers for duplicate detection
   const { data: allSuppliers } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
     enabled: isOpen,
   });
+
+  const existingCategories = allSuppliers
+    ?.flatMap(s => s.categories || [])
+    .filter((cat, index, self) => self.indexOf(cat) === index) || [];
+  
+  const allAvailableCategories = Array.from(new Set([...DEFAULT_CATEGORIES, ...existingCategories])).sort();
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -56,12 +81,68 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
       phone: supplier?.phone || "",
       contactPerson: supplier?.contactPerson || "",
       accountNumber: supplier?.accountNumber || "",
+      categories: supplier?.categories || [],
     },
   });
 
+  useEffect(() => {
+    if (isOpen && supplier) {
+      form.reset({
+        name: supplier.name || "",
+        address: supplier.address || "",
+        email: supplier.email || "",
+        phone: supplier.phone || "",
+        contactPerson: supplier.contactPerson || "",
+        accountNumber: supplier.accountNumber || "",
+        categories: supplier.categories || [],
+      });
+    } else if (isOpen && !supplier) {
+      form.reset({
+        name: "",
+        address: "",
+        email: "",
+        phone: "",
+        contactPerson: "",
+        accountNumber: "",
+        categories: [],
+      });
+    }
+  }, [isOpen, supplier, form]);
+
+  const currentCategories = form.watch("categories") || [];
+
+  const filteredSuggestions = allAvailableCategories.filter(
+    cat => 
+      cat.toLowerCase().includes(categoryInput.toLowerCase()) &&
+      !currentCategories.includes(cat)
+  );
+
+  const addCategory = (category: string) => {
+    const trimmed = category.trim();
+    if (trimmed && !currentCategories.includes(trimmed)) {
+      form.setValue("categories", [...currentCategories, trimmed]);
+    }
+    setCategoryInput("");
+    setShowSuggestions(false);
+  };
+
+  const removeCategory = (category: string) => {
+    form.setValue("categories", currentCategories.filter(c => c !== category));
+  };
+
+  const handleCategoryKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (categoryInput.trim()) {
+        addCategory(categoryInput);
+      }
+    } else if (e.key === "Escape") {
+      setShowSuggestions(false);
+    }
+  };
+
   const createMutation = useMutation({
     mutationFn: async (data: FormValues) => {
-      // P3: Duplicate detection - check if email already exists
       const existingSupplier = allSuppliers?.find(
         s => s.email.toLowerCase() === data.email.toLowerCase()
       );
@@ -95,7 +176,6 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
 
   const updateMutation = useMutation({
     mutationFn: async (data: FormValues) => {
-      // P3: Duplicate detection - check if email already exists (excluding current supplier)
       const existingSupplier = allSuppliers?.find(
         s => s.email.toLowerCase() === data.email.toLowerCase() && s.id !== supplier?.id
       );
@@ -138,7 +218,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? "Edit Supplier" : "Add New Supplier"}</DialogTitle>
         </DialogHeader>
@@ -151,7 +231,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Supplier Name</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter supplier name" {...field} />
+                    <Input placeholder="Enter supplier name" {...field} data-testid="input-supplier-name" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -168,6 +248,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                       placeholder="Enter supplier address" 
                       className="resize-none" 
                       {...field} 
+                      data-testid="input-supplier-address"
                     />
                   </FormControl>
                   <FormMessage />
@@ -181,7 +262,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="supplier@example.com" type="email" {...field} />
+                    <Input placeholder="supplier@example.com" type="email" {...field} data-testid="input-supplier-email" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -194,7 +275,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Phone Number</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter phone number" {...field} />
+                    <Input placeholder="Enter phone number" {...field} data-testid="input-supplier-phone" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -207,7 +288,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Contact Person</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter contact person name" {...field} value={field.value || ''} />
+                    <Input placeholder="Enter contact person name" {...field} value={field.value || ''} data-testid="input-supplier-contact" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -220,17 +301,103 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 <FormItem>
                   <FormLabel>Our Account Number</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter your account number with this supplier" {...field} value={field.value || ''} />
+                    <Input placeholder="Enter your account number with this supplier" {...field} value={field.value || ''} data-testid="input-supplier-account" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+            
+            <FormField
+              control={form.control}
+              name="categories"
+              render={() => (
+                <FormItem>
+                  <FormLabel>Capabilities / Categories</FormLabel>
+                  <FormDescription>
+                    Tag what this supplier provides (e.g., Materials, PPE, Plant Hire)
+                  </FormDescription>
+                  <div className="space-y-3">
+                    {currentCategories.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {currentCategories.map((cat) => (
+                          <Badge 
+                            key={cat} 
+                            variant="secondary" 
+                            className="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 text-gray-800"
+                          >
+                            {cat}
+                            <button
+                              type="button"
+                              onClick={() => removeCategory(cat)}
+                              className="ml-2 hover:text-red-600 focus:outline-none"
+                              aria-label={`Remove ${cat}`}
+                              data-testid={`button-remove-category-${cat.replace(/\s+/g, '-').toLowerCase()}`}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    
+                    <div className="relative">
+                      <div className="flex gap-2">
+                        <Input
+                          placeholder="Type to search or add new..."
+                          value={categoryInput}
+                          onChange={(e) => {
+                            setCategoryInput(e.target.value);
+                            setShowSuggestions(true);
+                          }}
+                          onFocus={() => setShowSuggestions(true)}
+                          onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                          onKeyDown={handleCategoryKeyDown}
+                          className="flex-1"
+                          data-testid="input-category-search"
+                        />
+                        {categoryInput.trim() && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => addCategory(categoryInput)}
+                            className="shrink-0"
+                            data-testid="button-add-category"
+                          >
+                            <Plus className="h-4 w-4 mr-1" />
+                            Add
+                          </Button>
+                        )}
+                      </div>
+                      
+                      {showSuggestions && filteredSuggestions.length > 0 && (
+                        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                          {filteredSuggestions.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => addCategory(cat)}
+                              className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+                              data-testid={`suggestion-${cat.replace(/\s+/g, '-').toLowerCase()}`}
+                            >
+                              {cat}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel-supplier">
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}>
+              <Button type="submit" disabled={isPending} data-testid="button-save-supplier">
                 {isPending ? "Saving..." : isEditing ? "Update Supplier" : "Create Supplier"}
               </Button>
             </DialogFooter>
