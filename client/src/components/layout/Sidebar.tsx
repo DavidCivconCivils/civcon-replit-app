@@ -74,18 +74,6 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block">Civcon Office</h1>
         </div>
 
-        {/* Emergency Breakdown Button */}
-        <div className="px-2 sm:px-3 pt-3 sm:pt-4">
-          <button
-            onClick={() => setIsEmergencyWizardOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-3 sm:py-4 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-lg transition-all duration-200 active:scale-95 touch-target-48"
-            data-testid="button-emergency-breakdown"
-          >
-            <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 animate-pulse" />
-            <span className="text-sm sm:text-base uppercase tracking-wide">Emergency Breakdown</span>
-          </button>
-        </div>
-        
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-3 sm:py-4">
           <div className="px-1 sm:px-2 space-y-4">
@@ -112,6 +100,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                  <NavButtonLink 
+                    onClick={() => setIsEmergencyWizardOpen(true)} 
+                    icon={<AlertTriangle className="icon-responsive-sm" />} 
+                    text="Emergency Breakdown" 
+                  />
                 </>
               )}
             </div>
@@ -243,5 +236,26 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
         )}
       </div>
     </Link>
+  );
+}
+
+interface NavButtonLinkProps {
+  onClick: () => void;
+  icon: React.ReactNode;
+  text: string;
+}
+
+function NavButtonLink({ onClick, icon, text }: NavButtonLinkProps) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative hover:bg-primary-light text-white/90 hover:text-white border-l-4 border-transparent"
+      data-testid="button-emergency-breakdown"
+    >
+      <span className="mr-2 sm:mr-3 flex-shrink-0">
+        {icon}
+      </span>
+      <span className="truncate">{text}</span>
+    </button>
   );
 }
