@@ -23,6 +23,7 @@ import {
   employees,
   certificationTypes,
   employeeCertifications,
+  emergencyPos,
   type User, 
   type Project, 
   type ProjectDeliveryAddress,
@@ -45,7 +46,8 @@ import {
   type Employee,
   type EmployeeWithDetails,
   type CertificationType,
-  type EmployeeCertification
+  type EmployeeCertification,
+  type EmergencyPo
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -69,7 +71,8 @@ import type {
   InsertJobRole,
   InsertEmployee,
   InsertCertificationType,
-  InsertEmployeeCertification
+  InsertEmployeeCertification,
+  InsertEmergencyPo
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte, inArray } from "drizzle-orm";
@@ -273,6 +276,16 @@ export interface IStorage {
   createEmployeeCertification(certification: InsertEmployeeCertification): Promise<EmployeeCertification>;
   updateEmployeeCertification(id: number, certification: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined>;
   deleteEmployeeCertification(id: number): Promise<boolean>;
+
+  // Emergency PO operations
+  getEmergencyPos(): Promise<EmergencyPo[]>;
+  getEmergencyPo(id: number): Promise<EmergencyPo | undefined>;
+  getEmergencyPoByNumber(epoNumber: string): Promise<EmergencyPo | undefined>;
+  createEmergencyPo(emergencyPo: InsertEmergencyPo): Promise<EmergencyPo>;
+  updateEmergencyPo(id: number, emergencyPo: Partial<InsertEmergencyPo>): Promise<EmergencyPo | undefined>;
+  getUserEmergencyPoCountThisWeek(userId: string): Promise<number>;
+  generateEmergencyPoNumber(): Promise<string>;
+  getEmergencyPosAwaitingReconciliation(): Promise<EmergencyPo[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2266,6 +2279,148 @@ export class DatabaseStorage implements IStorage {
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  // Emergency PO operations
+  async getEmergencyPos(): Promise<EmergencyPo[]> {
+    try {
+      return await db.select().from(emergencyPos).orderBy(desc(emergencyPos.createdAt));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmergencyPos', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async getEmergencyPo(id: number): Promise<EmergencyPo | undefined> {
+    try {
+      const [epo] = await db.select().from(emergencyPos).where(eq(emergencyPos.id, id));
+      return epo;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
+      throw error;
+    }
+  }
+
+  async getEmergencyPoByNumber(epoNumber: string): Promise<EmergencyPo | undefined> {
+    try {
+      const [epo] = await db.select().from(emergencyPos).where(eq(emergencyPos.epoNumber, epoNumber));
+      return epo;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmergencyPoByNumber', error instanceof Error ? error : new Error(String(error)), undefined, epoNumber);
+      throw error;
+    }
+  }
+
+  async createEmergencyPo(epoData: InsertEmergencyPo): Promise<EmergencyPo> {
+    try {
+      const epoNumber = await this.generateEmergencyPoNumber();
+      const [epo] = await db.insert(emergencyPos).values({ ...epoData, epoNumber }).returning();
+      return epo;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, undefined, epoData);
+      throw error;
+    }
+  }
+
+  async updateEmergencyPo(id: number, epoData: Partial<InsertEmergencyPo>): Promise<EmergencyPo | undefined> {
+    try {
+      const [epo] = await db
+        .update(emergencyPos)
+        .set({ ...epoData, updatedAt: new Date() })
+        .where(eq(emergencyPos.id, id))
+        .returning();
+      return epo;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, String(id), epoData);
+      throw error;
+    }
+  }
+
+  async getUserEmergencyPoCountThisWeek(userId: string): Promise<number> {
+    try {
+      // Get start of current week (Monday)
+      const now = new Date();
+      const dayOfWeek = now.getDay();
+      const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Adjust for Monday start
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - diff);
+      weekStart.setHours(0, 0, 0, 0);
+
+      const result = await db
+        .select({ count: count() })
+        .from(emergencyPos)
+        .where(
+          and(
+            eq(emergencyPos.createdById, userId),
+            gte(emergencyPos.createdAt, weekStart)
+          )
+        );
+      
+      return result[0]?.count || 0;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getUserEmergencyPoCountThisWeek', error instanceof Error ? error : new Error(String(error)), userId);
+      throw error;
+    }
+  }
+
+  async generateEmergencyPoNumber(): Promise<string> {
+    try {
+      // Format: CCE-EPO-DDMMYY-XXX
+      const today = new Date();
+      const dateStr = format(today, 'ddMMyy');
+      const prefix = `CCE-EPO-${dateStr}`;
+
+      // Get the highest sequence number for today
+      const todayStart = new Date(today);
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date(today);
+      todayEnd.setHours(23, 59, 59, 999);
+
+      const existingPos = await db
+        .select({ epoNumber: emergencyPos.epoNumber })
+        .from(emergencyPos)
+        .where(
+          and(
+            gte(emergencyPos.createdAt, todayStart),
+            lte(emergencyPos.createdAt, todayEnd)
+          )
+        );
+
+      let nextSequence = 1;
+      if (existingPos.length > 0) {
+        // Extract sequence numbers and find max
+        const sequences = existingPos
+          .map(po => {
+            const parts = po.epoNumber.split('-');
+            return parseInt(parts[3] || '0', 10);
+          })
+          .filter(n => !isNaN(n));
+        
+        if (sequences.length > 0) {
+          nextSequence = Math.max(...sequences) + 1;
+        }
+      }
+
+      // Format sequence as 3-digit string (001, 002, etc.)
+      const sequenceStr = String(nextSequence).padStart(3, '0');
+      return `${prefix}-${sequenceStr}`;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('generateEmergencyPoNumber', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async getEmergencyPosAwaitingReconciliation(): Promise<EmergencyPo[]> {
+    try {
+      return await db
+        .select()
+        .from(emergencyPos)
+        .where(eq(emergencyPos.reconciledInQuickbooks, false))
+        .orderBy(desc(emergencyPos.createdAt));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getEmergencyPosAwaitingReconciliation', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }

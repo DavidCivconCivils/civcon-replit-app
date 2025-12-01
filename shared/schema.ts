@@ -38,6 +38,7 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: varchar("role", { length: 50 }).default("requester").notNull(),
+  emergencyLimit: integer("emergency_limit").default(3).notNull(),
   lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -710,6 +711,50 @@ export const employeeCertifications = pgTable("employee_certifications", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
+
+// Emergency POs table - for bypassed breakdown orders
+export const emergencyPos = pgTable("emergency_pos", {
+  id: serial("id").primaryKey(),
+  epoNumber: varchar("epo_number", { length: 50 }).notNull().unique(),
+  projectId: integer("project_id").references(() => projects.id).notNull(),
+  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id),
+  createdById: varchar("created_by_id").references(() => users.id, { onDelete: 'set null' }),
+  createdByName: varchar("created_by_name", { length: 255 }),
+  plantAsset: varchar("plant_asset", { length: 255 }).notNull(),
+  breakdownDescription: text("breakdown_description").notNull(),
+  estimatedCost: numeric("estimated_cost", { precision: 12, scale: 2 }).notNull(),
+  confirmationChecked: boolean("confirmation_checked").default(false).notNull(),
+  status: varchar("status", { length: 50 }).notNull().default("issued"),
+  reconciledInQuickbooks: boolean("reconciled_in_quickbooks").default(false).notNull(),
+  reconciledById: varchar("reconciled_by_id").references(() => users.id, { onDelete: 'set null' }),
+  reconciledByName: varchar("reconciled_by_name", { length: 255 }),
+  reconciledAt: timestamp("reconciled_at"),
+  supplierEmailSent: boolean("supplier_email_sent").default(false).notNull(),
+  supplierEmailSentAt: timestamp("supplier_email_sent_at"),
+  financeNotificationSent: boolean("finance_notification_sent").default(false).notNull(),
+  financeNotificationSentAt: timestamp("finance_notification_sent_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertEmergencyPoSchema = createInsertSchema(emergencyPos).omit({
+  id: true,
+  epoNumber: true,
+  createdAt: true,
+  updatedAt: true,
+  supplierEmailSent: true,
+  supplierEmailSentAt: true,
+  financeNotificationSent: true,
+  financeNotificationSentAt: true,
+  reconciledInQuickbooks: true,
+  reconciledById: true,
+  reconciledByName: true,
+  reconciledAt: true,
+});
+
+export type EmergencyPo = typeof emergencyPos.$inferSelect;
+export type InsertEmergencyPo = z.infer<typeof insertEmergencyPoSchema>;
 
 export const insertJobRoleSchema = createInsertSchema(jobRoles).omit({
   id: true,

@@ -21,8 +21,10 @@ import {
   Package,
   ChevronDown,
   ChevronUp,
-  GraduationCap
+  GraduationCap,
+  AlertTriangle
 } from "lucide-react";
+import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -31,6 +33,7 @@ interface SidebarProps {
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
+  const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
   const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
     const saved = localStorage.getItem("procurementExpanded");
     return saved !== null ? saved === "true" : true; // Default to expanded
@@ -69,6 +72,18 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         <div className="p-3 sm:p-4 flex items-center justify-center border-b border-primary-light">
           <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
           <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block">Civcon Office</h1>
+        </div>
+
+        {/* Emergency Breakdown Button */}
+        <div className="px-2 sm:px-3 pt-3 sm:pt-4">
+          <button
+            onClick={() => setIsEmergencyWizardOpen(true)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-3 sm:py-4 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg shadow-lg transition-all duration-200 active:scale-95 touch-target-48"
+            data-testid="button-emergency-breakdown"
+          >
+            <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 animate-pulse" />
+            <span className="text-sm sm:text-base uppercase tracking-wide">Emergency Breakdown</span>
+          </button>
         </div>
         
         {/* Navigation */}
@@ -190,6 +205,12 @@ export default function Sidebar({ isOpen }: SidebarProps) {
           </div>
         </div>
       </div>
+
+      {/* Emergency Breakdown Wizard Modal */}
+      <EmergencyBreakdownWizard 
+        isOpen={isEmergencyWizardOpen} 
+        onClose={() => setIsEmergencyWizardOpen(false)} 
+      />
     </div>
   );
 }

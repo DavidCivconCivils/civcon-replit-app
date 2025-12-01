@@ -5606,6 +5606,242 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Emergency PO routes
+  app.get('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
+    try {
+      const emergencyPos = await storage.getEmergencyPos();
+      res.json(emergencyPos);
+    } catch (error) {
+      console.error("Error fetching emergency POs:", error);
+      res.status(500).json({ message: "Failed to fetch emergency POs" });
+    }
+  });
+
+  app.get('/api/emergency-pos/awaiting-reconciliation', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only finance or admin can see reconciliation list
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Unauthorized to view reconciliation list" });
+      }
+      const emergencyPos = await storage.getEmergencyPosAwaitingReconciliation();
+      res.json(emergencyPos);
+    } catch (error) {
+      console.error("Error fetching emergency POs awaiting reconciliation:", error);
+      res.status(500).json({ message: "Failed to fetch emergency POs" });
+    }
+  });
+
+  app.get('/api/emergency-pos/quota', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
+      const limit = user?.emergencyLimit || 3;
+      
+      res.json({
+        used: usedThisWeek,
+        limit: limit,
+        remaining: Math.max(0, limit - usedThisWeek),
+        canCreate: usedThisWeek < limit
+      });
+    } catch (error) {
+      console.error("Error fetching emergency PO quota:", error);
+      res.status(500).json({ message: "Failed to fetch quota" });
+    }
+  });
+
+  app.get('/api/emergency-pos/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid emergency PO ID" });
+      }
+      
+      const emergencyPo = await storage.getEmergencyPo(id);
+      if (!emergencyPo) {
+        return res.status(404).json({ message: "Emergency PO not found" });
+      }
+      res.json(emergencyPo);
+    } catch (error) {
+      console.error("Error fetching emergency PO:", error);
+      res.status(500).json({ message: "Failed to fetch emergency PO" });
+    }
+  });
+
+  app.post('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      // Check quota
+      const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
+      const limit = user?.emergencyLimit || 3;
+      
+      if (usedThisWeek >= limit) {
+        return res.status(403).json({ 
+          message: "Weekly Emergency Limit Reached. Call HQ.",
+          code: "QUOTA_EXCEEDED"
+        });
+      }
+
+      const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
+      
+      // Validate required fields
+      if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+
+      if (!confirmationChecked) {
+        return res.status(400).json({ message: "You must confirm the breakdown statement" });
+      }
+
+      // Get project and supplier details
+      const project = await storage.getProject(projectId);
+      const supplier = await storage.getSupplier(supplierId);
+      const createdByName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
+
+      const emergencyPo = await storage.createEmergencyPo({
+        projectId,
+        supplierId,
+        supplierDepotId: supplierDepotId || null,
+        createdById: userId,
+        createdByName,
+        plantAsset,
+        breakdownDescription,
+        estimatedCost: String(estimatedCost),
+        confirmationChecked: true,
+        status: 'issued'
+      });
+
+      // Create notification for all finance users
+      try {
+        const financeUsers = await storage.getUsersByRole('finance');
+        const adminUsers = await storage.getUsersByRole('admin');
+        const allFinanceUsers = [...financeUsers, ...adminUsers];
+
+        for (const financeUser of allFinanceUsers) {
+          await storage.createNotification({
+            userId: financeUser.id,
+            type: 'emergency_po_created',
+            title: 'Emergency PO Created',
+            message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
+            link: `/orders?tab=emergency&id=${emergencyPo.id}`,
+            read: false
+          });
+        }
+      } catch (notifError) {
+        console.error("Error creating notifications for finance:", notifError);
+      }
+
+      // Send email to supplier
+      if (supplier?.email) {
+        try {
+          await emailQueueService.sendEmailImmediately({
+            to: supplier.email,
+            subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+            html: `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
+                  <h1 style="margin: 0;">⚠️ EMERGENCY BREAKDOWN ORDER</h1>
+                </div>
+                
+                <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
+                  <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
+                  
+                  <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${plantAsset}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${breakdownDescription}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
+                    </tr>
+                  </table>
+                  
+                  <div style="background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                    <p style="margin: 0; color: #92400e;"><strong>⚡ URGENT:</strong> This is an emergency breakdown order. Please respond immediately and proceed with repairs.</p>
+                  </div>
+                  
+                  <p style="color: #6b7280; font-size: 14px;">Please quote this PO number on all correspondence and invoices.</p>
+                </div>
+                
+                <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
+                  <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
+                </div>
+              </div>
+            `
+          });
+          console.log(`Emergency PO ${emergencyPo.epoNumber} email sent to supplier: ${supplier.email}`);
+        } catch (emailError) {
+          console.error("Error sending emergency PO email to supplier:", emailError);
+        }
+      }
+
+      // Broadcast WebSocket update
+      try {
+        broadcastUpdate({
+          type: 'EMERGENCY_PO_CREATED',
+          data: emergencyPo
+        });
+      } catch (wsError) {
+        console.error("Error broadcasting WebSocket update:", wsError);
+      }
+
+      res.status(201).json(emergencyPo);
+    } catch (error) {
+      console.error("Error creating emergency PO:", error);
+      res.status(500).json({ message: "Failed to create emergency PO" });
+    }
+  });
+
+  app.patch('/api/emergency-pos/:id/reconcile', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only finance or admin can reconcile
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Unauthorized to reconcile" });
+      }
+
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid emergency PO ID" });
+      }
+
+      const user = await storage.getUser(req.user.id);
+      const emergencyPo = await storage.updateEmergencyPo(id, {
+        reconciledInQuickbooks: true,
+        reconciledById: req.user.id,
+        reconciledByName: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email,
+        reconciledAt: new Date()
+      } as any);
+
+      if (!emergencyPo) {
+        return res.status(404).json({ message: "Emergency PO not found" });
+      }
+
+      res.json(emergencyPo);
+    } catch (error) {
+      console.error("Error reconciling emergency PO:", error);
+      res.status(500).json({ message: "Failed to reconcile emergency PO" });
+    }
+  });
+
   // Notification routes
   app.get('/api/notifications', isAuthenticated, async (req: any, res) => {
     try {
