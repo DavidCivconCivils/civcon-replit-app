@@ -866,22 +866,70 @@ export class DatabaseStorage implements IStorage {
   }
 
   async mergeSuppliers(keepSupplierId: number, transferSupplierId: number): Promise<void> {
-    // Update all requisitions
+    // Get the transferred supplier's details before deletion
+    const transferredSupplier = await this.getSupplier(transferSupplierId);
+    if (!transferredSupplier) {
+      throw new Error("Transferred supplier not found");
+    }
+
+    // Get the main depot from the transferred supplier to preserve as additional branch
+    const transferredMainDepot = await db.select().from(supplierDepots)
+      .where(and(
+        eq(supplierDepots.supplierId, transferSupplierId),
+        eq(supplierDepots.isMain, true)
+      ))
+      .limit(1);
+
+    // Step 1: Update all requisitions to point to kept supplier
     await db.update(requisitions)
       .set({ supplierId: keepSupplierId })
       .where(eq(requisitions.supplierId, transferSupplierId));
 
-    // Transfer supplier items
+    // Step 2: Transfer supplier items to kept supplier
     await db.update(supplierItems)
       .set({ supplierId: keepSupplierId })
       .where(eq(supplierItems.supplierId, transferSupplierId));
 
-    // Transfer supplier depots (except main depot to avoid conflicts)
+    // Step 3: Transfer all non-main depots to the kept supplier
     await db.update(supplierDepots)
       .set({ supplierId: keepSupplierId, isMain: false })
-      .where(eq(supplierDepots.supplierId, transferSupplierId));
+      .where(and(
+        eq(supplierDepots.supplierId, transferSupplierId),
+        eq(supplierDepots.isMain, false)
+      ));
 
-    // Delete the transferred supplier
+    // Step 4: If the transferred supplier had a main depot, preserve it as an additional branch
+    // Use idempotent approach: check if branch already exists before creating
+    if (transferredMainDepot.length > 0) {
+      const mainDepot = transferredMainDepot[0];
+      const formerHQName = `Former HQ - ${transferredSupplier.name}`;
+      
+      // Check if this branch was already created (idempotent for retries)
+      const existingFormerHQ = await db.select().from(supplierDepots)
+        .where(and(
+          eq(supplierDepots.supplierId, keepSupplierId),
+          eq(supplierDepots.name, formerHQName)
+        ))
+        .limit(1);
+      
+      // Only create the new branch if it doesn't already exist
+      if (existingFormerHQ.length === 0) {
+        await db.insert(supplierDepots).values({
+          supplierId: keepSupplierId,
+          name: formerHQName,
+          address: mainDepot.address,
+          email: mainDepot.email,
+          phone: mainDepot.phone,
+          contactPerson: mainDepot.contactPerson,
+          isMain: false,
+        });
+      }
+      
+      // Delete the original main depot after successful creation
+      await db.delete(supplierDepots).where(eq(supplierDepots.id, mainDepot.id));
+    }
+
+    // Step 5: Delete the transferred supplier (cascading cleanup of any remaining depots)
     await db.delete(suppliers).where(eq(suppliers.id, transferSupplierId));
   }
 
