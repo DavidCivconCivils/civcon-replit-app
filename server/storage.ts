@@ -109,7 +109,7 @@ export interface IStorage {
 
   // Supplier operations
   getSuppliers(): Promise<Supplier[]>;
-  searchSuppliersByKeywords(keywords: string): Promise<Supplier[]>;
+  searchSuppliers(searchTerm: string): Promise<Supplier[]>;
   getSupplier(id: number): Promise<Supplier | undefined>;
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
@@ -648,30 +648,30 @@ export class DatabaseStorage implements IStorage {
     })) as any;
   }
 
-  async searchSuppliersByKeywords(keywords: string): Promise<Supplier[]> {
-    // Search suppliers whose products match the keywords
-    const keywordArray = keywords.toLowerCase().split(' ').filter(k => k.length > 0);
+  async searchSuppliers(searchTerm: string): Promise<Supplier[]> {
+    // Search suppliers by name, email, or item names/descriptions
+    const searchTerms = searchTerm.toLowerCase().split(' ').filter(k => k.length > 0);
     
-    if (keywordArray.length === 0) {
-      return this.getSuppliers(); // Return all suppliers if no keywords
+    if (searchTerms.length === 0) {
+      return this.getSuppliers(); // Return all suppliers if no search terms
     }
     
-    // Use a subquery to find supplier IDs that have items matching the keywords
+    // Use a subquery to find supplier IDs that have items matching the search
     const supplierIds = db
       .selectDistinct({ supplierId: supplierItems.supplierId })
       .from(supplierItems)
       .where(
         or(
-          ...keywordArray.map(keyword =>
+          ...searchTerms.map(term =>
             or(
-              sql`LOWER(${supplierItems.description}) LIKE ${'%' + keyword + '%'}`,
-              sql`LOWER(${supplierItems.keywords}) LIKE ${'%' + keyword + '%'}`
+              sql`LOWER(${supplierItems.itemName}) LIKE ${'%' + term + '%'}`,
+              sql`LOWER(${supplierItems.description}) LIKE ${'%' + term + '%'}`
             )
           )
         )
       );
       
-    // Get the suppliers that match the keywords, plus basic name/email search
+    // Get the suppliers that match the search terms
     const results = await db
       .select({
         supplier: suppliers,
@@ -688,10 +688,10 @@ export class DatabaseStorage implements IStorage {
         or(
           inArray(suppliers.id, supplierIds),
           // Also search supplier name and email directly
-          ...keywordArray.map(keyword =>
+          ...searchTerms.map(term =>
             or(
-              sql`LOWER(${suppliers.name}) LIKE ${'%' + keyword + '%'}`,
-              sql`LOWER(${suppliers.email}) LIKE ${'%' + keyword + '%'}`
+              sql`LOWER(${suppliers.name}) LIKE ${'%' + term + '%'}`,
+              sql`LOWER(${suppliers.email}) LIKE ${'%' + term + '%'}`
             )
           )
         )

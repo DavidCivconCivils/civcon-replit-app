@@ -706,11 +706,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Supplier routes
   app.get('/api/suppliers', isAuthenticated, async (req: any, res) => {
     try {
-      const { keywords } = req.query;
+      const { search } = req.query;
       
-      // If keywords are provided, use keyword search, otherwise return all suppliers
-      const suppliers = keywords 
-        ? await storage.searchSuppliersByKeywords(keywords) 
+      // If search term is provided, use search, otherwise return all suppliers
+      const suppliers = search 
+        ? await storage.searchSuppliers(search) 
         : await storage.getSuppliers();
         
       res.json(suppliers);
