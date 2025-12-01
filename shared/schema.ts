@@ -316,6 +316,7 @@ export const insertSupplierSchema = createInsertSchema(suppliers).omit({
   updatedAt: true,
 }).extend({
   phone: z.string().optional(),
+  categories: z.array(z.string()).optional().nullable(),
 });
 export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
 export type Supplier = typeof suppliers.$inferSelect;

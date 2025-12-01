@@ -162,39 +162,40 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
     setDialogOpen(true);
   };
 
+  const additionalBranches = depots.filter(depot => !depot.isMain);
+
   if (isLoading) {
-    return <div className="text-center py-8">Loading depots...</div>;
+    return <div className="text-center py-8">Loading branches...</div>;
   }
 
   if (error) {
-    return <div className="text-center py-8 text-red-500">Error loading depots: {error instanceof Error ? error.message : 'Unknown error'}</div>;
+    return <div className="text-center py-8 text-red-500">Error loading branches: {error instanceof Error ? error.message : 'Unknown error'}</div>;
   }
 
   return (
     <div className="space-y-4">
-      {/* Header: intro text on left, button on right (desktop), stacked (mobile) */}
-      <section className="sm:grid sm:grid-cols-[1fr_auto] sm:items-start sm:gap-4">
-        <div className="max-w-[65ch] mb-2 sm:mb-0">
-          <h2 className="text-lg font-semibold mb-1">Supplier Depots</h2>
-          <p className="text-sm text-gray-600">
-            Add unlimited depot locations for {supplierName}. A main depot is automatically created from the supplier's contact details. Each depot can have different contact details for deliveries and collections.
-          </p>
-        </div>
+      {/* Header with Add Branch button */}
+      <section className="flex items-center justify-between">
+        <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+          Additional Branches
+        </h4>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button 
               onClick={handleOpenDialog} 
-              className="w-full sm:w-auto h-11 rounded-xl px-4 flex items-center justify-center gap-2"
-              data-testid="button-add-depot"
+              variant="outline"
+              size="sm"
+              className="h-9 px-3 flex items-center gap-2"
+              data-testid="button-add-branch"
             >
               <Plus className="h-4 w-4" />
-              Add Depot
+              Add Branch
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>
-                {editingDepot ? "Edit Depot" : "Add New Depot"}
+                {editingDepot ? "Edit Branch" : "Add New Branch"}
               </DialogTitle>
             </DialogHeader>
             
@@ -314,29 +315,20 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
         </Dialog>
       </section>
 
-      {depots.length === 0 ? (
-        <Card className="border border-gray-200 rounded-[14px]">
-          <CardContent className="flex flex-col items-center justify-center py-8">
-            <MapPin className="h-12 w-12 text-gray-400 mb-4" />
-            <h3 className="text-lg font-medium mb-2">No depots yet</h3>
-            <p className="text-gray-600 text-center text-sm mb-4">
-              Every supplier automatically gets a main depot created from their contact details. Additional depots can be added for different locations with custom names.
-            </p>
-            <Button onClick={handleOpenDialog} className="h-11 rounded-xl">
-              Add First Depot
-            </Button>
-          </CardContent>
-        </Card>
+      {additionalBranches.length === 0 ? (
+        <div className="text-center py-6 text-sm text-gray-500">
+          No additional branches.
+        </div>
       ) : (
         <TooltipProvider>
           <div className="grid gap-3 md:grid-cols-2">
-            {depots.map((depot) => (
+            {additionalBranches.map((depot) => (
               <article 
                 key={depot.id} 
                 className="bg-white border border-gray-200 rounded-[14px] p-4"
-                data-testid={`depot-card-${depot.id}`}
+                data-testid={`branch-card-${depot.id}`}
               >
-                {/* Header: title + badge */}
+                {/* Header: title */}
                 <div className="flex items-baseline gap-2 flex-wrap mb-3">
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -348,38 +340,35 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                       <p className="max-w-xs">{depot.name}</p>
                     </TooltipContent>
                   </Tooltip>
-                  {depot.isMain && (
-                    <Badge variant="secondary" className="flex-shrink-0 text-xs h-5">
-                      Main
-                    </Badge>
-                  )}
                 </div>
 
-                {/* Actions - always stacked in narrow container */}
+                {/* Actions - horizontal on this compact card */}
                 <div 
-                  className="flex flex-col gap-2 mb-3" 
+                  className="flex gap-2 mb-3" 
                   role="toolbar" 
-                  aria-label="Depot actions"
+                  aria-label="Branch actions"
                 >
                   <Button
                     variant="outline"
+                    size="sm"
                     onClick={() => handleEdit(depot)}
-                    className="w-full h-10 rounded-[10px] border-gray-200 px-3 justify-start"
+                    className="h-8 px-3"
                     aria-label={`Edit ${depot.name}`}
-                    data-testid={`button-edit-depot-${depot.id}`}
+                    data-testid={`button-edit-branch-${depot.id}`}
                   >
-                    <Edit className="h-4 w-4 mr-2" />
+                    <Edit className="h-3.5 w-3.5 mr-1.5" />
                     Edit
                   </Button>
                   <Button
                     variant="outline"
+                    size="sm"
                     onClick={() => handleDelete(depot)}
                     disabled={deleteDepotMutation.isPending}
-                    className="w-full h-10 rounded-[10px] border-red-200 bg-red-50 text-red-700 hover:bg-red-100 px-3 justify-start"
+                    className="h-8 px-3 border-red-200 text-red-600 hover:bg-red-50"
                     aria-label={`Delete ${depot.name}`}
-                    data-testid={`button-delete-depot-${depot.id}`}
+                    data-testid={`button-delete-branch-${depot.id}`}
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
+                    <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                     Delete
                   </Button>
                 </div>
