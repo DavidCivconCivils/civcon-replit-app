@@ -90,6 +90,7 @@ export const suppliers = pgTable("suppliers", {
   phone: varchar("phone", { length: 50 }),
   contactPerson: varchar("contact_person", { length: 255 }),
   accountNumber: varchar("account_number", { length: 100 }), // Our account number with this supplier
+  categories: text("categories").array(), // Supplier capabilities/categories like Materials, PPE, Waste Mgmt
   status: varchar("status", { length: 20 }).default("active").notNull(), // active, inactive, pending
   userId: varchar("user_id").references(() => users.id),
   createdBy: varchar("created_by").references(() => users.id), // User who created this supplier
