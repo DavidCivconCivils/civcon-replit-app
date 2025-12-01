@@ -1185,11 +1185,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Global catalog route - get all items from all suppliers
+  // Global catalog route - get paginated items from all suppliers
   app.get('/api/catalog/items', isAuthenticated, async (req, res) => {
     try {
-      const items = await storage.getAllSupplierItemsWithSupplier();
-      res.json(items);
+      const limit = parseInt(req.query.limit as string) || 25;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const search = req.query.search as string | undefined;
+
+      const result = await storage.getCatalogItemsPaginated({
+        limit,
+        offset,
+        search
+      });
+
+      res.json(result);
     } catch (error) {
       console.error("Error fetching catalog items:", error);
       res.status(500).json({ message: "Failed to fetch catalog items" });

@@ -75,7 +75,7 @@ import type {
   InsertEmergencyPo
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, sql, count, sum, gte, lte, inArray } from "drizzle-orm";
+import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 import ErrorLogger from "./errorLogger";
@@ -135,6 +135,18 @@ export interface IStorage {
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
   getSupplierItem(id: number): Promise<SupplierItem | undefined>;
   getAllSupplierItemsWithSupplier(): Promise<(SupplierItem & { supplier: Supplier })[]>;
+  getCatalogItemsPaginated(options: {
+    limit?: number;
+    offset?: number;
+    search?: string;
+  }): Promise<{
+    data: (SupplierItem & { supplier: Supplier })[];
+    meta: {
+      total: number;
+      hasMore: boolean;
+      nextOffset: number | null;
+    };
+  }>;
   createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem>;
   updateSupplierItem(id: number, item: Partial<InsertSupplierItem>): Promise<SupplierItem | undefined>;
   deleteSupplierItem(id: number): Promise<boolean>;
@@ -933,6 +945,90 @@ export class DatabaseStorage implements IStorage {
       ...row.item,
       supplier: row.supplier!
     }));
+  }
+
+  async getCatalogItemsPaginated(options: {
+    limit?: number;
+    offset?: number;
+    search?: string;
+  }): Promise<{
+    data: (SupplierItem & { supplier: Supplier })[];
+    meta: {
+      total: number;
+      hasMore: boolean;
+      nextOffset: number | null;
+    };
+  }> {
+    const limitVal = options.limit || 25;
+    const offsetVal = options.offset || 0;
+    const search = options.search?.trim();
+
+    // Build where conditions for search using proper parameterized queries
+    const searchConditions = search
+      ? or(
+          ilike(supplierItems.itemName, `%${search}%`),
+          ilike(supplierItems.description, `%${search}%`),
+          ilike(suppliers.name, `%${search}%`)
+        )
+      : undefined;
+
+    // Get total count - apply where before any other clauses
+    const countResult = await (searchConditions
+      ? db
+          .select({ count: count() })
+          .from(supplierItems)
+          .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+          .where(searchConditions)
+      : db
+          .select({ count: count() })
+          .from(supplierItems)
+          .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+    );
+    
+    const total = Number(countResult[0]?.count || 0);
+
+    // Get paginated results - apply where before orderBy/limit/offset
+    // Using innerJoin to ensure we only get items with valid suppliers
+    const results = await (searchConditions
+      ? db
+          .select({
+            item: supplierItems,
+            supplier: suppliers
+          })
+          .from(supplierItems)
+          .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+          .where(searchConditions)
+          .orderBy(suppliers.name, supplierItems.itemName)
+          .limit(limitVal)
+          .offset(offsetVal)
+      : db
+          .select({
+            item: supplierItems,
+            supplier: suppliers
+          })
+          .from(supplierItems)
+          .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+          .orderBy(suppliers.name, supplierItems.itemName)
+          .limit(limitVal)
+          .offset(offsetVal)
+    );
+    
+    const data = results.map(row => ({
+      ...row.item,
+      supplier: row.supplier!
+    }));
+
+    const hasMore = offsetVal + limitVal < total;
+    const nextOffset = hasMore ? offsetVal + limitVal : null;
+
+    return {
+      data,
+      meta: {
+        total,
+        hasMore,
+        nextOffset
+      }
+    };
   }
 
   async createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem> {
