@@ -1,5 +1,5 @@
-import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil } from "lucide-react";
-import { useState } from "react";
+import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 
 type Employee = {
   id: number;
@@ -78,6 +79,13 @@ export default function EmployeeDetailsPanel({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isSendReminderConfirmOpen, setIsSendReminderConfirmOpen] = useState(false);
+  const [localStatus, setLocalStatus] = useState(employee?.status || 'active');
+
+  useEffect(() => {
+    if (employee) {
+      setLocalStatus(employee.status);
+    }
+  }, [employee?.status]);
 
   const deleteMutation = useMutation({
     mutationFn: async (certId: number) => {
@@ -145,6 +153,36 @@ export default function EmployeeDetailsPanel({
         variant: "destructive",
         title: "Error",
         description: error.message || "Failed to send reminder. Please try again.",
+      });
+    },
+  });
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: async (newStatus: string) => {
+      await apiRequest("PATCH", `/api/training/employees/${employee!.id}`, { status: newStatus });
+      return newStatus;
+    },
+    onMutate: async (newStatus) => {
+      const previousStatus = localStatus;
+      setLocalStatus(newStatus);
+      return { previousStatus };
+    },
+    onSuccess: (newStatus) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+      toast({
+        title: newStatus === 'active' ? "Employee Activated" : "Employee Deactivated",
+        description: `${employee!.firstName} ${employee!.lastName} is now ${newStatus}.`,
+      });
+    },
+    onError: (error: any, _, context) => {
+      if (context?.previousStatus) {
+        setLocalStatus(context.previousStatus);
+      }
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to update status. Please try again.",
       });
     },
   });
@@ -235,9 +273,16 @@ export default function EmployeeDetailsPanel({
           {/* Header */}
           <div className="flex items-center justify-between p-6 border-b-2 border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
             <div className="flex-1">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                {employee.firstName} {employee.lastName}
-              </h2>
+              <div className="flex items-center gap-3">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  {employee.firstName} {employee.lastName}
+                </h2>
+                {localStatus === 'inactive' && (
+                  <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300">
+                    Inactive
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
                 {employee.role || 'No Role'} • {employee.employeeNumber}
               </p>
@@ -249,6 +294,35 @@ export default function EmployeeDetailsPanel({
             >
               <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
             </button>
+          </div>
+
+          {/* Status Toggle */}
+          <div className="px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {localStatus === 'active' ? (
+                  <UserCheck className="w-4 h-4 text-green-600 dark:text-green-400" />
+                ) : (
+                  <UserX className="w-4 h-4 text-gray-400" />
+                )}
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Employee Status
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={`text-sm font-medium ${localStatus === 'active' ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`}>
+                  {localStatus === 'active' ? 'Active' : 'Inactive'}
+                </span>
+                <Switch
+                  checked={localStatus === 'active'}
+                  onCheckedChange={(checked) => {
+                    toggleStatusMutation.mutate(checked ? 'active' : 'inactive');
+                  }}
+                  disabled={toggleStatusMutation.isPending}
+                  data-testid="switch-employee-status"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Stats Cards */}
