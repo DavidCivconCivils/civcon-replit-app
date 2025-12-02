@@ -151,7 +151,17 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   };
 
   const handleSelectCategory = (category: string) => {
-    setFormData(prev => ({ ...prev, category }));
+    // Find if there's an existing certification type with this scheme + category combination
+    const matchingCertType = certificationTypes.find(
+      ct => ct.scheme?.toLowerCase() === formData.scheme.toLowerCase() && 
+            ct.category?.toLowerCase() === category.toLowerCase()
+    );
+    
+    setFormData(prev => ({ 
+      ...prev, 
+      category,
+      variant: matchingCertType?.variant || ""
+    }));
     setCategoryInput(category);
     setCategoryDropdownOpen(false);
     
