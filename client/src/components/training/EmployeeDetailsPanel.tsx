@@ -159,7 +159,7 @@ export default function EmployeeDetailsPanel({
 
   const toggleStatusMutation = useMutation({
     mutationFn: async (newStatus: string) => {
-      await apiRequest("PATCH", `/api/training/employees/${employee!.id}`, { status: newStatus });
+      await apiRequest("PUT", `/api/training/employees/${employee!.id}`, { status: newStatus });
       return newStatus;
     },
     onMutate: async (newStatus) => {
