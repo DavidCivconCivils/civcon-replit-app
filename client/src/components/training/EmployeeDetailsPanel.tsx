@@ -165,14 +165,14 @@ export default function EmployeeDetailsPanel({
     onMutate: async (newStatus) => {
       const previousStatus = localStatus;
       setLocalStatus(newStatus);
-      return { previousStatus };
+      return { previousStatus, employeeName: employee ? `${employee.firstName} ${employee.lastName}` : 'Employee' };
     },
-    onSuccess: (newStatus) => {
+    onSuccess: (newStatus, _, context) => {
       queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
       queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
       toast({
         title: newStatus === 'active' ? "Employee Activated" : "Employee Deactivated",
-        description: `${employee!.firstName} ${employee!.lastName} is now ${newStatus}.`,
+        description: `${context?.employeeName} is now ${newStatus}.`,
       });
     },
     onError: (error: any, _, context) => {
