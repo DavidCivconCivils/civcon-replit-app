@@ -89,6 +89,11 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     enabled: isOpen,
   });
 
+  const { data: certificationTypes = [] } = useQuery<CertificationType[]>({
+    queryKey: ["/api/training/certification-types"],
+    enabled: isOpen,
+  });
+
   const filteredEmployees = employees
     .filter(e => e.status === "active")
     .filter(emp => {
@@ -104,7 +109,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   );
 
   const availableCategories = formData.scheme 
-    ? CERTIFICATION_CATEGORIES[formData.scheme] || []
+    ? (() => {
+        const predefinedCategories = CERTIFICATION_CATEGORIES[formData.scheme] || [];
+        const customCategories = certificationTypes
+          .filter(ct => ct.scheme?.toLowerCase() === formData.scheme.toLowerCase() && ct.category)
+          .map(ct => ct.category!)
+          .filter(cat => !predefinedCategories.some(p => p.toLowerCase() === cat.toLowerCase()));
+        const uniqueCustomCategories = [...new Set(customCategories)];
+        return [...predefinedCategories, ...uniqueCustomCategories];
+      })()
     : [];
 
   const filteredCategories = availableCategories.filter(cat =>
