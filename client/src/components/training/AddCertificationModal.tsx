@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { X, ChevronDown } from "lucide-react";
+import { X, ChevronDown, Plus } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -372,27 +372,40 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                   Certification Scheme <span className="text-red-500">*</span>
                 </label>
-                <div className="relative">
-                  <input
-                    ref={schemeTriggerRef}
-                    type="text"
-                    value={schemeInput}
-                    onChange={(e) => {
-                      setSchemeInput(e.target.value);
-                      setFormData(prev => ({ ...prev, scheme: e.target.value, category: "", variant: "" }));
-                      setCategoryInput("");
-                      setSchemeDropdownOpen(true);
-                    }}
-                    onFocus={() => setSchemeDropdownOpen(true)}
-                    placeholder="Type to search (NPORS, CPCS, CSCS, etc.)"
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
-                      errors.scheme 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    }`}
-                    data-testid="input-scheme"
-                  />
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      ref={schemeTriggerRef}
+                      type="text"
+                      value={schemeInput}
+                      onChange={(e) => {
+                        setSchemeInput(e.target.value);
+                        setFormData(prev => ({ ...prev, scheme: e.target.value, category: "", variant: "" }));
+                        setCategoryInput("");
+                        setSchemeDropdownOpen(true);
+                      }}
+                      onFocus={() => setSchemeDropdownOpen(true)}
+                      placeholder="Type to search (NPORS, CPCS, CSCS, etc.)"
+                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                        errors.scheme 
+                          ? 'border-red-300 focus:border-red-500' 
+                          : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                      }`}
+                      data-testid="input-scheme"
+                    />
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                  </div>
+                  {schemeInput.trim() && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === schemeInput.trim().toLowerCase()) && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectScheme(schemeInput.trim())}
+                      className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl flex items-center gap-1"
+                      data-testid="button-add-scheme"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add
+                    </button>
+                  )}
                 </div>
 
                 {schemeDropdownOpen && (
@@ -416,7 +429,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                         ))
                       ) : (
                         <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
-                          No matching schemes. You can type a custom scheme.
+                          No matching schemes - click "+ Add" to use this custom scheme.
                         </div>
                       )}
                     </div>
@@ -434,27 +447,40 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                     Category <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
-                    <input
-                      ref={categoryTriggerRef}
-                      type="text"
-                      value={categoryInput}
-                      onChange={(e) => {
-                        setCategoryInput(e.target.value);
-                        setFormData(prev => ({ ...prev, category: e.target.value }));
-                        setCategoryDropdownOpen(true);
-                      }}
-                      onFocus={() => setCategoryDropdownOpen(true)}
-                      placeholder={availableCategories.length > 0 ? "Select or type category..." : "Enter category..."}
-                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
-                        errors.category 
-                          ? 'border-red-300 focus:border-red-500' 
-                          : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                      }`}
-                      data-testid="input-category"
-                    />
-                    {availableCategories.length > 0 && (
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        ref={categoryTriggerRef}
+                        type="text"
+                        value={categoryInput}
+                        onChange={(e) => {
+                          setCategoryInput(e.target.value);
+                          setFormData(prev => ({ ...prev, category: e.target.value }));
+                          setCategoryDropdownOpen(true);
+                        }}
+                        onFocus={() => setCategoryDropdownOpen(true)}
+                        placeholder={availableCategories.length > 0 ? "Select or type category..." : "Enter category..."}
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                          errors.category 
+                            ? 'border-red-300 focus:border-red-500' 
+                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                        }`}
+                        data-testid="input-category"
+                      />
+                      {availableCategories.length > 0 && (
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                      )}
+                    </div>
+                    {categoryInput.trim() && !availableCategories.some(c => c.toLowerCase() === categoryInput.trim().toLowerCase()) && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategory(categoryInput.trim())}
+                        className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl flex items-center gap-1"
+                        data-testid="button-add-category"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Add
+                      </button>
                     )}
                   </div>
 
@@ -479,7 +505,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                           ))
                         ) : (
                           <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
-                            No matching categories. Type to add custom category.
+                            No matching categories - click "+ Add" to use this custom category.
                           </div>
                         )}
                       </div>
