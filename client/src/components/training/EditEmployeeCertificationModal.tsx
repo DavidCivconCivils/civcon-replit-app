@@ -6,6 +6,9 @@ import { useToast } from "@/hooks/use-toast";
 
 type CertificationType = {
   id: number;
+  scheme: string | null;
+  category: string | null;
+  variant: string | null;
   name: string;
   description: string | null;
   validityPeriodMonths: number | null;
@@ -121,9 +124,22 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
           <form onSubmit={handleSubmit} className="p-8">
             <div className="space-y-6">
               <div className="bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-200 dark:border-blue-800 rounded-xl p-4">
-                <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">
+                <p className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-2">
                   Certification Type: <span className="font-bold">{certification.certificationType.name}</span>
                 </p>
+                {(certification.certificationType.scheme || certification.certificationType.category || certification.certificationType.variant) && (
+                  <div className="text-xs text-blue-800 dark:text-blue-200 space-y-1">
+                    {certification.certificationType.scheme && (
+                      <p><span className="font-semibold">Scheme:</span> {certification.certificationType.scheme}</p>
+                    )}
+                    {certification.certificationType.category && (
+                      <p><span className="font-semibold">Category:</span> {certification.certificationType.category}</p>
+                    )}
+                    {certification.certificationType.variant && (
+                      <p><span className="font-semibold">Variant:</span> {certification.certificationType.variant}</p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
