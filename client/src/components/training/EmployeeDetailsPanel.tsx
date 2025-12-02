@@ -168,8 +168,8 @@ export default function EmployeeDetailsPanel({
       return { previousStatus, employeeName: employee ? `${employee.firstName} ${employee.lastName}` : 'Employee' };
     },
     onSuccess: (newStatus, _, context) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
+      queryClient.refetchQueries({ queryKey: ["/api/training/employees"] });
+      queryClient.refetchQueries({ queryKey: ["/api/training/certifications"] });
       toast({
         title: newStatus === 'active' ? "Employee Activated" : "Employee Deactivated",
         description: `${context?.employeeName} is now ${newStatus}.`,
