@@ -411,8 +411,12 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   {schemeInput.trim() && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === schemeInput.trim().toLowerCase()) && (
                     <button
                       type="button"
-                      onClick={() => handleSelectScheme(schemeInput.trim())}
-                      className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl flex items-center gap-1"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleSelectScheme(schemeInput.trim());
+                      }}
+                      className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl flex items-center gap-1 cursor-pointer"
                       data-testid="button-add-scheme"
                     >
                       <Plus className="w-4 h-4" />
@@ -487,8 +491,12 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                     {categoryInput.trim() && !availableCategories.some(c => c.toLowerCase() === categoryInput.trim().toLowerCase()) && (
                       <button
                         type="button"
-                        onClick={() => handleSelectCategory(categoryInput.trim())}
-                        className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl flex items-center gap-1"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleSelectCategory(categoryInput.trim());
+                        }}
+                        className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl flex items-center gap-1 cursor-pointer"
                         data-testid="button-add-category"
                       >
                         <Plus className="w-4 h-4" />
