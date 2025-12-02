@@ -4630,6 +4630,9 @@ All updates are now active in your Civcon Office system.
   // Training Matrix - Employee routes
   app.get('/api/training/employees', isAuthenticated, async (req: any, res) => {
     try {
+      res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
       const employees = await storage.getEmployees();
       res.json(employees);
     } catch (error) {
