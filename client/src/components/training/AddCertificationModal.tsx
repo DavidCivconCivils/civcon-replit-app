@@ -54,6 +54,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const [employeeInput, setEmployeeInput] = useState("");
   const employeeTriggerRef = useRef<HTMLInputElement>(null);
   const [schemeDropdownOpen, setSchemeDropdownOpen] = useState(false);
+  const [schemeInput, setSchemeInput] = useState("");
   const schemeTriggerRef = useRef<HTMLInputElement>(null);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [categoryInput, setCategoryInput] = useState("");
@@ -74,6 +75,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       validityPeriodMonths: ""
     });
     setEmployeeInput("");
+    setSchemeInput("");
     setCategoryInput("");
     setEmployeeDropdownOpen(false);
     setSchemeDropdownOpen(false);
@@ -96,6 +98,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       const role = (emp.role ?? "").toLowerCase();
       return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
     });
+
+  const filteredSchemes = CERTIFICATION_SCHEMES.filter(scheme =>
+    scheme.toLowerCase().includes(schemeInput.toLowerCase())
+  );
 
   const availableCategories = formData.scheme 
     ? CERTIFICATION_CATEGORIES[formData.scheme] || []
@@ -122,6 +128,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       category: "",
       variant: ""
     }));
+    setSchemeInput(scheme);
     setCategoryInput("");
     setSchemeDropdownOpen(false);
     
@@ -369,11 +376,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   <input
                     ref={schemeTriggerRef}
                     type="text"
-                    value={formData.scheme}
+                    value={schemeInput}
+                    onChange={(e) => {
+                      setSchemeInput(e.target.value);
+                      setFormData(prev => ({ ...prev, scheme: e.target.value, category: "", variant: "" }));
+                      setCategoryInput("");
+                      setSchemeDropdownOpen(true);
+                    }}
                     onFocus={() => setSchemeDropdownOpen(true)}
-                    readOnly
-                    placeholder="Select scheme (NPORS, CPCS, CSCS, etc.)"
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 cursor-pointer ${
+                    placeholder="Type to search (NPORS, CPCS, CSCS, etc.)"
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
                       errors.scheme 
                         ? 'border-red-300 focus:border-red-500' 
                         : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
@@ -390,17 +402,23 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                     onClose={() => setSchemeDropdownOpen(false)}
                   >
                     <div className="max-h-[280px] overflow-y-auto">
-                      {CERTIFICATION_SCHEMES.map((scheme) => (
-                        <button
-                          key={scheme}
-                          type="button"
-                          onClick={() => handleSelectScheme(scheme)}
-                          className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
-                          data-testid={`option-scheme-${scheme}`}
-                        >
-                          <div className="font-medium">{scheme}</div>
-                        </button>
-                      ))}
+                      {filteredSchemes.length > 0 ? (
+                        filteredSchemes.map((scheme) => (
+                          <button
+                            key={scheme}
+                            type="button"
+                            onClick={() => handleSelectScheme(scheme)}
+                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                            data-testid={`option-scheme-${scheme}`}
+                          >
+                            <div className="font-medium">{scheme}</div>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                          No matching schemes. You can type a custom scheme.
+                        </div>
+                      )}
                     </div>
                   </DropdownPortal>
                 )}
