@@ -5663,6 +5663,38 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  app.get('/api/emergency-pos/weekly-usage', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Unauthorized to view all users' usage" });
+      }
+      
+      const allUsers = await storage.getUsers();
+      const usageCounts = await storage.getAllUsersEmergencyPoCountsThisWeek();
+      
+      const usageByUser = usageCounts.reduce((acc, item) => {
+        acc[item.userId] = item.count;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      const usersWithUsage = allUsers.map(user => ({
+        userId: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        emergencyLimit: user.emergencyLimit || 3,
+        usedThisWeek: usageByUser[user.id] || 0,
+        remaining: Math.max(0, (user.emergencyLimit || 3) - (usageByUser[user.id] || 0))
+      }));
+      
+      res.json(usersWithUsage);
+    } catch (error) {
+      console.error("Error fetching emergency PO weekly usage:", error);
+      res.status(500).json({ message: "Failed to fetch weekly usage" });
+    }
+  });
+
   app.get('/api/emergency-pos/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
