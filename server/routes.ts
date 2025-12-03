@@ -4847,6 +4847,7 @@ All updates are now active in your Civcon Office system.
   // Training Matrix - Certification Type routes
   app.get('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store');
       const certTypes = await storage.getCertificationTypes();
       res.json(certTypes);
     } catch (error) {
