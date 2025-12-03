@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -267,9 +268,9 @@ export default function CertificationDetailsPanel({
                     </div>
                     <div>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Expiry Date</p>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        {new Date(cert.expiryDate).toLocaleDateString()}
+                      <p className="text-sm font-medium flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-gray-500" />
+                        <ExpiryDateDisplay date={cert.expiryDate} />
                       </p>
                     </div>
                   </div>
