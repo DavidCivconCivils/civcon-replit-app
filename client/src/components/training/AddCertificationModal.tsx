@@ -140,7 +140,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
     });
 
-  const filteredSchemes = CERTIFICATION_SCHEMES.filter(scheme =>
+  const allSchemes = (() => {
+    const customSchemes = certificationTypes
+      .filter(ct => ct.scheme && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === ct.scheme?.toLowerCase()))
+      .map(ct => ct.scheme!)
+      .filter((scheme, index, arr) => arr.indexOf(scheme) === index);
+    return [...CERTIFICATION_SCHEMES, ...customSchemes];
+  })();
+
+  const filteredSchemes = allSchemes.filter(scheme =>
     scheme.toLowerCase().includes(schemeInput.toLowerCase())
   );
 
