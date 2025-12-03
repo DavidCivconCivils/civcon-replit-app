@@ -23,6 +23,7 @@ import AddCertificationModal from "@/components/training/AddCertificationModal";
 import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
 import CertificationDetailsPanel from "@/components/training/CertificationDetailsPanel";
 import EditCertificationModal from "@/components/training/EditCertificationModal";
+import { ExpiryDateDisplay } from "@/components/training/ExpiryDateDisplay";
 
 type Employee = {
   id: number;
@@ -1072,7 +1073,9 @@ function CalendarView({ certifications, setActiveView }: { certifications: Emplo
                     `}>
                       {daysUntilExpiry} days
                     </span>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-2 font-medium">{renewal.expiryDate}</p>
+                    <p className="text-xs mt-2 font-medium">
+                      <ExpiryDateDisplay date={renewal.expiryDate} />
+                    </p>
                   </div>
                 </div>
               );

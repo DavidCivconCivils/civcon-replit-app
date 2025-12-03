@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 
 type Employee = {
   id: number;
@@ -470,11 +471,8 @@ export default function EmployeeDetailsPanel({
                             <Clock className="w-3.5 h-3.5" />
                             <span className="font-medium">Expiry Date</span>
                           </div>
-                          <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                            {cert.expiryDate}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                            {getDaysUntilExpiry(cert.expiryDate)}
+                          <p className="text-sm font-semibold">
+                            <ExpiryDateDisplay date={cert.expiryDate} showDaysRemaining />
                           </p>
                         </div>
                       </div>
