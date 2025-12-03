@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { X, ChevronDown, Plus } from "lucide-react";
+import { X, ChevronDown, Plus, CheckCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -59,6 +59,9 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [categoryInput, setCategoryInput] = useState("");
   const categoryTriggerRef = useRef<HTMLInputElement>(null);
+  const [isEmployeeLocked, setIsEmployeeLocked] = useState(false);
+  const [addedCount, setAddedCount] = useState(0);
+  const [lastAddedCertName, setLastAddedCertName] = useState("");
 
   const handleClose = () => {
     setFormData({
@@ -81,7 +84,28 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     setSchemeDropdownOpen(false);
     setCategoryDropdownOpen(false);
     setErrors({});
+    setIsEmployeeLocked(false);
+    setAddedCount(0);
+    setLastAddedCertName("");
     onClose();
+  };
+
+  const resetForAnotherCertification = () => {
+    setFormData(prev => ({
+      ...prev,
+      category: "",
+      variant: "",
+      certificateNumber: "",
+      issueDate: "",
+      expiryDate: "",
+      status: "Valid",
+      documentUrl: "",
+      notes: "",
+      validityPeriodMonths: ""
+    }));
+    setCategoryInput("");
+    setCategoryDropdownOpen(false);
+    setErrors({});
   };
 
   const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
@@ -225,7 +249,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     return true;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent, addAnother: boolean = false) => {
     e.preventDefault();
     
     if (!validate()) {
@@ -273,12 +297,22 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
       const employee = employees.find(e => e.id === Number(formData.employeeId));
 
-      toast({
-        title: "Certification Added",
-        description: `${certificationName} added for ${employee?.firstName} ${employee?.lastName}.`,
-      });
-
-      handleClose();
+      if (addAnother) {
+        setAddedCount(prev => prev + 1);
+        setLastAddedCertName(certificationName);
+        setIsEmployeeLocked(true);
+        resetForAnotherCertification();
+        toast({
+          title: "Certification Added",
+          description: `${certificationName} added. Ready to add another.`,
+        });
+      } else {
+        toast({
+          title: "Certification Added",
+          description: `${certificationName} added for ${employee?.firstName} ${employee?.lastName}.`,
+        });
+        handleClose();
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -309,7 +343,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <div>
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Add Certification</h2>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                  Assign a UK Construction certification to an employee
+                  {isEmployeeLocked 
+                    ? `Adding certifications for ${employeeInput}` 
+                    : "Assign a UK Construction certification to an employee"
+                  }
                 </p>
               </div>
               <button
@@ -320,6 +357,16 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 <X className="w-6 h-6 text-gray-400" />
               </button>
             </div>
+            
+            {addedCount > 0 && (
+              <div className="mt-4 flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
+                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
+                <span className="text-sm text-green-800 dark:text-green-300">
+                  <span className="font-semibold">{addedCount}</span> certification{addedCount > 1 ? 's' : ''} added
+                  {lastAddedCertName && <span className="text-green-600 dark:text-green-400"> (last: {lastAddedCertName})</span>}
+                </span>
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="p-8">
@@ -328,61 +375,86 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               <div className="relative">
                 <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
                   Employee <span className="text-red-500">*</span>
+                  {isEmployeeLocked && (
+                    <span className="ml-2 text-xs text-blue-600 dark:text-blue-400 font-normal">(locked for batch add)</span>
+                  )}
                 </label>
-                <div className="relative">
-                  <input
-                    ref={employeeTriggerRef}
-                    type="text"
-                    value={employeeInput}
-                    onChange={(e) => {
-                      setEmployeeInput(e.target.value);
-                      setEmployeeDropdownOpen(true);
-                      if (e.target.value === "") {
+                {isEmployeeLocked ? (
+                  <div className="w-full px-4 py-3 border-2 border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-gray-900 dark:text-white font-medium">
+                    {employeeInput}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEmployeeLocked(false);
                         setFormData(prev => ({ ...prev, employeeId: "" }));
-                      }
-                    }}
-                    onFocus={() => setEmployeeDropdownOpen(true)}
-                    placeholder={isLoadingEmployees ? "Loading employees..." : "Search employees..."}
-                    disabled={isLoadingEmployees}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
-                      errors.employeeId 
-                        ? 'border-red-300 focus:border-red-500' 
-                        : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
-                    } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
-                    data-testid="input-employee"
-                  />
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-                </div>
-
-                {employeeDropdownOpen && !isLoadingEmployees && (
-                  <DropdownPortal
-                    isOpen={employeeDropdownOpen}
-                    triggerRef={employeeTriggerRef}
-                    onClose={() => setEmployeeDropdownOpen(false)}
-                  >
-                    <div className="max-h-[280px] overflow-y-auto">
-                      {filteredEmployees.length > 0 ? (
-                        filteredEmployees.map((employee) => (
-                          <button
-                            key={employee.id}
-                            type="button"
-                            onClick={() => handleSelectEmployee(employee)}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
-                            data-testid={`option-employee-${employee.id}`}
-                          >
-                            <div className="font-medium">{employee.firstName} {employee.lastName}</div>
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                              {employee.role} • {employee.employeeNumber}
-                            </div>
-                          </button>
-                        ))
-                      ) : (
-                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
-                          No employees found
-                        </div>
-                      )}
+                        setEmployeeInput("");
+                        setAddedCount(0);
+                        setLastAddedCertName("");
+                      }}
+                      className="ml-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                      data-testid="button-change-employee"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="relative">
+                      <input
+                        ref={employeeTriggerRef}
+                        type="text"
+                        value={employeeInput}
+                        onChange={(e) => {
+                          setEmployeeInput(e.target.value);
+                          setEmployeeDropdownOpen(true);
+                          if (e.target.value === "") {
+                            setFormData(prev => ({ ...prev, employeeId: "" }));
+                          }
+                        }}
+                        onFocus={() => setEmployeeDropdownOpen(true)}
+                        placeholder={isLoadingEmployees ? "Loading employees..." : "Search employees..."}
+                        disabled={isLoadingEmployees}
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                          errors.employeeId 
+                            ? 'border-red-300 focus:border-red-500' 
+                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                        } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
+                        data-testid="input-employee"
+                      />
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
                     </div>
-                  </DropdownPortal>
+
+                    {employeeDropdownOpen && !isLoadingEmployees && (
+                      <DropdownPortal
+                        isOpen={employeeDropdownOpen}
+                        triggerRef={employeeTriggerRef}
+                        onClose={() => setEmployeeDropdownOpen(false)}
+                      >
+                        <div className="max-h-[280px] overflow-y-auto">
+                          {filteredEmployees.length > 0 ? (
+                            filteredEmployees.map((employee) => (
+                              <button
+                                key={employee.id}
+                                type="button"
+                                onClick={() => handleSelectEmployee(employee)}
+                                className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                                data-testid={`option-employee-${employee.id}`}
+                              >
+                                <div className="font-medium">{employee.firstName} {employee.lastName}</div>
+                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                  {employee.role} • {employee.employeeNumber}
+                                </div>
+                              </button>
+                            ))
+                          ) : (
+                            <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                              No employees found
+                            </div>
+                          )}
+                        </div>
+                      </DropdownPortal>
+                    )}
+                  </>
                 )}
                 
                 {errors.employeeId && (
@@ -701,23 +773,39 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               </div>
             </div>
 
-            <div className="flex gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex flex-col gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="flex-1 px-6 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl font-semibold"
+                  data-testid="button-cancel"
+                >
+                  {addedCount > 0 ? "Done" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleSubmit(e, false)}
+                  disabled={isSubmitting}
+                  className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                  data-testid="button-submit"
+                >
+                  {isSubmitting ? "Adding..." : "Save & Close"}
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={handleClose}
-                className="flex-1 px-6 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl font-semibold"
-                data-testid="button-cancel"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
+                onClick={(e) => handleSubmit(e, true)}
                 disabled={isSubmitting}
-                className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="button-submit"
+                className="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                data-testid="button-add-another"
               >
-                {isSubmitting ? "Adding..." : "Add Certification"}
+                <Plus className="w-5 h-5" />
+                {isSubmitting ? "Adding..." : "Save & Add Another"}
               </button>
+              <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                Use "Save & Add Another" to quickly add multiple certifications for the same employee
+              </p>
             </div>
           </form>
         </div>
