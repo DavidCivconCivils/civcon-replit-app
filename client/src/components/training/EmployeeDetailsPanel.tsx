@@ -1,8 +1,9 @@
-import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX } from "lucide-react";
+import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX, Ban, Pause } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/utils";
 import EditEmployeeModal from "./EditEmployeeModal";
 import EditEmployeeCertificationModal from "./EditEmployeeCertificationModal";
 import {
@@ -40,7 +41,9 @@ type CertificationType = {
   id: number;
   name: string;
   description: string | null;
+  scheme: string | null;
   category: string | null;
+  variant: string | null;
   validityPeriodMonths: number | null;
   isRequired: boolean;
   sortOrder: number;
@@ -192,55 +195,36 @@ export default function EmployeeDetailsPanel({
   // Normalize to start-of-day to avoid time-of-day comparison issues
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
   const employeeCerts = certifications.filter(cert => cert.employeeId === employee.id);
 
-  const expiredCerts = employeeCerts.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate < today;
+  const expiringSoonCerts = employeeCerts.filter(cert => getCertificationStatus(cert) === 'Expiring Soon');
+  const validCerts = employeeCerts.filter(cert => getCertificationStatus(cert) === 'Valid');
+  const nonCompliantCerts = employeeCerts.filter(cert => {
+    const status = getCertificationStatus(cert);
+    return status === 'Expired' || status === 'Revoked' || status === 'Suspended';
   });
-  
-  const expiringSoonCerts = employeeCerts.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
-  });
-  
-  const validCerts = employeeCerts.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate > thirtyDaysFromNow;
-  });
+  const expiredCerts = nonCompliantCerts;
 
   const getStatusBadge = (cert: EmployeeCertification) => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
+    const status = getCertificationStatus(cert);
+    const config = getCertificationStatusConfig(status);
     
-    if (expiryDate < today) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
-          <XCircle className="w-3 h-3" />
-          Expired
-        </span>
-      );
-    }
-    
-    if (expiryDate <= thirtyDaysFromNow) {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400">
-          <AlertCircle className="w-3 h-3" />
-          Expiring Soon
-        </span>
-      );
-    }
+    const getIcon = () => {
+      switch (status) {
+        case 'Expired': return <XCircle className="w-3 h-3" />;
+        case 'Expiring Soon': return <AlertCircle className="w-3 h-3" />;
+        case 'Valid': return <CheckCircle className="w-3 h-3" />;
+        case 'Revoked': return <Ban className="w-3 h-3" />;
+        case 'Suspended': return <Pause className="w-3 h-3" />;
+        default: return <CheckCircle className="w-3 h-3" />;
+      }
+    };
     
     return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-        <CheckCircle className="w-3 h-3" />
-        Valid
+      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${config.bgColor} ${config.darkBgColor} ${config.textColor} ${config.darkTextColor}`}>
+        {getIcon()}
+        {config.label}
       </span>
     );
   };

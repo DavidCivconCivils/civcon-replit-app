@@ -151,6 +151,94 @@ export function getRequisitionStatusConfig(status: string): {
   }
 }
 
+export type CertificationStatus = 'Valid' | 'Expiring Soon' | 'Expired' | 'Revoked' | 'Suspended';
+
+export function getCertificationStatus(cert: { status: string; expiryDate: string }): CertificationStatus {
+  const dbStatus = cert.status?.toLowerCase() || '';
+  
+  if (dbStatus === 'revoked') return 'Revoked';
+  if (dbStatus === 'suspended') return 'Suspended';
+  
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const expiryDate = new Date(cert.expiryDate);
+  expiryDate.setHours(0, 0, 0, 0);
+  
+  if (expiryDate < today) return 'Expired';
+  
+  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+  if (expiryDate <= thirtyDaysFromNow) return 'Expiring Soon';
+  
+  return 'Valid';
+}
+
+export function getCertificationStatusConfig(status: CertificationStatus): {
+  label: string;
+  bgColor: string;
+  textColor: string;
+  borderColor: string;
+  darkBgColor: string;
+  darkTextColor: string;
+} {
+  switch (status) {
+    case 'Valid':
+      return {
+        label: 'Valid',
+        bgColor: 'bg-green-100',
+        textColor: 'text-green-700',
+        borderColor: 'border-green-200',
+        darkBgColor: 'dark:bg-green-900/30',
+        darkTextColor: 'dark:text-green-400'
+      };
+    case 'Expiring Soon':
+      return {
+        label: 'Expiring Soon',
+        bgColor: 'bg-orange-100',
+        textColor: 'text-orange-700',
+        borderColor: 'border-orange-200',
+        darkBgColor: 'dark:bg-orange-900/30',
+        darkTextColor: 'dark:text-orange-400'
+      };
+    case 'Expired':
+      return {
+        label: 'Expired',
+        bgColor: 'bg-red-100',
+        textColor: 'text-red-700',
+        borderColor: 'border-red-200',
+        darkBgColor: 'dark:bg-red-900/30',
+        darkTextColor: 'dark:text-red-400'
+      };
+    case 'Revoked':
+      return {
+        label: 'Revoked',
+        bgColor: 'bg-gray-100',
+        textColor: 'text-gray-700',
+        borderColor: 'border-gray-300',
+        darkBgColor: 'dark:bg-gray-700',
+        darkTextColor: 'dark:text-gray-300'
+      };
+    case 'Suspended':
+      return {
+        label: 'Suspended',
+        bgColor: 'bg-purple-100',
+        textColor: 'text-purple-700',
+        borderColor: 'border-purple-200',
+        darkBgColor: 'dark:bg-purple-900/30',
+        darkTextColor: 'dark:text-purple-400'
+      };
+    default:
+      return {
+        label: status,
+        bgColor: 'bg-gray-100',
+        textColor: 'text-gray-700',
+        borderColor: 'border-gray-200',
+        darkBgColor: 'dark:bg-gray-700',
+        darkTextColor: 'dark:text-gray-300'
+      };
+  }
+}
+
 export function getPurchaseOrderStatusConfig(status: string): {
   label: string;
   bgColor: string;
