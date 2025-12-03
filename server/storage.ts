@@ -296,6 +296,7 @@ export interface IStorage {
   createEmergencyPo(emergencyPo: InsertEmergencyPo): Promise<EmergencyPo>;
   updateEmergencyPo(id: number, emergencyPo: Partial<InsertEmergencyPo>): Promise<EmergencyPo | undefined>;
   getUserEmergencyPoCountThisWeek(userId: string): Promise<number>;
+  getAllUsersEmergencyPoCountsThisWeek(): Promise<{ userId: string; count: number }[]>;
   generateEmergencyPoNumber(): Promise<string>;
   getEmergencyPosAwaitingReconciliation(): Promise<EmergencyPo[]>;
 }
@@ -2505,6 +2506,31 @@ export class DatabaseStorage implements IStorage {
       return result[0]?.count || 0;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getUserEmergencyPoCountThisWeek', error instanceof Error ? error : new Error(String(error)), userId);
+      throw error;
+    }
+  }
+
+  async getAllUsersEmergencyPoCountsThisWeek(): Promise<{ userId: string; count: number }[]> {
+    try {
+      const now = new Date();
+      const dayOfWeek = now.getDay();
+      const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const weekStart = new Date(now);
+      weekStart.setDate(now.getDate() - diff);
+      weekStart.setHours(0, 0, 0, 0);
+
+      const result = await db
+        .select({ 
+          userId: emergencyPos.createdById,
+          count: count() 
+        })
+        .from(emergencyPos)
+        .where(gte(emergencyPos.createdAt, weekStart))
+        .groupBy(emergencyPos.createdById);
+      
+      return result.map(r => ({ userId: r.userId, count: r.count }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getAllUsersEmergencyPoCountsThisWeek', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }

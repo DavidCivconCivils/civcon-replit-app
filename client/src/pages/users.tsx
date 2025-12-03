@@ -47,7 +47,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut, AlertCircle, Zap } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -86,6 +86,17 @@ const userFormSchema = z.object({
 
 type UserFormValues = z.infer<typeof userFormSchema>;
 
+interface EmergencyUsage {
+  userId: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  role: string;
+  emergencyLimit: number;
+  usedThisWeek: number;
+  remaining: number;
+}
+
 export default function UsersPage() {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -103,6 +114,12 @@ export default function UsersPage() {
   const { data: activeSessions = [] } = useQuery<string[]>({
     queryKey: ["/api/users/active-sessions"],
     refetchInterval: 30000, // Refresh every 30 seconds
+  });
+
+  // Fetch emergency breakdown weekly usage
+  const { data: emergencyUsage = [], isLoading: isLoadingEmergency } = useQuery<EmergencyUsage[]>({
+    queryKey: ["/api/emergency-pos/weekly-usage"],
+    refetchInterval: 60000, // Refresh every minute
   });
 
   // Form setup
@@ -307,6 +324,10 @@ export default function UsersPage() {
         <Tabs defaultValue="users" className="w-full">
           <TabsList>
             <TabsTrigger value="users">User Management</TabsTrigger>
+            <TabsTrigger value="emergency-usage">
+              <Zap className="h-4 w-4 mr-2" />
+              Emergency Breakdown
+            </TabsTrigger>
             <TabsTrigger value="change-logs">System Updates</TabsTrigger>
             <TabsTrigger value="error-logs">
               <AlertTriangle className="h-4 w-4 mr-2" />
@@ -614,6 +635,130 @@ export default function UsersPage() {
             )}
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="emergency-usage" className="mt-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Zap className="h-5 w-5 text-amber-500" />
+                  Emergency Breakdown Weekly Usage
+                </CardTitle>
+                <CardDescription>
+                  Track how many emergency breakdown POs each user has created this week
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isLoadingEmergency ? (
+                  <LoadingTableRows rowCount={5} columnCount={5} />
+                ) : emergencyUsage.length === 0 ? (
+                  <p className="text-center text-neutral-text py-8">No usage data available</p>
+                ) : (
+                  <>
+                    {/* Desktop view */}
+                    <div className="hidden md:block">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>User</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead className="text-center">Used This Week</TableHead>
+                            <TableHead className="text-center">Weekly Limit</TableHead>
+                            <TableHead className="text-center">Remaining</TableHead>
+                            <TableHead className="text-center">Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {emergencyUsage.map((usage) => (
+                            <TableRow key={usage.userId} data-testid={`row-emergency-usage-${usage.userId}`}>
+                              <TableCell className="font-medium">
+                                {usage.firstName && usage.lastName 
+                                  ? `${usage.firstName} ${usage.lastName}` 
+                                  : usage.username}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{getRoleDisplay(usage.role)}</Badge>
+                              </TableCell>
+                              <TableCell className="text-center font-semibold">
+                                {usage.usedThisWeek}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {usage.emergencyLimit}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {usage.remaining}
+                              </TableCell>
+                              <TableCell className="text-center">
+                                {usage.remaining === 0 ? (
+                                  <Badge variant="destructive" className="gap-1">
+                                    <AlertCircle className="h-3 w-3" />
+                                    Limit Reached
+                                  </Badge>
+                                ) : usage.remaining <= 1 ? (
+                                  <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                                    Low
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-green-600 dark:text-green-400">
+                                    Available
+                                  </Badge>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* Mobile card view */}
+                    <div className="block md:hidden space-y-3">
+                      {emergencyUsage.map((usage) => (
+                        <Card key={usage.userId} className="p-4" data-testid={`card-emergency-usage-${usage.userId}`}>
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <p className="font-medium">
+                                {usage.firstName && usage.lastName 
+                                  ? `${usage.firstName} ${usage.lastName}` 
+                                  : usage.username}
+                              </p>
+                              <Badge variant="outline" className="text-xs mt-1">{getRoleDisplay(usage.role)}</Badge>
+                            </div>
+                            {usage.remaining === 0 ? (
+                              <Badge variant="destructive" className="gap-1">
+                                <AlertCircle className="h-3 w-3" />
+                                Limit Reached
+                              </Badge>
+                            ) : usage.remaining <= 1 ? (
+                              <Badge variant="secondary" className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                                Low
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-green-600 dark:text-green-400">
+                                Available
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                              <p className="text-2xl font-bold">{usage.usedThisWeek}</p>
+                              <p className="text-xs text-neutral-text">Used</p>
+                            </div>
+                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                              <p className="text-2xl font-bold">{usage.emergencyLimit}</p>
+                              <p className="text-xs text-neutral-text">Limit</p>
+                            </div>
+                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                              <p className="text-2xl font-bold">{usage.remaining}</p>
+                              <p className="text-xs text-neutral-text">Remaining</p>
+                            </div>
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           <TabsContent value="change-logs" className="mt-6">
