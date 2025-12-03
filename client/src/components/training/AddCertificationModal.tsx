@@ -27,6 +27,13 @@ type CertificationType = {
   validityPeriodMonths: number | null;
 };
 
+type EmployeeCertification = {
+  id: number;
+  employeeId: number;
+  certificationTypeId: number;
+  certificationType: CertificationType;
+};
+
 type AddCertificationModalProps = {
   isOpen: boolean;
   onClose: () => void;
@@ -115,6 +122,11 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
   const { data: certificationTypes = [] } = useQuery<CertificationType[]>({
     queryKey: ["/api/training/certification-types"],
+    enabled: isOpen,
+  });
+
+  const { data: existingCertifications = [] } = useQuery<EmployeeCertification[]>({
+    queryKey: ["/api/training/certifications"],
     enabled: isOpen,
   });
 
@@ -252,24 +264,80 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
   const handleSubmit = async (e: React.FormEvent, addAnother: boolean = false) => {
     e.preventDefault();
     
-    if (!validate()) {
-      return;
+    // Use the input values for validation and submission
+    // If user typed in the input but didn't click Plus, use their typed value
+    const effectiveScheme = formData.scheme || schemeInput.trim();
+    const effectiveCategory = formData.category || categoryInput.trim();
+    
+    // Validate with effective values
+    const newErrors: Record<string, string> = {};
+    
+    if (!formData.employeeId || formData.employeeId === "0") {
+      newErrors.employeeId = "Please select an employee";
+    }
+    
+    if (!effectiveScheme) {
+      newErrors.scheme = "Please select a certification scheme";
     }
 
+    if (!effectiveCategory) {
+      newErrors.category = "Please select or enter a category";
+    }
+    
+    if (!formData.issueDate) {
+      newErrors.issueDate = "Please enter an issue date";
+    }
+    
+    if (!formData.expiryDate) {
+      newErrors.expiryDate = "Please enter an expiry date";
+    }
+    
+    // Check for duplicate certification
+    if (formData.employeeId && effectiveScheme && effectiveCategory) {
+      const employeeId = Number(formData.employeeId);
+      const effectiveVariant = formData.variant?.trim() || null;
+      
+      const hasDuplicate = existingCertifications.some(cert => {
+        if (cert.employeeId !== employeeId) return false;
+        
+        const certScheme = cert.certificationType?.scheme?.toLowerCase() || "";
+        const certCategory = cert.certificationType?.category?.toLowerCase() || "";
+        const certVariant = cert.certificationType?.variant?.toLowerCase() || "";
+        
+        const matchesScheme = certScheme === effectiveScheme.toLowerCase();
+        const matchesCategory = certCategory === effectiveCategory.toLowerCase();
+        const matchesVariant = effectiveVariant 
+          ? certVariant === effectiveVariant.toLowerCase()
+          : certVariant === "";
+        
+        return matchesScheme && matchesCategory && matchesVariant;
+      });
+      
+      if (hasDuplicate) {
+        newErrors.duplicate = "This employee already holds this certification. Please edit the existing record instead.";
+      }
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      return;
+    }
+    
+    setErrors({});
     setIsSubmitting(true);
 
     try {
       // Build the full certification name
       const certificationName = [
-        formData.scheme,
-        formData.category,
+        effectiveScheme,
+        effectiveCategory,
         formData.variant
       ].filter(Boolean).join(" - ");
 
       // Find or create the certification type
       const certTypeResponse = await apiRequest("POST", "/api/training/certification-types/find-or-create", {
-        scheme: formData.scheme,
-        category: categoryInput,
+        scheme: effectiveScheme,
+        category: effectiveCategory,
         variant: formData.variant || null,
         name: certificationName,
         validityPeriodMonths: formData.validityPeriodMonths ? Number(formData.validityPeriodMonths) : null,
@@ -364,6 +432,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 <span className="text-sm text-green-800 dark:text-green-300">
                   <span className="font-semibold">{addedCount}</span> certification{addedCount > 1 ? 's' : ''} added
                   {lastAddedCertName && <span className="text-green-600 dark:text-green-400"> (last: {lastAddedCertName})</span>}
+                </span>
+              </div>
+            )}
+            
+            {errors.duplicate && (
+              <div className="mt-4 flex items-start gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl">
+                <X className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                <span className="text-sm text-red-800 dark:text-red-300">
+                  {errors.duplicate}
                 </span>
               </div>
             )}
