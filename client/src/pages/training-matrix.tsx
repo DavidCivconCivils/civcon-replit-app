@@ -4,6 +4,7 @@ import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCir
 import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { getCertificationStatus } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -213,7 +214,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
       `${cert.employee.firstName} ${cert.employee.lastName}`,
       cert.certificationType?.scheme || '',
       cert.certificationType?.category || '',
-      cert.status,
+      getCertificationStatus(cert),
       cert.expiryDate
     ]);
     
@@ -331,16 +332,13 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
   onAddTraining: () => void;
   onViewExpired: () => void;
 }) {
-  const today = new Date();
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-
   const stats = {
     totalEmployees: employees.length,
-    expiringSoon: certifications.filter(cert => {
-      const expiryDate = new Date(cert.expiryDate);
-      return expiryDate > today && expiryDate <= thirtyDaysFromNow;
+    expiringSoon: certifications.filter(cert => getCertificationStatus(cert) === 'Expiring Soon').length,
+    expired: certifications.filter(cert => {
+      const status = getCertificationStatus(cert);
+      return status === 'Expired' || status === 'Revoked' || status === 'Suspended';
     }).length,
-    expired: certifications.filter(cert => new Date(cert.expiryDate) < today).length,
   };
 
   return (
@@ -511,9 +509,6 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
   onAddEmployee: () => void;
   onEmployeeClick: (employee: Employee) => void;
 }) {
-  const today = new Date();
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-
   const filteredEmployees = employees.filter(emp => {
     const matchesSearch = 
       emp.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -527,18 +522,21 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
     const empCerts = certifications.filter(c => c.employeeId === emp.id);
     
     if (statusFilter === "compliant") {
-      return empCerts.every(cert => new Date(cert.expiryDate) > today);
-    }
-    
-    if (statusFilter === "expiring") {
-      return empCerts.some(cert => {
-        const expiryDate = new Date(cert.expiryDate);
-        return expiryDate > today && expiryDate <= thirtyDaysFromNow;
+      return empCerts.every(cert => {
+        const status = getCertificationStatus(cert);
+        return status === 'Valid' || status === 'Expiring Soon';
       });
     }
     
+    if (statusFilter === "expiring") {
+      return empCerts.some(cert => getCertificationStatus(cert) === 'Expiring Soon');
+    }
+    
     if (statusFilter === "expired") {
-      return empCerts.some(cert => new Date(cert.expiryDate) < today);
+      return empCerts.some(cert => {
+        const status = getCertificationStatus(cert);
+        return status === 'Expired' || status === 'Revoked' || status === 'Suspended';
+      });
     }
     
     return true;
