@@ -97,6 +97,7 @@ export default function TrainingMatrix() {
         setActiveView={setActiveView}
         onAddTraining={() => setIsAddCertificationModalOpen(true)}
         onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+        certifications={certifications}
       />
       
       <div className="mt-8">
@@ -117,6 +118,7 @@ export default function TrainingMatrix() {
                 certifications={certifications} 
                 certificationTypes={certificationTypes}
                 onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+                onAddTraining={() => setIsAddCertificationModalOpen(true)}
                 onViewExpired={() => {
                   setActiveView("employees");
                   setStatusFilter("expired");
@@ -152,7 +154,7 @@ export default function TrainingMatrix() {
                 }}
               />
             )}
-            {activeView === "calendar" && <CalendarView certifications={certifications} />}
+            {activeView === "calendar" && <CalendarView certifications={certifications} setActiveView={setActiveView} />}
           </>
         )}
       </div>
@@ -198,12 +200,39 @@ export default function TrainingMatrix() {
   );
 }
 
-function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }: { 
+function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, certifications }: { 
   activeView: ActiveView; 
   setActiveView: (view: ActiveView) => void;
   onAddTraining: () => void;
   onAddEmployee: () => void;
+  certifications: EmployeeCertification[];
 }) {
+  const handleGenerateReport = () => {
+    const headers = ['Employee Name', 'Scheme', 'Category', 'Status', 'Expiry Date'];
+    const rows = certifications.map(cert => [
+      `${cert.employee.firstName} ${cert.employee.lastName}`,
+      cert.certificationType?.scheme || '',
+      cert.certificationType?.category || '',
+      cert.status,
+      cert.expiryDate
+    ]);
+    
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    ].join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'training-matrix-report.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 md:p-8">
       <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-6 mb-8">
@@ -233,6 +262,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee }:
             Add Certification
           </button>
           <button 
+            onClick={handleGenerateReport}
             className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
             data-testid="button-generate-report"
           >
@@ -293,11 +323,12 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
   );
 }
 
-function DashboardView({ employees, certifications, certificationTypes, onAddEmployee, onViewExpired }: { 
+function DashboardView({ employees, certifications, certificationTypes, onAddEmployee, onAddTraining, onViewExpired }: { 
   employees: Employee[]; 
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
   onAddEmployee: () => void;
+  onAddTraining: () => void;
   onViewExpired: () => void;
 }) {
   const today = new Date();
@@ -347,8 +378,8 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
             icon="🎓"
             title="No certification types configured"
             description="Get started by adding the certification types your employees need to track. You can customize validity periods and requirements for each role."
-            actionLabel="Add Certification Type"
-            onAction={() => console.log('Add certification type feature coming soon')}
+            actionLabel="Add Certification"
+            onAction={onAddTraining}
           />
         ) : (
           <div className="text-center py-12 text-gray-600 dark:text-gray-400">
@@ -987,7 +1018,7 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
   );
 }
 
-function CalendarView({ certifications }: { certifications: EmployeeCertification[] }) {
+function CalendarView({ certifications, setActiveView }: { certifications: EmployeeCertification[]; setActiveView: (view: ActiveView) => void }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
@@ -1008,7 +1039,7 @@ function CalendarView({ certifications }: { certifications: EmployeeCertificatio
             title="No upcoming renewals"
             description="Great news! No certifications are expiring in the next 30 days. Your team is compliant."
             actionLabel="View All Certifications"
-            onAction={() => console.log('View all - will implement in future')}
+            onAction={() => setActiveView('certifications')}
           />
         ) : (
           <div className="space-y-3">
