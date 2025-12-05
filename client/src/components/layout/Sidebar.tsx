@@ -98,7 +98,6 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
                   <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
                   <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
-                  <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
                   <NavButtonLink 
@@ -128,6 +127,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 <>
                   <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
                   <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={location === "/fleet"} />
+                  <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                 </>
               )}
             </div>
