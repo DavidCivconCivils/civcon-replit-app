@@ -61,9 +61,12 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
   const [categoryInput, setCategoryInput] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const { data: allSuppliers } = useQuery<Supplier[]>({
+  const { data: allSuppliers, isLoading: isLoadingSuppliers } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
     enabled: isOpen,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
 
   const existingCategories = allSuppliers
@@ -371,19 +374,29 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                         )}
                       </div>
                       
-                      {showSuggestions && filteredSuggestions.length > 0 && (
-                        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
-                          {filteredSuggestions.map((cat) => (
-                            <button
-                              key={cat}
-                              type="button"
-                              onClick={() => addCategory(cat)}
-                              className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
-                              data-testid={`suggestion-${cat.replace(/\s+/g, '-').toLowerCase()}`}
-                            >
-                              {cat}
-                            </button>
-                          ))}
+                      {showSuggestions && (
+                        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                          {isLoadingSuppliers ? (
+                            <div className="px-3 py-2 text-sm text-gray-500">Loading categories...</div>
+                          ) : filteredSuggestions.length > 0 ? (
+                            filteredSuggestions.map((cat) => (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => addCategory(cat)}
+                                className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700 focus:outline-none"
+                                data-testid={`suggestion-${cat.replace(/\s+/g, '-').toLowerCase()}`}
+                              >
+                                {cat}
+                              </button>
+                            ))
+                          ) : categoryInput.trim() ? (
+                            <div className="px-3 py-2 text-sm text-gray-500">
+                              No matching categories. Press Enter or click Add to create "{categoryInput.trim()}"
+                            </div>
+                          ) : (
+                            <div className="px-3 py-2 text-sm text-gray-500">Start typing to search categories</div>
+                          )}
                         </div>
                       )}
                     </div>
