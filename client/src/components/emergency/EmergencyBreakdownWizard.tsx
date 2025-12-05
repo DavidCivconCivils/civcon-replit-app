@@ -103,21 +103,10 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
   // Filter active projects
   const activeProjects = projects.filter(p => p.status === 'active');
 
-  // Filter and sort suppliers - prioritize maintenance/parts suppliers
-  const sortedSuppliers = [...suppliers]
-    .filter(s => s.status === 'active')
-    .sort((a, b) => {
-      const aName = a.name.toLowerCase();
-      const bName = b.name.toLowerCase();
-      const maintenanceKeywords = ['maintenance', 'parts', 'plant', 'hire', 'repair', 'hydraulic', 'mechanical'];
-      
-      const aIsMaintenance = maintenanceKeywords.some(k => aName.includes(k));
-      const bIsMaintenance = maintenanceKeywords.some(k => bName.includes(k));
-      
-      if (aIsMaintenance && !bIsMaintenance) return -1;
-      if (!aIsMaintenance && bIsMaintenance) return 1;
-      return aName.localeCompare(bName);
-    });
+  // Filter suppliers to only show those with "Plant Maintenance" category
+  const plantMaintenanceSuppliers = [...suppliers]
+    .filter(s => s.status === 'active' && s.categories?.includes('Plant Maintenance'))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const handleClose = () => {
     setStep(1);
@@ -157,7 +146,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
   const canProceedStep3 = breakdownDescription && estimatedCost && confirmationChecked;
 
   const selectedProject = activeProjects.find(p => p.id.toString() === projectId);
-  const selectedSupplier = sortedSuppliers.find(s => s.id.toString() === supplierId);
+  const selectedSupplier = plantMaintenanceSuppliers.find(s => s.id.toString() === supplierId);
 
   // Check if quota exceeded
   if (isOpen && quota && !quota.canCreate) {
@@ -280,18 +269,26 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
 
             <div className="space-y-2">
               <Label htmlFor="supplier">Supplier *</Label>
-              <Select value={supplierId} onValueChange={(val) => { setSupplierId(val); setSupplierDepotId(""); }}>
-                <SelectTrigger id="supplier" className="h-12">
-                  <SelectValue placeholder="Select supplier" />
-                </SelectTrigger>
-                <SelectContent>
-                  {sortedSuppliers.map((supplier) => (
-                    <SelectItem key={supplier.id} value={supplier.id.toString()}>
-                      {supplier.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <p className="text-xs text-gray-500 mb-1">Only suppliers with "Plant Maintenance" category are shown</p>
+              {plantMaintenanceSuppliers.length === 0 ? (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
+                  <p className="font-medium mb-1">No Plant Maintenance suppliers found</p>
+                  <p>Add the "Plant Maintenance" category to a supplier in the Suppliers page to use them for Emergency Breakdown POs.</p>
+                </div>
+              ) : (
+                <Select value={supplierId} onValueChange={(val) => { setSupplierId(val); setSupplierDepotId(""); }}>
+                  <SelectTrigger id="supplier" className="h-12">
+                    <SelectValue placeholder="Select supplier" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {plantMaintenanceSuppliers.map((supplier) => (
+                      <SelectItem key={supplier.id} value={supplier.id.toString()}>
+                        {supplier.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {supplierDepots.length > 0 && (
