@@ -6323,9 +6323,9 @@ All updates are now active in your Civcon Office system.
         return res.status(503).json({ message: 'Unable to connect to DVSA service' });
       }
       
-      // Call DVSA MOT API
+      // Call MOT History API (correct endpoint)
       const apiKey = process.env.DVSA_API_KEY;
-      const dvsaUrl = `https://tapi.dvsa.gov.uk/v1/trade/vehicles/mot-tests?registration=${encodeURIComponent(registration)}`;
+      const dvsaUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(registration)}`;
       
       const dvsaResponse = await fetch(dvsaUrl, {
         method: 'GET',
@@ -6345,7 +6345,8 @@ All updates are now active in your Civcon Office system.
         dvsaTokenCache = null;
         try {
           accessToken = await getDvsaAccessToken();
-          const retryResponse = await fetch(dvsaUrl, {
+          const retryUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(registration)}`;
+          const retryResponse = await fetch(retryUrl, {
             method: 'GET',
             headers: {
               'Authorization': `Bearer ${accessToken}`,
