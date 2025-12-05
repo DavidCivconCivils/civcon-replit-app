@@ -145,20 +145,24 @@ export default function FleetPage() {
   });
 
   // Handle opening the vehicle details drawer
+  // Uses cached MOT data endpoint with smart refresh logic:
+  // - Returns cached data if MOT is still valid
+  // - Only fetches fresh data from DVSA if cache is stale (>4 hours) AND MOT has expired
   const handleViewVehicleDetails = async (vehicle: Vehicle) => {
     setSelectedVehicle(vehicle);
     setIsLoadingMotData(true);
     setVehicleMotData(null);
     
     try {
-      const response = await apiRequest('GET', `/api/vehicle-lookup?registration=${encodeURIComponent(vehicle.registration)}`);
+      // Use the cached endpoint which handles smart refresh logic server-side
+      const response = await apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`);
       if (response.ok) {
         const data = await response.json();
         setVehicleMotData(data);
       } else {
         const errorData = await response.json().catch(() => ({}));
         toast({
-          title: "MOT Lookup Failed",
+          title: "MOT Data Unavailable",
           description: errorData.message || "Could not fetch vehicle MOT history",
           variant: "destructive"
         });
@@ -178,7 +182,7 @@ export default function FleetPage() {
     } catch (error: any) {
       toast({
         title: "Connection Error",
-        description: "Could not connect to MOT lookup service",
+        description: "Could not connect to MOT data service",
         variant: "destructive"
       });
       // On error, show basic vehicle info from database
