@@ -145,58 +145,33 @@ export default function FleetPage() {
   });
 
   // Handle opening the vehicle details drawer
-  // Uses cached MOT data endpoint with smart refresh logic:
-  // - Returns cached data if MOT is still valid
-  // - Only fetches fresh data from DVSA if cache is stale (>4 hours) AND MOT has expired
+  // Opens instantly with basic vehicle data, then loads MOT history in background
   const handleViewVehicleDetails = async (vehicle: Vehicle) => {
+    // Immediately show drawer with basic vehicle info (instant open)
     setSelectedVehicle(vehicle);
+    setVehicleMotData({
+      registration: vehicle.registration,
+      make: vehicle.make,
+      model: vehicle.model,
+      colour: vehicle.colour || '',
+      fuelType: vehicle.fuelType || '',
+      engineSize: vehicle.engineSize || '',
+      motExpiry: vehicle.motDate,
+      latestMileage: null,
+      motTests: []
+    });
     setIsLoadingMotData(true);
-    setVehicleMotData(null);
     
+    // Fetch full MOT data in background
     try {
-      // Use the cached endpoint which handles smart refresh logic server-side
       const response = await apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`);
       if (response.ok) {
         const data = await response.json();
         setVehicleMotData(data);
-      } else {
-        const errorData = await response.json().catch(() => ({}));
-        toast({
-          title: "MOT Data Unavailable",
-          description: errorData.message || "Could not fetch vehicle MOT history",
-          variant: "destructive"
-        });
-        // Show basic vehicle info from database
-        setVehicleMotData({
-          registration: vehicle.registration,
-          make: vehicle.make,
-          model: vehicle.model,
-          colour: vehicle.colour || '',
-          fuelType: vehicle.fuelType || '',
-          engineSize: vehicle.engineSize || '',
-          motExpiry: vehicle.motDate,
-          latestMileage: null,
-          motTests: []
-        });
       }
+      // On error, keep showing basic vehicle info (already set above)
     } catch (error: any) {
-      toast({
-        title: "Connection Error",
-        description: "Could not connect to MOT data service",
-        variant: "destructive"
-      });
-      // On error, show basic vehicle info from database
-      setVehicleMotData({
-        registration: vehicle.registration,
-        make: vehicle.make,
-        model: vehicle.model,
-        colour: vehicle.colour || '',
-        fuelType: vehicle.fuelType || '',
-        engineSize: vehicle.engineSize || '',
-        motExpiry: vehicle.motDate,
-        latestMileage: null,
-        motTests: []
-      });
+      // Silently fail - basic info is already displayed
     } finally {
       setIsLoadingMotData(false);
     }
@@ -1023,14 +998,8 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
 
         {/* Content */}
         <div className="overflow-y-auto h-[calc(100vh-80px)] px-6 py-4">
-          {isLoading ? (
-            <div className="space-y-4">
-              <Skeleton className="h-32 w-full" />
-              <Skeleton className="h-48 w-full" />
-            </div>
-          ) : (
-            <>
-              {/* Key Stats Grid */}
+          <>
+            {/* Key Stats Grid - Shows immediately with basic vehicle data */}
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <Card className="p-4">
                   <div className="flex items-center gap-3">
@@ -1094,9 +1063,17 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                 <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
                   <Clock className="h-5 w-5 text-gray-500" />
                   MOT History
+                  {isLoading && (
+                    <span className="text-xs font-normal text-gray-400 ml-2">Loading...</span>
+                  )}
                 </h3>
 
-                {!motData?.motTests || motData.motTests.length === 0 ? (
+                {isLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-24 w-full" />
+                    <Skeleton className="h-24 w-full" />
+                  </div>
+                ) : !motData?.motTests || motData.motTests.length === 0 ? (
                   <Card className="p-6 text-center">
                     <AlertCircle className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                     <p className="text-gray-500">No MOT history available</p>
@@ -1179,7 +1156,6 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                 )}
               </div>
             </>
-          )}
         </div>
       </div>
     </>
