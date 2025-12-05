@@ -20,6 +20,7 @@ import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
 import TrainingMatrix from "@/pages/training-matrix";
+import FleetPage from "@/pages/fleet";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
@@ -123,6 +124,12 @@ function Router() {
       <Route path="/training-matrix">
         <MainLayout>
           <ProtectedRoute component={TrainingMatrix} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/fleet">
+        <MainLayout>
+          <ProtectedRoute component={FleetPage} />
         </MainLayout>
       </Route>
 
