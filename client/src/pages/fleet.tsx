@@ -25,7 +25,9 @@ import {
   ChevronLeft, 
   ChevronRight,
   Edit,
-  Trash2
+  Trash2,
+  Search,
+  Loader2
 } from "lucide-react";
 import type { Vehicle, InsertVehicle } from "@shared/schema";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, differenceInDays, parseISO } from "date-fns";
@@ -512,6 +514,9 @@ interface VehicleFormModalProps {
 }
 
 function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: VehicleFormModalProps) {
+  const { toast } = useToast();
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  
   const form = useForm<VehicleFormValues>({
     resolver: zodResolver(vehicleFormSchema),
     defaultValues: {
@@ -527,6 +532,45 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
       notes: "",
     },
   });
+
+  const lookupMutation = useMutation({
+    mutationFn: async (registration: string) => {
+      const response = await fetch(`/api/vehicle-lookup?registration=${encodeURIComponent(registration)}`);
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || 'Failed to lookup vehicle');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setLookupError(null);
+      if (data.make) form.setValue('make', data.make);
+      if (data.model) form.setValue('model', data.model);
+      if (data.motExpiry) form.setValue('motDate', data.motExpiry);
+      toast({
+        title: "Vehicle Found",
+        description: `${data.make} ${data.model} - details auto-filled`,
+      });
+    },
+    onError: (error: any) => {
+      setLookupError(error.message || 'Vehicle not found');
+      toast({
+        title: "Lookup Failed",
+        description: error.message || 'Vehicle not found',
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLookup = () => {
+    const registration = form.getValues('registration');
+    if (!registration || registration.trim().length < 2) {
+      setLookupError('Enter a registration number first');
+      return;
+    }
+    setLookupError(null);
+    lookupMutation.mutate(registration.trim().toUpperCase());
+  };
 
   useEffect(() => {
     if (vehicle) {
@@ -556,6 +600,7 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
         notes: "",
       });
     }
+    setLookupError(null);
   }, [vehicle, form]);
 
   const handleFormSubmit = (data: VehicleFormValues) => {
@@ -582,48 +627,68 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="registration"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Registration *</FormLabel>
+            <FormField
+              control={form.control}
+              name="registration"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Registration *</FormLabel>
+                  <div className="flex gap-2">
                     <FormControl>
                       <Input 
                         {...field} 
                         placeholder="AB12 CDE" 
-                        className="font-mono uppercase"
+                        className="font-mono uppercase flex-1"
                         data-testid="input-registration"
                       />
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-status">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="inactive">Inactive</SelectItem>
-                        <SelectItem value="maintenance">Maintenance</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={handleLookup}
+                      disabled={lookupMutation.isPending || !form.watch('registration')}
+                      data-testid="button-lookup"
+                    >
+                      {lookupMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      <span className="ml-2 hidden sm:inline">
+                        {lookupMutation.isPending ? 'Looking up...' : 'Lookup'}
+                      </span>
+                    </Button>
+                  </div>
+                  {lookupError && (
+                    <p className="text-sm text-red-500 mt-1" data-testid="text-lookup-error">{lookupError}</p>
+                  )}
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="status"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Status</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-status">
+                        <SelectValue />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="maintenance">Maintenance</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <FormField
