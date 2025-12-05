@@ -6246,6 +6246,175 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Get cached MOT data for a vehicle with smart refresh logic
+  app.get('/api/vehicles/:id/mot-data', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const vehicle = await storage.getVehicle(id);
+      
+      if (!vehicle) {
+        return res.status(404).json({ message: 'Vehicle not found' });
+      }
+      
+      const now = new Date();
+      const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000);
+      
+      // Check if we have cached MOT data
+      const hasCachedData = vehicle.motData && vehicle.motDataFetchedAt;
+      const cacheAge = vehicle.motDataFetchedAt ? new Date(vehicle.motDataFetchedAt) : null;
+      const isCacheStale = !cacheAge || cacheAge < fourHoursAgo;
+      
+      // Check if MOT has expired
+      const motExpired = vehicle.motDate ? new Date(vehicle.motDate) < now : true;
+      
+      // Determine if we need to refresh from DVSA API
+      // Only refresh if: no cache, OR (cache is stale AND MOT has expired)
+      const needsRefresh = !hasCachedData || (isCacheStale && motExpired);
+      
+      if (needsRefresh) {
+        // Check if DVSA credentials are configured
+        if (!process.env.DVSA_CLIENT_ID || !process.env.DVSA_API_KEY) {
+          // Return basic vehicle data if API not configured
+          return res.json({
+            registration: vehicle.registration,
+            make: vehicle.make,
+            model: vehicle.model,
+            colour: vehicle.colour || '',
+            fuelType: vehicle.fuelType || '',
+            engineSize: vehicle.engineSize || '',
+            motExpiry: vehicle.motDate,
+            latestMileage: null,
+            motTests: [],
+            cached: false,
+            message: 'DVSA API not configured'
+          });
+        }
+        
+        try {
+          // Get access token
+          const accessToken = await getDvsaAccessToken();
+          const apiKey = process.env.DVSA_API_KEY;
+          const dvsaUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(vehicle.registration)}`;
+          
+          const dvsaResponse = await fetch(dvsaUrl, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'X-API-Key': apiKey!,
+              'Accept': 'application/json'
+            }
+          });
+          
+          if (dvsaResponse.ok) {
+            const vehicleData = await dvsaResponse.json();
+            const dvsaVehicle = Array.isArray(vehicleData) ? vehicleData[0] : vehicleData;
+            
+            if (dvsaVehicle) {
+              // Process and structure the MOT data
+              let motExpiry: string | null = null;
+              let latestMileage: number | null = null;
+              let sortedMotTests: any[] = [];
+              
+              if (dvsaVehicle.motTests && Array.isArray(dvsaVehicle.motTests) && dvsaVehicle.motTests.length > 0) {
+                sortedMotTests = [...dvsaVehicle.motTests].sort((a: any, b: any) => {
+                  const dateA = new Date(a.completedDate || a.expiryDate || 0);
+                  const dateB = new Date(b.completedDate || b.expiryDate || 0);
+                  return dateB.getTime() - dateA.getTime();
+                });
+                
+                const latestTest = sortedMotTests[0];
+                if (latestTest.expiryDate) {
+                  const expiryDate = latestTest.expiryDate;
+                  if (expiryDate.includes('.')) {
+                    const parts = expiryDate.split('.');
+                    motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                  } else {
+                    motExpiry = expiryDate;
+                  }
+                }
+                
+                if (latestTest.odometerValue) {
+                  latestMileage = parseInt(latestTest.odometerValue, 10);
+                }
+              }
+              
+              const motDataPayload = {
+                registration: dvsaVehicle.registration || vehicle.registration,
+                make: dvsaVehicle.make || vehicle.make,
+                model: dvsaVehicle.model || vehicle.model,
+                colour: dvsaVehicle.primaryColour || dvsaVehicle.colour || '',
+                fuelType: dvsaVehicle.fuelType || '',
+                engineSize: dvsaVehicle.engineSize || '',
+                motExpiry: motExpiry,
+                latestMileage: latestMileage,
+                motTests: sortedMotTests.map((test: any) => ({
+                  completedDate: test.completedDate || null,
+                  expiryDate: test.expiryDate || null,
+                  testResult: test.testResult || '',
+                  odometerValue: test.odometerValue ? parseInt(test.odometerValue, 10) : null,
+                  odometerUnit: test.odometerUnit || 'mi',
+                  motTestNumber: test.motTestNumber || '',
+                  rfrAndComments: test.rfrAndComments || []
+                }))
+              };
+              
+              // Save to database for caching
+              await storage.updateVehicle(id, {
+                motData: motDataPayload,
+                motDataFetchedAt: now,
+                // Also update these fields if we got them from DVSA
+                fuelType: dvsaVehicle.fuelType || vehicle.fuelType,
+                engineSize: dvsaVehicle.engineSize || vehicle.engineSize,
+                colour: dvsaVehicle.primaryColour || dvsaVehicle.colour || vehicle.colour,
+                motDate: motExpiry || vehicle.motDate
+              });
+              
+              return res.json({
+                ...motDataPayload,
+                cached: false,
+                fetchedAt: now.toISOString()
+              });
+            }
+          }
+          
+          // If DVSA fetch failed, fall through to return cached/basic data
+        } catch (dvsaError) {
+          console.error('Error fetching from DVSA API:', dvsaError);
+          // Fall through to return cached data
+        }
+      }
+      
+      // Return cached data if available
+      if (hasCachedData && vehicle.motData) {
+        const cachedData = vehicle.motData as any;
+        return res.json({
+          ...cachedData,
+          cached: true,
+          fetchedAt: vehicle.motDataFetchedAt ? new Date(vehicle.motDataFetchedAt).toISOString() : null
+        });
+      }
+      
+      // Return basic vehicle data as fallback
+      res.json({
+        registration: vehicle.registration,
+        make: vehicle.make,
+        model: vehicle.model,
+        colour: vehicle.colour || '',
+        fuelType: vehicle.fuelType || '',
+        engineSize: vehicle.engineSize || '',
+        motExpiry: vehicle.motDate,
+        latestMileage: null,
+        motTests: [],
+        cached: false,
+        message: 'No MOT data available'
+      });
+      
+    } catch (error) {
+      console.error('Error fetching vehicle MOT data:', error);
+      res.status(500).json({ message: 'Failed to fetch vehicle MOT data' });
+    }
+  });
+
   // ============== DVSA Vehicle Lookup (MOT API) ==============
   
   // In-memory token cache for DVSA OAuth2
