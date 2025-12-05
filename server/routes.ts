@@ -6246,6 +6246,187 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // ============== DVSA Vehicle Lookup (MOT API) ==============
+  
+  // In-memory token cache for DVSA OAuth2
+  let dvsaTokenCache: { accessToken: string; expiresAt: number } | null = null;
+  
+  async function getDvsaAccessToken(): Promise<string> {
+    const now = Date.now();
+    
+    // Return cached token if still valid (with 60s safety margin)
+    if (dvsaTokenCache && dvsaTokenCache.expiresAt > now + 60000) {
+      return dvsaTokenCache.accessToken;
+    }
+    
+    const tokenUrl = process.env.DVSA_TOKEN_URL;
+    const clientId = process.env.DVSA_CLIENT_ID;
+    const clientSecret = process.env.DVSA_CLIENT_SECRET;
+    const scope = process.env.DVSA_SCOPE_URL;
+    
+    if (!tokenUrl || !clientId || !clientSecret || !scope) {
+      throw new Error('DVSA API credentials not configured');
+    }
+    
+    const params = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: scope
+    });
+    
+    const response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('DVSA token exchange failed:', response.status, errorText);
+      throw new Error('Failed to authenticate with DVSA API');
+    }
+    
+    const data = await response.json();
+    
+    // Cache the token
+    dvsaTokenCache = {
+      accessToken: data.access_token,
+      expiresAt: now + (data.expires_in * 1000)
+    };
+    
+    return data.access_token;
+  }
+  
+  // Vehicle lookup endpoint using DVSA Trade API
+  app.get('/api/vehicle-lookup', isAuthenticated, async (req: any, res) => {
+    try {
+      const registration = (req.query.registration as string || '').toUpperCase().replace(/\s+/g, '');
+      
+      if (!registration || registration.length < 2) {
+        return res.status(400).json({ message: 'Please provide a valid registration number' });
+      }
+      
+      // Check if DVSA credentials are configured
+      if (!process.env.DVSA_CLIENT_ID || !process.env.DVSA_API_KEY) {
+        return res.status(503).json({ message: 'DVSA API not configured. Please add your API credentials.' });
+      }
+      
+      // Get access token (uses cache if available)
+      let accessToken: string;
+      try {
+        accessToken = await getDvsaAccessToken();
+      } catch (authError) {
+        console.error('DVSA auth error:', authError);
+        return res.status(503).json({ message: 'Unable to connect to DVSA service' });
+      }
+      
+      // Call DVSA MOT API
+      const apiKey = process.env.DVSA_API_KEY;
+      const dvsaUrl = `https://tapi.dvsa.gov.uk/v1/trade/vehicles/mot-tests?registration=${encodeURIComponent(registration)}`;
+      
+      const dvsaResponse = await fetch(dvsaUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'X-API-Key': apiKey!,
+          'Accept': 'application/json'
+        }
+      });
+      
+      if (dvsaResponse.status === 404) {
+        return res.status(404).json({ message: 'Vehicle not found. Please check the registration number.' });
+      }
+      
+      if (dvsaResponse.status === 401 || dvsaResponse.status === 403) {
+        // Clear cached token and retry once
+        dvsaTokenCache = null;
+        try {
+          accessToken = await getDvsaAccessToken();
+          const retryResponse = await fetch(dvsaUrl, {
+            method: 'GET',
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'X-API-Key': apiKey!,
+              'Accept': 'application/json'
+            }
+          });
+          
+          if (!retryResponse.ok) {
+            return res.status(503).json({ message: 'DVSA service authentication failed' });
+          }
+          
+          const retryData = await retryResponse.json();
+          return processVehicleData(retryData, res);
+        } catch (retryError) {
+          return res.status(503).json({ message: 'DVSA service authentication failed' });
+        }
+      }
+      
+      if (!dvsaResponse.ok) {
+        console.error('DVSA API error:', dvsaResponse.status);
+        return res.status(503).json({ message: 'DVSA service temporarily unavailable' });
+      }
+      
+      const vehicleData = await dvsaResponse.json();
+      return processVehicleData(vehicleData, res);
+      
+    } catch (error) {
+      console.error('Vehicle lookup error:', error);
+      res.status(500).json({ message: 'Failed to lookup vehicle' });
+    }
+  });
+  
+  function processVehicleData(data: any, res: Response) {
+    try {
+      // DVSA returns an array of vehicles (usually just one)
+      const vehicle = Array.isArray(data) ? data[0] : data;
+      
+      if (!vehicle) {
+        return res.status(404).json({ message: 'Vehicle not found' });
+      }
+      
+      // Find the latest MOT test by sorting by completedDate
+      let motExpiry: string | null = null;
+      if (vehicle.motTests && Array.isArray(vehicle.motTests) && vehicle.motTests.length > 0) {
+        // Sort by completedDate descending to get the most recent
+        const sortedTests = [...vehicle.motTests].sort((a: any, b: any) => {
+          const dateA = new Date(a.completedDate || a.expiryDate || 0);
+          const dateB = new Date(b.completedDate || b.expiryDate || 0);
+          return dateB.getTime() - dateA.getTime();
+        });
+        
+        // Get expiry date from the most recent test
+        const latestTest = sortedTests[0];
+        if (latestTest.expiryDate) {
+          // Convert DD.MM.YYYY or YYYY-MM-DD to YYYY-MM-DD format
+          const expiryDate = latestTest.expiryDate;
+          if (expiryDate.includes('.')) {
+            const parts = expiryDate.split('.');
+            motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
+          } else {
+            motExpiry = expiryDate;
+          }
+        }
+      }
+      
+      // Return normalized vehicle data
+      res.json({
+        registration: vehicle.registration || '',
+        make: vehicle.make || '',
+        model: vehicle.model || '',
+        color: vehicle.primaryColour || vehicle.colour || '',
+        motExpiry: motExpiry,
+        taxExpiry: null // DVSA MOT API doesn't provide tax data
+      });
+    } catch (parseError) {
+      console.error('Error parsing DVSA response:', parseError);
+      res.status(500).json({ message: 'Error processing vehicle data' });
+    }
+  }
+
   const httpServer = createServer(app);
   
   // Add WebSocket server for real-time updates
