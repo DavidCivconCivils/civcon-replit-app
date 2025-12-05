@@ -145,35 +145,60 @@ export default function FleetPage() {
   });
 
   // Handle opening the vehicle details drawer
-  // Opens instantly with basic vehicle data, then loads MOT history in background
+  // Opens instantly with cached MOT data if available, otherwise shows basic vehicle data
   const handleViewVehicleDetails = async (vehicle: Vehicle) => {
-    // Immediately show drawer with basic vehicle info (instant open)
     setSelectedVehicle(vehicle);
-    setVehicleMotData({
-      registration: vehicle.registration,
-      make: vehicle.make,
-      model: vehicle.model,
-      colour: vehicle.colour || '',
-      fuelType: vehicle.fuelType || '',
-      engineSize: vehicle.engineSize || '',
-      motExpiry: vehicle.motDate,
-      latestMileage: null,
-      motTests: []
-    });
-    setIsLoadingMotData(true);
     
-    // Fetch full MOT data in background
-    try {
-      const response = await apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`);
-      if (response.ok) {
-        const data = await response.json();
-        setVehicleMotData(data);
-      }
-      // On error, keep showing basic vehicle info (already set above)
-    } catch (error: any) {
-      // Silently fail - basic info is already displayed
-    } finally {
+    // Check if we have cached MOT data stored in the vehicle record
+    const cachedMotData = vehicle.motData as VehicleMotData | null;
+    
+    if (cachedMotData && cachedMotData.motTests && cachedMotData.motTests.length > 0) {
+      // Use cached data immediately - includes mileage and MOT history
+      setVehicleMotData({
+        registration: cachedMotData.registration || vehicle.registration,
+        make: cachedMotData.make || vehicle.make,
+        model: cachedMotData.model || vehicle.model,
+        colour: cachedMotData.colour || vehicle.colour || '',
+        fuelType: cachedMotData.fuelType || vehicle.fuelType || '',
+        engineSize: cachedMotData.engineSize || vehicle.engineSize || '',
+        motExpiry: cachedMotData.motExpiry || vehicle.motDate,
+        latestMileage: cachedMotData.latestMileage || null,
+        motTests: cachedMotData.motTests || []
+      });
       setIsLoadingMotData(false);
+      
+      // Still fetch in background to check for updates (server handles smart refresh)
+      apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`)
+        .then(response => response.ok ? response.json() : null)
+        .then(data => { if (data) setVehicleMotData(data); })
+        .catch(() => {}); // Silently fail - cached data is already displayed
+    } else {
+      // No cached data - show basic info and fetch
+      setVehicleMotData({
+        registration: vehicle.registration,
+        make: vehicle.make,
+        model: vehicle.model,
+        colour: vehicle.colour || '',
+        fuelType: vehicle.fuelType || '',
+        engineSize: vehicle.engineSize || '',
+        motExpiry: vehicle.motDate,
+        latestMileage: null,
+        motTests: []
+      });
+      setIsLoadingMotData(true);
+      
+      // Fetch full MOT data
+      try {
+        const response = await apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`);
+        if (response.ok) {
+          const data = await response.json();
+          setVehicleMotData(data);
+        }
+      } catch (error: any) {
+        // Silently fail - basic info is already displayed
+      } finally {
+        setIsLoadingMotData(false);
+      }
     }
   };
   
