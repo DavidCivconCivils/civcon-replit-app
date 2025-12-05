@@ -36,7 +36,10 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-  Clock
+  Clock,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown
 } from "lucide-react";
 import type { Vehicle, InsertVehicle } from "@shared/schema";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, differenceInDays, parseISO } from "date-fns";
@@ -57,6 +60,9 @@ const vehicleFormSchema = z.object({
 type VehicleFormValues = z.infer<typeof vehicleFormSchema>;
 
 type ViewMode = "list" | "calendar";
+
+type SortField = "registration" | "make" | "motDate" | null;
+type SortDirection = "asc" | "desc";
 
 // Types for MOT data from DVSA API
 interface MotTest {
@@ -95,6 +101,8 @@ export default function FleetPage() {
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [vehicleMotData, setVehicleMotData] = useState<VehicleMotData | null>(null);
   const [isLoadingMotData, setIsLoadingMotData] = useState(false);
+  const [sortField, setSortField] = useState<SortField>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   const { data: vehicles = [], isLoading } = useQuery<Vehicle[]>({
     queryKey: ['/api/vehicles'],
@@ -238,6 +246,37 @@ export default function FleetPage() {
     };
   }, [vehicles]);
 
+  // Sort handler for table headers
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
+  // Sorted vehicles based on current sort field and direction
+  const sortedVehicles = useMemo(() => {
+    if (!sortField) return vehicles;
+    
+    return [...vehicles].sort((a, b) => {
+      let comparison = 0;
+      
+      if (sortField === "registration") {
+        comparison = (a.registration || "").localeCompare(b.registration || "");
+      } else if (sortField === "make") {
+        comparison = (a.make || "").localeCompare(b.make || "");
+      } else if (sortField === "motDate") {
+        const dateA = a.motDate ? parseISO(a.motDate).getTime() : 0;
+        const dateB = b.motDate ? parseISO(b.motDate).getTime() : 0;
+        comparison = dateA - dateB;
+      }
+      
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+  }, [vehicles, sortField, sortDirection]);
+
   return (
     <div className="p-4 md:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -321,10 +360,13 @@ export default function FleetPage() {
         </Card>
       ) : viewMode === "list" ? (
         <FleetList 
-          vehicles={vehicles} 
+          vehicles={sortedVehicles} 
           onEdit={setEditingVehicle}
           onDelete={setDeleteConfirmId}
           onViewDetails={handleViewVehicleDetails}
+          sortField={sortField}
+          sortDirection={sortDirection}
+          onSort={handleSort}
         />
       ) : (
         <FleetCalendar 
@@ -391,9 +433,12 @@ interface FleetListProps {
   onEdit: (vehicle: Vehicle) => void;
   onDelete: (id: number) => void;
   onViewDetails: (vehicle: Vehicle) => void;
+  sortField: SortField;
+  sortDirection: SortDirection;
+  onSort: (field: SortField) => void;
 }
 
-function FleetList({ vehicles, onEdit, onDelete, onViewDetails }: FleetListProps) {
+function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortDirection, onSort }: FleetListProps) {
   const today = new Date();
 
   const isWithin30Days = (dateStr: string | null) => {
@@ -408,6 +453,31 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails }: FleetListProps
     return format(parseISO(dateStr), "dd/MM/yyyy");
   };
 
+  // Sortable header component
+  const SortableHeader = ({ field, children }: { field: SortField; children: React.ReactNode }) => {
+    const isActive = sortField === field;
+    return (
+      <TableHead 
+        className="cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-800"
+        onClick={() => onSort(field)}
+        data-testid={`header-sort-${field}`}
+      >
+        <div className="flex items-center gap-1">
+          {children}
+          {isActive ? (
+            sortDirection === "asc" ? (
+              <ArrowUp className="h-4 w-4 text-primary" />
+            ) : (
+              <ArrowDown className="h-4 w-4 text-primary" />
+            )
+          ) : (
+            <ArrowUpDown className="h-4 w-4 text-gray-400" />
+          )}
+        </div>
+      </TableHead>
+    );
+  };
+
   return (
     <Card>
       <CardContent className="p-0">
@@ -415,10 +485,10 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails }: FleetListProps
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Registration</TableHead>
-                <TableHead>Make / Model</TableHead>
+                <SortableHeader field="registration">Registration</SortableHeader>
+                <SortableHeader field="make">Make / Model</SortableHeader>
                 <TableHead>Driver</TableHead>
-                <TableHead>MOT Date</TableHead>
+                <SortableHeader field="motDate">MOT Date</SortableHeader>
                 <TableHead>Tax Date</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
