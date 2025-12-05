@@ -812,6 +812,7 @@ export const vehicles = pgTable("vehicles", {
   engineSize: varchar("engine_size", { length: 20 }),
   colour: varchar("colour", { length: 50 }),
   motData: jsonb("mot_data"), // Full MOT history from DVSA API
+  motDataFetchedAt: timestamp("mot_data_fetched_at"), // When MOT data was last fetched from DVSA
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
