@@ -24,6 +24,7 @@ import {
   certificationTypes,
   employeeCertifications,
   emergencyPos,
+  vehicles,
   type User, 
   type Project, 
   type ProjectDeliveryAddress,
@@ -47,7 +48,8 @@ import {
   type EmployeeWithDetails,
   type CertificationType,
   type EmployeeCertification,
-  type EmergencyPo
+  type EmergencyPo,
+  type Vehicle
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -72,7 +74,8 @@ import type {
   InsertEmployee,
   InsertCertificationType,
   InsertEmployeeCertification,
-  InsertEmergencyPo
+  InsertEmergencyPo,
+  InsertVehicle
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "drizzle-orm";
@@ -299,6 +302,13 @@ export interface IStorage {
   getAllUsersEmergencyPoCountsThisWeek(): Promise<{ userId: string; count: number }[]>;
   generateEmergencyPoNumber(): Promise<string>;
   getEmergencyPosAwaitingReconciliation(): Promise<EmergencyPo[]>;
+
+  // Vehicle operations for Fleet Management
+  getVehicles(): Promise<Vehicle[]>;
+  getVehicle(id: number): Promise<Vehicle | undefined>;
+  createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
+  updateVehicle(id: number, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined>;
+  deleteVehicle(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2592,6 +2602,60 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPosAwaitingReconciliation', error instanceof Error ? error : new Error(String(error)));
       throw error;
+    }
+  }
+
+  // Vehicle operations for Fleet Management
+  async getVehicles(): Promise<Vehicle[]> {
+    try {
+      return await db.select().from(vehicles).orderBy(vehicles.registration);
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getVehicles', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async getVehicle(id: number): Promise<Vehicle | undefined> {
+    try {
+      const [vehicle] = await db.select().from(vehicles).where(eq(vehicles.id, id));
+      return vehicle;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
+      throw error;
+    }
+  }
+
+  async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
+    try {
+      const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+      return newVehicle;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { vehicle });
+      throw error;
+    }
+  }
+
+  async updateVehicle(id: number, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined> {
+    try {
+      const [updatedVehicle] = await db
+        .update(vehicles)
+        .set({ ...vehicle, updatedAt: new Date() })
+        .where(eq(vehicles.id, id))
+        .returning();
+      return updatedVehicle;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id, vehicle });
+      throw error;
+    }
+  }
+
+  async deleteVehicle(id: number): Promise<boolean> {
+    try {
+      await db.delete(vehicles).where(eq(vehicles.id, id));
+      return true;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('deleteVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
+      return false;
     }
   }
 }
