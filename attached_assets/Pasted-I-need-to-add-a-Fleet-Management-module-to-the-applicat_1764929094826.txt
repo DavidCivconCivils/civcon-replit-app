@@ -1,0 +1,34 @@
+I need to add a "Fleet Management" module to the application. This will be a new page accessible from the sidebar.
+
+Please implement the following React/Tailwind code:
+
+1.  **Data Structure:**
+    *   Create a mock data array for `vehicles`.
+    *   Object structure: `{ id, registration, make, model, driver, motDate, taxDate, status }`.
+    *   Ensure some `motDate` values are in the current month so we can test the calendar.
+
+2.  **Page Layout:**
+    *   **Header:** Title "Fleet Management" with an "Add Vehicle" button (Primary Blue).
+    *   **KPI Row:** 3 Cards at the top: "Total Fleet", "MOT Actions" (Count of vehicles with MOT due in < 30 days), "Service Actions".
+    *   **View Switcher:** A toggle button to switch between "List View" and "Calendar View".
+
+3.  **View 1: The List (Table):**
+    *   Standard table layout matching the existing "Product Catalog" style.
+    *   **Registration Column:** Display as a badge (Yellow background, Black text, monospaced font) to look like a number plate.
+    *   **Dates:** Format dates nicely (DD/MM/YYYY).
+    *   **Logic:** If `motDate` is within 30 days of today, highlight the text in Red.
+
+4.  **View 2: The Calendar:**
+    *   Create a custom Month View using CSS Grid (`grid-cols-7`).
+    *   **Header Controls:** Buttons to move Previous/Next Month and a label showing "December 2025".
+    *   **The Grid:** Render one box for each day of the month.
+    *   **Event Logic:** Iterate through the `vehicles` array. If a vehicle's `motDate` falls on a specific day, render a small "Event Chip" in that day's box.
+    *   **Styling:**
+        *   MOT Events: Red background, white text (`text-xs`).
+        *   Tax Events: Green background, white text.
+    *   **Empty Cells:** Ensure empty days (padding) are rendered correctly so the 1st of the month starts on the correct weekday.
+
+5.  **Sidebar Update:**
+    *   Add a new entry "Fleet" with a Truck/Car icon to the main navigation.
+
+Output the code for `FleetPage`, the `FleetList` component, and the `FleetCalendar` component.

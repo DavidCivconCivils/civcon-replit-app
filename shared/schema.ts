@@ -794,3 +794,29 @@ export type CertificationType = typeof certificationTypes.$inferSelect;
 export type InsertCertificationType = z.infer<typeof insertCertificationTypeSchema>;
 export type EmployeeCertification = typeof employeeCertifications.$inferSelect;
 export type InsertEmployeeCertification = z.infer<typeof insertEmployeeCertificationSchema>;
+
+// Vehicles table for Fleet Management
+export const vehicles = pgTable("vehicles", {
+  id: serial("id").primaryKey(),
+  registration: varchar("registration", { length: 20 }).notNull().unique(),
+  make: varchar("make", { length: 100 }).notNull(),
+  model: varchar("model", { length: 100 }).notNull(),
+  driver: varchar("driver", { length: 255 }),
+  motDate: date("mot_date"),
+  taxDate: date("tax_date"),
+  serviceDate: date("service_date"),
+  insuranceDate: date("insurance_date"),
+  status: varchar("status", { length: 20 }).default("active").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertVehicleSchema = createInsertSchema(vehicles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Vehicle = typeof vehicles.$inferSelect;
+export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
