@@ -1,15 +1,18 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -24,8 +27,23 @@ import {
   Edit,
   Trash2
 } from "lucide-react";
-import type { Vehicle } from "@shared/schema";
+import type { Vehicle, InsertVehicle } from "@shared/schema";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, differenceInDays, parseISO } from "date-fns";
+
+const vehicleFormSchema = z.object({
+  registration: z.string().min(1, "Registration is required").max(20),
+  make: z.string().min(1, "Make is required").max(100),
+  model: z.string().min(1, "Model is required").max(100),
+  driver: z.string().max(255).optional().nullable(),
+  motDate: z.string().optional().nullable(),
+  taxDate: z.string().optional().nullable(),
+  serviceDate: z.string().optional().nullable(),
+  insuranceDate: z.string().optional().nullable(),
+  status: z.string().default("active"),
+  notes: z.string().optional().nullable(),
+});
+
+type VehicleFormValues = z.infer<typeof vehicleFormSchema>;
 
 type ViewMode = "list" | "calendar";
 
@@ -489,27 +507,30 @@ interface VehicleFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   vehicle?: Vehicle | null;
-  onSubmit: (data: Partial<Vehicle>) => void;
+  onSubmit: (data: VehicleFormValues) => void;
   isPending: boolean;
 }
 
 function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: VehicleFormModalProps) {
-  const [formData, setFormData] = useState({
-    registration: "",
-    make: "",
-    model: "",
-    driver: "",
-    motDate: "",
-    taxDate: "",
-    serviceDate: "",
-    insuranceDate: "",
-    status: "active",
-    notes: ""
+  const form = useForm<VehicleFormValues>({
+    resolver: zodResolver(vehicleFormSchema),
+    defaultValues: {
+      registration: "",
+      make: "",
+      model: "",
+      driver: "",
+      motDate: "",
+      taxDate: "",
+      serviceDate: "",
+      insuranceDate: "",
+      status: "active",
+      notes: "",
+    },
   });
 
-  useState(() => {
+  useEffect(() => {
     if (vehicle) {
-      setFormData({
+      form.reset({
         registration: vehicle.registration || "",
         make: vehicle.make || "",
         model: vehicle.model || "",
@@ -519,10 +540,10 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
         serviceDate: vehicle.serviceDate || "",
         insuranceDate: vehicle.insuranceDate || "",
         status: vehicle.status || "active",
-        notes: vehicle.notes || ""
+        notes: vehicle.notes || "",
       });
     } else {
-      setFormData({
+      form.reset({
         registration: "",
         make: "",
         model: "",
@@ -532,20 +553,20 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
         serviceDate: "",
         insuranceDate: "",
         status: "active",
-        notes: ""
+        notes: "",
       });
     }
-  });
+  }, [vehicle, form]);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleFormSubmit = (data: VehicleFormValues) => {
     onSubmit({
-      ...formData,
-      motDate: formData.motDate || null,
-      taxDate: formData.taxDate || null,
-      serviceDate: formData.serviceDate || null,
-      insuranceDate: formData.insuranceDate || null,
-      notes: formData.notes || null
+      ...data,
+      registration: data.registration.toUpperCase(),
+      motDate: data.motDate || null,
+      taxDate: data.taxDate || null,
+      serviceDate: data.serviceDate || null,
+      insuranceDate: data.insuranceDate || null,
+      notes: data.notes || null,
     });
   };
 
@@ -559,135 +580,174 @@ function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending }: Veh
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="registration">Registration *</Label>
-              <Input
-                id="registration"
-                value={formData.registration}
-                onChange={(e) => setFormData({ ...formData, registration: e.target.value.toUpperCase() })}
-                placeholder="AB12 CDE"
-                required
-                className="font-mono"
-                data-testid="input-registration"
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="registration"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Registration *</FormLabel>
+                    <FormControl>
+                      <Input 
+                        {...field} 
+                        placeholder="AB12 CDE" 
+                        className="font-mono uppercase"
+                        data-testid="input-registration"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-status">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                        <SelectItem value="maintenance">Maintenance</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
-              <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
-                <SelectTrigger id="status" data-testid="select-status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="maintenance">Maintenance</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="make">Make *</Label>
-              <Input
-                id="make"
-                value={formData.make}
-                onChange={(e) => setFormData({ ...formData, make: e.target.value })}
-                placeholder="e.g. Ford"
-                required
-                data-testid="input-make"
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="make"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Make *</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="e.g. Ford" data-testid="input-make" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="model"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Model *</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="e.g. Transit" data-testid="input-model" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="model">Model *</Label>
-              <Input
-                id="model"
-                value={formData.model}
-                onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                placeholder="e.g. Transit"
-                required
-                data-testid="input-model"
-              />
-            </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="driver">Assigned Driver</Label>
-            <Input
-              id="driver"
-              value={formData.driver}
-              onChange={(e) => setFormData({ ...formData, driver: e.target.value })}
-              placeholder="Driver name"
-              data-testid="input-driver"
+            <FormField
+              control={form.control}
+              name="driver"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Assigned Driver</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value || ""} placeholder="Driver name" data-testid="input-driver" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="motDate">MOT Due Date</Label>
-              <Input
-                id="motDate"
-                type="date"
-                value={formData.motDate}
-                onChange={(e) => setFormData({ ...formData, motDate: e.target.value })}
-                data-testid="input-mot-date"
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="motDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>MOT Due Date</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="date" value={field.value || ""} data-testid="input-mot-date" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="taxDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tax Due Date</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="date" value={field.value || ""} data-testid="input-tax-date" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="taxDate">Tax Due Date</Label>
-              <Input
-                id="taxDate"
-                type="date"
-                value={formData.taxDate}
-                onChange={(e) => setFormData({ ...formData, taxDate: e.target.value })}
-                data-testid="input-tax-date"
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="serviceDate">Service Due Date</Label>
-              <Input
-                id="serviceDate"
-                type="date"
-                value={formData.serviceDate}
-                onChange={(e) => setFormData({ ...formData, serviceDate: e.target.value })}
-                data-testid="input-service-date"
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="serviceDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Service Due Date</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="date" value={field.value || ""} data-testid="input-service-date" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="insuranceDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Insurance Due Date</FormLabel>
+                    <FormControl>
+                      <Input {...field} type="date" value={field.value || ""} data-testid="input-insurance-date" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="insuranceDate">Insurance Due Date</Label>
-              <Input
-                id="insuranceDate"
-                type="date"
-                value={formData.insuranceDate}
-                onChange={(e) => setFormData({ ...formData, insuranceDate: e.target.value })}
-                data-testid="input-insurance-date"
-              />
-            </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea
-              id="notes"
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="Any additional notes..."
-              data-testid="input-notes"
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes</FormLabel>
+                  <FormControl>
+                    <Textarea {...field} value={field.value || ""} placeholder="Any additional notes..." data-testid="input-notes" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={isPending} data-testid="button-save-vehicle">
-              {isPending ? "Saving..." : vehicle ? "Update Vehicle" : "Add Vehicle"}
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="submit" disabled={isPending} data-testid="button-save-vehicle">
+                {isPending ? "Saving..." : vehicle ? "Update Vehicle" : "Add Vehicle"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );
