@@ -6391,16 +6391,19 @@ All updates are now active in your Civcon Office system.
       
       // Find the latest MOT test by sorting by completedDate
       let motExpiry: string | null = null;
+      let latestMileage: number | null = null;
+      let sortedMotTests: any[] = [];
+      
       if (vehicle.motTests && Array.isArray(vehicle.motTests) && vehicle.motTests.length > 0) {
         // Sort by completedDate descending to get the most recent
-        const sortedTests = [...vehicle.motTests].sort((a: any, b: any) => {
+        sortedMotTests = [...vehicle.motTests].sort((a: any, b: any) => {
           const dateA = new Date(a.completedDate || a.expiryDate || 0);
           const dateB = new Date(b.completedDate || b.expiryDate || 0);
           return dateB.getTime() - dateA.getTime();
         });
         
         // Get expiry date from the most recent test
-        const latestTest = sortedTests[0];
+        const latestTest = sortedMotTests[0];
         if (latestTest.expiryDate) {
           // Convert DD.MM.YYYY or YYYY-MM-DD to YYYY-MM-DD format
           const expiryDate = latestTest.expiryDate;
@@ -6411,16 +6414,33 @@ All updates are now active in your Civcon Office system.
             motExpiry = expiryDate;
           }
         }
+        
+        // Get mileage from latest test
+        if (latestTest.odometerValue) {
+          latestMileage = parseInt(latestTest.odometerValue, 10);
+        }
       }
       
-      // Return normalized vehicle data
+      // Return normalized vehicle data with full MOT history
       res.json({
         registration: vehicle.registration || '',
         make: vehicle.make || '',
         model: vehicle.model || '',
-        color: vehicle.primaryColour || vehicle.colour || '',
+        colour: vehicle.primaryColour || vehicle.colour || '',
+        fuelType: vehicle.fuelType || '',
+        engineSize: vehicle.engineSize || '',
         motExpiry: motExpiry,
-        taxExpiry: null // DVSA MOT API doesn't provide tax data
+        latestMileage: latestMileage,
+        taxExpiry: null, // DVSA MOT API doesn't provide tax data
+        motTests: sortedMotTests.map((test: any) => ({
+          completedDate: test.completedDate || null,
+          expiryDate: test.expiryDate || null,
+          testResult: test.testResult || '',
+          odometerValue: test.odometerValue ? parseInt(test.odometerValue, 10) : null,
+          odometerUnit: test.odometerUnit || 'mi',
+          motTestNumber: test.motTestNumber || '',
+          rfrAndComments: test.rfrAndComments || [] // Contains defects and advisories
+        }))
       });
     } catch (parseError) {
       console.error('Error parsing DVSA response:', parseError);

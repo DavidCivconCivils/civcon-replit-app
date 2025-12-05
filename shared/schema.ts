@@ -808,6 +808,10 @@ export const vehicles = pgTable("vehicles", {
   insuranceDate: date("insurance_date"),
   status: varchar("status", { length: 20 }).default("active").notNull(),
   notes: text("notes"),
+  fuelType: varchar("fuel_type", { length: 50 }),
+  engineSize: varchar("engine_size", { length: 20 }),
+  colour: varchar("colour", { length: 50 }),
+  motData: jsonb("mot_data"), // Full MOT history from DVSA API
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
