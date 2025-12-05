@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -6164,6 +6164,85 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error('Error fetching purchase order email tracking:', error);
       res.status(500).json({ message: 'Failed to fetch email tracking data' });
+    }
+  });
+
+  // ============== Vehicle / Fleet Management Routes ==============
+  
+  // Get all vehicles
+  app.get('/api/vehicles', isAuthenticated, async (req: any, res) => {
+    try {
+      const vehicles = await storage.getVehicles();
+      res.json(vehicles);
+    } catch (error) {
+      console.error('Error fetching vehicles:', error);
+      res.status(500).json({ message: 'Failed to fetch vehicles' });
+    }
+  });
+
+  // Get single vehicle
+  app.get('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const vehicle = await storage.getVehicle(id);
+      if (!vehicle) {
+        return res.status(404).json({ message: 'Vehicle not found' });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      console.error('Error fetching vehicle:', error);
+      res.status(500).json({ message: 'Failed to fetch vehicle' });
+    }
+  });
+
+  // Create vehicle
+  app.post('/api/vehicles', isAuthenticated, async (req: any, res) => {
+    try {
+      const validatedData = insertVehicleSchema.parse(req.body);
+      const vehicle = await storage.createVehicle(validatedData);
+      res.status(201).json(vehicle);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error('Error creating vehicle:', error);
+      res.status(500).json({ message: 'Failed to create vehicle' });
+    }
+  });
+
+  // Update vehicle
+  app.patch('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertVehicleSchema.partial().parse(req.body);
+      const vehicle = await storage.updateVehicle(id, validatedData);
+      if (!vehicle) {
+        return res.status(404).json({ message: 'Vehicle not found' });
+      }
+      res.json(vehicle);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error('Error updating vehicle:', error);
+      res.status(500).json({ message: 'Failed to update vehicle' });
+    }
+  });
+
+  // Delete vehicle
+  app.delete('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const success = await storage.deleteVehicle(id);
+      if (!success) {
+        return res.status(404).json({ message: 'Vehicle not found' });
+      }
+      res.json({ message: 'Vehicle deleted successfully' });
+    } catch (error) {
+      console.error('Error deleting vehicle:', error);
+      res.status(500).json({ message: 'Failed to delete vehicle' });
     }
   });
 
