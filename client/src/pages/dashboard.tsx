@@ -123,7 +123,7 @@ export default function Dashboard() {
     <div className="space-y-5 container-responsive">
       {/* Dashboard title with refresh button */}
       <div className="flex items-center justify-between">
-        <h1 className="text-[32px] font-bold" style={{ color: '#1A1A1A' }}>Dashboard</h1>
+        <h1 className="font-bold" style={{ color: '#1A1A1A', fontSize: 'clamp(1.5rem, calc(4vw + 0.5rem), 2rem)' }}>Dashboard</h1>
         
         <div className="flex items-center gap-3">
           <span className="text-xs text-gray-400">
