@@ -60,9 +60,9 @@ export function StatsCard({
               {/* Card header - 14px medium gray */}
               <p className="text-sm font-medium text-gray-500">{title}</p>
               
-              {/* Metric number - 36px bold */}
+              {/* Metric number - fluid 28px to 36px */}
               <div className="flex items-baseline gap-2">
-                <div className="text-4xl font-bold text-gray-900">{value}</div>
+                <div className="font-bold text-gray-900" style={{ fontSize: 'clamp(1.5rem, calc(3vw + 0.5rem), 2.25rem)' }}>{value}</div>
                 
                 {/* Trend indicator with arrow and percentage */}
                 {trend && trendValue && (
