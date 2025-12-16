@@ -57,6 +57,8 @@ import { ErrorLogsManager } from "@/components/ErrorLogsManager";
 import ChangelogManager from "@/components/admin/ChangelogManager";
 import ChangeLogAdminForm from "@/components/dashboard/ChangeLogAdminForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import SystemLogsManager from "@/components/SystemLogsManager";
+import { ClipboardList } from "lucide-react";
 
 
 // Form schema for user editing
@@ -329,6 +331,10 @@ export default function UsersPage() {
               Emergency Breakdown
             </TabsTrigger>
             <TabsTrigger value="change-logs">System Updates</TabsTrigger>
+            <TabsTrigger value="system-logs">
+              <ClipboardList className="h-4 w-4 mr-2" />
+              System Logs
+            </TabsTrigger>
             <TabsTrigger value="error-logs">
               <AlertTriangle className="h-4 w-4 mr-2" />
               Error Logs
@@ -774,6 +780,10 @@ export default function UsersPage() {
               </Card>
               <ChangelogManager />
             </div>
+          </TabsContent>
+
+          <TabsContent value="system-logs" className="mt-6">
+            <SystemLogsManager />
           </TabsContent>
 
           <TabsContent value="error-logs" className="mt-6">
