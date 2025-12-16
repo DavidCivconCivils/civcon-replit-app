@@ -2210,6 +2210,31 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
+      // Log the requisition creation to system logs
+      try {
+        const project = await storage.getProject(requisition.projectId);
+        const supplier = await storage.getSupplier(requisition.supplierId);
+        await storage.createSystemLog({
+          userId: userId,
+          userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+          userEmail: req.user.email,
+          action: 'requisition_created',
+          entityType: 'requisition',
+          entityId: requisition.id,
+          entityNumber: requisition.requisitionNumber,
+          details: {
+            projectName: project?.name,
+            supplierName: supplier?.name,
+            totalAmount: requisition.totalAmount,
+            itemCount: items.length
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (logError) {
+        console.error("Error logging requisition creation:", logError);
+      }
+      
       // Note: Removed automatic change tracking for business operations
       
       // Always send email notification to contracts managers when a new requisition is created
@@ -2486,6 +2511,40 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       const updatedRequisition = await storage.updateRequisition(id, updateData);
       
+      // Log the status change to system logs
+      try {
+        const project = await storage.getProject(requisition.projectId);
+        const supplier = await storage.getSupplier(requisition.supplierId);
+        let action = 'requisition_status_changed';
+        if (status === 'contracts_approved') action = 'requisition_contracts_approved';
+        else if (status === 'approved') action = 'requisition_approved';
+        else if (status === 'rejected') action = 'requisition_rejected';
+        else if (status === 'cancelled') action = 'requisition_cancelled';
+        
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+          userEmail: req.user.email,
+          action,
+          entityType: 'requisition',
+          entityId: requisition.id,
+          entityNumber: requisition.requisitionNumber,
+          details: {
+            previousStatus: requisition.status,
+            newStatus: status,
+            projectName: project?.name,
+            supplierName: supplier?.name,
+            totalAmount: requisition.totalAmount,
+            poNumber: poNumber || undefined,
+            rejectionReason: rejectionReason || undefined
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (logError) {
+        console.error("Error logging requisition status change:", logError);
+      }
+      
       // If approved, create a purchase order
       if (status === 'approved') {
         // Get user ID properly
@@ -2513,6 +2572,31 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           let purchaseOrder;
           try {
             purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
+            
+            // Log the PO creation to system logs
+            try {
+              const project = await storage.getProject(requisition.projectId);
+              const supplier = await storage.getSupplier(requisition.supplierId);
+              await storage.createSystemLog({
+                userId: userId,
+                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+                userEmail: req.user.email,
+                action: 'po_created',
+                entityType: 'purchase_order',
+                entityId: purchaseOrder.id,
+                entityNumber: purchaseOrder.poNumber,
+                details: {
+                  requisitionNumber: requisition.requisitionNumber,
+                  projectName: project?.name,
+                  supplierName: supplier?.name,
+                  totalAmount: purchaseOrder.totalAmount
+                },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.headers['user-agent'] || undefined
+              });
+            } catch (logError) {
+              console.error("Error logging PO creation:", logError);
+            }
           } catch (error: any) {
             // This should not happen now since we check for duplicates before updating status
             // But keep error handling for other potential PO creation errors
@@ -5784,6 +5868,30 @@ All updates are now active in your Civcon Office system.
         confirmationChecked: true,
         status: 'issued'
       });
+
+      // Log the emergency PO creation to system logs
+      try {
+        await storage.createSystemLog({
+          userId: userId,
+          userName: createdByName,
+          userEmail: user?.email,
+          action: 'emergency_po_created',
+          entityType: 'emergency_po',
+          entityId: emergencyPo.id,
+          entityNumber: emergencyPo.epoNumber,
+          details: {
+            projectName: project?.name,
+            supplierName: supplier?.name,
+            plantAsset,
+            breakdownDescription,
+            estimatedCost
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (logError) {
+        console.error("Error logging emergency PO creation:", logError);
+      }
 
       // Create notification for all finance users
       try {

@@ -176,9 +176,24 @@ export function setupAuth(app: Express) {
           return next(err);
         }
         
-        // Update last login time
+        // Update last login time and log the login event
         try {
           await storage.updateUser(user.id, { lastLoginAt: new Date() });
+          
+          // Log the login to system logs
+          await storage.createSystemLog({
+            userId: user.id,
+            userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+            userEmail: user.email,
+            action: 'login',
+            entityType: 'session',
+            details: {
+              loginMethod: 'password',
+              timestamp: new Date().toISOString()
+            },
+            ipAddress: req.ip || 'unknown',
+            userAgent: req.headers['user-agent'] || undefined
+          });
         } catch (error) {
           console.error("Error updating last login time:", error);
           // Don't fail login if this fails
@@ -195,12 +210,32 @@ export function setupAuth(app: Express) {
     })(req, res, next);
   });
 
-  app.post("/api/logout", (req, res, next) => {
-    req.logout((err) => {
+  app.post("/api/logout", async (req: any, res, next) => {
+    // Log the logout event before destroying the session
+    if (req.user) {
+      try {
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+          userEmail: req.user.email,
+          action: 'logout',
+          entityType: 'session',
+          details: {
+            timestamp: new Date().toISOString()
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (error) {
+        console.error("Error logging logout event:", error);
+      }
+    }
+    
+    req.logout((err: any) => {
       if (err) return next(err);
       
       // Destroy the session completely
-      req.session.destroy((err) => {
+      req.session.destroy((err: any) => {
         if (err) {
           console.error("Error destroying session:", err);
         }
