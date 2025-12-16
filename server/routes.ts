@@ -5619,6 +5619,33 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // System Logs routes - for tracking user activity
+  app.get('/api/system-logs', isAuthenticated, async (req: any, res) => {
+    try {
+      // Only admin and finance users can view system logs
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Only admin and finance users can view system logs" });
+      }
+
+      const { limit, offset, userId, action, entityType, startDate, endDate } = req.query;
+      
+      const options: any = {};
+      if (limit) options.limit = parseInt(limit as string);
+      if (offset) options.offset = parseInt(offset as string);
+      if (userId) options.userId = userId as string;
+      if (action) options.action = action as string;
+      if (entityType) options.entityType = entityType as string;
+      if (startDate) options.startDate = new Date(startDate as string);
+      if (endDate) options.endDate = new Date(endDate as string);
+
+      const result = await storage.getSystemLogs(options);
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching system logs:", error);
+      res.status(500).json({ message: "Failed to fetch system logs" });
+    }
+  });
+
   // Emergency PO routes
   app.get('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
     try {
