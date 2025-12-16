@@ -25,6 +25,7 @@ import {
   employeeCertifications,
   emergencyPos,
   vehicles,
+  systemLogs,
   type User, 
   type Project, 
   type ProjectDeliveryAddress,
@@ -49,7 +50,8 @@ import {
   type CertificationType,
   type EmployeeCertification,
   type EmergencyPo,
-  type Vehicle
+  type Vehicle,
+  type SystemLog
 } from "@shared/schema";
 import type { 
   UpsertUser, 
@@ -75,7 +77,8 @@ import type {
   InsertCertificationType,
   InsertEmployeeCertification,
   InsertEmergencyPo,
-  InsertVehicle
+  InsertVehicle,
+  InsertSystemLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "drizzle-orm";
@@ -309,6 +312,18 @@ export interface IStorage {
   createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   updateVehicle(id: number, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined>;
   deleteVehicle(id: number): Promise<boolean>;
+
+  // System Log operations for activity tracking
+  getSystemLogs(options?: {
+    limit?: number;
+    offset?: number;
+    userId?: string;
+    action?: string;
+    entityType?: string;
+    startDate?: Date;
+    endDate?: Date;
+  }): Promise<{ logs: SystemLog[]; total: number }>;
+  createSystemLog(log: InsertSystemLog): Promise<SystemLog>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2656,6 +2671,72 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
       return false;
+    }
+  }
+
+  // System Log operations for activity tracking
+  async getSystemLogs(options?: {
+    limit?: number;
+    offset?: number;
+    userId?: string;
+    action?: string;
+    entityType?: string;
+    startDate?: Date;
+    endDate?: Date;
+  }): Promise<{ logs: SystemLog[]; total: number }> {
+    try {
+      const limit = options?.limit || 50;
+      const offset = options?.offset || 0;
+      
+      const conditions = [];
+      
+      if (options?.userId) {
+        conditions.push(eq(systemLogs.userId, options.userId));
+      }
+      if (options?.action) {
+        conditions.push(eq(systemLogs.action, options.action));
+      }
+      if (options?.entityType) {
+        conditions.push(eq(systemLogs.entityType, options.entityType));
+      }
+      if (options?.startDate) {
+        conditions.push(gte(systemLogs.timestamp, options.startDate));
+      }
+      if (options?.endDate) {
+        conditions.push(lte(systemLogs.timestamp, options.endDate));
+      }
+      
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+      
+      const [logs, countResult] = await Promise.all([
+        db.select()
+          .from(systemLogs)
+          .where(whereClause)
+          .orderBy(desc(systemLogs.timestamp))
+          .limit(limit)
+          .offset(offset),
+        db.select({ count: count() })
+          .from(systemLogs)
+          .where(whereClause)
+      ]);
+      
+      return {
+        logs,
+        total: countResult[0]?.count || 0
+      };
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getSystemLogs', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  async createSystemLog(log: InsertSystemLog): Promise<SystemLog> {
+    try {
+      const [newLog] = await db.insert(systemLogs).values(log).returning();
+      return newLog;
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('createSystemLog', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { log });
+      throw error;
     }
   }
 }
