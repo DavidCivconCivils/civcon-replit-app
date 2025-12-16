@@ -825,3 +825,31 @@ export const insertVehicleSchema = createInsertSchema(vehicles).omit({
 
 export type Vehicle = typeof vehicles.$inferSelect;
 export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
+
+// System Logs table - tracks user activity for workflow visibility
+export const systemLogs = pgTable("system_logs", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }),
+  userName: varchar("user_name", { length: 255 }), // Stored for historical reference
+  userEmail: varchar("user_email", { length: 255 }), // Stored for quick filtering
+  action: varchar("action", { length: 100 }).notNull(), // 'login', 'logout', 'requisition_created', 'requisition_approved', 'requisition_rejected', 'po_created', 'emergency_po_created'
+  entityType: varchar("entity_type", { length: 50 }), // 'requisition', 'purchase_order', 'emergency_po', 'session'
+  entityId: integer("entity_id"), // ID of the related entity
+  entityNumber: varchar("entity_number", { length: 100 }), // REQ-001, PO-001, EPO-001 etc.
+  details: jsonb("details"), // Additional context like project name, supplier name, amount, etc.
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+}, (table) => [
+  index("idx_system_logs_user_id").on(table.userId),
+  index("idx_system_logs_action").on(table.action),
+  index("idx_system_logs_timestamp").on(table.timestamp),
+]);
+
+export const insertSystemLogSchema = createInsertSchema(systemLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+export type SystemLog = typeof systemLogs.$inferSelect;
+export type InsertSystemLog = z.infer<typeof insertSystemLogSchema>;
