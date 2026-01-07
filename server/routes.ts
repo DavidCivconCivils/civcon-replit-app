@@ -2946,6 +2946,111 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Get itemized export data for purchase orders - splits each PO into individual item rows
+  app.get('/api/purchase-orders/export-items', isAuthenticated, async (req: any, res) => {
+    try {
+      const purchaseOrders = await storage.getPurchaseOrders();
+      
+      // First apply role-based filtering (same as main /api/purchase-orders endpoint)
+      const allRequisitionIds = [...new Set(purchaseOrders.map(po => po.requisitionId))];
+      const allRequisitions = await Promise.all(
+        allRequisitionIds.map(id => storage.getRequisition(id))
+      );
+      const allRequisitionMap = new Map(allRequisitions.filter(Boolean).map(req => [req!.id, req]));
+      
+      // Apply role-based access control
+      let authorizedOrders;
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
+        authorizedOrders = purchaseOrders;
+      } else {
+        // Regular users only see their own requisitions
+        authorizedOrders = purchaseOrders.filter(order => {
+          const requisition = allRequisitionMap.get(order.requisitionId);
+          return requisition && requisition.requestedById === req.user.id;
+        });
+      }
+      
+      // Filter by IDs if provided (only from authorized orders)
+      const orderIds = req.query.ids ? req.query.ids.split(',').map((id: string) => parseInt(id)) : null;
+      const filteredPOs = orderIds 
+        ? authorizedOrders.filter(po => orderIds.includes(po.id))
+        : authorizedOrders;
+      
+      // Batch fetch related data
+      const requisitionIds = [...new Set(filteredPOs.map(po => po.requisitionId))];
+      const requisitions = await Promise.all(
+        requisitionIds.map(id => storage.getRequisition(id))
+      );
+      const requisitionMap = new Map(requisitions.filter(Boolean).map(req => [req!.id, req]));
+      
+      // Batch fetch items for all requisitions
+      const itemsPromises = requisitionIds.map(id => storage.getRequisitionItems(id));
+      const allItems = await Promise.all(itemsPromises);
+      const itemsMap = new Map(requisitionIds.map((id, idx) => [id, allItems[idx]]));
+      
+      // Batch fetch projects and suppliers
+      const projectIds = [...new Set(requisitions.filter(Boolean).map(req => req!.projectId))];
+      const supplierIds = [...new Set(requisitions.filter(Boolean).map(req => req!.supplierId))];
+      
+      const [projects, suppliers] = await Promise.all([
+        Promise.all(projectIds.map(id => storage.getProject(id))),
+        Promise.all(supplierIds.map(id => storage.getSupplier(id)))
+      ]);
+      
+      const projectMap = new Map(projects.filter(Boolean).map(proj => [proj!.id, proj]));
+      const supplierMap = new Map(suppliers.filter(Boolean).map(supp => [supp!.id, supp]));
+      
+      // Build itemized export data - one row per item
+      const exportData: Array<{
+        poNumber: string;
+        poStatus: string;
+        issueDate: string;
+        projectName: string;
+        supplierName: string;
+        requisitionNumber: string;
+        itemDescription: string;
+        quantity: string;
+        unit: string;
+        unitPrice: string;
+        lineTotal: string;
+        poTotal: string;
+        approvedBy: string;
+      }> = [];
+      
+      for (const po of filteredPOs) {
+        const requisition = requisitionMap.get(po.requisitionId);
+        if (!requisition) continue;
+        
+        const project = projectMap.get(requisition.projectId);
+        const supplier = supplierMap.get(requisition.supplierId);
+        const items = itemsMap.get(po.requisitionId) || [];
+        
+        for (const item of items) {
+          exportData.push({
+            poNumber: po.poNumber || '',
+            poStatus: po.status || '',
+            issueDate: po.issueDate || '',
+            projectName: project?.name || '',
+            supplierName: supplier?.name || '',
+            requisitionNumber: requisition.requisitionNumber || '',
+            itemDescription: item.description || '',
+            quantity: String(item.quantity || ''),
+            unit: item.unit || '',
+            unitPrice: String(item.unitPrice || ''),
+            lineTotal: String(item.totalPrice || ''),
+            poTotal: String(po.totalAmount || ''),
+            approvedBy: po.approvedByName || ''
+          });
+        }
+      }
+      
+      res.json(exportData);
+    } catch (error) {
+      console.error("Error fetching itemized purchase order data:", error);
+      res.status(500).json({ message: "Failed to fetch itemized purchase order data" });
+    }
+  });
+
   // Get email delivery status for purchase orders - MUST be before :id route
   app.get('/api/purchase-orders/email-status', isAuthenticated, async (req: any, res) => {
     try {

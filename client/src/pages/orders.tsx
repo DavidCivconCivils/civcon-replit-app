@@ -567,8 +567,8 @@ export default function Orders() {
     }
   };
 
-  // Excel export function
-  const handleExcelExport = () => {
+  // Excel export function - exports itemized data (one row per item)
+  const handleExcelExport = async () => {
     // Determine which orders to export: selected orders or all filtered orders
     const ordersToExport = isMultiSelectMode && selectedOrders.length > 0
       ? purchaseOrders.filter(order => selectedOrders.includes(order.id))
@@ -583,53 +583,91 @@ export default function Orders() {
       return;
     }
 
-    // Prepare data for Excel
-    const excelData = ordersToExport.map(order => {
-      return {
-        'PO Number': order.poNumber || '',
-        'Status': order.status || '',
-        'Issue Date': formatDate(order.issueDate),
-        'Total Amount': `£${order.totalAmount}`,
-        'Project': order.project?.name || '',
-        'Supplier': order.supplier?.name || '',
-        'Requisition Number': order.requisitionId || '',
-        'Approved By': order.approvedById || '',
-      };
-    });
+    try {
+      // Fetch itemized export data from API
+      const orderIds = ordersToExport.map(o => o.id).join(',');
+      const response = await fetch(`/api/purchase-orders/export-items?ids=${orderIds}`, {
+        credentials: 'include'
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch export data');
+      }
+      
+      const itemizedData = await response.json();
+      
+      if (itemizedData.length === 0) {
+        toast({
+          title: "No items to export",
+          description: "The selected orders have no items.",
+          variant: "destructive"
+        });
+        return;
+      }
 
-    // Create worksheet
-    const worksheet = XLSX.utils.json_to_sheet(excelData);
-    
-    // Auto-size columns
-    const columnWidths = [
-      { wch: 15 }, // PO Number
-      { wch: 12 }, // Status
-      { wch: 12 }, // Issue Date
-      { wch: 15 }, // Total Amount
-      { wch: 30 }, // Project
-      { wch: 30 }, // Supplier
-      { wch: 20 }, // Requisition Number
-      { wch: 20 }, // Approved By
-    ];
-    worksheet['!cols'] = columnWidths;
+      // Prepare data for Excel - one row per item
+      const excelData = itemizedData.map((row: any) => ({
+        'PO Number': row.poNumber,
+        'Status': row.poStatus,
+        'Issue Date': formatDate(row.issueDate),
+        'Project': row.projectName,
+        'Supplier': row.supplierName,
+        'Requisition Number': row.requisitionNumber,
+        'Item Description': row.itemDescription,
+        'Quantity': row.quantity,
+        'Unit': row.unit,
+        'Unit Price': `£${parseFloat(row.unitPrice || 0).toFixed(2)}`,
+        'Line Total': `£${parseFloat(row.lineTotal || 0).toFixed(2)}`,
+        'PO Total': `£${parseFloat(row.poTotal || 0).toFixed(2)}`,
+        'Approved By': row.approvedBy,
+      }));
 
-    // Create workbook
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Purchase Orders');
+      // Create worksheet
+      const worksheet = XLSX.utils.json_to_sheet(excelData);
+      
+      // Auto-size columns
+      const columnWidths = [
+        { wch: 12 }, // PO Number
+        { wch: 10 }, // Status
+        { wch: 12 }, // Issue Date
+        { wch: 25 }, // Project
+        { wch: 25 }, // Supplier
+        { wch: 18 }, // Requisition Number
+        { wch: 40 }, // Item Description
+        { wch: 10 }, // Quantity
+        { wch: 10 }, // Unit
+        { wch: 12 }, // Unit Price
+        { wch: 12 }, // Line Total
+        { wch: 12 }, // PO Total
+        { wch: 20 }, // Approved By
+      ];
+      worksheet['!cols'] = columnWidths;
 
-    // Generate filename with date
-    const date = new Date().toISOString().split('T')[0];
-    const filename = isMultiSelectMode && selectedOrders.length > 0
-      ? `PO_Export_Selected_${date}.xlsx`
-      : `PO_Export_${date}.xlsx`;
+      // Create workbook
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Purchase Orders');
 
-    // Download
-    XLSX.writeFile(workbook, filename);
+      // Generate filename with date
+      const date = new Date().toISOString().split('T')[0];
+      const filename = isMultiSelectMode && selectedOrders.length > 0
+        ? `PO_Items_Export_Selected_${date}.xlsx`
+        : `PO_Items_Export_${date}.xlsx`;
 
-    toast({
-      title: "Export successful",
-      description: `${ordersToExport.length} purchase orders exported to Excel.`,
-    });
+      // Download
+      XLSX.writeFile(workbook, filename);
+
+      toast({
+        title: "Export successful",
+        description: `${itemizedData.length} item rows from ${ordersToExport.length} purchase orders exported to Excel.`,
+      });
+    } catch (error) {
+      console.error('Excel export error:', error);
+      toast({
+        title: "Export failed",
+        description: "Failed to export purchase orders. Please try again.",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
