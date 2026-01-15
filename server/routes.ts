@@ -2267,15 +2267,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const targetUsers = contractsManagers.length > 0 ? contractsManagers : users.filter(user => user.role === 'finance' || user.role === 'admin');
           
           if (targetUsers.length > 0) {
-            // Prepare email recipients
-            const primaryRecipient = targetUsers[0].email;
-            const ccRecipients = targetUsers.slice(1).map(user => user.email);
-            if (requester.email !== primaryRecipient && !ccRecipients.includes(requester.email)) {
-              ccRecipients.push(requester.email);
-            }
+            // Get requester name for notification
+            const requesterName = `${requester.firstName || ''} ${requester.lastName || ''}`.trim() || requester.email;
             
-            // Email to contracts managers is now handled by NotificationService.notifyRequisitionApproval
-            console.log('Contracts manager notification will be sent via NotificationService');
+            // Send notifications and emails to contracts managers via NotificationService
+            await notificationService.notifyRequisitionApproval(
+              requisition.id,
+              requisition.requisitionNumber,
+              requesterName,
+              parseFloat(requisition.totalAmount).toFixed(2)
+            );
+            console.log(`Contracts manager notification sent for ${requisition.requisitionNumber}`);
           } else {
             console.warn('No contracts managers or finance/admin users found to notify');
           }
