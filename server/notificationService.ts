@@ -33,14 +33,16 @@ export class NotificationService {
     // Send emails to contracts managers
     for (const user of targetUsers) {
       try {
+        const userName = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Team Member';
         await sendEmail({
           to: user.email,
           subject: `New Requisition Requires Your Approval - ${requisitionNumber}`,
+          text: `Hello ${userName},\n\n${requestedByName} has submitted a new requisition that requires your approval:\n\nRequisition Number: ${requisitionNumber}\nSubmitted by: ${requestedByName}\nTotal Amount: £${totalAmount}\nStatus: Pending Contracts Manager Approval\n\nPlease review and approve this requisition so it can proceed to Finance for final approval.\n\nView at: ${process.env.BASE_URL || 'https://civcon-office.replit.app'}/requisitions\n\nThis is an automated notification from Civcon Office Procurement System.`,
           html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
               <h2 style="color: #2563eb;">New Requisition Requires Contracts Approval</h2>
               
-              <p>Hello ${user.name},</p>
+              <p>Hello ${userName},</p>
               
               <p><strong>${requestedByName}</strong> has submitted a new requisition that requires your approval:</p>
               
