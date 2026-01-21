@@ -84,3 +84,27 @@ Preferred communication style: Simple, everyday language.
 - **Database**: Neon (PostgreSQL serverless database).
 - **Email Service**: Office 365 SMTP.
 - **PDF Generation**: jsPDF.
+
+## Agent Skills
+
+### frontend-ui-ux (Designer-Turned-Developer)
+When activated, I approach design work as a designer who learned to code - seeing what pure developers miss about spacing, color harmony, micro-interactions, and the "feel" that makes interfaces memorable.
+
+**Design Process:**
+1. Commit to a BOLD aesthetic direction before coding
+2. Define purpose, tone (e.g., minimalist, luxury, playful, brutalist), constraints, and differentiation
+3. Execute with precision and intentionality
+
+**Aesthetic Guidelines:**
+- Typography: Distinctive fonts, avoid generic (Arial, Inter, Roboto, system fonts)
+- Color: Cohesive palettes with CSS variables, dominant colors with sharp accents
+- Motion: High-impact moments, staggered reveals, scroll-triggering, surprising hover states
+- Spatial: Unexpected layouts, asymmetry, grid-breaking, generous negative space
+- Details: Atmosphere and depth via textures, gradients, shadows, decorative elements
+
+**Anti-Patterns (NEVER):**
+- Generic fonts or cliched color schemes (purple gradients on white)
+- Predictable layouts and cookie-cutter design
+- Lack of context-specific character
+
+**Execution:** Match implementation complexity to aesthetic vision - elaborate for maximalist, restrained for minimalist. Each design should be unique and memorable.
