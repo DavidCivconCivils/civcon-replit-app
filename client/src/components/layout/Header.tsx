@@ -26,7 +26,8 @@ export default function Header() {
 
   return (
     <header className="bg-white shadow-sm z-10">
-      <div className="px-2 sm:px-3 md:px-4 lg:px-6 xl:px-8 py-2 sm:py-3 md:py-4">
+      {/* pl-14 on mobile/tablet leaves room for the hamburger menu button (hidden at md:) */}
+      <div className="pl-14 pr-2 md:pl-4 md:pr-4 lg:px-6 xl:px-8 py-2 sm:py-3 md:py-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm sm:text-base md:text-lg font-semibold text-neutral-text truncate flex-1 min-w-0 pr-2">
             <span className="hidden md:inline">Civcon Office Management</span>
