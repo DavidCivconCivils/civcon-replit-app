@@ -877,52 +877,55 @@ export default function Requisitions() {
                                 )}
                               </div>
 
-                              {/* Quick actions row */}
-                              <div className="flex justify-end pt-1 border-t border-slate-100">
-                                <ResponsiveTableActions>
+                              {/* Quick actions row - hide when approval buttons are shown to avoid clutter */}
+                              {!needsAction && (
+                                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                                   <Button 
-                                    variant="ghost" 
+                                    variant="outline" 
                                     size="sm" 
-                                    className="h-9 w-9 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                    className="h-10 px-3 text-blue-600 border-blue-200 hover:bg-blue-50 rounded-lg font-medium"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handlePreviewRequisition(req.id);
                                     }}
                                   >
-                                    <Eye className="h-4 w-4" />
+                                    <Eye className="h-4 w-4 mr-1.5" />
+                                    View
                                   </Button>
                                   {(
                                     user?.role === "admin" || 
                                     (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "contracts_manager"))
                                   ) && (
                                     <Button 
-                                      variant="ghost" 
+                                      variant="outline" 
                                       size="sm" 
-                                      className="h-9 w-9 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                                      className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleEditRequisition(req.id);
                                       }}
                                     >
-                                      <Edit className="h-4 w-4" />
+                                      <Edit className="h-4 w-4 mr-1.5" />
+                                      Edit
                                     </Button>
                                   )}
                                   {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
                                     <Button 
-                                      variant="ghost" 
+                                      variant="outline" 
                                       size="sm" 
-                                      className="h-9 w-9 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                                      className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedRequisition(req.id);
                                         emailRequisitionMutation.mutate(req.id);
                                       }}
                                     >
-                                      <Mail className="h-4 w-4" />
+                                      <Mail className="h-4 w-4 mr-1.5" />
+                                      Email
                                     </Button>
                                   )}
-                                </ResponsiveTableActions>
-                              </div>
+                                </div>
+                              )}
                               
                               {/* Prominent approval actions for pending requisitions - Contracts Manager / Admin */}
                               {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
