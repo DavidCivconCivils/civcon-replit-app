@@ -828,9 +828,24 @@ export default function Requisitions() {
                       {requisitions.map((req) => {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                         const borderClass = getStatusBorderClass(req.status);
+                        const needsContractsApproval = req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin");
+                        const needsFinanceApproval = req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin");
+                        const needsAction = needsContractsApproval || needsFinanceApproval;
+                        const actionCardClass = needsContractsApproval 
+                          ? "ring-2 ring-amber-400 border-amber-300 bg-amber-50/30" 
+                          : needsFinanceApproval 
+                            ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30" 
+                            : "bg-white border-slate-100";
                         return (
-                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} bg-white rounded-xl shadow-sm border border-slate-100`}>
+                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
                             <div className="space-y-3">
+                              {/* Action needed banner for cards requiring approval */}
+                              {needsAction && (
+                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${needsContractsApproval ? 'bg-amber-500 text-white' : 'bg-blue-500 text-white'}`}>
+                                  <CheckCircle className="h-3.5 w-3.5" />
+                                  {needsContractsApproval ? 'Awaiting Your Approval' : 'Ready for Final Approval'}
+                                </div>
+                              )}
                               <div className="flex justify-between items-start">
                                 <div>
                                   <p className="text-sm font-semibold font-mono text-slate-800">{req.requisitionNumber}</p>
@@ -862,12 +877,13 @@ export default function Requisitions() {
                                 )}
                               </div>
 
+                              {/* Quick actions row */}
                               <div className="flex justify-end pt-1 border-t border-slate-100">
                                 <ResponsiveTableActions>
                                   <Button 
                                     variant="ghost" 
                                     size="sm" 
-                                    className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                    className="h-9 w-9 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handlePreviewRequisition(req.id);
@@ -882,7 +898,7 @@ export default function Requisitions() {
                                     <Button 
                                       variant="ghost" 
                                       size="sm" 
-                                      className="h-8 w-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                                      className="h-9 w-9 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleEditRequisition(req.id);
@@ -895,7 +911,7 @@ export default function Requisitions() {
                                     <Button 
                                       variant="ghost" 
                                       size="sm" 
-                                      className="h-8 w-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                                      className="h-9 w-9 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedRequisition(req.id);
@@ -905,72 +921,74 @@ export default function Requisitions() {
                                       <Mail className="h-4 w-4" />
                                     </Button>
                                   )}
-                                  {/* Contracts manager and admin can approve/deny pending requisitions */}
-                                  {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
-                                    <>
-                                      <Button 
-                                        variant="ghost" 
-                                        size="sm" 
-                                        className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleApproveRequisition(req.id);
-                                        }}
-                                        data-testid={`button-mobile-approve-${req.id}`}
-                                        title="Approve requisition"
-                                      >
-                                        <CheckCircle className="h-4 w-4" />
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setRequisitionToApprove(req.id);
-                                          setShowApprovalDialog(true);
-                                        }}
-                                        data-testid={`button-mobile-deny-${req.id}`}
-                                        title="Deny requisition"
-                                      >
-                                        <XCircle className="h-4 w-4" />
-                                      </Button>
-                                    </>
-                                  )}
-                                  {/* Finance and admin can approve/deny contracts_approved requisitions (final approval + PO creation) */}
-                                  {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                    <>
-                                      <Button 
-                                        variant="ghost" 
-                                        size="sm" 
-                                        className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleApproveRequisition(req.id);
-                                        }}
-                                        data-testid={`button-mobile-final-approve-${req.id}`}
-                                        title="Final approval - Create PO"
-                                      >
-                                        <CheckCircle className="h-4 w-4" />
-                                      </Button>
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setRequisitionToApprove(req.id);
-                                          setShowApprovalDialog(true);
-                                        }}
-                                        data-testid={`button-mobile-final-deny-${req.id}`}
-                                        title="Deny requisition"
-                                      >
-                                        <XCircle className="h-4 w-4" />
-                                      </Button>
-                                    </>
-                                  )}
                                 </ResponsiveTableActions>
                               </div>
+                              
+                              {/* Prominent approval actions for pending requisitions - Contracts Manager / Admin */}
+                              {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                <div className="flex gap-2 pt-3 border-t border-amber-200 mt-2">
+                                  <Button 
+                                    variant="default"
+                                    size="sm" 
+                                    className="flex-1 h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleApproveRequisition(req.id);
+                                    }}
+                                    data-testid={`button-mobile-approve-${req.id}`}
+                                  >
+                                    <CheckCircle className="h-4 w-4 mr-2" />
+                                    Approve
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-11 border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 font-medium rounded-lg"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRequisitionToApprove(req.id);
+                                      setShowApprovalDialog(true);
+                                    }}
+                                    data-testid={`button-mobile-deny-${req.id}`}
+                                  >
+                                    <XCircle className="h-4 w-4 mr-2" />
+                                    Deny
+                                  </Button>
+                                </div>
+                              )}
+                              
+                              {/* Prominent approval actions for contracts_approved requisitions - Finance / Admin (Final approval + PO) */}
+                              {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                <div className="flex gap-2 pt-3 border-t border-blue-200 mt-2">
+                                  <Button 
+                                    variant="default"
+                                    size="sm" 
+                                    className="flex-1 h-11 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg shadow-sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleApproveRequisition(req.id);
+                                    }}
+                                    data-testid={`button-mobile-final-approve-${req.id}`}
+                                  >
+                                    <CheckCircle className="h-4 w-4 mr-2" />
+                                    Approve & Create PO
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-11 border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 font-medium rounded-lg"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRequisitionToApprove(req.id);
+                                      setShowApprovalDialog(true);
+                                    }}
+                                    data-testid={`button-mobile-final-deny-${req.id}`}
+                                  >
+                                    <XCircle className="h-4 w-4 mr-2" />
+                                    Deny
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           </MobileCardItem>
                         );
