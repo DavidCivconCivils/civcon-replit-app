@@ -18,6 +18,7 @@ const formSchema = insertProjectSchema.extend({
   what3words: z.string().optional(),
   siteContactName: z.string().optional(),
   siteContactPhone: z.string().optional(),
+  qbprojref: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -43,6 +44,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       what3words: project?.what3words || "",
       siteContactName: project?.siteContactName || "",
       siteContactPhone: project?.siteContactPhone || "",
+      qbprojref: project?.qbprojref || "",
     },
   });
 
@@ -241,6 +243,19 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                       <SelectItem value="on hold">On Hold</SelectItem>
                     </SelectContent>
                   </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="qbprojref"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>QB Project Ref</FormLabel>
+                  <FormControl>
+                    <Input placeholder="QuickBooks project reference" {...field} />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
