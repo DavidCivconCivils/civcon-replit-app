@@ -56,6 +56,7 @@ export const projects = pgTable("projects", {
   what3words: varchar("what3words", { length: 255 }),
   siteContactName: varchar("site_contact_name", { length: 255 }), // Site contact person name
   siteContactPhone: varchar("site_contact_phone", { length: 50 }), // Site contact phone number
+  qbprojref: varchar("qbprojref", { length: 100 }), // QuickBooks Project Reference for export
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
