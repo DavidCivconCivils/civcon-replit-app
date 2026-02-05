@@ -156,7 +156,7 @@ export default function TrainingMatrix() {
                 }}
               />
             )}
-            {activeView === "calendar" && <CalendarView certifications={certifications} setActiveView={setActiveView} />}
+            {activeView === "calendar" && <CalendarView certifications={certifications} employees={employees} setActiveView={setActiveView} />}
           </>
         )}
       </div>
@@ -333,10 +333,15 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
   onAddTraining: () => void;
   onViewExpired: () => void;
 }) {
+  // Only count active employees for stats and alerts
+  const activeEmployees = employees.filter(emp => emp.status === 'active');
+  const activeEmployeeIds = new Set(activeEmployees.map(emp => emp.id));
+  const activeCertifications = certifications.filter(cert => activeEmployeeIds.has(cert.employeeId));
+  
   const stats = {
-    totalEmployees: employees.length,
-    expiringSoon: certifications.filter(cert => getCertificationStatus(cert) === 'Expiring Soon').length,
-    expired: certifications.filter(cert => {
+    totalEmployees: activeEmployees.length,
+    expiringSoon: activeCertifications.filter(cert => getCertificationStatus(cert) === 'Expiring Soon').length,
+    expired: activeCertifications.filter(cert => {
       const status = getCertificationStatus(cert);
       return status === 'Expired' || status === 'Revoked' || status === 'Suspended';
     }).length,
@@ -1017,12 +1022,17 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
   );
 }
 
-function CalendarView({ certifications, setActiveView }: { certifications: EmployeeCertification[]; setActiveView: (view: ActiveView) => void }) {
+function CalendarView({ certifications, employees, setActiveView }: { certifications: EmployeeCertification[]; employees: Employee[]; setActiveView: (view: ActiveView) => void }) {
   const today = new Date();
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 
+  // Only show renewals for active employees
+  const activeEmployeeIds = new Set(employees.filter(emp => emp.status === 'active').map(emp => emp.id));
+  
   const upcomingRenewals = certifications
     .filter(cert => {
+      // Exclude inactive employees from renewal alerts
+      if (!activeEmployeeIds.has(cert.employeeId)) return false;
       const expiryDate = new Date(cert.expiryDate);
       return expiryDate > today && expiryDate <= thirtyDaysFromNow;
     })
