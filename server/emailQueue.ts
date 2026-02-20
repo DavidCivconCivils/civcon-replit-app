@@ -291,7 +291,7 @@ class EmailQueueService {
         }
       }
       
-      // Trigger queue processing immediately (non-blocking) for fast delivery
+      this.consecutiveEmpty = 0;
       setImmediate(() => this.processQueue());
       
       return queueItem.id;
@@ -344,17 +344,14 @@ class EmailQueueService {
   // Process pending emails in the queue
   private async processQueue() {
     if (this.isProcessing) {
-      return; // Already processing
+      return;
     }
 
     this.isProcessing = true;
-    console.log('Starting email queue processing...');
 
     try {
-      // First, clean up any emails that are marked as 'sent' but still in queue
       await this.cleanupSentEmails();
 
-      // Get pending emails (up to 10 at a time)
       const pendingEmails = await db
         .select()
         .from(emailQueue)
@@ -366,7 +363,13 @@ class EmailQueueService {
         )
         .limit(10);
 
-      console.log(`Found ${pendingEmails.length} pending emails to process`);
+      if (pendingEmails.length === 0) {
+        this.consecutiveEmpty++;
+        return;
+      }
+
+      this.consecutiveEmpty = 0;
+      console.log(`Processing ${pendingEmails.length} pending emails...`);
 
       for (const emailItem of pendingEmails) {
         await this.processEmailItem(emailItem);
@@ -571,14 +574,24 @@ class EmailQueueService {
     }
   }
 
-  // Start the queue processor with regular intervals for background email processing
-  private startQueueProcessor() {
-    // Process queue every 30 seconds for fast background email delivery
-    setInterval(() => {
-      this.processQueue();
-    }, 30000);
+  private consecutiveEmpty = 0;
 
-    console.log('Email queue processor ENABLED - automatic background email processing every 30 seconds');
+  private startQueueProcessor() {
+    const baseInterval = 30000;
+    const maxInterval = 120000;
+
+    const scheduleNext = () => {
+      const delay = this.consecutiveEmpty >= 3
+        ? Math.min(baseInterval * Math.pow(2, this.consecutiveEmpty - 2), maxInterval)
+        : baseInterval;
+      setTimeout(async () => {
+        await this.processQueue();
+        scheduleNext();
+      }, delay);
+    };
+
+    console.log('Email queue processor ENABLED - adaptive polling (30s-120s)');
+    scheduleNext();
   }
 
   // Get queue statistics
