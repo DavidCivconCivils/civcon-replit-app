@@ -115,13 +115,13 @@ export default function UsersPage() {
   // Fetch active sessions
   const { data: activeSessions = [] } = useQuery<string[]>({
     queryKey: ["/api/users/active-sessions"],
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 120000, // Refresh every 2 minutes
   });
 
   // Fetch emergency breakdown weekly usage
   const { data: emergencyUsage = [], isLoading: isLoadingEmergency } = useQuery<EmergencyUsage[]>({
     queryKey: ["/api/emergency-pos/weekly-usage"],
-    refetchInterval: 60000, // Refresh every minute
+    refetchInterval: 300000, // Refresh every 5 minutes
   });
 
   // Form setup

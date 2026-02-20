@@ -8,12 +8,14 @@ import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
 import * as XLSX from 'xlsx';
+import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
 import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
+import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -704,7 +706,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Supplier routes
-  app.get('/api/suppliers', isAuthenticated, async (req: any, res) => {
+  app.get('/api/suppliers', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const { search } = req.query;
       
@@ -791,6 +793,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await Promise.all(preferredSupplierPromises);
       
+      invalidateCache('/api/suppliers');
+      invalidateCache('/api/dashboard');
       res.status(201).json(supplier);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -871,6 +875,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      invalidateCache('/api/suppliers');
+      invalidateCache('/api/dashboard');
       res.json(updatedSupplier);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -902,6 +908,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Supplier not found" });
       }
       
+      invalidateCache('/api/suppliers');
+      invalidateCache('/api/dashboard');
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting supplier:", error);
@@ -2358,7 +2366,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
-      // Return response
+      // Invalidate caches and return response
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/dashboard');
       res.status(201).json(requisition);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -2417,7 +2427,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         await storage.createRequisitionItems(id, items);
       }
 
-      // Return updated requisition
+      // Invalidate caches and return updated requisition
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/dashboard');
       res.json(updatedRequisition);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -2831,6 +2843,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/dashboard');
       res.json(updatedRequisition);
     } catch (error) {
       console.error("Error updating requisition status:", error);
@@ -2850,94 +2864,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Purchase Order routes - optimized for performance
+  // Purchase Order routes - optimized for performance (no server cache - role-filtered per user)
   app.get('/api/purchase-orders', isAuthenticated, async (req: any, res) => {
     try {
-      const purchaseOrders = await storage.getPurchaseOrders();
+      const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
-      // Batch fetch related data for better performance
-      const requisitionIds = [...new Set(purchaseOrders.map(po => po.requisitionId))];
-      const requisitions = await Promise.all(
-        requisitionIds.map(async id => {
-          try {
-            return await storage.getRequisition(id);
-          } catch (error) {
-            console.error(`Error fetching requisition ${id}:`, error);
-            return null;
-          }
-        })
-      );
-      
-      const validRequisitions = requisitions.filter(Boolean);
-      const requisitionMap = new Map(validRequisitions.map(req => [req!.id, req]));
-      
-      const projectIds = [...new Set(validRequisitions.map(req => req!.projectId))];
-      const supplierIds = [...new Set(validRequisitions.map(req => req!.supplierId))];
-      
-      // Batch fetch projects and suppliers
-      const [projects, suppliers] = await Promise.all([
-        Promise.all(projectIds.map(async id => {
-          try {
-            return await storage.getProject(id);
-          } catch (error) {
-            console.error(`Error fetching project ${id}:`, error);
-            return null;
-          }
-        })),
-        Promise.all(supplierIds.map(async id => {
-          try {
-            return await storage.getSupplier(id);
-          } catch (error) {
-            console.error(`Error fetching supplier ${id}:`, error);
-            return null;
-          }
-        }))
-      ]);
-      
-      const projectMap = new Map(projects.filter(Boolean).map(proj => [proj!.id, proj]));
-      const supplierMap = new Map(suppliers.filter(Boolean).map(supp => [supp!.id, supp]));
-      
-      // Batch fetch approver information
-      const approverIds = [...new Set(purchaseOrders.map(po => po.approvedById))];
-      const approvers = await Promise.all(
-        approverIds.map(async id => {
-          try {
-            const user = await storage.getUser(id);
-            return user ? {
-              id: user.id,
-              name: user.firstName && user.lastName 
-                ? `${user.firstName} ${user.lastName}`.trim()
-                : user.email
-            } : null;
-          } catch (error) {
-            console.error(`Error fetching user ${id}:`, error);
-            return null;
-          }
-        })
-      );
-      const approverMap = new Map(approvers.filter(Boolean).map(approver => [approver!.id, approver!.name]));
-      
-      // Efficiently enhance orders with cached data
-      const enhancedOrders = purchaseOrders.map(order => {
-        const requisition = requisitionMap.get(order.requisitionId);
-        return {
-          ...order,
-          supplier: requisition ? supplierMap.get(requisition.supplierId) || null : null,
-          project: requisition ? projectMap.get(requisition.projectId) || null : null,
-          approvedByName: approverMap.get(order.approvedById) || null
-        };
-      });
-      
-      // Filter orders based on user role
       let filteredOrders;
       if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
-        // Admin, finance, and operations see all purchase orders
-        filteredOrders = enhancedOrders;
+        filteredOrders = enrichedOrders;
       } else {
-        // Regular users (requesters) only see purchase orders for their own requisitions
-        filteredOrders = enhancedOrders.filter(order => {
-          const requisition = requisitionMap.get(order.requisitionId);
-          return requisition && requisition.requestedById === req.user.id;
+        filteredOrders = enrichedOrders.filter((order: any) => {
+          return order.requisition && order.requisition.requestedById === req.user.id;
         });
       }
       
@@ -2951,58 +2888,27 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Get itemized export data for purchase orders - splits each PO into individual item rows
   app.get('/api/purchase-orders/export-items', isAuthenticated, async (req: any, res) => {
     try {
-      const purchaseOrders = await storage.getPurchaseOrders();
+      const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
-      // First apply role-based filtering (same as main /api/purchase-orders endpoint)
-      const allRequisitionIds = [...new Set(purchaseOrders.map(po => po.requisitionId))];
-      const allRequisitions = await Promise.all(
-        allRequisitionIds.map(id => storage.getRequisition(id))
-      );
-      const allRequisitionMap = new Map(allRequisitions.filter(Boolean).map(req => [req!.id, req]));
-      
-      // Apply role-based access control
       let authorizedOrders;
       if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
-        authorizedOrders = purchaseOrders;
+        authorizedOrders = enrichedOrders;
       } else {
-        // Regular users only see their own requisitions
-        authorizedOrders = purchaseOrders.filter(order => {
-          const requisition = allRequisitionMap.get(order.requisitionId);
-          return requisition && requisition.requestedById === req.user.id;
+        authorizedOrders = enrichedOrders.filter((order: any) => {
+          return order.requisition && order.requisition.requestedById === req.user.id;
         });
       }
       
-      // Filter by IDs if provided (only from authorized orders)
       const orderIds = req.query.ids ? req.query.ids.split(',').map((id: string) => parseInt(id)) : null;
       const filteredPOs = orderIds 
-        ? authorizedOrders.filter(po => orderIds.includes(po.id))
+        ? authorizedOrders.filter((po: any) => orderIds.includes(po.id))
         : authorizedOrders;
       
-      // Batch fetch related data
-      const requisitionIds = [...new Set(filteredPOs.map(po => po.requisitionId))];
-      const requisitions = await Promise.all(
-        requisitionIds.map(id => storage.getRequisition(id))
-      );
-      const requisitionMap = new Map(requisitions.filter(Boolean).map(req => [req!.id, req]));
-      
-      // Batch fetch items for all requisitions
+      const requisitionIds = [...new Set(filteredPOs.map((po: any) => po.requisitionId))];
       const itemsPromises = requisitionIds.map(id => storage.getRequisitionItems(id));
       const allItems = await Promise.all(itemsPromises);
       const itemsMap = new Map(requisitionIds.map((id, idx) => [id, allItems[idx]]));
       
-      // Batch fetch projects and suppliers
-      const projectIds = [...new Set(requisitions.filter(Boolean).map(req => req!.projectId))];
-      const supplierIds = [...new Set(requisitions.filter(Boolean).map(req => req!.supplierId))];
-      
-      const [projects, suppliers] = await Promise.all([
-        Promise.all(projectIds.map(id => storage.getProject(id))),
-        Promise.all(supplierIds.map(id => storage.getSupplier(id)))
-      ]);
-      
-      const projectMap = new Map(projects.filter(Boolean).map(proj => [proj!.id, proj]));
-      const supplierMap = new Map(suppliers.filter(Boolean).map(supp => [supp!.id, supp]));
-      
-      // Build itemized export data - one row per item
       const exportData: Array<{
         poNumber: string;
         poStatus: string;
@@ -3020,11 +2926,6 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }> = [];
       
       for (const po of filteredPOs) {
-        const requisition = requisitionMap.get(po.requisitionId);
-        if (!requisition) continue;
-        
-        const project = projectMap.get(requisition.projectId);
-        const supplier = supplierMap.get(requisition.supplierId);
         const items = itemsMap.get(po.requisitionId) || [];
         
         for (const item of items) {
@@ -3032,9 +2933,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             poNumber: po.poNumber || '',
             poStatus: po.status || '',
             issueDate: po.issueDate || '',
-            projectName: project?.name || '',
-            supplierName: supplier?.name || '',
-            requisitionNumber: requisition.requisitionNumber || '',
+            projectName: po.project?.name || '',
+            supplierName: po.supplier?.name || '',
+            requisitionNumber: po.requisition?.requisitionNumber || '',
             itemDescription: item.description || '',
             quantity: String(item.quantity || ''),
             unit: item.unit || '',
@@ -3855,6 +3756,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         console.warn(`⚠️ AUTO-SEND PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
       }
       
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/dashboard');
+      invalidateCache('/api/requisitions');
       res.status(201).json(purchaseOrder);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -3950,6 +3854,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Purchase order not found" });
       }
 
+      invalidateCache('/api/dashboard');
       res.json(updatedOrder);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -4004,6 +3909,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Log the deletion
       console.log(`Purchase order ${purchaseOrder.poNumber} deleted by user ${userInfo.userName} (${userId}) - Reason: ${reason}`);
 
+      invalidateCache('/api/dashboard');
       res.json({ 
         message: "Purchase order deleted successfully",
         auditTrail: {
@@ -5248,108 +5154,126 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 60 }), async (req: any, res) => {
     try {
-      // Get counts for dashboard
-      const users = await storage.getUsers();
-      const projects = await storage.getProjects();
-      const suppliers = await storage.getSuppliers();
-      const requisitions = await storage.getRequisitions();
-      const purchaseOrders = await storage.getPurchaseOrders();
-      const certifications = await storage.getAllEmployeeCertifications();
-
-      // Calculate stats
-      const totalUsers = users.length;
-      const totalProjects = projects.filter(p => p.status === 'active').length;
-      const totalSuppliers = suppliers.length;
-      const totalRequisitions = requisitions.length;
-      const pendingRequisitions = requisitions.filter(r => r.status === 'pending').length;
-      const approvedRequisitions = requisitions.filter(r => r.status === 'approved').length;
-      const totalPurchaseOrders = purchaseOrders.length;
-
-      // Calculate monthly spend (current month purchase orders only)
       const now = new Date();
       const currentMonth = now.getMonth();
       const currentYear = now.getFullYear();
-      const monthStart = new Date(currentYear, currentMonth, 1);
-      const monthEnd = new Date(currentYear, currentMonth + 1, 0);
-      
-      const monthlySpend = purchaseOrders
-        .filter(po => {
-          const poDate = new Date(po.issueDate);
-          return poDate >= monthStart && poDate <= monthEnd;
-        })
-        .reduce((total, po) => total + parseFloat(String(po.totalAmount) || '0'), 0);
-
-      // Aging requisitions - pending for more than 3 days
+      const monthStart = format(new Date(currentYear, currentMonth, 1), 'yyyy-MM-dd');
+      const monthEnd = format(new Date(currentYear, currentMonth + 1, 0), 'yyyy-MM-dd');
       const threeDaysAgo = new Date();
       threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-      const agingRequisitions = requisitions.filter(r => {
-        if (r.status !== 'pending') return false;
-        if (!r.createdAt) return false;
-        const createdDate = new Date(r.createdAt);
-        return createdDate < threeDaysAgo;
-      }).map(r => {
-        const project = projects.find(p => p.id === r.projectId);
-        const supplier = suppliers.find(s => s.id === r.supplierId);
-        const daysAging = r.createdAt ? Math.floor((Date.now() - new Date(r.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
-        return {
-          id: r.id,
-          requisitionNumber: r.requisitionNumber,
-          projectName: project?.name || 'Unknown',
-          supplierName: supplier?.name || 'Unknown',
-          totalAmount: r.totalAmount,
-          createdAt: r.createdAt,
-          daysAging
-        };
-      }).sort((a, b) => b.daysAging - a.daysAging).slice(0, 5);
-
-      // Training expirations - certificates expiring in next 30 days
+      const today = format(now, 'yyyy-MM-dd');
       const thirtyDaysFromNow = new Date();
       thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
-      const today = new Date();
-      const expiringCertifications = certifications.filter(c => {
-        const expiryDate = new Date(c.expiryDate);
-        return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
-      }).map(c => {
-        const daysUntilExpiry = Math.ceil((new Date(c.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+      const thirtyDaysStr = format(thirtyDaysFromNow, 'yyyy-MM-dd');
+
+      const [
+        countsResult,
+        monthlySpendResult,
+        agingReqsResult,
+        expiringCertsResult,
+        awaitingPOResult
+      ] = await Promise.all([
+        db.execute(sql`
+          SELECT
+            (SELECT COUNT(*) FROM users) as total_users,
+            (SELECT COUNT(*) FROM projects WHERE status = 'active') as total_projects,
+            (SELECT COUNT(*) FROM suppliers) as total_suppliers,
+            (SELECT COUNT(*) FROM requisitions) as total_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE status = 'pending') as pending_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE status = 'approved') as approved_requisitions,
+            (SELECT COUNT(*) FROM purchase_orders) as total_purchase_orders
+        `),
+        db.execute(sql`
+          SELECT COALESCE(SUM(CAST(total_amount AS NUMERIC)), 0) as monthly_spend
+          FROM purchase_orders
+          WHERE issue_date >= ${monthStart} AND issue_date <= ${monthEnd}
+        `),
+        db.execute(sql`
+          SELECT r.id, r.requisition_number, r.total_amount, r.created_at,
+                 p.name as project_name, s.name as supplier_name
+          FROM requisitions r
+          LEFT JOIN projects p ON r.project_id = p.id
+          LEFT JOIN suppliers s ON r.supplier_id = s.id
+          WHERE r.status = 'pending' AND r.created_at < ${threeDaysAgo.toISOString()}
+          ORDER BY r.created_at ASC
+          LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT ec.id, ec.expiry_date,
+                 e.first_name as employee_first_name, e.last_name as employee_last_name,
+                 ct.name as certification_name
+          FROM employee_certifications ec
+          JOIN employees e ON ec.employee_id = e.id
+          JOIN certification_types ct ON ec.certification_type_id = ct.id
+          WHERE e.status = 'active'
+            AND ec.expiry_date >= ${today}
+            AND ec.expiry_date <= ${thirtyDaysStr}
+          ORDER BY ec.expiry_date ASC
+          LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT r.id, r.requisition_number, r.total_amount, r.updated_at,
+                 p.name as project_name, s.name as supplier_name
+          FROM requisitions r
+          LEFT JOIN projects p ON r.project_id = p.id
+          LEFT JOIN suppliers s ON r.supplier_id = s.id
+          WHERE r.status = 'contracts_approved'
+          ORDER BY r.updated_at ASC
+          LIMIT 5
+        `)
+      ]);
+
+      const counts = countsResult.rows[0] as any;
+
+      const agingRequisitions = (agingReqsResult.rows as any[]).map(r => {
+        const daysAging = r.created_at ? Math.floor((Date.now() - new Date(r.created_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+        return {
+          id: r.id,
+          requisitionNumber: r.requisition_number,
+          projectName: r.project_name || 'Unknown',
+          supplierName: r.supplier_name || 'Unknown',
+          totalAmount: r.total_amount,
+          createdAt: r.created_at,
+          daysAging
+        };
+      }).sort((a: any, b: any) => b.daysAging - a.daysAging);
+
+      const expiringCertifications = (expiringCertsResult.rows as any[]).map(c => {
+        const daysUntilExpiry = Math.ceil((new Date(c.expiry_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
         return {
           id: c.id,
-          employeeName: c.employee ? `${c.employee.firstName} ${c.employee.lastName}` : 'Unknown',
-          certificationName: c.certificationType?.name || 'Unknown',
-          expiryDate: c.expiryDate,
+          employeeName: `${c.employee_first_name} ${c.employee_last_name}`,
+          certificationName: c.certification_name || 'Unknown',
+          expiryDate: c.expiry_date,
           daysUntilExpiry,
           status: daysUntilExpiry <= 7 ? 'critical' : daysUntilExpiry <= 14 ? 'warning' : 'upcoming'
         };
-      }).sort((a, b) => a.daysUntilExpiry - b.daysUntilExpiry).slice(0, 5);
+      });
 
-      // Requisitions awaiting purchase order - contracts_approved status
-      const requisitionsAwaitingPO = requisitions.filter(r => {
-        return r.status === 'contracts_approved';
-      }).map(r => {
-        const project = projects.find(p => p.id === r.projectId);
-        const supplier = suppliers.find(s => s.id === r.supplierId);
-        const daysSinceApproval = r.updatedAt ? Math.floor((Date.now() - new Date(r.updatedAt).getTime()) / (1000 * 60 * 60 * 24)) : 0;
+      const requisitionsAwaitingPO = (awaitingPOResult.rows as any[]).map(r => {
+        const daysSinceApproval = r.updated_at ? Math.floor((Date.now() - new Date(r.updated_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
         return {
           id: r.id,
-          requisitionNumber: r.requisitionNumber,
-          supplierName: supplier?.name || 'Unknown',
-          projectName: project?.name || 'Unknown',
-          totalAmount: r.totalAmount,
-          approvedDate: r.updatedAt,
+          requisitionNumber: r.requisition_number,
+          supplierName: r.supplier_name || 'Unknown',
+          projectName: r.project_name || 'Unknown',
+          totalAmount: r.total_amount,
+          approvedDate: r.updated_at,
           daysSinceApproval
         };
-      }).sort((a, b) => b.daysSinceApproval - a.daysSinceApproval).slice(0, 5);
+      }).sort((a: any, b: any) => b.daysSinceApproval - a.daysSinceApproval);
 
       const stats = {
-        totalUsers,
-        totalProjects,
-        totalSuppliers,
-        totalRequisitions,
-        pendingRequisitions,
-        approvedRequisitions,
-        totalPurchaseOrders,
-        monthlySpend,
+        totalUsers: Number(counts.total_users),
+        totalProjects: Number(counts.total_projects),
+        totalSuppliers: Number(counts.total_suppliers),
+        totalRequisitions: Number(counts.total_requisitions),
+        pendingRequisitions: Number(counts.pending_requisitions),
+        approvedRequisitions: Number(counts.approved_requisitions),
+        totalPurchaseOrders: Number(counts.total_purchase_orders),
+        monthlySpend: Number((monthlySpendResult.rows[0] as any).monthly_spend),
         agingRequisitions,
         expiringCertifications,
         requisitionsAwaitingPO

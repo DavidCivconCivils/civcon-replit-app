@@ -1459,26 +1459,43 @@ export class DatabaseStorage implements IStorage {
   async getPurchaseOrders(): Promise<PurchaseOrder[]> {
     const poList = await db.select().from(purchaseOrders)
       .orderBy(desc(purchaseOrders.createdAt));
-      // Removed limit to show all purchase orders
-    
-    // Add depot information to each purchase order
-    const enrichedPurchaseOrders = await Promise.all(
-      poList.map(async (po) => {
-        try {
-          const requisition = await this.getRequisition(po.requisitionId);
-          if (requisition && requisition.supplierDepotId) {
-            const depot = await this.getSupplierDepot(requisition.supplierDepotId);
-            // Add depot to purchase order object
-            (po as any).depot = depot;
-          }
-        } catch (error) {
-          console.error(`Error fetching depot for purchase order ${po.id}:`, error);
-        }
-        return po;
+    return poList;
+  }
+
+  async getPurchaseOrdersEnriched(): Promise<any[]> {
+    const results = await db
+      .select({
+        po: purchaseOrders,
+        requisition: requisitions,
+        project: projects,
+        supplier: suppliers,
+        depot: supplierDepots,
       })
-    );
-    
-    return enrichedPurchaseOrders;
+      .from(purchaseOrders)
+      .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
+      .innerJoin(projects, eq(requisitions.projectId, projects.id))
+      .innerJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
+      .leftJoin(supplierDepots, eq(requisitions.supplierDepotId, supplierDepots.id))
+      .orderBy(desc(purchaseOrders.createdAt));
+
+    const approverIds = [...new Set(results.map(r => r.po.approvedById).filter(Boolean))];
+    let approverMap = new Map<string, string>();
+    if (approverIds.length > 0) {
+      const approverUsers = await db.select().from(users).where(inArray(users.id, approverIds as string[]));
+      approverMap = new Map(approverUsers.map(u => [
+        u.id,
+        u.firstName && u.lastName ? `${u.firstName} ${u.lastName}`.trim() : u.email
+      ]));
+    }
+
+    return results.map(row => ({
+      ...row.po,
+      depot: row.depot || null,
+      supplier: row.supplier,
+      project: row.project,
+      requisition: row.requisition,
+      approvedByName: row.po.approvedById ? approverMap.get(row.po.approvedById) || null : null,
+    }));
   }
 
   async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
