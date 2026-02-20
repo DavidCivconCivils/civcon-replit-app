@@ -96,8 +96,6 @@ export function useWebSocket() {
         break;
       
       case 'data_updated':
-        // General data update - invalidate all queries
-        queryClient.invalidateQueries();
         break;
       
       case 'tracking_event':

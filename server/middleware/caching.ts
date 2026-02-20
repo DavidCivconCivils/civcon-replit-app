@@ -16,7 +16,6 @@ export function createCacheMiddleware(options: CacheOptions) {
       return res.json(cached.data);
     }
     
-    // Override res.json to cache the response
     const originalJson = res.json.bind(res);
     res.json = function(data: any) {
       cache.set(cacheKey, {
@@ -31,7 +30,18 @@ export function createCacheMiddleware(options: CacheOptions) {
   };
 }
 
-// Cleanup expired cache entries periodically
+export function invalidateCache(pattern?: string) {
+  if (!pattern) {
+    cache.clear();
+    return;
+  }
+  for (const key of cache.keys()) {
+    if (key.includes(pattern)) {
+      cache.delete(key);
+    }
+  }
+}
+
 setInterval(() => {
   const now = Date.now();
   for (const [key, value] of cache.entries()) {
@@ -39,4 +49,4 @@ setInterval(() => {
       cache.delete(key);
     }
   }
-}, 5 * 60 * 1000); // Run every 5 minutes
+}, 5 * 60 * 1000);
