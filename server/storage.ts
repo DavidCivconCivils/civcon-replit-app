@@ -1466,10 +1466,18 @@ export class DatabaseStorage implements IStorage {
     const results = await db
       .select({
         po: purchaseOrders,
-        requisition: requisitions,
-        project: projects,
-        supplier: suppliers,
-        depot: supplierDepots,
+        requisitionId_r: requisitions.id,
+        requisitionNumber: requisitions.requisitionNumber,
+        requestedById: requisitions.requestedById,
+        supplierDepotId: requisitions.supplierDepotId,
+        projectId: projects.id,
+        projectName: projects.name,
+        projectContractNumber: projects.contractNumber,
+        supplierId: suppliers.id,
+        supplierName: suppliers.name,
+        depotId: supplierDepots.id,
+        depotName: supplierDepots.name,
+        depotEmail: supplierDepots.email,
       })
       .from(purchaseOrders)
       .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
@@ -1481,7 +1489,7 @@ export class DatabaseStorage implements IStorage {
     const approverIds = [...new Set(results.map(r => r.po.approvedById).filter(Boolean))];
     let approverMap = new Map<string, string>();
     if (approverIds.length > 0) {
-      const approverUsers = await db.select().from(users).where(inArray(users.id, approverIds as string[]));
+      const approverUsers = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email }).from(users).where(inArray(users.id, approverIds as string[]));
       approverMap = new Map(approverUsers.map(u => [
         u.id,
         u.firstName && u.lastName ? `${u.firstName} ${u.lastName}`.trim() : u.email
@@ -1490,10 +1498,10 @@ export class DatabaseStorage implements IStorage {
 
     return results.map(row => ({
       ...row.po,
-      depot: row.depot || null,
-      supplier: row.supplier,
-      project: row.project,
-      requisition: row.requisition,
+      depot: row.depotId ? { id: row.depotId, name: row.depotName, email: row.depotEmail } : null,
+      supplier: { id: row.supplierId, name: row.supplierName },
+      project: { id: row.projectId, name: row.projectName, contractNumber: row.projectContractNumber },
+      requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId },
       approvedByName: row.po.approvedById ? approverMap.get(row.po.approvedById) || null : null,
     }));
   }
