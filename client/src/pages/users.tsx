@@ -47,7 +47,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut, AlertCircle, Zap } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut, AlertCircle, Zap, UserCheck, UserX } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -101,6 +102,9 @@ interface EmergencyUsage {
 
 export default function UsersPage() {
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin';
+  const canManageStatus = isAdmin || currentUser?.role === 'project_manager';
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -230,6 +234,31 @@ export default function UsersPage() {
     }
   });
 
+  // Toggle active/inactive mutation
+  const toggleActiveMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("PATCH", `/api/users/${id}/toggle-active`);
+      return await res.json();
+    },
+    onSuccess: (data: User) => {
+      toast({
+        title: data.isActive ? "User activated" : "User deactivated",
+        description: data.isActive
+          ? `${data.firstName} ${data.lastName} can now log in.`
+          : `${data.firstName} ${data.lastName} has been deactivated and logged out.`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/active-sessions"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error updating status",
+        description: error.message,
+        variant: "destructive",
+      });
+    }
+  });
+
   // Handle edit button click
   const handleEditUser = (user: User) => {
     setEditingUser(user);
@@ -316,30 +345,38 @@ export default function UsersPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold">User Management</h1>
-            <p className="text-neutral-text">Manage system users and their access levels</p>
+            <p className="text-neutral-text">
+              {isAdmin ? "Manage system users and their access levels" : "View and manage user account status"}
+            </p>
           </div>
-          <Button onClick={() => setIsDialogOpen(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Add User
-          </Button>
+          {isAdmin && (
+            <Button onClick={() => setIsDialogOpen(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Add User
+            </Button>
+          )}
         </div>
 
         <Tabs defaultValue="users" className="w-full">
           <TabsList>
             <TabsTrigger value="users">User Management</TabsTrigger>
-            <TabsTrigger value="emergency-usage">
-              <Zap className="h-4 w-4 mr-2" />
-              Emergency Breakdown
-            </TabsTrigger>
-            <TabsTrigger value="change-logs">System Updates</TabsTrigger>
-            <TabsTrigger value="system-logs">
-              <ClipboardList className="h-4 w-4 mr-2" />
-              System Logs
-            </TabsTrigger>
-            <TabsTrigger value="error-logs">
-              <AlertTriangle className="h-4 w-4 mr-2" />
-              Error Logs
-            </TabsTrigger>
+            {isAdmin && (
+              <>
+                <TabsTrigger value="emergency-usage">
+                  <Zap className="h-4 w-4 mr-2" />
+                  Emergency Breakdown
+                </TabsTrigger>
+                <TabsTrigger value="change-logs">System Updates</TabsTrigger>
+                <TabsTrigger value="system-logs">
+                  <ClipboardList className="h-4 w-4 mr-2" />
+                  System Logs
+                </TabsTrigger>
+                <TabsTrigger value="error-logs">
+                  <AlertTriangle className="h-4 w-4 mr-2" />
+                  Error Logs
+                </TabsTrigger>
+              </>
+            )}
           </TabsList>
 
           <TabsContent value="users" className="mt-6">
@@ -403,26 +440,33 @@ export default function UsersPage() {
                       </TableRow>
                     ) : (
                       filteredUsers.map((user: User) => (
-                        <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
+                        <TableRow key={user.id} data-testid={`row-user-${user.id}`} className={!user.isActive ? "opacity-60" : ""}>
                           <TableCell>
-                            {isUserOnline(user.id) ? (
-                              <Badge 
-                                variant="outline" 
-                                className="bg-green-50 text-green-700 border-green-200"
-                                data-testid={`status-online-${user.id}`}
-                              >
-                                <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
-                                Online
-                              </Badge>
-                            ) : (
-                              <Badge 
-                                variant="outline" 
-                                className="bg-neutral-50 text-neutral-600 border-neutral-200"
-                                data-testid={`status-offline-${user.id}`}
-                              >
-                                Offline
-                              </Badge>
-                            )}
+                            <div className="flex flex-col gap-1">
+                              {isUserOnline(user.id) ? (
+                                <Badge 
+                                  variant="outline" 
+                                  className="bg-green-50 text-green-700 border-green-200 w-fit"
+                                  data-testid={`status-online-${user.id}`}
+                                >
+                                  <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
+                                  Online
+                                </Badge>
+                              ) : (
+                                <Badge 
+                                  variant="outline" 
+                                  className="bg-neutral-50 text-neutral-600 border-neutral-200 w-fit"
+                                  data-testid={`status-offline-${user.id}`}
+                                >
+                                  Offline
+                                </Badge>
+                              )}
+                              {!user.isActive && (
+                                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 w-fit text-xs">
+                                  Inactive
+                                </Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="font-medium" data-testid={`text-username-${user.id}`}>
                             {user.firstName} {user.lastName}
@@ -448,57 +492,84 @@ export default function UsersPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex gap-2 justify-end">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleEditUser(user)}
-                                data-testid={`button-edit-${user.id}`}
-                              >
-                                <Edit className="h-4 w-4 mr-2" />
-                                Edit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedUserForEmails(user);
-                                  setEmailLogsOpen(true);
-                                }}
-                                data-testid={`button-emails-${user.id}`}
-                              >
-                                <Mail className="h-4 w-4 mr-2" />
-                                Emails
-                              </Button>
-                              {isUserOnline(user.id) && (
+                              {isAdmin && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleEditUser(user)}
+                                    data-testid={`button-edit-${user.id}`}
+                                  >
+                                    <Edit className="h-4 w-4 mr-2" />
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedUserForEmails(user);
+                                      setEmailLogsOpen(true);
+                                    }}
+                                    data-testid={`button-emails-${user.id}`}
+                                  >
+                                    <Mail className="h-4 w-4 mr-2" />
+                                    Emails
+                                  </Button>
+                                  {isUserOnline(user.id) && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                      onClick={() => {
+                                        if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
+                                          forceLogoutMutation.mutate(user.id);
+                                        }
+                                      }}
+                                      disabled={forceLogoutMutation.isPending}
+                                      data-testid={`button-force-logout-${user.id}`}
+                                    >
+                                      <LogOut className="h-4 w-4 mr-2" />
+                                      Log Out
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => {
+                                      if (window.confirm("Are you sure you want to delete this user?")) {
+                                        deleteUserMutation.mutate(user.id);
+                                      }
+                                    }}
+                                    data-testid={`button-delete-${user.id}`}
+                                  >
+                                    <Trash className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
+                              {canManageStatus && user.id !== currentUser?.id && (
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                  className={user.isActive
+                                    ? "text-red-600 hover:text-red-700 hover:bg-red-50"
+                                    : "text-green-600 hover:text-green-700 hover:bg-green-50"}
                                   onClick={() => {
-                                    if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
-                                      forceLogoutMutation.mutate(user.id);
+                                    const action = user.isActive ? "deactivate" : "activate";
+                                    if (window.confirm(`Are you sure you want to ${action} ${user.firstName} ${user.lastName}?${user.isActive ? " They will be logged out immediately." : ""}`)) {
+                                      toggleActiveMutation.mutate(user.id);
                                     }
                                   }}
-                                  disabled={forceLogoutMutation.isPending}
-                                  data-testid={`button-force-logout-${user.id}`}
+                                  disabled={toggleActiveMutation.isPending}
+                                  data-testid={`button-toggle-active-${user.id}`}
                                 >
-                                  <LogOut className="h-4 w-4 mr-2" />
-                                  Log Out
+                                  {user.isActive ? (
+                                    <><UserX className="h-4 w-4 mr-1" />Deactivate</>
+                                  ) : (
+                                    <><UserCheck className="h-4 w-4 mr-1" />Activate</>
+                                  )}
                                 </Button>
                               )}
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => {
-                                  if (window.confirm("Are you sure you want to delete this user?")) {
-                                    deleteUserMutation.mutate(user.id);
-                                  }
-                                }}
-                                data-testid={`button-delete-${user.id}`}
-                              >
-                                <Trash className="h-4 w-4" />
-                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -516,13 +587,13 @@ export default function UsersPage() {
                   </div>
                 ) : (
                   filteredUsers.map((user: User) => (
-                    <Card key={user.id} data-testid={`card-user-${user.id}`}>
+                    <Card key={user.id} data-testid={`card-user-${user.id}`} className={!user.isActive ? "opacity-60" : ""}>
                       <CardContent className="pt-6">
                         <div className="space-y-3">
                           {/* Online status and name */}
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-1">
+                              <div className="flex items-center gap-2 mb-1 flex-wrap">
                                 {isUserOnline(user.id) ? (
                                   <Badge 
                                     variant="outline" 
@@ -539,6 +610,11 @@ export default function UsersPage() {
                                     data-testid={`status-offline-${user.id}`}
                                   >
                                     Offline
+                                  </Badge>
+                                )}
+                                {!user.isActive && (
+                                  <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-xs">
+                                    Inactive
                                   </Badge>
                                 )}
                               </div>
@@ -581,60 +657,87 @@ export default function UsersPage() {
 
                           {/* Actions */}
                           <div className="flex flex-wrap gap-2 pt-2 border-t">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleEditUser(user)}
-                              className="flex-1"
-                              data-testid={`button-edit-${user.id}`}
-                            >
-                              <Edit className="h-4 w-4 mr-2" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setSelectedUserForEmails(user);
-                                setEmailLogsOpen(true);
-                              }}
-                              className="flex-1"
-                              data-testid={`button-emails-${user.id}`}
-                            >
-                              <Mail className="h-4 w-4 mr-2" />
-                              Emails
-                            </Button>
-                            {isUserOnline(user.id) && (
+                            {isAdmin && (
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleEditUser(user)}
+                                  className="flex-1"
+                                  data-testid={`button-edit-${user.id}`}
+                                >
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedUserForEmails(user);
+                                    setEmailLogsOpen(true);
+                                  }}
+                                  className="flex-1"
+                                  data-testid={`button-emails-${user.id}`}
+                                >
+                                  <Mail className="h-4 w-4 mr-2" />
+                                  Emails
+                                </Button>
+                                {isUserOnline(user.id) && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 w-full"
+                                    onClick={() => {
+                                      if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
+                                        forceLogoutMutation.mutate(user.id);
+                                      }
+                                    }}
+                                    disabled={forceLogoutMutation.isPending}
+                                    data-testid={`button-force-logout-${user.id}`}
+                                  >
+                                    <LogOut className="h-4 w-4 mr-2" />
+                                    Log Out User
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-destructive hover:text-destructive w-full"
+                                  onClick={() => {
+                                    if (window.confirm("Are you sure you want to delete this user?")) {
+                                      deleteUserMutation.mutate(user.id);
+                                    }
+                                  }}
+                                  data-testid={`button-delete-${user.id}`}
+                                >
+                                  <Trash className="h-4 w-4 mr-2" />
+                                  Delete User
+                                </Button>
+                              </>
+                            )}
+                            {canManageStatus && user.id !== currentUser?.id && (
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="text-orange-600 hover:text-orange-700 hover:bg-orange-50 w-full"
+                                className={`w-full ${user.isActive
+                                  ? "text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  : "text-green-600 hover:text-green-700 hover:bg-green-50"}`}
                                 onClick={() => {
-                                  if (window.confirm(`Are you sure you want to log out ${user.firstName} ${user.lastName}? They will need to log in again.`)) {
-                                    forceLogoutMutation.mutate(user.id);
+                                  const action = user.isActive ? "deactivate" : "activate";
+                                  if (window.confirm(`Are you sure you want to ${action} ${user.firstName} ${user.lastName}?${user.isActive ? " They will be logged out immediately." : ""}`)) {
+                                    toggleActiveMutation.mutate(user.id);
                                   }
                                 }}
-                                disabled={forceLogoutMutation.isPending}
-                                data-testid={`button-force-logout-${user.id}`}
+                                disabled={toggleActiveMutation.isPending}
+                                data-testid={`button-toggle-active-${user.id}`}
                               >
-                                <LogOut className="h-4 w-4 mr-2" />
-                                Log Out User
+                                {user.isActive ? (
+                                  <><UserX className="h-4 w-4 mr-2" />Deactivate User</>
+                                ) : (
+                                  <><UserCheck className="h-4 w-4 mr-2" />Activate User</>
+                                )}
                               </Button>
                             )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-destructive hover:text-destructive w-full"
-                              onClick={() => {
-                                if (window.confirm("Are you sure you want to delete this user?")) {
-                                  deleteUserMutation.mutate(user.id);
-                                }
-                              }}
-                              data-testid={`button-delete-${user.id}`}
-                            >
-                              <Trash className="h-4 w-4 mr-2" />
-                              Delete User
-                            </Button>
                           </div>
                         </div>
                       </CardContent>
