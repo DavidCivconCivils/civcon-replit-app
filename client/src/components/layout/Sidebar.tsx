@@ -179,7 +179,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               <p className="text-xs text-neutral-tertiary truncate">
                 {user?.role === 'admin' ? 'Administrator' : 
                  user?.role === 'finance' ? 'Finance Team' : 
-                 user?.role === 'contracts_manager' ? 'Contracts Manager' : 
+                 user?.role === 'contracts_manager' ? 'Contracts Manager' :
+                 user?.role === 'project_manager' ? 'Project Manager' :
                  'Requester'}
               </p>
             </div>
