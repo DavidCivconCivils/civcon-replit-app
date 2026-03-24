@@ -47,7 +47,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut, AlertCircle, Zap, UserCheck, UserX } from "lucide-react";
+import { Edit, Plus, Search, Trash, Mail, AlertTriangle, BookOpen, LogOut, AlertCircle, Zap } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { z } from "zod";
@@ -104,7 +104,6 @@ export default function UsersPage() {
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
   const isAdmin = currentUser?.role === 'admin';
-  const canManageStatus = isAdmin || currentUser?.role === 'project_manager';
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -228,31 +227,6 @@ export default function UsersPage() {
     onError: (error: Error) => {
       toast({
         title: "Error logging out user",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  });
-
-  // Toggle active/inactive mutation
-  const toggleActiveMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await apiRequest("PATCH", `/api/users/${id}/toggle-active`);
-      return await res.json();
-    },
-    onSuccess: (data: User) => {
-      toast({
-        title: data.isActive ? "User activated" : "User deactivated",
-        description: data.isActive
-          ? `${data.firstName} ${data.lastName} can now log in.`
-          : `${data.firstName} ${data.lastName} has been deactivated and logged out.`,
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users/active-sessions"] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Error updating status",
         description: error.message,
         variant: "destructive",
       });
@@ -440,7 +414,7 @@ export default function UsersPage() {
                       </TableRow>
                     ) : (
                       filteredUsers.map((user: User) => (
-                        <TableRow key={user.id} data-testid={`row-user-${user.id}`} className={!user.isActive ? "opacity-60" : ""}>
+                        <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
                           <TableCell>
                             <div className="flex flex-col gap-1">
                               {isUserOnline(user.id) ? (
@@ -459,11 +433,6 @@ export default function UsersPage() {
                                   data-testid={`status-offline-${user.id}`}
                                 >
                                   Offline
-                                </Badge>
-                              )}
-                              {!user.isActive && (
-                                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 w-fit text-xs">
-                                  Inactive
                                 </Badge>
                               )}
                             </div>
@@ -547,29 +516,6 @@ export default function UsersPage() {
                                   </Button>
                                 </>
                               )}
-                              {canManageStatus && user.id !== currentUser?.id && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className={user.isActive
-                                    ? "text-red-600 hover:text-red-700 hover:bg-red-50"
-                                    : "text-green-600 hover:text-green-700 hover:bg-green-50"}
-                                  onClick={() => {
-                                    const action = user.isActive ? "deactivate" : "activate";
-                                    if (window.confirm(`Are you sure you want to ${action} ${user.firstName} ${user.lastName}?${user.isActive ? " They will be logged out immediately." : ""}`)) {
-                                      toggleActiveMutation.mutate(user.id);
-                                    }
-                                  }}
-                                  disabled={toggleActiveMutation.isPending}
-                                  data-testid={`button-toggle-active-${user.id}`}
-                                >
-                                  {user.isActive ? (
-                                    <><UserX className="h-4 w-4 mr-1" />Deactivate</>
-                                  ) : (
-                                    <><UserCheck className="h-4 w-4 mr-1" />Activate</>
-                                  )}
-                                </Button>
-                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -587,7 +533,7 @@ export default function UsersPage() {
                   </div>
                 ) : (
                   filteredUsers.map((user: User) => (
-                    <Card key={user.id} data-testid={`card-user-${user.id}`} className={!user.isActive ? "opacity-60" : ""}>
+                    <Card key={user.id} data-testid={`card-user-${user.id}`}>
                       <CardContent className="pt-6">
                         <div className="space-y-3">
                           {/* Online status and name */}
@@ -610,11 +556,6 @@ export default function UsersPage() {
                                     data-testid={`status-offline-${user.id}`}
                                   >
                                     Offline
-                                  </Badge>
-                                )}
-                                {!user.isActive && (
-                                  <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-xs">
-                                    Inactive
                                   </Badge>
                                 )}
                               </div>
@@ -714,29 +655,6 @@ export default function UsersPage() {
                                   Delete User
                                 </Button>
                               </>
-                            )}
-                            {canManageStatus && user.id !== currentUser?.id && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className={`w-full ${user.isActive
-                                  ? "text-red-600 hover:text-red-700 hover:bg-red-50"
-                                  : "text-green-600 hover:text-green-700 hover:bg-green-50"}`}
-                                onClick={() => {
-                                  const action = user.isActive ? "deactivate" : "activate";
-                                  if (window.confirm(`Are you sure you want to ${action} ${user.firstName} ${user.lastName}?${user.isActive ? " They will be logged out immediately." : ""}`)) {
-                                    toggleActiveMutation.mutate(user.id);
-                                  }
-                                }}
-                                disabled={toggleActiveMutation.isPending}
-                                data-testid={`button-toggle-active-${user.id}`}
-                              >
-                                {user.isActive ? (
-                                  <><UserX className="h-4 w-4 mr-2" />Deactivate User</>
-                                ) : (
-                                  <><UserCheck className="h-4 w-4 mr-2" />Activate User</>
-                                )}
-                              </Button>
                             )}
                           </div>
                         </div>

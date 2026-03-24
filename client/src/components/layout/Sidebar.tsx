@@ -133,7 +133,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             </div>
 
             {/* Developer Tools Section */}
-            {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager" || user?.role === "project_manager") && (
+            {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
               <div className="space-y-1 pt-2 border-t border-primary-light/30">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
@@ -150,7 +150,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 {isDevToolsExpanded && (
                   <>
                     <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-                    {(user?.role === "admin" || user?.role === "project_manager") && (
+                    {user?.role === "admin" && (
                       <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
                     )}
                   </>
