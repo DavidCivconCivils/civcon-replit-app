@@ -79,11 +79,9 @@ export function setupAuth(app: Express) {
         const user = await storage.getUserByEmail(email);
         if (!user || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: "Invalid email or password" });
+        } else {
+          return done(null, user);
         }
-        if (user.isActive === false) {
-          return done(null, false, { message: "Your account has been deactivated. Please contact an administrator." });
-        }
-        return done(null, user);
       } catch (error) {
         return done(error);
       }
