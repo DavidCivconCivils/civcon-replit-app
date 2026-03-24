@@ -144,8 +144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User management routes (admin only)
   app.get('/api/users', isAuthenticated, async (req: any, res) => {
     try {
-      // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         await ErrorLogger.logError('Unauthorized access to /api/users', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -171,11 +170,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get active sessions (admin only)
+  // Get active sessions (admin and project_manager)
   app.get('/api/users/active-sessions', isAuthenticated, async (req: any, res) => {
     try {
-      // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Unauthorized access" });
       }
 
@@ -231,6 +229,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         endpoint: req.path, method: req.method, statusCode: 500 
       });
       res.status(500).json({ message: "Failed to force logout user" });
+    }
+  });
+
+  // Toggle user active/inactive status (admin and project_manager)
+  app.patch('/api/users/:id/toggle-active', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+        return res.status(403).json({ message: "Unauthorized access" });
+      }
+
+      const targetUserId = req.params.id;
+      if (targetUserId === req.user.id) {
+        return res.status(400).json({ message: "You cannot deactivate your own account" });
+      }
+
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Project managers cannot deactivate admins
+      if (req.user.role === 'project_manager' && targetUser.role === 'admin') {
+        return res.status(403).json({ message: "You cannot change the status of an administrator account" });
+      }
+
+      const newStatus = !targetUser.isActive;
+      const updated = await storage.updateUser(targetUserId, { isActive: newStatus });
+
+      // If deactivating, also force logout the user
+      if (!newStatus) {
+        await storage.deleteUserSessions(targetUserId);
+      }
+
+      console.log(`${req.user.email} set user ${targetUser.email} active status to ${newStatus}`);
+      res.json({ ...updated, password: undefined });
+    } catch (error) {
+      console.error("Error toggling user active status:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)),
+        req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to update user status" });
     }
   });
 
@@ -4704,7 +4742,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can add job roles" });
       }
 
@@ -4751,7 +4789,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/employees', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can add employees" });
       }
 
@@ -4770,7 +4808,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can update employees" });
       }
 
@@ -4792,7 +4830,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can delete employees" });
       }
 
@@ -4953,7 +4991,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can add certification types" });
       }
 
@@ -5011,7 +5049,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can update certification types" });
       }
 
@@ -5033,7 +5071,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can delete certification types" });
       }
 
@@ -5096,7 +5134,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certifications', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can add certifications" });
       }
 
@@ -5115,7 +5153,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can update certifications" });
       }
 
@@ -5137,7 +5175,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
         return res.status(403).json({ message: "Only admin users can delete certifications" });
       }
 
