@@ -82,9 +82,9 @@ export default function Orders() {
 
   // Check if user is finance, admin, or contracts manager (for extended permissions)
   const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager';
-  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester';
+  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager';
   const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
-  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester';
+  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager';
   const canDeletePurchaseOrders = user?.role === 'admin'; // Only admin can delete
 
   // Check URL for project filter parameter

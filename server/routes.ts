@@ -2870,7 +2870,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let filteredOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager') {
         filteredOrders = enrichedOrders;
       } else {
         filteredOrders = enrichedOrders.filter((order: any) => {
@@ -2891,7 +2891,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let authorizedOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations') {
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager') {
         authorizedOrders = enrichedOrders;
       } else {
         authorizedOrders = enrichedOrders.filter((order: any) => {
@@ -3020,8 +3020,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/project_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
