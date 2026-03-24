@@ -278,6 +278,10 @@ export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", 
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Valid user roles
+export const USER_ROLES = ["admin", "finance", "contracts_manager", "project_manager", "requester"] as const;
+export type UserRole = typeof USER_ROLES[number];
+
 // Types and Schemas
 
 export const insertUserSchema = createInsertSchema(users).omit({
@@ -286,7 +290,8 @@ export const insertUserSchema = createInsertSchema(users).omit({
   updatedAt: true,
 }).extend({
   password: z.string().min(8, "Password must be at least 8 characters"),
-  email: z.string().email("Invalid email format")
+  email: z.string().email("Invalid email format"),
+  role: z.enum(USER_ROLES).optional(),
 });
 
 export type UpsertUser = typeof users.$inferInsert;
