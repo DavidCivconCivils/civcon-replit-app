@@ -26,7 +26,8 @@ import {
   emergencyPos,
   vehicles,
   systemLogs,
-  type User, 
+  insuranceDocuments,
+  type User,
   type Project, 
   type ProjectDeliveryAddress,
   type Supplier, 
@@ -51,9 +52,11 @@ import {
   type EmployeeCertification,
   type EmergencyPo,
   type Vehicle,
-  type SystemLog
+  type SystemLog,
+  type InsuranceDocument,
+  type InsertInsuranceDocument
 } from "@shared/schema";
-import type { 
+import type {
   UpsertUser, 
   InsertProject,
   InsertProjectDeliveryAddress,
@@ -324,6 +327,15 @@ export interface IStorage {
     endDate?: Date;
   }): Promise<{ logs: SystemLog[]; total: number }>;
   createSystemLog(log: InsertSystemLog): Promise<SystemLog>;
+
+  // Compliance - Insurance Documents
+  getInsuranceDocuments(): Promise<InsuranceDocument[]>;
+  getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined>;
+  createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument>;
+  updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument>;
+  deleteInsuranceDocument(id: number): Promise<void>;
+  getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
+  getAllUserEmails(): Promise<string[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2763,6 +2775,51 @@ export class DatabaseStorage implements IStorage {
       await ErrorLogger.logDatabaseError('createSystemLog', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { log });
       throw error;
     }
+  }
+
+  // Compliance - Insurance Documents
+  async getInsuranceDocuments(): Promise<InsuranceDocument[]> {
+    return db.select().from(insuranceDocuments).orderBy(insuranceDocuments.expiryDate);
+  }
+
+  async getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined> {
+    const [doc] = await db.select().from(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+    return doc;
+  }
+
+  async createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument> {
+    const [created] = await db.insert(insuranceDocuments).values(doc).returning();
+    return created;
+  }
+
+  async updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument> {
+    const [updated] = await db.update(insuranceDocuments)
+      .set({ ...doc, updatedAt: new Date() })
+      .where(eq(insuranceDocuments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteInsuranceDocument(id: number): Promise<void> {
+    await db.delete(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+  }
+
+  async getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const future = new Date(today);
+    future.setDate(future.getDate() + daysAhead);
+    return db.select().from(insuranceDocuments)
+      .where(and(
+        gte(insuranceDocuments.expiryDate, today.toISOString().split('T')[0]),
+        lte(insuranceDocuments.expiryDate, future.toISOString().split('T')[0])
+      ))
+      .orderBy(insuranceDocuments.expiryDate);
+  }
+
+  async getAllUserEmails(): Promise<string[]> {
+    const result = await db.select({ email: users.email }).from(users);
+    return result.map(r => r.email).filter(Boolean) as string[];
   }
 }
 

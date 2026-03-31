@@ -279,7 +279,7 @@ export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", 
 });
 
 // Valid user roles
-export const USER_ROLES = ["admin", "finance", "contracts_manager", "project_manager", "requester"] as const;
+export const USER_ROLES = ["admin", "finance", "contracts_manager", "project_manager", "requester", "compliance"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
 // Types and Schemas
@@ -859,3 +859,28 @@ export const insertSystemLogSchema = createInsertSchema(systemLogs).omit({
 
 export type SystemLog = typeof systemLogs.$inferSelect;
 export type InsertSystemLog = z.infer<typeof insertSystemLogSchema>;
+
+// Compliance - Insurance Documents
+export const insuranceDocuments = pgTable("insurance_documents", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  type: varchar("type", { length: 100 }).notNull(), // e.g. "Public Liability", "Employers Liability", "Professional Indemnity", "Plant & Equipment", "Other"
+  policyNumber: varchar("policy_number", { length: 100 }),
+  insurer: varchar("insurer", { length: 255 }),
+  startDate: date("start_date"),
+  expiryDate: date("expiry_date").notNull(),
+  description: text("description"),
+  documentUrl: varchar("document_url", { length: 500 }),
+  addedById: varchar("added_by_id").references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertInsuranceDocumentSchema = createInsertSchema(insuranceDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsuranceDocument = typeof insuranceDocuments.$inferSelect;
+export type InsertInsuranceDocument = z.infer<typeof insertInsuranceDocumentSchema>;
