@@ -3,8 +3,6 @@
  * Run with: npx tsx scripts/create-insurance-table.ts
  */
 import { neon } from "@neondatabase/serverless";
-import * as dotenv from "dotenv";
-dotenv.config();
 
 const sql = neon(process.env.DATABASE_URL!);
 
