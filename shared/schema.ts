@@ -195,3 +195,28 @@ export const insertSupplierItemSchema = createInsertSchema(supplierItems).omit({
 
 export type InsertSupplierItem = z.infer<typeof insertSupplierItemSchema>;
 export type SupplierItem = typeof supplierItems.$inferSelect;
+
+// Insurance Documents table
+export const insuranceDocuments = pgTable("insurance_documents", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  type: varchar("type", { length: 100 }),
+  policyNumber: varchar("policy_number", { length: 100 }),
+  insurer: varchar("insurer", { length: 255 }),
+  startDate: date("start_date"),
+  expiryDate: date("expiry_date").notNull(),
+  description: text("description"),
+  documentUrl: varchar("document_url", { length: 500 }),
+  addedById: varchar("added_by_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertInsuranceDocumentSchema = createInsertSchema(insuranceDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertInsuranceDocument = z.infer<typeof insertInsuranceDocumentSchema>;
+export type InsuranceDocument = typeof insuranceDocuments.$inferSelect;

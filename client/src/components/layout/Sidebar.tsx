@@ -3,14 +3,15 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { 
-  LayoutDashboard, 
-  HardHat, 
-  Building2, 
-  FileText, 
-  ShoppingCart, 
-  LogOut, 
-  Users
+import {
+  LayoutDashboard,
+  HardHat,
+  Building2,
+  FileText,
+  ShoppingCart,
+  LogOut,
+  Users,
+  ShieldCheck,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -44,6 +45,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             {user?.role === "admin" && (
               <NavLink href="/reports" icon={<FileText size={18} />} text="Reports" active={location === "/reports"} />
             )}
+            <NavLink href="/compliance" icon={<ShieldCheck size={18} />} text="Compliance" active={location === "/compliance"} />
             {user?.role === "admin" && (
               <NavLink href="/users" icon={<Users size={18} />} text="Users" active={location === "/users"} />
             )}
@@ -66,8 +68,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-xs text-neutral-tertiary truncate">
-                {user?.role === 'admin' ? 'Administrator' : 
-                 user?.role === 'finance' ? 'Finance Team' : 'Project Manager'}
+                {user?.role === 'admin' ? 'Administrator' :
+                 user?.role === 'finance' ? 'Finance Team' :
+                 user?.role === 'compliance' ? 'Compliance Officer' : 'Project Manager'}
               </p>
             </div>
             <div className="ml-auto flex gap-1">

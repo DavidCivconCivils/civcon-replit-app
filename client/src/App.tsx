@@ -13,6 +13,7 @@ import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
+import Compliance from "@/pages/compliance";
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "@/providers/AuthProvider";
@@ -86,7 +87,13 @@ function Router() {
           <ProtectedRoute component={UsersPage} />
         </MainLayout>
       </Route>
-      
+
+      <Route path="/compliance">
+        <MainLayout>
+          <ProtectedRoute component={Compliance} />
+        </MainLayout>
+      </Route>
+
       {/* Not found route */}
       <Route>
         <NotFound />

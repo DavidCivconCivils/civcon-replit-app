@@ -3,11 +3,12 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema } from "@shared/schema";
+import { insertProjectSchema, insertSupplierSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertInsuranceDocumentSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
 import { sendEmail } from "./email";
+import { checkAndSendExpiryReminders } from "./complianceReminders";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -1494,6 +1495,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error resetting password:", error);
       res.status(500).json({ message: "An error occurred while resetting the password" });
+    }
+  });
+
+  // Compliance - Insurance Documents
+  app.get('/api/compliance/insurance', isAuthenticated, async (_req, res) => {
+    try {
+      const docs = await storage.getInsuranceDocuments();
+      res.json(docs);
+    } catch (error) {
+      console.error("Error fetching insurance documents:", error);
+      res.status(500).json({ message: "Failed to fetch insurance documents" });
+    }
+  });
+
+  app.get('/api/compliance/insurance/:id', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid insurance document ID" });
+      }
+      const doc = await storage.getInsuranceDocumentById(id);
+      if (!doc) {
+        return res.status(404).json({ message: "Insurance document not found" });
+      }
+      res.json(doc);
+    } catch (error) {
+      console.error("Error fetching insurance document:", error);
+      res.status(500).json({ message: "Failed to fetch insurance document" });
+    }
+  });
+
+  app.post('/api/compliance/insurance', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const docData = insertInsuranceDocumentSchema.parse({
+        ...req.body,
+        addedById: req.user.id,
+      });
+      const newDoc = await storage.createInsuranceDocument(docData);
+      res.status(201).json(newDoc);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating insurance document:", error);
+      res.status(500).json({ message: "Failed to create insurance document" });
+    }
+  });
+
+  app.put('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid insurance document ID" });
+      }
+      const existing = await storage.getInsuranceDocumentById(id);
+      if (!existing) {
+        return res.status(404).json({ message: "Insurance document not found" });
+      }
+      const partial = insertInsuranceDocumentSchema.partial().parse(req.body);
+      const updatedDoc = await storage.updateInsuranceDocument(id, partial);
+      res.json(updatedDoc);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating insurance document:", error);
+      res.status(500).json({ message: "Failed to update insurance document" });
+    }
+  });
+
+  app.delete('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid insurance document ID" });
+      }
+      const existing = await storage.getInsuranceDocumentById(id);
+      if (!existing) {
+        return res.status(404).json({ message: "Insurance document not found" });
+      }
+      await storage.deleteInsuranceDocument(id);
+      res.sendStatus(204);
+    } catch (error) {
+      console.error("Error deleting insurance document:", error);
+      res.status(500).json({ message: "Failed to delete insurance document" });
+    }
+  });
+
+  app.post('/api/compliance/send-reminders', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      await checkAndSendExpiryReminders();
+      res.json({ message: "Compliance reminder emails sent successfully" });
+    } catch (error) {
+      console.error("Error sending compliance reminders:", error);
+      res.status(500).json({ message: "Failed to send compliance reminders" });
     }
   });
 

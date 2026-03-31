@@ -1,12 +1,13 @@
-import { 
-  users, 
-  projects, 
-  suppliers, 
-  requisitions, 
-  requisitionItems, 
+import {
+  users,
+  projects,
+  suppliers,
+  requisitions,
+  requisitionItems,
   purchaseOrders,
   supplierItems,
-  type User, 
+  insuranceDocuments,
+  type User,
   type UpsertUser,
   type Project,
   type InsertProject,
@@ -20,10 +21,12 @@ import {
   type InsertPurchaseOrder,
   type SupplierItem,
   type InsertSupplierItem,
-  type InsertUser
+  type InsertUser,
+  type InsuranceDocument,
+  type InsertInsuranceDocument
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, gte, lte, isNotNull } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 
@@ -83,6 +86,15 @@ export interface IStorage {
   getTopSuppliers(limit: number): Promise<{ supplierId: number, supplierName: string, orderCount: number, totalAmount: string }[]>;
   getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]>;
   getUserExpenditures(): Promise<{ userId: string, userName: string, totalAmount: string, requisitionCount: number }[]>;
+
+  // Insurance Document operations
+  getInsuranceDocuments(): Promise<InsuranceDocument[]>;
+  getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined>;
+  createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument>;
+  updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument>;
+  deleteInsuranceDocument(id: number): Promise<void>;
+  getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
+  getAllUserEmails(): Promise<string[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -473,6 +485,52 @@ export class DatabaseStorage implements IStorage {
     .where(eq(requisitions.status, 'approved'))
     .groupBy(users.id, users.firstName, users.lastName)
     .orderBy(desc(sql`SUM(${requisitions.totalAmount})`));
+  }
+
+  // Insurance Document operations
+  async getInsuranceDocuments(): Promise<InsuranceDocument[]> {
+    return db.select().from(insuranceDocuments).orderBy(insuranceDocuments.expiryDate);
+  }
+
+  async getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined> {
+    const [doc] = await db.select().from(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+    return doc;
+  }
+
+  async createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument> {
+    const [newDoc] = await db.insert(insuranceDocuments).values(doc).returning();
+    return newDoc;
+  }
+
+  async updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument> {
+    const [updatedDoc] = await db
+      .update(insuranceDocuments)
+      .set({ ...doc, updatedAt: new Date() })
+      .where(eq(insuranceDocuments.id, id))
+      .returning();
+    return updatedDoc;
+  }
+
+  async deleteInsuranceDocument(id: number): Promise<void> {
+    await db.delete(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+  }
+
+  async getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]> {
+    return db
+      .select()
+      .from(insuranceDocuments)
+      .where(
+        sql`${insuranceDocuments.expiryDate} >= CURRENT_DATE AND ${insuranceDocuments.expiryDate} <= CURRENT_DATE + make_interval(days => ${daysAhead})`
+      )
+      .orderBy(insuranceDocuments.expiryDate);
+  }
+
+  async getAllUserEmails(): Promise<string[]> {
+    const rows = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(isNotNull(users.email));
+    return rows.map(r => r.email).filter(e => e && e.trim() !== '');
   }
 }
 
