@@ -16,6 +16,7 @@ import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/sc
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
+import { checkAndSendExpiryReminders } from "./complianceReminders";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -6780,8 +6781,91 @@ All updates are now active in your Civcon Office system.
     }
   }
 
+  // ============================================================
+  // COMPLIANCE — Insurance Documents
+  // ============================================================
+
+  // GET all insurance documents (all authenticated users)
+  app.get('/api/compliance/insurance', isAuthenticated, async (_req, res) => {
+    try {
+      const docs = await storage.getInsuranceDocuments();
+      res.json(docs);
+    } catch (error) {
+      console.error("Error fetching insurance documents:", error);
+      res.status(500).json({ message: "Failed to fetch insurance documents" });
+    }
+  });
+
+  // GET single insurance document
+  app.get('/api/compliance/insurance/:id', isAuthenticated, async (req, res) => {
+    try {
+      const doc = await storage.getInsuranceDocumentById(parseInt(req.params.id));
+      if (!doc) return res.status(404).json({ message: "Document not found" });
+      res.json(doc);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch document" });
+    }
+  });
+
+  // POST create insurance document (compliance/admin only)
+  app.post('/api/compliance/insurance', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const data = { ...req.body, addedById: req.user.id };
+      const doc = await storage.createInsuranceDocument(data);
+      res.status(201).json(doc);
+    } catch (error) {
+      console.error("Error creating insurance document:", error);
+      res.status(500).json({ message: "Failed to create document" });
+    }
+  });
+
+  // PUT update insurance document (compliance/admin only)
+  app.put('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      const doc = await storage.updateInsuranceDocument(parseInt(req.params.id), req.body);
+      res.json(doc);
+    } catch (error) {
+      console.error("Error updating insurance document:", error);
+      res.status(500).json({ message: "Failed to update document" });
+    }
+  });
+
+  // DELETE insurance document (compliance/admin only)
+  app.delete('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      await storage.deleteInsuranceDocument(parseInt(req.params.id));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting insurance document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // POST manually trigger expiry reminder emails (compliance/admin only)
+  app.post('/api/compliance/send-reminders', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      await checkAndSendExpiryReminders();
+      res.json({ message: "Compliance reminder emails sent successfully" });
+    } catch (error) {
+      console.error("Error sending compliance reminders:", error);
+      res.status(500).json({ message: "Failed to send compliance reminders" });
+    }
+  });
+
   const httpServer = createServer(app);
-  
+
   // Add WebSocket server for real-time updates
   const { WebSocketServer, WebSocket } = await import('ws');
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });

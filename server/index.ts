@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
+import { startReminderScheduler } from "./complianceReminders";
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -103,4 +104,6 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
   });
+
+  startReminderScheduler();
 })();

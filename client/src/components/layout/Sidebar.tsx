@@ -23,7 +23,8 @@ import {
   ChevronUp,
   GraduationCap,
   AlertTriangle,
-  Truck
+  Truck,
+  ShieldCheck
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
 
@@ -128,6 +129,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
                   <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={location === "/fleet"} />
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
+                  <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
                 </>
               )}
             </div>
