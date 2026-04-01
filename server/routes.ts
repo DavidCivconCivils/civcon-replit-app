@@ -6885,6 +6885,9 @@ All updates are now active in your Civcon Office system.
       ]);
 
       console.log(`[calendar] rows — vehicles:${vehicles.length} certs:${certifications.length} insurance:${insuranceDocs.length} subs:${subcontractorList.length}`);
+      if (vehicles.length === 0 && certifications.length === 0 && insuranceDocs.length === 0 && subcontractorList.length === 0) {
+        console.warn('[calendar] All source tables returned 0 rows — database may be empty or unreachable. Check employee_certifications, vehicles, insurance_documents, subcontractors tables.');
+      }
 
       const events: {
         id: string;
