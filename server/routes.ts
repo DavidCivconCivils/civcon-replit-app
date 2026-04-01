@@ -6878,11 +6878,13 @@ All updates are now active in your Civcon Office system.
   app.get('/api/calendar/events', isAuthenticated, async (_req, res) => {
     try {
       const [vehicles, certifications, insuranceDocs, subcontractorList] = await Promise.all([
-        storage.getVehicles(),
-        storage.getAllEmployeeCertifications(),
-        storage.getInsuranceDocuments(),
-        storage.getSubcontractors(),
+        storage.getVehicles().catch(e => { console.error('[calendar] getVehicles failed:', e); return []; }),
+        storage.getAllEmployeeCertifications().catch(e => { console.error('[calendar] getAllEmployeeCertifications failed:', e); return []; }),
+        storage.getInsuranceDocuments().catch(e => { console.error('[calendar] getInsuranceDocuments failed:', e); return []; }),
+        storage.getSubcontractors().catch(e => { console.error('[calendar] getSubcontractors failed:', e); return []; }),
       ]);
+
+      console.log(`[calendar] rows — vehicles:${vehicles.length} certs:${certifications.length} insurance:${insuranceDocs.length} subs:${subcontractorList.length}`);
 
       const events: {
         id: string;
