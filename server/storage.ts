@@ -2811,10 +2811,9 @@ export class DatabaseStorage implements IStorage {
     const future = new Date(today);
     future.setDate(future.getDate() + daysAhead);
     return db.select().from(insuranceDocuments)
-      .where(and(
-        gte(insuranceDocuments.expiryDate, today.toISOString().split('T')[0]),
+      .where(
         lte(insuranceDocuments.expiryDate, future.toISOString().split('T')[0])
-      ))
+      )
       .orderBy(insuranceDocuments.expiryDate);
   }
 

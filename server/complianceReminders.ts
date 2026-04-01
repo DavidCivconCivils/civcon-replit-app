@@ -1,14 +1,14 @@
 import { storage } from "./storage";
 import { sendEmail } from "./email";
 
-export async function checkAndSendExpiryReminders(): Promise<void> {
+export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: number; docsFound: number }> {
   try {
     console.log("[Compliance] Checking for expiring insurance documents...");
     const expiringDocs = await storage.getExpiringDocuments(60);
 
     if (expiringDocs.length === 0) {
       console.log("[Compliance] No documents expiring within 60 days.");
-      return;
+      return { emailsSent: 0, docsFound: 0 };
     }
 
     const [adminUsers, financeUsers] = await Promise.all([
@@ -21,14 +21,14 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
 
     if (userEmails.length === 0) {
       console.log("[Compliance] No admin or finance users found to notify.");
-      return;
+      return { emailsSent: 0, docsFound: expiringDocs.length };
     }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
     const tableRows = expiringDocs.map(doc => {
-      const expiry = new Date(doc.expiryDate);
+      const expiry = new Date(typeof doc.expiryDate === 'string' && !doc.expiryDate.includes('T') ? doc.expiryDate + 'T00:00:00' : doc.expiryDate);
       const daysRemaining = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       const colour = daysRemaining <= 30 ? "#dc2626" : daysRemaining <= 60 ? "#d97706" : "#16a34a";
       return `
@@ -67,7 +67,7 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
       </div>`;
 
     const text = expiringDocs.map(doc => {
-      const expiry = new Date(doc.expiryDate);
+      const expiry = new Date(typeof doc.expiryDate === 'string' && !doc.expiryDate.includes('T') ? doc.expiryDate + 'T00:00:00' : doc.expiryDate);
       const daysRemaining = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       return `${doc.name} (${doc.type}) — expires ${expiry.toLocaleDateString("en-GB")} (${daysRemaining} days remaining)`;
     }).join("\n");
@@ -91,8 +91,10 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
     }
 
     console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users for ${expiringDocs.length} expiring documents.`);
+    return { emailsSent: successCount, docsFound: expiringDocs.length };
   } catch (error) {
     console.error("[Compliance] Error in checkAndSendExpiryReminders:", error);
+    return { emailsSent: 0, docsFound: 0 };
   }
 }
 

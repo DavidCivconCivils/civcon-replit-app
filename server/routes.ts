@@ -6856,8 +6856,14 @@ All updates are now active in your Civcon Office system.
       if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
         return res.status(403).json({ message: "Access denied" });
       }
-      await checkAndSendExpiryReminders();
-      res.json({ message: "Compliance reminder emails sent successfully" });
+      const result = await checkAndSendExpiryReminders();
+      res.json({
+        message: result.emailsSent > 0
+          ? `Sent reminders to ${result.emailsSent} user(s) for ${result.docsFound} expiring document(s).`
+          : "No documents are currently expiring — no emails were sent.",
+        emailsSent: result.emailsSent,
+        docsFound: result.docsFound,
+      });
     } catch (error) {
       console.error("Error sending compliance reminders:", error);
       res.status(500).json({ message: "Failed to send compliance reminders" });
