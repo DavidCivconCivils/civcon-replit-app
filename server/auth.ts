@@ -138,7 +138,7 @@ export function setupAuth(app: Express) {
         password: hashedPassword,
         firstName,
         lastName,
-        role: "user", // Default role
+        role: "requester", // Default role
       });
 
       // Log the user in automatically
@@ -177,8 +177,9 @@ export function setupAuth(app: Express) {
         }
         
         // Update last login time and log the login event
+        const loginTime = new Date();
         try {
-          await storage.updateUser(user.id, { lastLoginAt: new Date() });
+          await storage.updateUser(user.id, { lastLoginAt: loginTime });
           
           // Log the login to system logs
           await storage.createSystemLog({
@@ -203,8 +204,8 @@ export function setupAuth(app: Express) {
         console.log("Session ID:", req.sessionID);
         console.log("Session data:", req.session);
         
-        // Don't send password back to client
-        const { password, ...userWithoutPassword } = user;
+        // Don't send password back to client — include updated lastLoginAt
+        const { password, ...userWithoutPassword } = { ...user, lastLoginAt: loginTime };
         res.json(userWithoutPassword);
       });
     })(req, res, next);
