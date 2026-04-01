@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight } from "lucide-react";
 import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
@@ -64,7 +65,7 @@ type EmployeeCertification = {
   certificationType: CertificationType;
 };
 
-type ActiveView = "dashboard" | "employees" | "certifications" | "calendar";
+type ActiveView = "dashboard" | "employees" | "certifications";
 
 export default function TrainingMatrix() {
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
@@ -156,7 +157,6 @@ export default function TrainingMatrix() {
                 }}
               />
             )}
-            {activeView === "calendar" && <CalendarView certifications={certifications} employees={employees} setActiveView={setActiveView} />}
           </>
         )}
       </div>
@@ -292,12 +292,12 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
           active={activeView === "certifications"}
           onClick={() => setActiveView("certifications")}
         />
-        <ViewTab
-          label="Renewal Calendar"
-          icon={<Calendar className="h-5 w-5" />}
-          active={activeView === "calendar"}
-          onClick={() => setActiveView("calendar")}
-        />
+        <Link href="/management-calendar">
+          <Button variant="outline" size="sm" className="ml-auto">
+            <Calendar className="h-4 w-4 mr-2" />
+            View Calendar
+          </Button>
+        </Link>
       </div>
     </div>
   );
@@ -1022,77 +1022,3 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
   );
 }
 
-function CalendarView({ certifications, employees, setActiveView }: { certifications: EmployeeCertification[]; employees: Employee[]; setActiveView: (view: ActiveView) => void }) {
-  const today = new Date();
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-  // Only show renewals for active employees
-  const activeEmployeeIds = new Set(employees.filter(emp => emp.status === 'active').map(emp => emp.id));
-  
-  const upcomingRenewals = certifications
-    .filter(cert => {
-      // Exclude inactive employees from renewal alerts
-      if (!activeEmployeeIds.has(cert.employeeId)) return false;
-      const expiryDate = new Date(cert.expiryDate);
-      return expiryDate > today && expiryDate <= thirtyDaysFromNow;
-    })
-    .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime());
-
-  return (
-    <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-8">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Upcoming Renewals (Next 30 Days)</h2>
-        {upcomingRenewals.length === 0 ? (
-          <EmptyState
-            icon="📅"
-            title="No upcoming renewals"
-            description="Great news! No certifications are expiring in the next 30 days. Your team is compliant."
-            actionLabel="View All Certifications"
-            onAction={() => setActiveView('certifications')}
-          />
-        ) : (
-          <div className="space-y-3">
-            {upcomingRenewals.map((renewal) => {
-              const daysUntilExpiry = Math.ceil((new Date(renewal.expiryDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-              const isUrgent = daysUntilExpiry <= 15;
-              
-              return (
-                <div 
-                  key={renewal.id} 
-                  className={`
-                    flex items-center justify-between p-5 rounded-xl border-2 shadow-sm
-                    ${isUrgent 
-                      ? 'bg-red-50 dark:from-red-900/20 dark:to-gray-800 border-red-400 dark:border-red-700' 
-                      : 'bg-orange-50 dark:from-orange-900/20 dark:to-gray-800 border-orange-300 dark:border-orange-700'
-                    }
-                  `}
-                >
-                  <div className="flex-1">
-                    <p className="font-bold text-gray-900 dark:text-white text-lg">
-                      {renewal.employee.firstName} {renewal.employee.lastName}
-                    </p>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">{renewal.certificationType.name}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className={`
-                      px-4 py-2 rounded-lg text-sm font-bold inline-block shadow-sm
-                      ${isUrgent 
-                        ? "bg-red-500 text-white" 
-                        : "bg-orange-500 text-white"
-                      }
-                    `}>
-                      {daysUntilExpiry} days
-                    </span>
-                    <p className="text-xs mt-2 font-medium">
-                      <ExpiryDateDisplay date={renewal.expiryDate} />
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
