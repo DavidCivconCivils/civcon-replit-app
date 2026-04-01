@@ -6873,6 +6873,65 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // ============== Management Calendar ==============
+
+  app.get('/api/calendar/events', isAuthenticated, async (_req, res) => {
+    try {
+      const [vehicles, certifications, insuranceDocs] = await Promise.all([
+        storage.getVehicles(),
+        storage.getAllEmployeeCertifications(),
+        storage.getInsuranceDocuments(),
+      ]);
+
+      const events: {
+        id: string;
+        title: string;
+        date: string;
+        type: string;
+        category: string;
+        daysUntil: number;
+        link: string;
+      }[] = [];
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const daysUntil = (dateStr: string | null | undefined): number => {
+        if (!dateStr) return Infinity;
+        const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
+        return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      };
+
+      // Fleet events
+      for (const v of vehicles) {
+        if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: v.motDate, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
+        if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: v.taxDate, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
+        if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: v.serviceDate, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });
+        if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: v.insuranceDate, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
+      }
+
+      // Training matrix events
+      for (const c of certifications) {
+        const name = c.employee ? `${c.employee.firstName ?? ''} ${c.employee.lastName ?? ''}`.trim() : 'Unknown';
+        const certName = c.certificationType?.name ?? 'Certification';
+        events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: c.expiryDate, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
+      }
+
+      // Compliance events
+      for (const doc of insuranceDocs) {
+        events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: doc.expiryDate, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
+      }
+
+      // Sort by date ascending
+      events.sort((a, b) => a.daysUntil - b.daysUntil);
+
+      res.json(events);
+    } catch (error) {
+      console.error('Error fetching calendar events:', error);
+      res.status(500).json({ message: 'Failed to fetch calendar events' });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // Add WebSocket server for real-time updates

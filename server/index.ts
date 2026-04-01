@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { startReminderScheduler } from "./complianceReminders";
+import { startDvsaScheduler } from "./dvsaScheduler";
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -106,4 +107,5 @@ app.use((req, res, next) => {
   });
 
   startReminderScheduler();
+  startDvsaScheduler();
 })();
