@@ -11,7 +11,9 @@
 - ALWAYS read a file before editing it
 - NEVER commit secrets, credentials, or .env files
 - ALWAYS commit and push every code change to git immediately after editing — do not wait to be asked
-- ALWAYS use RuFlo agents, swarms, and MCP tools for all tasks — spawn agents via `npx claude-flow agent spawn` and coordinate via the swarm before implementing any changes
+- ALWAYS use RuFlo agents, swarms, and MCP tools for all tasks — spawn agents via `npx ruflo@latest agent spawn` and use the ruflo MCP server (registered as `ruflo` in Claude Code) for coordination before implementing any changes
+- The ruflo MCP server is registered as `ruflo` — use `mcp__ruflo__*` tools (swarm_init, agent_spawn, task_orchestrate, memory_usage, etc.) for all orchestration
+- Use `npx ruflo@latest hive-mind spawn "<objective>"` for queen-led swarms on complex multi-step tasks
 
 ## File Organization
 
