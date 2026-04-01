@@ -361,10 +361,15 @@ export default function RequisitionApprovalDialog({
       ) : (
         <DialogContent className="sm:max-w-md">
           {isLoadingRequisition ? (
-            <div className="p-8 text-center">
-              <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-              <p className="text-neutral-textLight">Loading requisition details...</p>
-            </div>
+            <>
+              <DialogHeader>
+                <DialogTitle>Loading Requisition</DialogTitle>
+              </DialogHeader>
+              <div className="p-8 text-center">
+                <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
+                <p className="text-neutral-textLight">Loading requisition details...</p>
+              </div>
+            </>
           ) : (
             <>
               <DialogHeader>

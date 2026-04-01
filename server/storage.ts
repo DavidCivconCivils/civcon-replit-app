@@ -1189,9 +1189,7 @@ export class DatabaseStorage implements IStorage {
 
     // Apply conditions to both queries
     if (conditions.length > 0) {
-      const combinedConditions = conditions.length === 1 
-        ? conditions[0] 
-        : sql`${conditions[0]} AND ${conditions.slice(1).join(' AND ')}`;
+      const combinedConditions = and(...conditions)!;
       baseQuery = baseQuery.where(combinedConditions) as any;
       countQuery = countQuery.where(combinedConditions) as any;
     }
@@ -1226,9 +1224,7 @@ export class DatabaseStorage implements IStorage {
       .groupBy(requisitions.status);
 
     if (statusConditions.length > 0) {
-      const combinedStatusConditions = statusConditions.length === 1
-        ? statusConditions[0]
-        : sql`${statusConditions[0]} AND ${statusConditions.slice(1).join(' AND ')}`;
+      const combinedStatusConditions = and(...statusConditions)!;
       statusCountQuery = statusCountQuery.where(combinedStatusConditions) as any;
     }
 
