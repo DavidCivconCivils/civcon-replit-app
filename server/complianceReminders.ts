@@ -11,9 +11,16 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
       return;
     }
 
-    const userEmails = await storage.getAllUserEmails();
+    const [adminUsers, financeUsers] = await Promise.all([
+      storage.getUsersByRole("admin"),
+      storage.getUsersByRole("finance"),
+    ]);
+    const userEmails = [...adminUsers, ...financeUsers]
+      .map(u => u.email)
+      .filter(Boolean) as string[];
+
     if (userEmails.length === 0) {
-      console.log("[Compliance] No user emails found.");
+      console.log("[Compliance] No admin or finance users found to notify.");
       return;
     }
 
@@ -65,19 +72,25 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
       return `${doc.name} (${doc.type}) — expires ${expiry.toLocaleDateString("en-GB")} (${daysRemaining} days remaining)`;
     }).join("\n");
 
-    const result = await sendEmail({
-      to: userEmails[0],
-      bcc: userEmails.slice(1).join(","),
-      subject: `Compliance Reminder: ${expiringDocs.length} Insurance Document${expiringDocs.length !== 1 ? "s" : ""} Expiring Soon`,
-      text: `The following insurance documents are expiring within 60 days:\n\n${text}`,
-      html,
-    });
+    const subject = `Compliance Reminder: ${expiringDocs.length} Insurance Document${expiringDocs.length !== 1 ? "s" : ""} Expiring Soon`;
+    const plainText = `The following insurance documents are expiring within 60 days:\n\n${text}`;
+    let successCount = 0;
 
-    if (result.success) {
-      console.log(`[Compliance] Reminder sent to ${userEmails.length} users for ${expiringDocs.length} expiring documents.`);
-    } else {
-      console.error("[Compliance] Failed to send reminder email:", result.error);
+    for (const email of userEmails) {
+      const result = await sendEmail({
+        to: email,
+        subject,
+        text: plainText,
+        html,
+      });
+      if (result.success) {
+        successCount++;
+      } else {
+        console.error(`[Compliance] Failed to send reminder to ${email}:`, result.error);
+      }
     }
+
+    console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users for ${expiringDocs.length} expiring documents.`);
   } catch (error) {
     console.error("[Compliance] Error in checkAndSendExpiryReminders:", error);
   }

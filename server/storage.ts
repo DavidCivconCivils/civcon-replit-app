@@ -336,6 +336,7 @@ export interface IStorage {
   deleteInsuranceDocument(id: number): Promise<void>;
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
   getAllUserEmails(): Promise<string[]>;
+  getUsersByRole(role: string): Promise<User[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2820,6 +2821,10 @@ export class DatabaseStorage implements IStorage {
   async getAllUserEmails(): Promise<string[]> {
     const result = await db.select({ email: users.email }).from(users);
     return result.map(r => r.email).filter(Boolean) as string[];
+  }
+
+  async getUsersByRole(role: string): Promise<User[]> {
+    return db.select().from(users).where(eq(users.role, role));
   }
 }
 
