@@ -41,6 +41,7 @@ export const users = pgTable("users", {
   emergencyLimit: integer("emergency_limit").default(3).notNull(),
   lastLoginAt: timestamp("last_login_at"),
   lastSeenAt: timestamp("last_seen_at"),
+  isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -175,6 +176,7 @@ export const supplierItems = pgTable("supplier_items", {
   description: text("description"),
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   unit: varchar("unit", { length: 50 }).notNull(), // e.g., each, meter, kg, etc.
+  keywords: text("keywords"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -813,7 +815,7 @@ export const vehicles = pgTable("vehicles", {
   taxDate: date("tax_date"),
   serviceDate: date("service_date"),
   insuranceDate: date("insurance_date"),
-  status: varchar("status", { length: 20 }).default("active").notNull(),
+  status: varchar("status", { length: 50 }).default("active").notNull(),
   notes: text("notes"),
   fuelType: varchar("fuel_type", { length: 50 }),
   engineSize: varchar("engine_size", { length: 20 }),
