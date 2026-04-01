@@ -6877,10 +6877,11 @@ All updates are now active in your Civcon Office system.
 
   app.get('/api/calendar/events', isAuthenticated, async (_req, res) => {
     try {
-      const [vehicles, certifications, insuranceDocs] = await Promise.all([
+      const [vehicles, certifications, insuranceDocs, subcontractorList] = await Promise.all([
         storage.getVehicles(),
         storage.getAllEmployeeCertifications(),
         storage.getInsuranceDocuments(),
+        storage.getSubcontractors(),
       ]);
 
       const events: {
@@ -6896,30 +6897,52 @@ All updates are now active in your Civcon Office system.
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      const daysUntil = (dateStr: string | null | undefined): number => {
+      // Handles both string ("YYYY-MM-DD") and Date objects (timestamp columns)
+      const toDateString = (val: string | Date | null | undefined): string | null => {
+        if (!val) return null;
+        if (val instanceof Date) return val.toISOString().split('T')[0];
+        return val.includes('T') ? val.split('T')[0] : val;
+      };
+
+      const daysUntil = (val: string | Date | null | undefined): number => {
+        const dateStr = toDateString(val);
         if (!dateStr) return Infinity;
-        const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
+        const d = new Date(dateStr + 'T00:00:00');
         return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       };
 
       // Fleet events
       for (const v of vehicles) {
-        if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: v.motDate, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
-        if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: v.taxDate, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
-        if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: v.serviceDate, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });
-        if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: v.insuranceDate, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
+        if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: toDateString(v.motDate)!, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
+        if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: toDateString(v.taxDate)!, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
+        if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: toDateString(v.serviceDate)!, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });
+        if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: toDateString(v.insuranceDate)!, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
       }
 
       // Training matrix events
       for (const c of certifications) {
         const name = c.employee ? `${c.employee.firstName ?? ''} ${c.employee.lastName ?? ''}`.trim() : 'Unknown';
         const certName = c.certificationType?.name ?? 'Certification';
-        events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: c.expiryDate, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
+        const dateStr = toDateString(c.expiryDate);
+        if (dateStr) events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: dateStr, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
       }
 
       // Compliance events
       for (const doc of insuranceDocs) {
-        events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: doc.expiryDate, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
+        const dateStr = toDateString(doc.expiryDate);
+        if (dateStr) events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: dateStr, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
+      }
+
+      // Subcontractor insurance expiry events
+      for (const sub of subcontractorList) {
+        if (sub.publicLiabilityExpiryDate) {
+          const dateStr = toDateString(sub.publicLiabilityExpiryDate);
+          if (dateStr) events.push({ id: `sub-pl-${sub.id}`, title: `Public Liability — ${sub.name}`, date: dateStr, type: 'subcontractor_insurance', category: 'compliance', daysUntil: daysUntil(sub.publicLiabilityExpiryDate), link: '/subcontractors' });
+        }
+        if (sub.employerLiabilityExpiryDate) {
+          const dateStr = toDateString(sub.employerLiabilityExpiryDate);
+          if (dateStr) events.push({ id: `sub-el-${sub.id}`, title: `Employer Liability — ${sub.name}`, date: dateStr, type: 'subcontractor_insurance', category: 'compliance', daysUntil: daysUntil(sub.employerLiabilityExpiryDate), link: '/subcontractors' });
+        }
       }
 
       // Sort by date ascending
