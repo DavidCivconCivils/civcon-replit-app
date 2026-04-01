@@ -11,9 +11,16 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
       return;
     }
 
-    const userEmails = await storage.getAllUserEmails();
+    const [adminUsers, financeUsers] = await Promise.all([
+      storage.getUsersByRole("admin"),
+      storage.getUsersByRole("finance"),
+    ]);
+    const userEmails = [...adminUsers, ...financeUsers]
+      .map(u => u.email)
+      .filter(Boolean) as string[];
+
     if (userEmails.length === 0) {
-      console.log("[Compliance] No user emails found.");
+      console.log("[Compliance] No admin or finance users found to notify.");
       return;
     }
 
