@@ -429,28 +429,13 @@ export class DatabaseStorage implements IStorage {
 
   async getActiveSessions(): Promise<string[]> {
     try {
-      // Get all non-expired sessions
-      const activeSessions = await db
-        .select()
-        .from(sessions)
-        .where(gte(sessions.expire, new Date()));
-
-      // Extract user IDs from session data
-      const userIds = activeSessions
-        .map((session: any) => {
-          try {
-            const sessData = session.sess;
-            // Passport stores user in sess.passport.user
-            return sessData?.passport?.user;
-          } catch (error) {
-            console.error("Error parsing session data:", error);
-            return null;
-          }
-        })
-        .filter((userId): userId is string => userId !== null && userId !== undefined);
-
-      // Return unique user IDs
-      return [...new Set(userIds)];
+      // Consider a user "online" if they sent a heartbeat in the last 2 minutes
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const activeUsers = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(gte(users.lastSeenAt, twoMinutesAgo));
+      return activeUsers.map(u => u.id);
     } catch (error) {
       console.error("Error fetching active sessions:", error);
       await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});

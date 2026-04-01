@@ -125,11 +125,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         req.session.lastActivity = Date.now();
         req.session.touch();
       }
-      
+
+      // Update lastSeenAt so online presence is tracked at 2-minute resolution
+      await storage.updateUser(req.user.id, { lastSeenAt: new Date() });
+
       // Return session timeout configuration (30 minutes in milliseconds)
       const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
       const WARNING_BEFORE_MS = 5 * 60 * 1000; // 5 minutes before timeout
-      
+
       res.json({
         success: true,
         sessionTimeout: SESSION_TIMEOUT_MS,

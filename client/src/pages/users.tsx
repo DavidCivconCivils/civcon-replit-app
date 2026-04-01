@@ -110,15 +110,16 @@ export default function UsersPage() {
   const [emailLogsOpen, setEmailLogsOpen] = useState(false);
   const [selectedUserForEmails, setSelectedUserForEmails] = useState<User | null>(null);
 
-  // Fetch all users
+  // Fetch all users — poll every 30s so lastSeenAt stays current
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["/api/users"],
+    refetchInterval: 30000,
   });
 
   // Fetch active sessions
   const { data: activeSessions = [] } = useQuery<string[]>({
     queryKey: ["/api/users/active-sessions"],
-    refetchInterval: 120000, // Refresh every 2 minutes
+    refetchInterval: 30000, // Refresh every 30 seconds to match heartbeat cadence
   });
 
   // Fetch emergency breakdown weekly usage

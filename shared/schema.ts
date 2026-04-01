@@ -40,6 +40,7 @@ export const users = pgTable("users", {
   role: varchar("role", { length: 50 }).default("requester").notNull(),
   emergencyLimit: integer("emergency_limit").default(3).notNull(),
   lastLoginAt: timestamp("last_login_at"),
+  lastSeenAt: timestamp("last_seen_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

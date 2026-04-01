@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext } from "react";
+import { createContext, ReactNode, useContext, useEffect } from "react";
 import {
   useQuery,
   useMutation,
@@ -48,6 +48,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 0, // Always check authentication status
     gcTime: 0, // Don't cache auth data
   });
+
+  // Send a heartbeat every 30 seconds while authenticated to maintain online presence
+  useEffect(() => {
+    if (!user) return;
+    const ping = () => apiRequest("POST", "/api/session/heartbeat").catch(() => {});
+    ping(); // fire immediately on mount / login
+    const id = setInterval(ping, 30_000);
+    return () => clearInterval(id);
+  }, [user?.id]);
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginData) => {
