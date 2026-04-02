@@ -467,6 +467,7 @@ export const emailQueue = pgTable("email_queue", {
   createdBy: varchar("created_by").references(() => users.id),
   emailType: varchar("email_type", { length: 100 }), // requisition, purchase_order, subcontractor, etc.
   entityId: integer("entity_id"), // ID of the related entity
+  trackingToken: varchar("tracking_token", { length: 100 }), // Token embedded in pixel URL so processed emails can be tracked
 });
 
 // Email Queue schema

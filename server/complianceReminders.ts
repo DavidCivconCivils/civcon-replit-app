@@ -1,5 +1,8 @@
 import { storage } from "./storage";
 import { sendEmail } from "./email";
+import { db } from "./db";
+import { emailLogs } from "@shared/schema";
+import { and, eq, gte } from "drizzle-orm";
 
 export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: number; docsFound: number }> {
   try {
@@ -26,6 +29,17 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+
+    // Deduplication: skip if a compliance_reminder was already sent today
+    const alreadySent = await db
+      .select({ id: emailLogs.id })
+      .from(emailLogs)
+      .where(and(eq(emailLogs.emailType, 'compliance_reminder'), gte(emailLogs.sentAt, today)))
+      .limit(1);
+    if (alreadySent.length > 0) {
+      console.log("[Compliance] Reminder already sent today — skipping.");
+      return { emailsSent: 0, docsFound: expiringDocs.length };
+    }
 
     const tableRows = expiringDocs.map(doc => {
       const expiry = new Date(typeof doc.expiryDate === 'string' && !doc.expiryDate.includes('T') ? doc.expiryDate + 'T00:00:00' : doc.expiryDate);
@@ -82,6 +96,7 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
         subject,
         text: plainText,
         html,
+        emailType: 'compliance_reminder',
       });
       if (result.success) {
         successCount++;

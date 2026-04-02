@@ -6191,31 +6191,14 @@ All updates are now active in your Civcon Office system.
         console.warn(`No email log found for tracking token: ${token}`);
       }
       
-      // Return Civcon logo for branding and tracking
-      const fs = await import('fs');
-      const path = await import('path');
-      
-      try {
-        // Serve the Civcon logo from public directory
-        const logoPath = path.resolve('public/Civcon Logo.png');
-        const logoBuffer = fs.readFileSync(logoPath);
-        
-        res.setHeader('Content-Type', 'image/png');
-        res.setHeader('Content-Length', logoBuffer.length);
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.setHeader('Pragma', 'no-cache');
-        res.setHeader('Expires', '0');
-        
-        res.send(logoBuffer);
-      } catch (logoError) {
-        console.error('Error serving Civcon logo as tracking pixel:', logoError);
-        // Fallback to transparent pixel if logo fails
-        const TrackingService = (await import('./trackingService')).default;
-        const pixelBuffer = TrackingService.generatePixelBuffer();
-        res.setHeader('Content-Type', 'image/png');
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.send(pixelBuffer);
-      }
+      // Serve 1×1 transparent tracking pixel (invisible to recipient)
+      const pixelBuffer = TrackingService.generatePixelBuffer();
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Length', pixelBuffer.length);
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.send(pixelBuffer);
     } catch (error) {
       console.error('Error tracking pixel:', error);
       // Always return a pixel even if everything fails - critical for email display

@@ -2820,12 +2820,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllUserEmails(): Promise<string[]> {
-    const result = await db.select({ email: users.email }).from(users);
+    const result = await db.select({ email: users.email }).from(users).where(eq(users.isActive, true));
     return result.map(r => r.email).filter(Boolean) as string[];
   }
 
   async getUsersByRole(role: string): Promise<User[]> {
-    return db.select().from(users).where(eq(users.role, role));
+    return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
   }
 }
 
