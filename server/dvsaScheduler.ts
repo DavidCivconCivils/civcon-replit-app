@@ -42,7 +42,7 @@ export async function refreshAllVehicleMot(): Promise<void> {
   console.log("[DVSA] Starting daily MOT refresh for all vehicles...");
 
   try {
-    const vehicles = await storage.getVehicles();
+    const vehicles = (await storage.getVehicles()).filter(v => v.status === 'active');
     if (vehicles.length === 0) {
       console.log("[DVSA] No vehicles found — nothing to refresh.");
       return;
@@ -102,7 +102,17 @@ export async function refreshAllVehicleMot(): Promise<void> {
 }
 
 export function startDvsaScheduler(): void {
-  console.log("[DVSA] Daily MOT refresh scheduler started — will run every 24 hours.");
-  refreshAllVehicleMot();
-  setInterval(refreshAllVehicleMot, 24 * 60 * 60 * 1000);
+  const scheduleNext = () => {
+    const now = new Date();
+    const next = new Date();
+    next.setHours(4, 5, 0, 0);
+    if (next <= now) next.setDate(next.getDate() + 1);
+    const msUntilNext = next.getTime() - now.getTime();
+    console.log(`[DVSA] Daily MOT refresh scheduled — next run at ${next.toISOString()}`);
+    setTimeout(() => {
+      refreshAllVehicleMot();
+      setInterval(refreshAllVehicleMot, 24 * 60 * 60 * 1000);
+    }, msUntilNext);
+  };
+  scheduleNext();
 }
