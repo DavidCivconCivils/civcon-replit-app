@@ -6879,7 +6879,7 @@ All updates are now active in your Civcon Office system.
     try {
       const [vehicles, certifications, insuranceDocs, subcontractorList] = await Promise.all([
         storage.getVehicles().catch(e => { console.error('[calendar] getVehicles failed:', e); return []; }),
-        storage.getAllEmployeeCertifications().catch(e => { console.error('[calendar] getAllEmployeeCertifications failed:', e); return []; }),
+        storage.getActiveEmployeeCertificationsForCalendar().catch(e => { console.error('[calendar] getActiveEmployeeCertificationsForCalendar failed:', e); return []; }),
         storage.getInsuranceDocuments().catch(e => { console.error('[calendar] getInsuranceDocuments failed:', e); return []; }),
         storage.getSubcontractors().catch(e => { console.error('[calendar] getSubcontractors failed:', e); return []; }),
       ]);
@@ -6925,9 +6925,8 @@ All updates are now active in your Civcon Office system.
         if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: toDateString(v.insuranceDate)!, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
       }
 
-      // Training matrix events — skip certifications for inactive/left employees
+      // Training matrix events — only active employees (filtered at DB level)
       for (const c of certifications) {
-        if (c.employee?.status !== 'active') continue;
         const name = c.employee ? `${c.employee.firstName ?? ''} ${c.employee.lastName ?? ''}`.trim() : 'Unknown';
         const certName = c.certificationType?.name ?? 'Certification';
         const dateStr = toDateString(c.expiryDate);

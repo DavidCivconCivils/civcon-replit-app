@@ -294,6 +294,7 @@ export interface IStorage {
   // Training Matrix - Employee Certification operations
   getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]>;
   getAllEmployeeCertifications(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]>;
+  getActiveEmployeeCertificationsForCalendar(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]>;
   createEmployeeCertification(certification: InsertEmployeeCertification): Promise<EmployeeCertification>;
   updateEmployeeCertification(id: number, certification: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined>;
   deleteEmployeeCertification(id: number): Promise<boolean>;
@@ -2426,7 +2427,7 @@ export class DatabaseStorage implements IStorage {
         .from(employeeCertifications)
         .leftJoin(employees, eq(employeeCertifications.employeeId, employees.id))
         .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
-      
+
       return results.map(row => ({
         ...row.employee_certifications,
         employee: row.employees!,
@@ -2434,6 +2435,26 @@ export class DatabaseStorage implements IStorage {
       }));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getAllEmployeeCertifications', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
+  // Calendar-specific: only certifications for active employees (SQL-level filter)
+  async getActiveEmployeeCertificationsForCalendar(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]> {
+    try {
+      const results = await db
+        .select()
+        .from(employeeCertifications)
+        .innerJoin(employees, and(eq(employeeCertifications.employeeId, employees.id), eq(employees.status, 'active')))
+        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
+
+      return results.map(row => ({
+        ...row.employee_certifications,
+        employee: row.employees,
+        certificationType: row.certification_types!
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getActiveEmployeeCertificationsForCalendar', error instanceof Error ? error : new Error(String(error)));
       throw error;
     }
   }
