@@ -100,6 +100,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
+  // Version endpoint — no auth required, used for deployment reload detection
+  const DEPLOY_ID = Date.now().toString();
+  app.get('/api/version', (_req, res) => {
+    res.json({ deployId: DEPLOY_ID });
+  });
+
   // Auth routes
   app.get('/api/user', isAuthenticated, async (req: any, res) => {
     try {
@@ -6964,7 +6970,12 @@ All updates are now active in your Civcon Office system.
   wss.on('connection', (ws) => {
     console.log('WebSocket client connected');
     clients.add(ws);
-    
+
+    // Send deploy ID so clients can detect restarts
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID }));
+    }
+
     ws.on('close', () => {
       console.log('WebSocket client disconnected');
       clients.delete(ws);
