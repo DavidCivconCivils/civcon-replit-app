@@ -99,7 +99,20 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
 }
 
 export function startReminderScheduler(): void {
-  console.log("[Compliance] Reminder scheduler started — checking daily for documents expiring within 60 days.");
-  checkAndSendExpiryReminders();
-  setInterval(checkAndSendExpiryReminders, 24 * 60 * 60 * 1000);
+  const scheduleNext = () => {
+    const now = new Date();
+    const next = new Date();
+    next.setHours(4, 0, 0, 0);
+    if (next <= now) {
+      // 04:00 already passed today — schedule for tomorrow
+      next.setDate(next.getDate() + 1);
+    }
+    const msUntilNext = next.getTime() - now.getTime();
+    console.log(`[Compliance] Reminder scheduler started — next run at ${next.toISOString()}`);
+    setTimeout(() => {
+      checkAndSendExpiryReminders();
+      setInterval(checkAndSendExpiryReminders, 24 * 60 * 60 * 1000);
+    }, msUntilNext);
+  };
+  scheduleNext();
 }
