@@ -256,6 +256,7 @@ export const subcontractors = pgTable("subcontractors", {
   employerLiabilityPolicyNumber: varchar("employer_liability_policy_number", { length: 255 }).notNull(),
   employerLiabilityExpiryDate: timestamp("employer_liability_expiry_date").notNull(),
   employerLiabilityCoverAmount: varchar("employer_liability_cover_amount", { length: 100 }), // e.g., "£10,000,000"
+  status: varchar("status", { length: 20 }).default("active").notNull(), // active, inactive
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

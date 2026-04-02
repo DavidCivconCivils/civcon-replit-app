@@ -17,6 +17,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatDate } from "@/lib/utils";
 import { Plus, Trash2, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface SubcontractorFormProps {
   subcontractor?: Subcontractor | null;
@@ -28,6 +29,7 @@ interface SubcontractorFormProps {
 const subcontractorFormSchema = insertSubcontractorSchema.extend({
   publicLiabilityExpiryDate: z.string().min(1, "Public Liability expiry date is required"),
   employerLiabilityExpiryDate: z.string().min(1, "Employer Liability expiry date is required"),
+  status: z.enum(["active", "inactive"]).default("active"),
 });
 
 type SubcontractorFormData = z.infer<typeof subcontractorFormSchema>;
@@ -71,6 +73,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
       email: "",
       phone: "",
       address: "",
+      status: "active" as const,
       // Public Liability Insurance (Required)
       publicLiabilityPolicyNumber: "",
       publicLiabilityExpiryDate: "",
@@ -92,9 +95,10 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
         phone: subcontractor.phone || "",
         address: subcontractor.address || "",
         // Public Liability Insurance (Required)
+        status: (subcontractor.status as "active" | "inactive") || "active",
         publicLiabilityPolicyNumber: subcontractor.publicLiabilityPolicyNumber || "",
-        publicLiabilityExpiryDate: subcontractor.publicLiabilityExpiryDate 
-          ? new Date(subcontractor.publicLiabilityExpiryDate).toISOString().split('T')[0] 
+        publicLiabilityExpiryDate: subcontractor.publicLiabilityExpiryDate
+          ? new Date(subcontractor.publicLiabilityExpiryDate).toISOString().split('T')[0]
           : "",
         publicLiabilityCoverAmount: subcontractor.publicLiabilityCoverAmount || "",
         // Employer Liability Insurance (Required)
@@ -305,6 +309,31 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                     <FormControl>
                       <Textarea placeholder="Enter full address" {...field} />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem className="w-full md:w-48">
+                    <FormLabel>
+                      Status
+                      <HelpTooltip content="Set to Inactive if this subcontractor is no longer used" />
+                    </FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

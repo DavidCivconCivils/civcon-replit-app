@@ -6916,16 +6916,18 @@ All updates are now active in your Civcon Office system.
         return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
       };
 
-      // Fleet events
+      // Fleet events — skip inactive/sold vehicles
       for (const v of vehicles) {
+        if (v.status !== 'active') continue;
         if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: toDateString(v.motDate)!, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
         if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: toDateString(v.taxDate)!, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
         if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: toDateString(v.serviceDate)!, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });
         if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: toDateString(v.insuranceDate)!, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
       }
 
-      // Training matrix events
+      // Training matrix events — skip certifications for inactive/left employees
       for (const c of certifications) {
+        if (c.employee?.status !== 'active') continue;
         const name = c.employee ? `${c.employee.firstName ?? ''} ${c.employee.lastName ?? ''}`.trim() : 'Unknown';
         const certName = c.certificationType?.name ?? 'Certification';
         const dateStr = toDateString(c.expiryDate);
@@ -6938,8 +6940,9 @@ All updates are now active in your Civcon Office system.
         if (dateStr) events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: dateStr, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
       }
 
-      // Subcontractor insurance expiry events
+      // Subcontractor insurance expiry events — skip inactive subcontractors
       for (const sub of subcontractorList) {
+        if (sub.status !== 'active') continue;
         if (sub.publicLiabilityExpiryDate) {
           const dateStr = toDateString(sub.publicLiabilityExpiryDate);
           if (dateStr) events.push({ id: `sub-pl-${sub.id}`, title: `Public Liability — ${sub.name}`, date: dateStr, type: 'subcontractor_insurance', category: 'compliance', daysUntil: daysUntil(sub.publicLiabilityExpiryDate), link: '/subcontractors' });
