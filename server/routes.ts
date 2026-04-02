@@ -6916,8 +6916,15 @@ All updates are now active in your Civcon Office system.
         if (dateStr) events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: dateStr, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
       }
 
-      // Compliance events
+      // Compliance events — deduplicate: per doc type keep only the one with the latest expiryDate
+      const latestByType = new Map<string, typeof insuranceDocs[0]>();
       for (const doc of insuranceDocs) {
+        const existing = latestByType.get(doc.type);
+        if (!existing || daysUntil(doc.expiryDate) > daysUntil(existing.expiryDate)) {
+          latestByType.set(doc.type, doc);
+        }
+      }
+      for (const doc of latestByType.values()) {
         const dateStr = toDateString(doc.expiryDate);
         if (dateStr) events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: dateStr, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
       }

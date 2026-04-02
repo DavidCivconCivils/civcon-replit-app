@@ -2445,8 +2445,19 @@ export class DatabaseStorage implements IStorage {
       const results = await db
         .select()
         .from(employeeCertifications)
-        .innerJoin(employees, and(eq(employeeCertifications.employeeId, employees.id), eq(employees.status, 'active')))
-        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
+        .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id))
+        .where(
+          and(
+            eq(employees.status, 'active'),
+            sql`${employeeCertifications.expiryDate} = (
+              SELECT MAX(ec2.expiry_date)
+              FROM employee_certifications ec2
+              WHERE ec2.employee_id = ${employeeCertifications.employeeId}
+                AND ec2.certification_type_id = ${employeeCertifications.certificationTypeId}
+            )`
+          )
+        );
 
       return results.map(row => ({
         ...row.employee_certifications,
@@ -2461,8 +2472,33 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
     try {
-      const [certification] = await db.insert(employeeCertifications).values(certificationData).returning();
-      return certification;
+      // Check for existing cert with same employeeId + certificationTypeId
+      const existing = await db
+        .select({ id: employeeCertifications.id })
+        .from(employeeCertifications)
+        .where(
+          and(
+            eq(employeeCertifications.employeeId, certificationData.employeeId),
+            eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
+          )
+        )
+        .limit(1);
+
+      if (existing.length > 0) {
+        // Update existing row with new dates
+        const [updated] = await db
+          .update(employeeCertifications)
+          .set({
+            ...certificationData,
+            updatedAt: new Date(),
+          })
+          .where(eq(employeeCertifications.id, existing[0].id))
+          .returning();
+        return updated;
+      } else {
+        const [created] = await db.insert(employeeCertifications).values(certificationData).returning();
+        return created;
+      }
     } catch (error) {
       await ErrorLogger.logDatabaseError('createEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, undefined, certificationData);
       throw error;
