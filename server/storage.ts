@@ -435,7 +435,7 @@ export class DatabaseStorage implements IStorage {
       const activeUsers = await db
         .select({ id: users.id })
         .from(users)
-        .where(gte(users.lastSeenAt, twoMinutesAgo));
+        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true)));
       return activeUsers.map(u => u.id);
     } catch (error) {
       console.error("Error fetching active sessions:", error);
@@ -446,34 +446,14 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUserSessions(userId: string): Promise<number> {
     try {
-      // Get all sessions and filter by user ID
-      const allSessions = await db
-        .select()
-        .from(sessions);
-      
-      // Find sessions belonging to this user
-      const userSessionIds = allSessions
-        .filter((session: any) => {
-          try {
-            const sessData = session.sess;
-            return sessData?.passport?.user === userId;
-          } catch {
-            return false;
-          }
-        })
-        .map((session: any) => session.sid);
-      
-      if (userSessionIds.length === 0) {
-        return 0;
-      }
-      
-      // Delete the sessions
-      await db
+      // Delete sessions where the passport user matches, using JSONB query
+      const deleted = await db
         .delete(sessions)
-        .where(inArray(sessions.sid, userSessionIds));
-      
-      console.log(`Force logout: Deleted ${userSessionIds.length} session(s) for user ${userId}`);
-      return userSessionIds.length;
+        .where(sql`${sessions.sess}->'passport'->>'user' = ${userId}`)
+        .returning({ sid: sessions.sid });
+
+      console.log(`Force logout: Deleted ${deleted.length} session(s) for user ${userId}`);
+      return deleted.length;
     } catch (error) {
       console.error("Error deleting user sessions:", error);
       await ErrorLogger.logDatabaseError('deleteUserSessions', error instanceof Error ? error : new Error(String(error)), userId, undefined, {});
