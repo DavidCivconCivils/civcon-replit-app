@@ -22,6 +22,7 @@ import UsersPage from "@/pages/users";
 import TrainingMatrix from "@/pages/training-matrix";
 import FleetPage from "@/pages/fleet";
 import Compliance from "@/pages/compliance";
+import ManagementCalendar from "@/pages/management-calendar";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
@@ -137,6 +138,12 @@ function Router() {
       <Route path="/compliance">
         <MainLayout>
           <ProtectedRoute component={Compliance} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/management-calendar">
+        <MainLayout>
+          <ProtectedRoute component={ManagementCalendar} />
         </MainLayout>
       </Route>
 

@@ -125,11 +125,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         req.session.lastActivity = Date.now();
         req.session.touch();
       }
-      
+
+      // Update lastSeenAt so online presence is tracked at 2-minute resolution
+      await storage.updateUser(req.user.id, { lastSeenAt: new Date() });
+
       // Return session timeout configuration (30 minutes in milliseconds)
       const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
       const WARNING_BEFORE_MS = 5 * 60 * 1000; // 5 minutes before timeout
-      
+
       res.json({
         success: true,
         sessionTimeout: SESSION_TIMEOUT_MS,
@@ -6188,31 +6191,14 @@ All updates are now active in your Civcon Office system.
         console.warn(`No email log found for tracking token: ${token}`);
       }
       
-      // Return Civcon logo for branding and tracking
-      const fs = await import('fs');
-      const path = await import('path');
-      
-      try {
-        // Serve the Civcon logo from public directory
-        const logoPath = path.resolve('public/Civcon Logo.png');
-        const logoBuffer = fs.readFileSync(logoPath);
-        
-        res.setHeader('Content-Type', 'image/png');
-        res.setHeader('Content-Length', logoBuffer.length);
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.setHeader('Pragma', 'no-cache');
-        res.setHeader('Expires', '0');
-        
-        res.send(logoBuffer);
-      } catch (logoError) {
-        console.error('Error serving Civcon logo as tracking pixel:', logoError);
-        // Fallback to transparent pixel if logo fails
-        const TrackingService = (await import('./trackingService')).default;
-        const pixelBuffer = TrackingService.generatePixelBuffer();
-        res.setHeader('Content-Type', 'image/png');
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.send(pixelBuffer);
-      }
+      // Serve 1×1 transparent tracking pixel (invisible to recipient)
+      const pixelBuffer = TrackingService.generatePixelBuffer();
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Content-Length', pixelBuffer.length);
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.send(pixelBuffer);
     } catch (error) {
       console.error('Error tracking pixel:', error);
       // Always return a pixel even if everything fails - critical for email display
@@ -6856,11 +6842,113 @@ All updates are now active in your Civcon Office system.
       if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
         return res.status(403).json({ message: "Access denied" });
       }
-      await checkAndSendExpiryReminders();
-      res.json({ message: "Compliance reminder emails sent successfully" });
+      const result = await checkAndSendExpiryReminders();
+      res.json({
+        message: result.emailsSent > 0
+          ? `Sent reminders to ${result.emailsSent} user(s) for ${result.docsFound} expiring document(s).`
+          : "No documents are currently expiring — no emails were sent.",
+        emailsSent: result.emailsSent,
+        docsFound: result.docsFound,
+      });
     } catch (error) {
       console.error("Error sending compliance reminders:", error);
       res.status(500).json({ message: "Failed to send compliance reminders" });
+    }
+  });
+
+  // ============== Management Calendar ==============
+
+  app.get('/api/calendar/events', isAuthenticated, async (_req, res) => {
+    try {
+      const [vehicles, certifications, insuranceDocs, subcontractorList] = await Promise.all([
+        storage.getVehicles().catch(e => { console.error('[calendar] getVehicles failed:', e); return []; }),
+        storage.getActiveEmployeeCertificationsForCalendar().catch(e => { console.error('[calendar] getActiveEmployeeCertificationsForCalendar failed:', e); return []; }),
+        storage.getInsuranceDocuments().catch(e => { console.error('[calendar] getInsuranceDocuments failed:', e); return []; }),
+        storage.getSubcontractors().catch(e => { console.error('[calendar] getSubcontractors failed:', e); return []; }),
+      ]);
+
+      console.log(`[calendar] rows — vehicles:${vehicles.length} certs:${certifications.length} insurance:${insuranceDocs.length} subs:${subcontractorList.length}`);
+      if (vehicles.length === 0 && certifications.length === 0 && insuranceDocs.length === 0 && subcontractorList.length === 0) {
+        console.warn('[calendar] All source tables returned 0 rows — database may be empty or unreachable. Check employee_certifications, vehicles, insurance_documents, subcontractors tables.');
+      }
+
+      const events: {
+        id: string;
+        title: string;
+        date: string;
+        type: string;
+        category: string;
+        daysUntil: number;
+        link: string;
+      }[] = [];
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Handles both string ("YYYY-MM-DD") and Date objects (timestamp columns)
+      const toDateString = (val: string | Date | null | undefined): string | null => {
+        if (!val) return null;
+        if (val instanceof Date) return val.toISOString().split('T')[0];
+        return val.includes('T') ? val.split('T')[0] : val;
+      };
+
+      const daysUntil = (val: string | Date | null | undefined): number => {
+        const dateStr = toDateString(val);
+        if (!dateStr) return Infinity;
+        const d = new Date(dateStr + 'T00:00:00');
+        return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      };
+
+      // Fleet events — skip inactive/sold vehicles
+      for (const v of vehicles) {
+        if (v.status !== 'active') continue;
+        if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: toDateString(v.motDate)!, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
+        if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: toDateString(v.taxDate)!, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
+        if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: toDateString(v.serviceDate)!, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });
+        if (v.insuranceDate) events.push({ id: `vins-${v.id}`, title: `Vehicle Insurance — ${v.registration}`, date: toDateString(v.insuranceDate)!, type: 'vehicle_insurance', category: 'fleet', daysUntil: daysUntil(v.insuranceDate), link: '/fleet' });
+      }
+
+      // Training matrix events — only active employees (filtered at DB level)
+      for (const c of certifications) {
+        const name = c.employee ? `${c.employee.firstName ?? ''} ${c.employee.lastName ?? ''}`.trim() : 'Unknown';
+        const certName = c.certificationType?.name ?? 'Certification';
+        const dateStr = toDateString(c.expiryDate);
+        if (dateStr) events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: dateStr, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
+      }
+
+      // Compliance events — deduplicate: per doc type keep only the one with the latest expiryDate
+      const latestByType = new Map<string, typeof insuranceDocs[0]>();
+      for (const doc of insuranceDocs) {
+        const existing = latestByType.get(doc.type);
+        if (!existing || daysUntil(doc.expiryDate) > daysUntil(existing.expiryDate)) {
+          latestByType.set(doc.type, doc);
+        }
+      }
+      for (const doc of latestByType.values()) {
+        const dateStr = toDateString(doc.expiryDate);
+        if (dateStr) events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: dateStr, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
+      }
+
+      // Subcontractor insurance expiry events — skip inactive subcontractors
+      for (const sub of subcontractorList) {
+        if (sub.status !== 'active') continue;
+        if (sub.publicLiabilityExpiryDate) {
+          const dateStr = toDateString(sub.publicLiabilityExpiryDate);
+          if (dateStr) events.push({ id: `sub-pl-${sub.id}`, title: `Public Liability — ${sub.name}`, date: dateStr, type: 'subcontractor_insurance', category: 'compliance', daysUntil: daysUntil(sub.publicLiabilityExpiryDate), link: '/subcontractors' });
+        }
+        if (sub.employerLiabilityExpiryDate) {
+          const dateStr = toDateString(sub.employerLiabilityExpiryDate);
+          if (dateStr) events.push({ id: `sub-el-${sub.id}`, title: `Employer Liability — ${sub.name}`, date: dateStr, type: 'subcontractor_insurance', category: 'compliance', daysUntil: daysUntil(sub.employerLiabilityExpiryDate), link: '/subcontractors' });
+        }
+      }
+
+      // Sort by date ascending
+      events.sort((a, b) => a.daysUntil - b.daysUntil);
+
+      res.json(events);
+    } catch (error) {
+      console.error('Error fetching calendar events:', error);
+      res.status(500).json({ message: 'Failed to fetch calendar events' });
     }
   });
 

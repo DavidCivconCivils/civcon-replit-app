@@ -294,6 +294,7 @@ export interface IStorage {
   // Training Matrix - Employee Certification operations
   getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]>;
   getAllEmployeeCertifications(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]>;
+  getActiveEmployeeCertificationsForCalendar(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]>;
   createEmployeeCertification(certification: InsertEmployeeCertification): Promise<EmployeeCertification>;
   updateEmployeeCertification(id: number, certification: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined>;
   deleteEmployeeCertification(id: number): Promise<boolean>;
@@ -429,28 +430,13 @@ export class DatabaseStorage implements IStorage {
 
   async getActiveSessions(): Promise<string[]> {
     try {
-      // Get all non-expired sessions
-      const activeSessions = await db
-        .select()
-        .from(sessions)
-        .where(gte(sessions.expire, new Date()));
-
-      // Extract user IDs from session data
-      const userIds = activeSessions
-        .map((session: any) => {
-          try {
-            const sessData = session.sess;
-            // Passport stores user in sess.passport.user
-            return sessData?.passport?.user;
-          } catch (error) {
-            console.error("Error parsing session data:", error);
-            return null;
-          }
-        })
-        .filter((userId): userId is string => userId !== null && userId !== undefined);
-
-      // Return unique user IDs
-      return [...new Set(userIds)];
+      // Consider a user "online" if they sent a heartbeat in the last 2 minutes
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const activeUsers = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(gte(users.lastSeenAt, twoMinutesAgo));
+      return activeUsers.map(u => u.id);
     } catch (error) {
       console.error("Error fetching active sessions:", error);
       await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
@@ -1204,9 +1190,7 @@ export class DatabaseStorage implements IStorage {
 
     // Apply conditions to both queries
     if (conditions.length > 0) {
-      const combinedConditions = conditions.length === 1 
-        ? conditions[0] 
-        : sql`${conditions[0]} AND ${conditions.slice(1).join(' AND ')}`;
+      const combinedConditions = and(...conditions)!;
       baseQuery = baseQuery.where(combinedConditions) as any;
       countQuery = countQuery.where(combinedConditions) as any;
     }
@@ -1241,9 +1225,7 @@ export class DatabaseStorage implements IStorage {
       .groupBy(requisitions.status);
 
     if (statusConditions.length > 0) {
-      const combinedStatusConditions = statusConditions.length === 1
-        ? statusConditions[0]
-        : sql`${statusConditions[0]} AND ${statusConditions.slice(1).join(' AND ')}`;
+      const combinedStatusConditions = and(...statusConditions)!;
       statusCountQuery = statusCountQuery.where(combinedStatusConditions) as any;
     }
 
@@ -2445,7 +2427,7 @@ export class DatabaseStorage implements IStorage {
         .from(employeeCertifications)
         .leftJoin(employees, eq(employeeCertifications.employeeId, employees.id))
         .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
-      
+
       return results.map(row => ({
         ...row.employee_certifications,
         employee: row.employees!,
@@ -2457,10 +2439,66 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Calendar-specific: only certifications for active employees (SQL-level filter)
+  async getActiveEmployeeCertificationsForCalendar(): Promise<(EmployeeCertification & { employee: Employee; certificationType: CertificationType })[]> {
+    try {
+      const results = await db
+        .select()
+        .from(employeeCertifications)
+        .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id))
+        .where(
+          and(
+            eq(employees.status, 'active'),
+            sql`${employeeCertifications.expiryDate} = (
+              SELECT MAX(ec2.expiry_date)
+              FROM employee_certifications ec2
+              WHERE ec2.employee_id = ${employeeCertifications.employeeId}
+                AND ec2.certification_type_id = ${employeeCertifications.certificationTypeId}
+            )`
+          )
+        );
+
+      return results.map(row => ({
+        ...row.employee_certifications,
+        employee: row.employees,
+        certificationType: row.certification_types!
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getActiveEmployeeCertificationsForCalendar', error instanceof Error ? error : new Error(String(error)));
+      throw error;
+    }
+  }
+
   async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
     try {
-      const [certification] = await db.insert(employeeCertifications).values(certificationData).returning();
-      return certification;
+      // Check for existing cert with same employeeId + certificationTypeId
+      const existing = await db
+        .select({ id: employeeCertifications.id })
+        .from(employeeCertifications)
+        .where(
+          and(
+            eq(employeeCertifications.employeeId, certificationData.employeeId),
+            eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
+          )
+        )
+        .limit(1);
+
+      if (existing.length > 0) {
+        // Update existing row with new dates
+        const [updated] = await db
+          .update(employeeCertifications)
+          .set({
+            ...certificationData,
+            updatedAt: new Date(),
+          })
+          .where(eq(employeeCertifications.id, existing[0].id))
+          .returning();
+        return updated;
+      } else {
+        const [created] = await db.insert(employeeCertifications).values(certificationData).returning();
+        return created;
+      }
     } catch (error) {
       await ErrorLogger.logDatabaseError('createEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, undefined, certificationData);
       throw error;
@@ -2811,20 +2849,19 @@ export class DatabaseStorage implements IStorage {
     const future = new Date(today);
     future.setDate(future.getDate() + daysAhead);
     return db.select().from(insuranceDocuments)
-      .where(and(
-        gte(insuranceDocuments.expiryDate, today.toISOString().split('T')[0]),
+      .where(
         lte(insuranceDocuments.expiryDate, future.toISOString().split('T')[0])
-      ))
+      )
       .orderBy(insuranceDocuments.expiryDate);
   }
 
   async getAllUserEmails(): Promise<string[]> {
-    const result = await db.select({ email: users.email }).from(users);
+    const result = await db.select({ email: users.email }).from(users).where(eq(users.isActive, true));
     return result.map(r => r.email).filter(Boolean) as string[];
   }
 
   async getUsersByRole(role: string): Promise<User[]> {
-    return db.select().from(users).where(eq(users.role, role));
+    return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
   }
 }
 

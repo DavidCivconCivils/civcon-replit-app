@@ -79,9 +79,11 @@ export function setupAuth(app: Express) {
         const user = await storage.getUserByEmail(email);
         if (!user || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: "Invalid email or password" });
-        } else {
-          return done(null, user);
         }
+        if (!user.isActive) {
+          return done(null, false, { message: "Account is inactive. Please contact an administrator." });
+        }
+        return done(null, user);
       } catch (error) {
         return done(error);
       }
@@ -95,17 +97,10 @@ export function setupAuth(app: Express) {
   
   passport.deserializeUser(async (id: any, done) => {
     try {
-
-      // Ensure ID is a string
       const userId = String(id);
       const user = await storage.getUser(userId);
-      
-      if (!user) {
-
-        return done(null, false);
-      }
-      
-
+      if (!user) return done(null, false);
+      if (!user.isActive) return done(null, false); // Reject sessions for deactivated accounts
       return done(null, user);
     } catch (error) {
       console.error('Error during deserialization:', error);
@@ -138,7 +133,7 @@ export function setupAuth(app: Express) {
         password: hashedPassword,
         firstName,
         lastName,
-        role: "user", // Default role
+        role: "requester", // Default role
       });
 
       // Log the user in automatically
@@ -177,8 +172,9 @@ export function setupAuth(app: Express) {
         }
         
         // Update last login time and log the login event
+        const loginTime = new Date();
         try {
-          await storage.updateUser(user.id, { lastLoginAt: new Date() });
+          await storage.updateUser(user.id, { lastLoginAt: loginTime });
           
           // Log the login to system logs
           await storage.createSystemLog({
@@ -203,8 +199,8 @@ export function setupAuth(app: Express) {
         console.log("Session ID:", req.sessionID);
         console.log("Session data:", req.session);
         
-        // Don't send password back to client
-        const { password, ...userWithoutPassword } = user;
+        // Don't send password back to client — include updated lastLoginAt
+        const { password, ...userWithoutPassword } = { ...user, lastLoginAt: loginTime };
         res.json(userWithoutPassword);
       });
     })(req, res, next);

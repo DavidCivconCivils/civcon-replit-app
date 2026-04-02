@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,14 +17,12 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
-  Plus, 
-  Truck, 
-  Calendar as CalendarIcon, 
-  List, 
-  AlertTriangle, 
-  Wrench, 
-  ChevronLeft, 
-  ChevronRight,
+  Plus,
+  Truck,
+  Calendar as CalendarIcon,
+  List,
+  AlertTriangle,
+  Wrench,
   Edit,
   Trash2,
   Search,
@@ -42,7 +41,7 @@ import {
   ArrowUpDown
 } from "lucide-react";
 import type { Vehicle, InsertVehicle } from "@shared/schema";
-import { format, addMonths, subMonths, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, differenceInDays, parseISO } from "date-fns";
+import { format, differenceInDays, parseISO } from "date-fns";
 
 const vehicleFormSchema = z.object({
   registration: z.string().min(1, "Registration is required").max(20),
@@ -58,8 +57,6 @@ const vehicleFormSchema = z.object({
 });
 
 type VehicleFormValues = z.infer<typeof vehicleFormSchema>;
-
-type ViewMode = "list" | "calendar";
 
 type SortField = "registration" | "make" | "motDate" | null;
 type SortDirection = "asc" | "desc";
@@ -93,11 +90,9 @@ interface VehicleMotData {
 
 export default function FleetPage() {
   const { toast } = useToast();
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
-  const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [vehicleMotData, setVehicleMotData] = useState<VehicleMotData | null>(null);
   const [isLoadingMotData, setIsLoadingMotData] = useState(false);
@@ -329,23 +324,19 @@ export default function FleetPage() {
 
       <div className="flex items-center gap-2">
         <Button
-          variant={viewMode === "list" ? "default" : "outline"}
+          variant="default"
           size="sm"
-          onClick={() => setViewMode("list")}
           data-testid="button-list-view"
         >
           <List className="h-4 w-4 mr-2" />
           List View
         </Button>
-        <Button
-          variant={viewMode === "calendar" ? "default" : "outline"}
-          size="sm"
-          onClick={() => setViewMode("calendar")}
-          data-testid="button-calendar-view"
-        >
-          <CalendarIcon className="h-4 w-4 mr-2" />
-          Calendar View
-        </Button>
+        <Link href="/management-calendar">
+          <Button variant="outline" size="sm">
+            <CalendarIcon className="h-4 w-4 mr-2" />
+            View Calendar
+          </Button>
+        </Link>
       </div>
 
       {isLoading ? (
@@ -358,22 +349,15 @@ export default function FleetPage() {
             </div>
           </CardContent>
         </Card>
-      ) : viewMode === "list" ? (
-        <FleetList 
-          vehicles={sortedVehicles} 
+      ) : (
+        <FleetList
+          vehicles={sortedVehicles}
           onEdit={setEditingVehicle}
           onDelete={setDeleteConfirmId}
           onViewDetails={handleViewVehicleDetails}
           sortField={sortField}
           sortDirection={sortDirection}
           onSort={handleSort}
-        />
-      ) : (
-        <FleetCalendar 
-          vehicles={vehicles}
-          currentMonth={currentMonth}
-          onPrevMonth={() => setCurrentMonth(subMonths(currentMonth, 1))}
-          onNextMonth={() => setCurrentMonth(addMonths(currentMonth, 1))}
         />
       )}
 
@@ -567,139 +551,6 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortD
   );
 }
 
-interface FleetCalendarProps {
-  vehicles: Vehicle[];
-  currentMonth: Date;
-  onPrevMonth: () => void;
-  onNextMonth: () => void;
-}
-
-function FleetCalendar({ vehicles, currentMonth, onPrevMonth, onNextMonth }: FleetCalendarProps) {
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-  const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
-  
-  const startDayOfWeek = getDay(monthStart);
-  const adjustedStartDay = startDayOfWeek === 0 ? 6 : startDayOfWeek - 1;
-
-  const getEventsForDay = (day: Date) => {
-    const events: { type: 'mot' | 'tax' | 'service' | 'insurance'; vehicle: Vehicle }[] = [];
-    
-    vehicles.forEach(vehicle => {
-      if (vehicle.motDate && isSameDay(parseISO(vehicle.motDate), day)) {
-        events.push({ type: 'mot', vehicle });
-      }
-      if (vehicle.taxDate && isSameDay(parseISO(vehicle.taxDate), day)) {
-        events.push({ type: 'tax', vehicle });
-      }
-      if (vehicle.serviceDate && isSameDay(parseISO(vehicle.serviceDate), day)) {
-        events.push({ type: 'service', vehicle });
-      }
-      if (vehicle.insuranceDate && isSameDay(parseISO(vehicle.insuranceDate), day)) {
-        events.push({ type: 'insurance', vehicle });
-      }
-    });
-    
-    return events;
-  };
-
-  const eventColors = {
-    mot: 'bg-red-500 text-white',
-    tax: 'bg-green-500 text-white',
-    service: 'bg-orange-500 text-white',
-    insurance: 'bg-blue-500 text-white'
-  };
-
-  const eventLabels = {
-    mot: 'MOT',
-    tax: 'TAX',
-    service: 'SVC',
-    insurance: 'INS'
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" size="icon" onClick={onPrevMonth} data-testid="button-prev-month">
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <h2 className="text-lg font-semibold" data-testid="text-current-month">
-            {format(currentMonth, "MMMM yyyy")}
-          </h2>
-          <Button variant="ghost" size="icon" onClick={onNextMonth} data-testid="button-next-month">
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-7 gap-1">
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-            <div key={day} className="text-center text-sm font-medium text-gray-500 py-2">
-              {day}
-            </div>
-          ))}
-          
-          {Array.from({ length: adjustedStartDay }).map((_, i) => (
-            <div key={`empty-${i}`} className="min-h-[80px] bg-gray-50 rounded-md" />
-          ))}
-          
-          {days.map(day => {
-            const events = getEventsForDay(day);
-            const isToday = isSameDay(day, new Date());
-            
-            return (
-              <div 
-                key={day.toISOString()} 
-                className={`min-h-[80px] border rounded-md p-1 ${isToday ? 'border-primary bg-primary/5' : 'border-gray-200'}`}
-                data-testid={`calendar-day-${format(day, 'yyyy-MM-dd')}`}
-              >
-                <div className={`text-sm font-medium ${isToday ? 'text-primary' : 'text-gray-700'}`}>
-                  {format(day, 'd')}
-                </div>
-                <div className="space-y-1 mt-1">
-                  {events.slice(0, 3).map((event, idx) => (
-                    <div
-                      key={`${event.vehicle.id}-${event.type}-${idx}`}
-                      className={`text-xs px-1 py-0.5 rounded truncate ${eventColors[event.type]}`}
-                      title={`${eventLabels[event.type]}: ${event.vehicle.registration}`}
-                    >
-                      {eventLabels[event.type]}: {event.vehicle.registration}
-                    </div>
-                  ))}
-                  {events.length > 3 && (
-                    <div className="text-xs text-gray-500 px-1">
-                      +{events.length - 3} more
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        
-        <div className="flex flex-wrap gap-4 mt-4 pt-4 border-t">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-red-500" />
-            <span className="text-sm text-gray-600">MOT Due</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-green-500" />
-            <span className="text-sm text-gray-600">Tax Due</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-orange-500" />
-            <span className="text-sm text-gray-600">Service Due</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded bg-blue-500" />
-            <span className="text-sm text-gray-600">Insurance Due</span>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 interface VehicleFormModalProps {
   isOpen: boolean;

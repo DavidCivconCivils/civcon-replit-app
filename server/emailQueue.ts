@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { emailQueue, emailLogs, emailTracking, InsertEmailQueue, InsertEmailLog } from "@shared/schema";
-import { eq, and, lte, sql, inArray } from "drizzle-orm";
+import { eq, and, lte, sql, inArray, count } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
 import { notificationService } from "./notificationService";
@@ -231,36 +231,17 @@ class EmailQueueService {
           bcc: options.bcc,
           subject: options.subject,
           text: options.text,
-          html: htmlContent, // Use modified HTML with tracking
+          html: htmlContent,
           attachments: attachmentsJson ? JSON.stringify(attachmentsJson) : null,
           emailType: options.emailType,
           entityId: options.entityId,
           createdBy: options.createdBy,
-          status: 'pending'
-          // Note: trackingToken will be stored separately in tracking table
+          status: 'pending',
+          trackingToken, // Store token so it can be passed to emailLogs when actually sent
         })
         .returning();
 
-      console.log(`Email queued with ID: ${queueItem.id}`);
-      
-      // Store tracking token reference for when email is processed
-      // We'll create a temporary tracking record to link the queue item
-      if (options.entityId && options.emailType) {
-        try {
-          await db.insert(emailTracking).values({
-            emailLogId: 0, // Will be updated when email is actually sent
-            trackingToken,
-            eventType: 'opened', // Placeholder
-            entityType: options.emailType,
-            entityId: options.entityId,
-            recipientEmail: options.to,
-            // Store queue reference in a custom field or just keep it simple
-          });
-          console.log(`Tracking token ${trackingToken} prepared for queue item ${queueItem.id}`);
-        } catch (error) {
-          console.error('Failed to prepare tracking token:', error);
-        }
-      }
+      console.log(`Email queued with ID: ${queueItem.id}, tracking token: ${trackingToken}`);
       
       // Broadcast real-time update for email queued
       const broadcast = (global as any).broadcast;
@@ -473,7 +454,7 @@ class EmailQueueService {
         });
       }
 
-      // Log the successful email first (without queueId since we'll delete the queue item)
+      // Log the successful email (include tracking token so pixel opens can be recorded)
       await storage.createEmailLog({
         to: emailItem.to,
         cc: emailItem.cc,
@@ -484,7 +465,8 @@ class EmailQueueService {
         status: 'sent',
         messageId: result.messageId,
         sentBy: emailItem.createdBy,
-        queueId: null // Don't link to queue since we're deleting it
+        trackingToken: emailItem.trackingToken ?? undefined,
+        queueId: null,
       });
 
       // Delete the email from queue after successful sending
@@ -510,7 +492,7 @@ class EmailQueueService {
       console.error(`Failed to send email ID ${emailItem.id}:`, error);
 
       // Update retry count and status
-      const newRetryCount = emailItem.attempts + 1;
+      const newRetryCount = (emailItem.retryCount ?? 0) + 1;
       const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
       
       // Broadcast real-time update for email failed (only on final failure)
@@ -534,11 +516,10 @@ class EmailQueueService {
         .update(emailQueue)
         .set({
           status,
-          attempts: newRetryCount,
-          errorMessage: error instanceof Error ? error.message : String(error),
+          retryCount: newRetryCount,
+          lastError: error instanceof Error ? error.message : String(error),
           processedAt: status === 'failed' ? new Date() : null,
           updatedAt: new Date(),
-          // Schedule retry in 5 minutes if not max retries reached
           scheduledAt: status === 'pending' ? new Date(Date.now() + 5 * 60 * 1000) : emailItem.scheduledAt
         })
         .where(eq(emailQueue.id, emailItem.id));
@@ -599,28 +580,28 @@ class EmailQueueService {
     try {
       // Get counts by status
       const pendingResult = await db
-        .select({ count: emailQueue.id })
+        .select({ count: count() })
         .from(emailQueue)
         .where(eq(emailQueue.status, 'pending'));
 
       const processingResult = await db
-        .select({ count: emailQueue.id })
+        .select({ count: count() })
         .from(emailQueue)
         .where(eq(emailQueue.status, 'processing'));
 
       const sentResult = await db
-        .select({ count: emailQueue.id })
+        .select({ count: count() })
         .from(emailQueue)
         .where(eq(emailQueue.status, 'sent'));
 
       const failedResult = await db
-        .select({ count: emailQueue.id })
+        .select({ count: count() })
         .from(emailQueue)
         .where(eq(emailQueue.status, 'failed'));
 
       // Get total processed emails for success rate calculation
       const totalProcessedResult = await db
-        .select({ count: emailQueue.id })
+        .select({ count: count() })
         .from(emailQueue)
         .where(
           and(
@@ -690,7 +671,7 @@ class EmailQueueService {
         return { success: false, error: 'Email already sent' };
       }
 
-      if (queueItem.attempts >= queueItem.maxRetries) {
+      if ((queueItem.retryCount ?? 0) >= queueItem.maxRetries) {
         return { success: false, error: 'Maximum retry attempts reached' };
       }
 

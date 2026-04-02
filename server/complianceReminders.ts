@@ -1,14 +1,80 @@
 import { storage } from "./storage";
 import { sendEmail } from "./email";
+import { db } from "./db";
+import { emailLogs } from "@shared/schema";
+import { and, eq, gte } from "drizzle-orm";
 
-export async function checkAndSendExpiryReminders(): Promise<void> {
+function daysUntil(dateVal: string | Date): number {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const expiry = dateVal instanceof Date
+    ? dateVal
+    : new Date(typeof dateVal === 'string' && !dateVal.includes('T') ? dateVal + 'T00:00:00' : dateVal);
+  return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+function statusColour(days: number): string {
+  if (days < 0) return "#dc2626";   // expired — red
+  if (days <= 30) return "#d97706"; // due soon — orange
+  return "#d97706";                 // ≤60 days — amber
+}
+
+function statusLabel(days: number): string {
+  if (days < 0) return "EXPIRED";
+  if (days <= 30) return "DUE SOON";
+  return "EXPIRING";
+}
+
+function formatDate(dateVal: string | Date): string {
+  const d = dateVal instanceof Date
+    ? dateVal
+    : new Date(typeof dateVal === 'string' && !dateVal.includes('T') ? dateVal + 'T00:00:00' : dateVal);
+  return d.toLocaleDateString("en-GB");
+}
+
+export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: number; docsFound: number }> {
   try {
-    console.log("[Compliance] Checking for expiring insurance documents...");
-    const expiringDocs = await storage.getExpiringDocuments(60);
+    console.log("[Compliance] Checking for expiring insurance documents, MOTs, and training certifications...");
 
-    if (expiringDocs.length === 0) {
-      console.log("[Compliance] No documents expiring within 60 days.");
-      return;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Deduplication: skip if a compliance_reminder was already sent today
+    const alreadySent = await db
+      .select({ id: emailLogs.id })
+      .from(emailLogs)
+      .where(and(eq(emailLogs.emailType, 'compliance_reminder'), gte(emailLogs.sentAt, today)))
+      .limit(1);
+    if (alreadySent.length > 0) {
+      console.log("[Compliance] Reminder already sent today — skipping.");
+      return { emailsSent: 0, docsFound: 0 };
+    }
+
+    // Fetch all three data sources in parallel
+    const [expiringDocs, allVehicles, allCertifications] = await Promise.all([
+      storage.getExpiringDocuments(60),
+      storage.getVehicles(),
+      storage.getActiveEmployeeCertificationsForCalendar(),
+    ]);
+
+    // Filter vehicles: active, has motDate, expiring within 60 days (or already expired)
+    const expiringMots = allVehicles.filter(v => {
+      if (v.status !== 'active') return false;
+      if (!v.motDate) return false;
+      return daysUntil(v.motDate) <= 60;
+    });
+
+    // Filter certifications: has expiryDate, expiring within 60 days (or already expired)
+    const expiringCerts = allCertifications.filter(c => {
+      if (!c.expiryDate) return false;
+      return daysUntil(c.expiryDate) <= 60;
+    });
+
+    const totalItems = expiringDocs.length + expiringMots.length + expiringCerts.length;
+
+    if (totalItems === 0) {
+      console.log("[Compliance] Nothing expiring within 60 days — no email sent.");
+      return { emailsSent: 0, docsFound: 0 };
     }
 
     const [adminUsers, financeUsers] = await Promise.all([
@@ -21,67 +87,165 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
 
     if (userEmails.length === 0) {
       console.log("[Compliance] No admin or finance users found to notify.");
-      return;
+      return { emailsSent: 0, docsFound: totalItems };
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // ── Insurance docs section ──────────────────────────────────────────────
+    let insuranceSection = '';
+    if (expiringDocs.length > 0) {
+      const rows = expiringDocs.map(doc => {
+        const days = daysUntil(doc.expiryDate);
+        const colour = statusColour(days);
+        return `
+          <tr>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">${doc.name}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.type}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.policyNumber || "—"}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.insurer || "—"}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${formatDate(doc.expiryDate)}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${days < 0 ? `${Math.abs(days)} days ago` : `${days} day${days !== 1 ? 's' : ''}`}</td>
+          </tr>`;
+      }).join('');
+      insuranceSection = `
+        <h3 style="color:#1e3a5f;margin:24px 0 8px;">Insurance Documents (${expiringDocs.length})</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Document</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Type</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Policy No.</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Insurer</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Expiry Date</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Days Remaining</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
 
-    const tableRows = expiringDocs.map(doc => {
-      const expiry = new Date(doc.expiryDate);
-      const daysRemaining = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      const colour = daysRemaining <= 30 ? "#dc2626" : daysRemaining <= 60 ? "#d97706" : "#16a34a";
-      return `
-        <tr>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">${doc.name}</td>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.type}</td>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.policyNumber || "—"}</td>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;">${doc.insurer || "—"}</td>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;">${expiry.toLocaleDateString("en-GB")}</td>
-          <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${daysRemaining} day${daysRemaining !== 1 ? "s" : ""}</td>
-        </tr>`;
-    }).join("");
+    // ── Fleet MOT section ───────────────────────────────────────────────────
+    let motSection = '';
+    if (expiringMots.length > 0) {
+      const rows = expiringMots.map(v => {
+        const days = daysUntil(v.motDate!);
+        const colour = statusColour(days);
+        const makeModel = [v.make, v.model].filter(Boolean).join(' ') || '—';
+        return `
+          <tr>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">${v.registration || '—'}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${makeModel}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${formatDate(v.motDate!)}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${days < 0 ? `${Math.abs(days)} days ago` : `${days} day${days !== 1 ? 's' : ''}`}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${statusLabel(days)}</td>
+          </tr>`;
+      }).join('');
+      motSection = `
+        <h3 style="color:#1e3a5f;margin:24px 0 8px;">Fleet MOTs (${expiringMots.length})</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Registration</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Make / Model</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">MOT Expiry</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Days Remaining</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
 
+    // ── Training certifications section ─────────────────────────────────────
+    let trainingSection = '';
+    if (expiringCerts.length > 0) {
+      const rows = expiringCerts.map(c => {
+        const days = daysUntil(c.expiryDate!);
+        const colour = statusColour(days);
+        const employeeName = [c.employee?.firstName, c.employee?.lastName].filter(Boolean).join(' ') || '—';
+        const certName = c.certificationType?.name || '—';
+        return `
+          <tr>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;font-weight:600;">${employeeName}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${certName}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;">${formatDate(c.expiryDate!)}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${days < 0 ? `${Math.abs(days)} days ago` : `${days} day${days !== 1 ? 's' : ''}`}</td>
+            <td style="padding:8px 12px;border:1px solid #e5e7eb;color:${colour};font-weight:700;">${statusLabel(days)}</td>
+          </tr>`;
+      }).join('');
+      trainingSection = `
+        <h3 style="color:#1e3a5f;margin:24px 0 8px;">Training Certifications (${expiringCerts.length})</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Employee</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Certification</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Expiry Date</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Days Remaining</th>
+              <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    // ── Subject line ─────────────────────────────────────────────────────────
+    const subjectParts: string[] = [];
+    if (expiringDocs.length > 0) subjectParts.push(`${expiringDocs.length} insurance doc${expiringDocs.length !== 1 ? 's' : ''}`);
+    if (expiringMots.length > 0) subjectParts.push(`${expiringMots.length} MOT${expiringMots.length !== 1 ? 's' : ''}`);
+    if (expiringCerts.length > 0) subjectParts.push(`${expiringCerts.length} training cert${expiringCerts.length !== 1 ? 's' : ''}`);
+    const subject = `Daily Compliance Report: ${subjectParts.join(', ')} expiring soon`;
+
+    // ── HTML email ───────────────────────────────────────────────────────────
     const html = `
-      <div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto;">
+      <div style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;">
         <div style="background:#1e3a5f;padding:20px;border-radius:8px 8px 0 0;">
-          <h2 style="color:white;margin:0;">Compliance Reminder — Insurance Documents Expiring Soon</h2>
+          <h2 style="color:white;margin:0;">Daily Compliance Report</h2>
+          <p style="color:#93c5fd;margin:4px 0 0;">Items expiring within the next 60 days</p>
         </div>
         <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;">
-          <p>The following insurance documents are expiring within the next <strong>60 days</strong>. Please arrange renewals to maintain compliance.</p>
-          <table style="width:100%;border-collapse:collapse;margin-top:16px;">
-            <thead>
-              <tr style="background:#f3f4f6;">
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Document</th>
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Type</th>
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Policy No.</th>
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Insurer</th>
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Expiry Date</th>
-                <th style="padding:10px 12px;border:1px solid #e5e7eb;text-align:left;">Days Remaining</th>
-              </tr>
-            </thead>
-            <tbody>${tableRows}</tbody>
-          </table>
-          <p style="margin-top:20px;color:#6b7280;font-size:14px;">This is an automated reminder from the Civcon Civils Procurement Portal.</p>
+          <p>The following items require attention. Please arrange renewals to maintain compliance.</p>
+          ${insuranceSection}
+          ${motSection}
+          ${trainingSection}
+          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated reminder from the Civcon Civils Procurement Portal.</p>
         </div>
       </div>`;
 
-    const text = expiringDocs.map(doc => {
-      const expiry = new Date(doc.expiryDate);
-      const daysRemaining = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      return `${doc.name} (${doc.type}) — expires ${expiry.toLocaleDateString("en-GB")} (${daysRemaining} days remaining)`;
-    }).join("\n");
+    // ── Plain-text fallback ──────────────────────────────────────────────────
+    const textLines: string[] = [];
+    if (expiringDocs.length > 0) {
+      textLines.push('INSURANCE DOCUMENTS:');
+      expiringDocs.forEach(doc => {
+        const days = daysUntil(doc.expiryDate);
+        textLines.push(`  ${doc.name} (${doc.type}) — expires ${formatDate(doc.expiryDate)} (${days < 0 ? `${Math.abs(days)} days ago` : `${days} days`})`);
+      });
+    }
+    if (expiringMots.length > 0) {
+      textLines.push('\nFLEET MOTs:');
+      expiringMots.forEach(v => {
+        const days = daysUntil(v.motDate!);
+        const makeModel = [v.make, v.model].filter(Boolean).join(' ') || 'Unknown';
+        textLines.push(`  ${v.registration || 'Unknown'} (${makeModel}) — MOT expires ${formatDate(v.motDate!)} (${days < 0 ? `${Math.abs(days)} days ago` : `${days} days`})`);
+      });
+    }
+    if (expiringCerts.length > 0) {
+      textLines.push('\nTRAINING CERTIFICATIONS:');
+      expiringCerts.forEach(c => {
+        const days = daysUntil(c.expiryDate!);
+        const name = [c.employee?.firstName, c.employee?.lastName].filter(Boolean).join(' ') || 'Unknown';
+        textLines.push(`  ${name} — ${c.certificationType?.name || 'Unknown cert'} expires ${formatDate(c.expiryDate!)} (${days < 0 ? `${Math.abs(days)} days ago` : `${days} days`})`);
+      });
+    }
+    const plainText = `Daily Compliance Report — items expiring within 60 days:\n\n${textLines.join('\n')}`;
 
-    const subject = `Compliance Reminder: ${expiringDocs.length} Insurance Document${expiringDocs.length !== 1 ? "s" : ""} Expiring Soon`;
-    const plainText = `The following insurance documents are expiring within 60 days:\n\n${text}`;
     let successCount = 0;
-
     for (const email of userEmails) {
       const result = await sendEmail({
         to: email,
         subject,
         text: plainText,
         html,
+        emailType: 'compliance_reminder',
       });
       if (result.success) {
         successCount++;
@@ -90,14 +254,29 @@ export async function checkAndSendExpiryReminders(): Promise<void> {
       }
     }
 
-    console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users for ${expiringDocs.length} expiring documents.`);
+    console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users — ${expiringDocs.length} insurance docs, ${expiringMots.length} MOTs, ${expiringCerts.length} training certs.`);
+    return { emailsSent: successCount, docsFound: totalItems };
   } catch (error) {
     console.error("[Compliance] Error in checkAndSendExpiryReminders:", error);
+    return { emailsSent: 0, docsFound: 0 };
   }
 }
 
 export function startReminderScheduler(): void {
-  console.log("[Compliance] Reminder scheduler started — checking daily for documents expiring within 60 days.");
-  checkAndSendExpiryReminders();
-  setInterval(checkAndSendExpiryReminders, 24 * 60 * 60 * 1000);
+  const scheduleNext = () => {
+    const now = new Date();
+    const next = new Date();
+    next.setHours(4, 0, 0, 0);
+    if (next <= now) {
+      // 04:00 already passed today — schedule for tomorrow
+      next.setDate(next.getDate() + 1);
+    }
+    const msUntilNext = next.getTime() - now.getTime();
+    console.log(`[Compliance] Reminder scheduler started — next run at ${next.toISOString()}`);
+    setTimeout(() => {
+      checkAndSendExpiryReminders();
+      setInterval(checkAndSendExpiryReminders, 24 * 60 * 60 * 1000);
+    }, msUntilNext);
+  };
+  scheduleNext();
 }

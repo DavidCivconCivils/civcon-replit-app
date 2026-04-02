@@ -62,24 +62,27 @@ interface InsuranceDocument {
 function getDaysRemaining(expiryDate: string): number {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate);
+  const expiry = new Date(expiryDate.includes('T') ? expiryDate : expiryDate + 'T00:00:00');
   return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return "-";
-  return new Date(dateStr).toLocaleDateString("en-GB");
+  const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
+  return d.toLocaleDateString("en-GB");
 }
 
 function DaysRemainingBadge({ expiryDate }: { expiryDate: string }) {
   const days = getDaysRemaining(expiryDate);
 
+  if (days < 0) {
+    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Expired</Badge>;
+  }
+  if (days === 0) {
+    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Today</Badge>;
+  }
   if (days <= 30) {
-    return (
-      <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
-        {days <= 0 ? "Expired" : `${days}d`}
-      </Badge>
-    );
+    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">{days}d</Badge>;
   }
   if (days <= 60) {
     return (
