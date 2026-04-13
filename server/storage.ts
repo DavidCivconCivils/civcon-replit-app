@@ -1509,22 +1509,33 @@ export class DatabaseStorage implements IStorage {
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
 
-    // If no PO number provided, generate one automatically
+    // If no PO number provided, generate one automatically with retry for race conditions
     if (!poNumber) {
-      // Generate PO number: PO-YYYY-XXXXX
       const year = new Date().getFullYear();
-      const [{ max }] = await db.select({
-        max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
-      }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
+      const maxAttempts = 5;
 
-      const sequence = max ? parseInt(max) + 1 : 1;
-      poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
-    }
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const [{ max }] = await db.select({
+          max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
+        }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
 
-    // Check if PO number already exists
-    const existingPO = await this.getPurchaseOrderByNumber(poNumber);
-    if (existingPO) {
-      throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
+        const baseSequence = max ? parseInt(max) + 1 : 1;
+        const sequence = baseSequence + attempt;
+        poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
+
+        const existingPO = await this.getPurchaseOrderByNumber(poNumber);
+        if (!existingPO) break;
+
+        if (attempt === maxAttempts - 1) {
+          throw new Error(`Unable to generate a unique PO number after ${maxAttempts} attempts. Please try again.`);
+        }
+      }
+    } else {
+      // Check if manually-provided PO number already exists
+      const existingPO = await this.getPurchaseOrderByNumber(poNumber);
+      if (existingPO) {
+        throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
+      }
     }
 
     const [newPurchaseOrder] = await db

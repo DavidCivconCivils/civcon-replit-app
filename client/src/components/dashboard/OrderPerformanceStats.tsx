@@ -34,7 +34,7 @@ export function OrderPerformanceStats() {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 60 * 1000,
   });
 
   const requisitions = requisitionsData?.requisitions || [];
@@ -63,7 +63,7 @@ export function OrderPerformanceStats() {
   
   // Calculate team stats (for admin/finance users)
   const teamStats = calculateTeamPerformanceStats(requisitions);
-  const isManagerRole = user.role === 'admin' || user.role === 'finance';
+  const isManagerRole = user.role === 'admin' || user.role === 'finance' || user.role === 'contracts_manager';
 
   return (
     <div className="space-y-5">

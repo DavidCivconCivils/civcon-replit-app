@@ -2431,10 +2431,19 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Track the change
       // Note: Removed automatic change tracking for business operations
 
-      // Delete existing items and insert new ones
+      // Save existing items before deleting (for rollback if insert fails)
+      const existingItems = await storage.getRequisitionItems(id);
       await storage.deleteRequisitionItems(id);
       if (items.length > 0) {
-        await storage.createRequisitionItems(id, items);
+        try {
+          await storage.createRequisitionItems(id, items);
+        } catch (itemError) {
+          // Restore original items to prevent data loss
+          if (existingItems.length > 0) {
+            await storage.createRequisitionItems(id, existingItems);
+          }
+          throw itemError;
+        }
       }
 
       // Invalidate caches and return updated requisition
@@ -2628,8 +2637,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             throw error;
           }
           
-          // ALWAYS update requisition status to 'processed' after successful PO creation
-          await storage.updateRequisition(id, { status: 'processed' });
+          // Update requisition status to 'approved' after successful PO creation
+          await storage.updateRequisition(id, { status: 'approved' });
           
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
@@ -3657,8 +3666,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Only proceed with email and requisition update if PO was successfully created
-      // Update requisition status to 'processed' since PO has been created
-      await storage.updateRequisition(requisition.id, { status: 'processed' });
+      // Update requisition status to 'approved' since PO has been created
+      await storage.updateRequisition(requisition.id, { status: 'approved' });
       
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
@@ -3707,7 +3716,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <p>We are pleased to issue the attached purchase order for the following:</p>
             <ul>
               <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-              <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
+              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
               <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
             </ul>
             <p>Please review the attached purchase order for complete details.</p>

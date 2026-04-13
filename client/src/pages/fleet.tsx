@@ -98,6 +98,8 @@ export default function FleetPage() {
   const [isLoadingMotData, setIsLoadingMotData] = useState(false);
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeOnly, setActiveOnly] = useState(true);
 
   const { data: vehicles = [], isLoading } = useQuery<Vehicle[]>({
     queryKey: ['/api/vehicles'],
@@ -222,21 +224,27 @@ export default function FleetPage() {
     const thirtyDaysFromNow = new Date(today);
     thirtyDaysFromNow.setDate(today.getDate() + 30);
 
-    const motActions = vehicles.filter(v => {
+    const motExpired = vehicles.filter(v => {
+      if (!v.motDate) return false;
+      return parseISO(v.motDate) < today;
+    }).length;
+
+    const motDueSoon = vehicles.filter(v => {
       if (!v.motDate) return false;
       const motDate = parseISO(v.motDate);
-      return motDate <= thirtyDaysFromNow && motDate >= today;
+      return motDate >= today && motDate <= thirtyDaysFromNow;
     }).length;
 
     const serviceActions = vehicles.filter(v => {
       if (!v.serviceDate) return false;
       const serviceDate = parseISO(v.serviceDate);
-      return serviceDate <= thirtyDaysFromNow && serviceDate >= today;
+      return serviceDate <= thirtyDaysFromNow;
     }).length;
 
     return {
       total: vehicles.length,
-      motActions,
+      motExpired,
+      motDueSoon,
       serviceActions
     };
   }, [vehicles]);
@@ -251,13 +259,30 @@ export default function FleetPage() {
     }
   };
 
-  // Sorted vehicles based on current sort field and direction
+  // Filter and sort vehicles
   const sortedVehicles = useMemo(() => {
-    if (!sortField) return vehicles;
-    
-    return [...vehicles].sort((a, b) => {
+    let result = vehicles;
+
+    // Apply active filter
+    if (activeOnly) {
+      result = result.filter(v => v.status === "active");
+    }
+
+    // Apply search filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      result = result.filter(v =>
+        v.registration.toLowerCase().includes(q) ||
+        v.make.toLowerCase().includes(q) ||
+        v.model.toLowerCase().includes(q) ||
+        (v.driver && v.driver.toLowerCase().includes(q))
+      );
+    }
+
+    // Apply sort
+    if (!sortField) return result;
+    return [...result].sort((a, b) => {
       let comparison = 0;
-      
       if (sortField === "registration") {
         comparison = (a.registration || "").localeCompare(b.registration || "");
       } else if (sortField === "make") {
@@ -267,10 +292,9 @@ export default function FleetPage() {
         const dateB = b.motDate ? parseISO(b.motDate).getTime() : 0;
         comparison = dateA - dateB;
       }
-      
       return sortDirection === "asc" ? comparison : -comparison;
     });
-  }, [vehicles, sortField, sortDirection]);
+  }, [vehicles, sortField, sortDirection, searchQuery, activeOnly]);
 
   return (
     <div className="p-4 md:p-6 space-y-6">
@@ -285,7 +309,7 @@ export default function FleetPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-gray-600">Total Fleet</CardTitle>
@@ -295,16 +319,29 @@ export default function FleetPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50" : ""}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-red-500" />
-              MOT Actions
+              <XCircle className="h-4 w-4 text-red-600" />
+              MOT Expired
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-red-600" data-testid="text-mot-actions">{stats.motActions}</div>
-            <p className="text-xs text-gray-500">Due within 30 days</p>
+            <div className="text-3xl font-bold text-red-600" data-testid="text-mot-expired">{stats.motExpired}</div>
+            <p className="text-xs text-gray-500">Action required</p>
+          </CardContent>
+        </Card>
+
+        <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50" : ""}>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-orange-500" />
+              MOT Due Soon
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-orange-600" data-testid="text-mot-due-soon">{stats.motDueSoon}</div>
+            <p className="text-xs text-gray-500">Within 30 days</p>
           </CardContent>
         </Card>
 
@@ -322,21 +359,49 @@ export default function FleetPage() {
         </Card>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button
-          variant="default"
-          size="sm"
-          data-testid="button-list-view"
-        >
-          <List className="h-4 w-4 mr-2" />
-          List View
-        </Button>
-        <Link href="/management-calendar">
-          <Button variant="outline" size="sm">
-            <CalendarIcon className="h-4 w-4 mr-2" />
-            View Calendar
+      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search registration, make, model or driver..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={activeOnly ? "default" : "outline"}
+            size="sm"
+            onClick={() => setActiveOnly(!activeOnly)}
+          >
+            <CheckCircle2 className="h-4 w-4 mr-1.5" />
+            Active Only
           </Button>
-        </Link>
+          <Button
+            variant="default"
+            size="sm"
+            data-testid="button-list-view"
+          >
+            <List className="h-4 w-4 mr-2" />
+            List View
+          </Button>
+          <Link href="/management-calendar">
+            <Button variant="outline" size="sm">
+              <CalendarIcon className="h-4 w-4 mr-2" />
+              View Calendar
+            </Button>
+          </Link>
+        </div>
       </div>
 
       {isLoading ? (
@@ -483,7 +548,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortD
               {vehicles.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={7} className="text-center py-8 text-gray-500">
-                    No vehicles found. Add your first vehicle to get started.
+                    No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
                   </TableCell>
                 </TableRow>
               ) : (
