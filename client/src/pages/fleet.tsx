@@ -429,7 +429,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortD
     if (!dateStr) return false;
     const date = parseISO(dateStr);
     const diff = differenceInDays(date, today);
-    return diff >= 0 && diff <= 30;
+    return diff <= 30;
   };
 
   const formatDateDisplay = (dateStr: string | null) => {

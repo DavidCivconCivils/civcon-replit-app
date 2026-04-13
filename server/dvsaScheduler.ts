@@ -74,9 +74,23 @@ export async function refreshAllVehicleMot(): Promise<void> {
             motData: data,
             motDataFetchedAt: new Date(),
           };
-          // Update motDate if DVSA returned a test expiry
-          if (data.motTestExpiryDate) {
-            updates.motDate = data.motTestExpiryDate;
+          // Update motDate from the latest MOT test in the motTests array
+          if (data.motTests && Array.isArray(data.motTests) && data.motTests.length > 0) {
+            const sorted = [...data.motTests].sort((a: any, b: any) => {
+              const dA = new Date(a.completedDate || a.expiryDate || 0);
+              const dB = new Date(b.completedDate || b.expiryDate || 0);
+              return dB.getTime() - dA.getTime();
+            });
+            const latestExpiry = sorted[0]?.expiryDate;
+            if (latestExpiry) {
+              if (latestExpiry.includes('.')) {
+                // Convert DD.MM.YYYY to YYYY-MM-DD
+                const parts = latestExpiry.split('.');
+                updates.motDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+              } else {
+                updates.motDate = latestExpiry;
+              }
+            }
           }
           await storage.updateVehicle(vehicle.id, updates as any);
           refreshed++;
