@@ -6486,10 +6486,14 @@ All updates are now active in your Civcon Office system.
                   const dateB = new Date(b.completedDate || b.expiryDate || 0);
                   return dateB.getTime() - dateA.getTime();
                 });
-                
-                const latestTest = sortedMotTests[0];
-                if (latestTest.expiryDate) {
-                  const expiryDate = latestTest.expiryDate;
+
+                // Use most recent PASSED test for expiry — failed tests have no expiryDate
+                const passedTests = sortedMotTests.filter((t: any) =>
+                  typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
+                );
+                const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
+                if (latestPassedTest?.expiryDate) {
+                  const expiryDate = latestPassedTest.expiryDate;
                   if (expiryDate.includes('.')) {
                     const parts = expiryDate.split('.');
                     motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -6497,7 +6501,9 @@ All updates are now active in your Civcon Office system.
                     motExpiry = expiryDate;
                   }
                 }
-                
+
+                // Mileage from most recent test regardless of result
+                const latestTest = sortedMotTests[0];
                 if (latestTest.odometerValue) {
                   latestMileage = parseInt(latestTest.odometerValue, 10);
                 }
@@ -6735,12 +6741,14 @@ All updates are now active in your Civcon Office system.
           const dateB = new Date(b.completedDate || b.expiryDate || 0);
           return dateB.getTime() - dateA.getTime();
         });
-        
-        // Get expiry date from the most recent test
-        const latestTest = sortedMotTests[0];
-        if (latestTest.expiryDate) {
-          // Convert DD.MM.YYYY or YYYY-MM-DD to YYYY-MM-DD format
-          const expiryDate = latestTest.expiryDate;
+
+        // Get expiry date from most recent PASSED test — failed tests have no expiryDate
+        const passedTests = sortedMotTests.filter((t: any) =>
+          typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
+        );
+        const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
+        if (latestPassedTest?.expiryDate) {
+          const expiryDate = latestPassedTest.expiryDate;
           if (expiryDate.includes('.')) {
             const parts = expiryDate.split('.');
             motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -6748,8 +6756,9 @@ All updates are now active in your Civcon Office system.
             motExpiry = expiryDate;
           }
         }
-        
-        // Get mileage from latest test
+
+        // Get mileage from most recent test regardless of result
+        const latestTest = sortedMotTests[0];
         if (latestTest.odometerValue) {
           latestMileage = parseInt(latestTest.odometerValue, 10);
         }
