@@ -2452,7 +2452,7 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
     try {
-      // Check for existing cert with same employeeId + certificationTypeId
+      // Check for existing cert with same employeeId + certificationTypeId — order newest first so we update the most-recent record
       const existing = await db
         .select({ id: employeeCertifications.id })
         .from(employeeCertifications)
@@ -2462,6 +2462,7 @@ export class DatabaseStorage implements IStorage {
             eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
           )
         )
+        .orderBy(desc(employeeCertifications.expiryDate))
         .limit(1);
 
       if (existing.length > 0) {

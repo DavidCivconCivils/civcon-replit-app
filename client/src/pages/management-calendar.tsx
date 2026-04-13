@@ -153,7 +153,8 @@ export default function ManagementCalendarPage() {
 
   const { data: events = [], isLoading } = useQuery<CalendarEvent[]>({
     queryKey: ["/api/calendar/events"],
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchInterval: 60 * 1000,
   });
 
   const filtered = useMemo(() => {

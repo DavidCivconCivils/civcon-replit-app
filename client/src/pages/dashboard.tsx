@@ -80,14 +80,24 @@ export default function Dashboard() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showChangeLogs, setShowChangeLogs] = useState(false);
 
-  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats'],
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
 
-  if (statsLoading || !stats) {
+  if (statsLoading) {
     return <div className="p-6">Loading dashboard...</div>;
+  }
+
+  if (statsError || !stats) {
+    return (
+      <div className="p-6">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+          Failed to load dashboard data. Please refresh the page or try again later.
+        </div>
+      </div>
+    );
   }
 
   // Ensure requisitionsAwaitingPO is always an array (for backwards compatibility with cached data)

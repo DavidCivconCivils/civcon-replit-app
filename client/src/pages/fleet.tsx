@@ -425,11 +425,12 @@ interface FleetListProps {
 function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortDirection, onSort }: FleetListProps) {
   const today = new Date();
 
-  const isWithin30Days = (dateStr: string | null) => {
-    if (!dateStr) return false;
-    const date = parseISO(dateStr);
-    const diff = differenceInDays(date, today);
-    return diff <= 30;
+  const getDateStatus = (dateStr: string | null): "expired" | "expiring-soon" | "ok" => {
+    if (!dateStr) return "ok";
+    const diff = differenceInDays(parseISO(dateStr), today);
+    if (diff < 0) return "expired";
+    if (diff <= 30) return "expiring-soon";
+    return "ok";
   };
 
   const formatDateDisplay = (dateStr: string | null) => {
@@ -506,12 +507,18 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortD
                     </TableCell>
                     <TableCell>{vehicle.driver || "-"}</TableCell>
                     <TableCell>
-                      <span className={isWithin30Days(vehicle.motDate) ? "text-red-600 font-semibold" : ""}>
+                      <span className={
+                        getDateStatus(vehicle.motDate) === "expired" ? "text-red-700 font-bold" :
+                        getDateStatus(vehicle.motDate) === "expiring-soon" ? "text-orange-600 font-semibold" : ""
+                      }>
                         {formatDateDisplay(vehicle.motDate)}
                       </span>
                     </TableCell>
                     <TableCell>
-                      <span className={isWithin30Days(vehicle.taxDate) ? "text-red-600 font-semibold" : ""}>
+                      <span className={
+                        getDateStatus(vehicle.taxDate) === "expired" ? "text-red-700 font-bold" :
+                        getDateStatus(vehicle.taxDate) === "expiring-soon" ? "text-orange-600 font-semibold" : ""
+                      }>
                         {formatDateDisplay(vehicle.taxDate)}
                       </span>
                     </TableCell>

@@ -3,7 +3,7 @@ import { CircularProgress } from "@/components/ui/circular-progress";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { calculateUserPerformanceStats, calculateTeamPerformanceStats } from "@/lib/orderPerformance";
-import { TrendingUp, TrendingDown, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface Requisition {
@@ -31,6 +31,7 @@ export function OrderPerformanceStats() {
     queryKey: ['/api/requisitions', 'performance-stats', { pageSize: 10000 }],
     queryFn: async () => {
       const response = await fetch('/api/requisitions?pageSize=10000');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return await response.json();
     },
     staleTime: 5 * 60 * 1000,
@@ -54,8 +55,8 @@ export function OrderPerformanceStats() {
     );
   }
 
-  // Filter requisitions for current user
-  const userRequisitions = requisitions.filter(req => req.requestedById === user.id);
+  // Filter requisitions for current user — skip entries without a deliveryDate to avoid parseISO(null) crashes
+  const userRequisitions = requisitions.filter(req => req.requestedById === user.id && req.deliveryDate);
   
   // Calculate user's personal stats
   const userStats = calculateUserPerformanceStats(userRequisitions);
@@ -82,21 +83,6 @@ export function OrderPerformanceStats() {
               {/* Circular Progress Ring */}
               <div className="flex flex-col items-center justify-center py-4">
                 <CircularProgress value={userStats.onTimePercentage} size={140} strokeWidth={14} />
-                
-                {/* Comparison to last month with trend */}
-                <div className="flex items-center gap-1 mt-4">
-                  {userStats.onTimePercentage >= 70 ? (
-                    <>
-                      <TrendingUp className="w-4 h-4 text-green-600" />
-                      <span className="text-sm font-medium text-green-600">+5% vs last month</span>
-                    </>
-                  ) : (
-                    <>
-                      <TrendingDown className="w-4 h-4 text-red-600" />
-                      <span className="text-sm font-medium text-red-600">-3% vs last month</span>
-                    </>
-                  )}
-                </div>
               </div>
 
               {/* Stats Grid */}
