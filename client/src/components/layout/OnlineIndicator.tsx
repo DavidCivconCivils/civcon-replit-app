@@ -17,6 +17,7 @@ export function OnlineIndicator() {
   const { data } = useQuery<OnlineData>({
     queryKey: ["/api/users/online-count"],
     refetchInterval: 30_000,
+    staleTime: 0,
     enabled: !!user,
   });
 
