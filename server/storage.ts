@@ -206,6 +206,7 @@ export interface IStorage {
   getProjectExpenditures(): Promise<{ projectId: number, projectName: string, totalAmount: string }[]>;
   getRequisitionsByStatus(): Promise<{ status: string, count: number }[]>;
   getTopSuppliers(limit: number): Promise<{ supplierId: number, supplierName: string, orderCount: number, totalAmount: string }[]>;
+  getTopProjectsBySpend(limit: number): Promise<{ projectId: number, projectName: string, totalSpend: number }[]>;
   getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]>;
   getUserExpenditures(): Promise<{ userId: string, userName: string, totalAmount: string, requisitionCount: number }[]>;
 
@@ -1711,6 +1712,34 @@ export class DatabaseStorage implements IStorage {
     .groupBy(suppliers.id, suppliers.name)
     .orderBy(desc(sql`SUM(${purchaseOrders.totalAmount})`))
     .limit(limit);
+  }
+
+  async getTopProjectsBySpend(limit: number = 5): Promise<{ projectId: number, projectName: string, totalSpend: number }[]> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+    const result = await db.execute(sql`
+      SELECT
+        p.id as project_id,
+        p.name as project_name,
+        COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) as total_spend
+      FROM projects p
+      LEFT JOIN requisitions r ON r.project_id = p.id
+      LEFT JOIN purchase_orders po ON po.requisition_id = r.id
+        AND po.issue_date >= ${monthStart}
+        AND po.issue_date <= ${monthEnd}
+      GROUP BY p.id, p.name
+      HAVING COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) > 0
+      ORDER BY total_spend DESC
+      LIMIT ${limit}
+    `);
+
+    return result.rows.map((row: any) => ({
+      projectId: Number(row.project_id),
+      projectName: row.project_name,
+      totalSpend: Number(row.total_spend),
+    }));
   }
 
   async getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]> {

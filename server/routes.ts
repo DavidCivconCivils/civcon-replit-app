@@ -5302,6 +5302,17 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Dashboard top projects by spend
+  app.get('/api/dashboard/top-projects', isAuthenticated, async (_req, res) => {
+    try {
+      const data = await storage.getTopProjectsBySpend(5);
+      res.json(data);
+    } catch (error) {
+      console.error('Error fetching top projects by spend:', error);
+      res.status(500).json({ message: 'Failed to fetch top projects' });
+    }
+  });
+
   // Reports routes
   app.get('/api/reports/project-expenditures', isAuthenticated, async (_req, res) => {
     try {
