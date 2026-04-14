@@ -465,7 +465,7 @@ export class DatabaseStorage implements IStorage {
           : u.email ?? u.id,
       }));
     } catch (error) {
-      await ErrorLogger.logDatabaseError('getOnlineUsers', error instanceof Error ? error : new Error(String(error)));
+      await ErrorLogger.logDatabaseError('getOnlineUsers', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
       throw error;
     }
   }
