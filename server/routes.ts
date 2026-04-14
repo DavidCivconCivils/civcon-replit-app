@@ -1,5 +1,16 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+
+/** Escape user-supplied strings before embedding in email HTML to prevent injection. */
+function htmlEscape(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
@@ -1612,7 +1623,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           </div>
 
           <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
-            <p>Dear ${subcontractor.contactPerson || 'Sir/Madam'},</p>
+            <p>Dear ${htmlEscape(subcontractor.contactPerson || 'Sir/Madam')},</p>
             
             <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your documentation requires immediate attention.</p>
             
@@ -2167,7 +2178,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Debug endpoint to test depot fetching and requisition data
-  app.get('/api/debug/requisition-depot/:reqId', async (req: any, res) => {
+  app.get('/api/debug/requisition-depot/:reqId', isAuthenticated, async (req: any, res) => {
     try {
       const reqId = parseInt(req.params.reqId);
       if (isNaN(reqId)) {
@@ -5620,41 +5631,7 @@ All updates are now active in your Civcon Office system.
 
 
 
-  // Password reset route
-  app.post('/api/reset-password', async (req, res) => {
-    try {
-      const { email, newPassword } = req.body;
-      
-      if (!email || !newPassword) {
-        return res.status(400).json({ message: "Email and new password are required" });
-      }
-      
-      // Check if user exists
-      const user = await storage.getUserByEmail(email);
-      if (!user) {
-        // For security reasons, don't reveal if email exists or not
-        return res.status(200).json({ message: "If your email is registered, a password reset link will be sent." });
-      }
-      
-      // In a real app, we might send an email with a token here
-      // But for this implementation, we'll directly update the password
-      
-      // Hash the password before storing it
-      const hashedPassword = await hashPassword(newPassword);
-      
-      // Update the password using storage's method
-      const updatedUser = await storage.updateUserPassword(user.id, hashedPassword);
-      
-      if (!updatedUser) {
-        return res.status(500).json({ message: "Failed to update password" });
-      }
-      
-      res.status(200).json({ message: "Password has been reset successfully" });
-    } catch (error) {
-      console.error("Error resetting password:", error);
-      res.status(500).json({ message: "An error occurred while resetting the password" });
-    }
-  });
+  // Password reset is handled in auth.ts (admin-only)
 
   // Error logging routes
   app.get('/api/error-logs', isAuthenticated, async (req: any, res) => {
@@ -5738,7 +5715,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/error-logs', async (req, res) => {
+  app.post('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
       const errorLogData = req.body;
       
@@ -5920,7 +5897,7 @@ All updates are now active in your Civcon Office system.
       }
 
       const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
-      
+
       // Validate required fields
       if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
         return res.status(400).json({ message: "Missing required fields" });
@@ -5930,9 +5907,29 @@ All updates are now active in your Civcon Office system.
         return res.status(400).json({ message: "You must confirm the breakdown statement" });
       }
 
+      // Validate cost: must be a positive number and not exceed the emergency PO cap (£25,000)
+      const costValue = parseFloat(estimatedCost);
+      if (isNaN(costValue) || costValue <= 0) {
+        return res.status(400).json({ message: "Estimated cost must be a positive number" });
+      }
+      const EMERGENCY_PO_MAX_COST = 25000;
+      if (costValue > EMERGENCY_PO_MAX_COST) {
+        return res.status(400).json({
+          message: `Estimated cost cannot exceed £${EMERGENCY_PO_MAX_COST.toLocaleString()} for an emergency PO. Please contact HQ for authorisation.`
+        });
+      }
+
       // Get project and supplier details
       const project = await storage.getProject(projectId);
       const supplier = await storage.getSupplier(supplierId);
+
+      // Server-side validation: supplier must have Plant Maintenance category
+      if (!supplier) {
+        return res.status(400).json({ message: "Supplier not found" });
+      }
+      if (!supplier.categories?.includes('Plant Maintenance')) {
+        return res.status(400).json({ message: "Supplier must have 'Plant Maintenance' category for emergency POs" });
+      }
       const createdByName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
 
       const emergencyPo = await storage.createEmergencyPo({
@@ -6014,11 +6011,11 @@ All updates are now active in your Civcon Office system.
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${plantAsset}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${breakdownDescription}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
@@ -7017,7 +7014,16 @@ All updates are now active in your Civcon Office system.
   // Store connected clients
   const clients = new Set<any>();
   
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req: any) => {
+    // Reject connections without a session cookie. Express session middleware
+    // does not run for WS upgrades, so we check cookie presence as a basic guard.
+    // Full session validation is handled by the session store on each HTTP request.
+    const cookieHeader = req.headers.cookie || '';
+    if (!cookieHeader.includes('connect.sid=')) {
+      ws.close(1008, 'Unauthorized');
+      return;
+    }
+
     console.log('WebSocket client connected');
     clients.add(ws);
 
@@ -7030,7 +7036,7 @@ All updates are now active in your Civcon Office system.
       console.log('WebSocket client disconnected');
       clients.delete(ws);
     });
-    
+
     ws.on('error', (error) => {
       console.error('WebSocket error:', error);
       clients.delete(ws);
