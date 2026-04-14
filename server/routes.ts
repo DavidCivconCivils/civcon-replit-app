@@ -215,6 +215,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('Error fetching online count:', error);
+      await ErrorLogger.logError(
+        error instanceof Error ? error : new Error(String(error)),
+        req.user?.id, req.user?.email, req.originalUrl,
+        { endpoint: req.path, method: req.method, statusCode: 500 }
+      );
       res.status(500).json({ message: 'Failed to fetch online count' });
     }
   });
