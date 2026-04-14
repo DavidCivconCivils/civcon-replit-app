@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Notification } from "@shared/schema";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -137,12 +136,9 @@ export function NotificationCenter() {
         <AnimatedButton variant="ghost" size="icon" className="relative interactive-scale gentle-bounce h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" ripple={false} data-testid="button-notifications">
           <Bell className="h-5 w-5 sm:h-6 sm:w-6" />
           {unreadCount > 0 && (
-            <Badge 
-              variant="destructive" 
-              className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs animate-pulse-soft"
-            >
+            <span className="absolute -top-1 -right-1 min-w-[1.25rem] h-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 leading-none animate-pulse-soft">
               {unreadCount > 99 ? '99+' : unreadCount}
-            </Badge>
+            </span>
           )}
         </AnimatedButton>
       </PopoverTrigger>
