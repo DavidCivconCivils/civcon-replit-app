@@ -2197,9 +2197,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         depot = await storage.getSupplierDepot(requisition.supplierDepotId);
       }
       
-      console.log(`DEBUG REQ-${reqId}: supplierDepotId=${requisition.supplierDepotId}, depot=${depot ? depot.name : 'null'}`);
-      
-      res.json({ 
+      res.json({
         requisitionId: reqId,
         supplierDepotId: requisition.supplierDepotId,
         depot: depot,

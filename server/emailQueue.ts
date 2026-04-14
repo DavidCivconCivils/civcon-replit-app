@@ -491,7 +491,7 @@ class EmailQueueService {
 
       // Update retry count and status
       const newRetryCount = (emailItem.retryCount ?? 0) + 1;
-      const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
+      const status = newRetryCount >= (emailItem.maxRetries ?? 3) ? 'failed' : 'pending';
       
       // Broadcast real-time update for email failed (only on final failure)
       if (status === 'failed') {

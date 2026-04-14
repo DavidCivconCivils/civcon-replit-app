@@ -137,8 +137,8 @@ export default function Requisitions() {
   });
 
   // Smart auto-refresh with balanced performance (2 minutes)
-  useAutoRefresh({ 
-    queryKey: ['/api/requisitions', currentPage.toString(), activeTab, projectFilter || '', debouncedSearchTerm], 
+  useAutoRefresh({
+    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
 

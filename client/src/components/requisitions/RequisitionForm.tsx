@@ -398,15 +398,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Invalidate queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     },
-    onError: (error: Error) => {
-      // Show error but form is already closed (optimistic approach)
+    onError: () => {
       toast({
-        title: "Submission Error",
-        description: `Requisition form closed, but submission failed: ${error.message}. Please check the requisitions list.`,
+        title: "Submission Failed",
+        description: "Your requisition could not be submitted. Please check your details and try again.",
         variant: "destructive",
       });
-      // Still refresh to show current state
-      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     },
   });
 
