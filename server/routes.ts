@@ -4231,29 +4231,23 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(403).json({ message: 'Only admin users can sync changelogs from git' });
       }
 
-      const { changeLogs, insertChangeLogSchema } = await import('@shared/schema');
-
-      // Find the most recent releaseDate in the changelog table
+      // Find most recent changelog entry to determine --since date (desc so we get newest, not oldest)
       const [latestEntry] = await db
         .select({ releaseDate: changeLogs.releaseDate })
         .from(changeLogs)
-        .orderBy(changeLogs.releaseDate)
+        .orderBy(desc(changeLogs.releaseDate))
         .limit(1);
 
-      // Default to 30 days ago if no entries exist
       const since = latestEntry?.releaseDate
         ? new Date(latestEntry.releaseDate)
         : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-      // Format as ISO date string for git --since
       const sinceStr = since.toISOString().split('T')[0];
 
-      // Read git log
       let gitOutput = '';
       try {
         gitOutput = execSync(
           `git log --oneline --no-merges --since="${sinceStr}"`,
-          { encoding: 'utf8', timeout: 10000 }
+          { encoding: 'utf8', timeout: 10000, cwd: process.cwd() }
         ).trim();
       } catch {
         return res.status(500).json({ message: 'Failed to read git log — is this a git repository?' });
@@ -4263,68 +4257,57 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.json({ created: 0, entries: [] });
       }
 
-      // Parse commit lines: "<sha> <message>"
-      const commitTypeMap: Record<string, 'feature' | 'bugfix' | 'security' | 'improvement'> = {};
       const commitGroups: Record<string, string[]> = {};
-
       for (const line of gitOutput.split('\n')) {
         const message = line.replace(/^[a-f0-9]+\s+/, '').trim();
         if (!message) continue;
-
         let type: 'feature' | 'bugfix' | 'security' | 'improvement' = 'improvement';
         if (/^feat(\(.*?\))?:/i.test(message)) type = 'feature';
         else if (/^fix(\(.*?\))?:/i.test(message)) type = 'bugfix';
         else if (/^security(\(.*?\))?:/i.test(message)) type = 'security';
         else if (/^(refactor|perf|chore|improvement)(\(.*?\))?:/i.test(message)) type = 'improvement';
-
         if (!commitGroups[type]) commitGroups[type] = [];
         commitGroups[type].push(message);
-        commitTypeMap[type] = type;
       }
 
       if (Object.keys(commitGroups).length === 0) {
         return res.json({ created: 0, entries: [] });
       }
 
-      // Version = today's date
       const today = new Date();
       const version = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+      const releaseDateStr = today.toISOString().split('T')[0]; // YYYY-MM-DD string — what date() column needs
 
-      // Check which type+version combos already exist to avoid duplicates
       const existing = await db
         .select({ type: changeLogs.type, version: changeLogs.version })
         .from(changeLogs)
         .where(eq(changeLogs.version, version));
       const existingKeys = new Set(existing.map((e: any) => `${e.version}:${e.type}`));
 
-      const created: string[] = [];
       const impactMap: Record<string, 'low' | 'medium' | 'high'> = {
         security: 'high', feature: 'medium', bugfix: 'low', improvement: 'low',
       };
+      const created: string[] = [];
 
       for (const [type, messages] of Object.entries(commitGroups)) {
-        const key = `${version}:${type}`;
-        if (existingKeys.has(key)) continue;
-
-        // Clean first message as title (strip conventional prefix)
+        if (existingKeys.has(`${version}:${type}`)) continue;
         const firstMsg = messages[0].replace(/^[a-z]+(\(.*?\))?:\s*/i, '');
         const title = firstMsg.charAt(0).toUpperCase() + firstMsg.slice(1);
         const description = messages.map(m => `• ${m}`).join('\n');
 
-        const entry = insertChangeLogSchema.parse({
+        // Insert directly — no Zod parse, pass releaseDate as YYYY-MM-DD string
+        await db.insert(changeLogs).values({
           version,
-          type,
+          type: type as any,
           title,
           description,
           impact: impactMap[type] ?? 'low',
           affectedRoles: ['admin', 'finance', 'operations', 'requester', 'contracts_manager'],
           status: 'released',
           isVisible: true,
-          releaseDate: today.toISOString().split('T')[0],
+          releaseDate: releaseDateStr,
           createdBy: req.user.id,
         });
-
-        await db.insert(changeLogs).values(entry);
         created.push(title);
       }
 
