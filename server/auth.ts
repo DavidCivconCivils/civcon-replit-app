@@ -9,6 +9,7 @@ import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
+import rateLimit from "express-rate-limit";
 
 declare global {
   namespace Express {
@@ -107,6 +108,16 @@ export function setupAuth(app: Express) {
       return done(error);
     }
   });
+
+  // Rate limiting — 10 attempts per 15 minutes per IP on auth endpoints
+  const authRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many attempts, please try again later." },
+  });
+  app.use(["/api/login", "/api/register", "/api/reset-password"], authRateLimit);
 
   app.post("/api/register", async (req, res, next) => {
     try {
