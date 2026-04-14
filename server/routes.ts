@@ -203,6 +203,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Online count — accessible to all authenticated users.
+  // Admins get full name list; others get count only.
+  app.get('/api/users/online-count', isAuthenticated, async (req: any, res) => {
+    try {
+      const onlineUsers = await storage.getOnlineUsers();
+      const isAdmin = req.user.role === 'admin';
+      res.json({
+        count: onlineUsers.length,
+        users: isAdmin ? onlineUsers : undefined,
+      });
+    } catch (error) {
+      console.error('Error fetching online count:', error);
+      res.status(500).json({ message: 'Failed to fetch online count' });
+    }
+  });
+
   // Force logout a user by deleting their sessions (admin only)
   app.post('/api/users/:id/force-logout', isAuthenticated, async (req: any, res) => {
     try {
