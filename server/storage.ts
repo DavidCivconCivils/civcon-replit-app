@@ -100,6 +100,7 @@ export interface IStorage {
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   getActiveSessions(): Promise<string[]>; // Returns array of user IDs with active sessions
+  getOnlineUsers(): Promise<{ id: string; name: string }[]>;
   deleteUserSessions(userId: string): Promise<number>; // Deletes all sessions for a user, returns count deleted
 
   // Project operations
@@ -442,6 +443,30 @@ export class DatabaseStorage implements IStorage {
       console.error("Error fetching active sessions:", error);
       await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
       return [];
+    }
+  }
+
+  async getOnlineUsers(): Promise<{ id: string; name: string }[]> {
+    try {
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const activeUsers = await db
+        .select({
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        })
+        .from(users)
+        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true)));
+      return activeUsers.map(u => ({
+        id: u.id,
+        name: u.firstName && u.lastName
+          ? `${u.firstName} ${u.lastName}`
+          : u.email ?? u.id,
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getOnlineUsers', error instanceof Error ? error : new Error(String(error)));
+      throw error;
     }
   }
 
