@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { OnlineIndicator } from "@/components/layout/OnlineIndicator";
 
 export default function Header() {
   const { user, logoutMutation } = useAuth();
@@ -35,6 +36,7 @@ export default function Header() {
             <span className="sm:hidden">Civcon</span>
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
+            <OnlineIndicator />
             <NotificationCenter />
             
             <TooltipProvider>
