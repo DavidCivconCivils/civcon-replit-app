@@ -120,7 +120,8 @@ export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
   requisitionNumber: varchar("requisition_number", { length: 50 }).notNull().unique(),
   projectId: integer("project_id").references(() => projects.id).notNull(),
-  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  subcontractorId: integer("subcontractor_id").references(() => subcontractors.id),
   supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id), // Optional depot selection
   projectDeliveryAddressId: integer("project_delivery_address_id").references(() => projectDeliveryAddresses.id), // Selected project delivery address
   requestedById: varchar("requested_by_id").references(() => users.id, { onDelete: 'set null' }),

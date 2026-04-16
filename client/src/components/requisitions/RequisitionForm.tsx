@@ -38,6 +38,7 @@ const formSchema = insertRequisitionSchema.extend({
   deliveryMethod: z.enum(["collected", "delivered"]).default("delivered"),
   supplierDepotId: z.number().optional(), // Add depot selection
   projectDeliveryAddressId: z.number().optional(), // Add project delivery address selection
+  subcontractorId: z.number().optional(),
   terms: z.boolean().refine(val => val === true, {
     message: "You must agree to the terms and conditions",
   }),
@@ -77,6 +78,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   } | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState<number | string | null>(null);
   const [searchTerms, setSearchTerms] = useState<Record<string, string>>({});
+  const [requisitionType, setRequisitionType] = useState<"supplier" | "subcontractor">("supplier");
   
   // Refs for dropdown trigger elements
   const triggerRefs = useRef<Record<string, HTMLInputElement | null>>({});
@@ -88,6 +90,24 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   const { data: suppliers = [] } = useQuery({
     queryKey: ['/api/suppliers'],
+  });
+
+  const { data: subcontractors = [] } = useQuery<any[]>({
+    queryKey: ['/api/subcontractors'],
+    enabled: requisitionType === 'subcontractor',
+  });
+
+  const watchedSubcontractorId = form.watch("subcontractorId");
+
+  const { data: complianceStatus } = useQuery<{ compliant: boolean; issues: string[] } | null>({
+    queryKey: ['/api/subcontractors', watchedSubcontractorId, 'compliance'],
+    queryFn: async () => {
+      if (!watchedSubcontractorId) return null;
+      const response = await fetch(`/api/subcontractors/${watchedSubcontractorId}/compliance`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!watchedSubcontractorId && requisitionType === 'subcontractor',
   });
 
   // Initialize form with user ID already set
@@ -420,9 +440,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Get current values
       const projectId = form.getValues("projectId");
       const supplierId = form.getValues("supplierId");
+      const subcontractorId = form.getValues("subcontractorId");
       const requestDate = form.getValues("requestDate");
 
-      console.log("Basic info values:", { projectId, supplierId, requestDate });
+      console.log("Basic info values:", { projectId, supplierId, subcontractorId, requestDate });
 
       // Check values manually first
       if (!projectId || projectId === 0) {
@@ -434,13 +455,32 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         return;
       }
 
-      if (!supplierId || supplierId === 0) {
-        toast({
-          title: "Validation Error", 
-          description: "Please select a supplier",
-          variant: "destructive",
-        });
-        return;
+      if (requisitionType === 'supplier') {
+        if (!supplierId || supplierId === 0) {
+          toast({
+            title: "Validation Error",
+            description: "Please select a supplier",
+            variant: "destructive",
+          });
+          return;
+        }
+      } else {
+        if (!subcontractorId || subcontractorId === 0) {
+          toast({
+            title: "Validation Error",
+            description: "Please select a subcontractor",
+            variant: "destructive",
+          });
+          return;
+        }
+        if (complianceStatus && !complianceStatus.compliant) {
+          toast({
+            title: "Compliance Blocked",
+            description: "This subcontractor has expired compliance items. The order cannot proceed.",
+            variant: "destructive",
+          });
+          return;
+        }
       }
 
       if (!requestDate) {
@@ -453,7 +493,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       }
 
       // If manual validation passes, use form trigger as backup
-      const result = await form.trigger(["projectId", "supplierId", "requestDate"]);
+      const fieldsToTrigger: Array<"projectId" | "supplierId" | "requestDate"> = ["projectId", "requestDate"];
+      if (requisitionType === 'supplier') fieldsToTrigger.push("supplierId");
+      const result = await form.trigger(fieldsToTrigger);
       console.log("Form trigger result for basic info:", result);
 
       if (result) {
@@ -728,6 +770,39 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
             {/* Basic Info Tab */}
             <TabsContent value="basic-info" className="space-y-4 w-full">
               <h3 className="text-lg font-medium text-neutral-text">Basic Information</h3>
+
+              {/* Requisition type toggle */}
+              <div className="flex items-center gap-6 p-3 bg-neutral-secondary rounded-md border">
+                <span className="text-sm font-medium text-neutral-text">Requisition for:</span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="requisitionType"
+                    checked={requisitionType === 'supplier'}
+                    onChange={() => {
+                      setRequisitionType('supplier');
+                      form.setValue('subcontractorId', undefined);
+                    }}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm">Supplier</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="requisitionType"
+                    checked={requisitionType === 'subcontractor'}
+                    onChange={() => {
+                      setRequisitionType('subcontractor');
+                      form.setValue('supplierId', undefined);
+                      form.setValue('supplierDepotId', undefined);
+                    }}
+                    className="w-4 h-4"
+                  />
+                  <span className="text-sm">Subcontractor</span>
+                </label>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -760,36 +835,80 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="supplierId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <div className="flex items-center gap-2">
-                        <FormLabel>Supplier <span className="text-red-500">*</span></FormLabel>
-                        <HelpTooltip 
-                          content={HELP_CONTENT.fields.supplierContact}
-                          side="right"
-                        />
-                      </div>
-                      <FormControl>
-                        <Combobox
-                          options={filteredSuppliers.map((supplier) => ({
-                            value: supplier.id.toString(),
-                            label: supplier.name
-                          }))}
-                          value={field.value?.toString() || ""}
-                          onChange={(value) => field.onChange(parseInt(value))}
-                          placeholder="Search suppliers..."
-                          emptyText="No suppliers found"
-                          showAddNew={false}
-                          className="w-full"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {requisitionType === 'supplier' ? (
+                  <FormField
+                    control={form.control}
+                    name="supplierId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center gap-2">
+                          <FormLabel>Supplier <span className="text-red-500">*</span></FormLabel>
+                          <HelpTooltip
+                            content={HELP_CONTENT.fields.supplierContact}
+                            side="right"
+                          />
+                        </div>
+                        <FormControl>
+                          <Combobox
+                            options={filteredSuppliers.map((supplier) => ({
+                              value: supplier.id.toString(),
+                              label: supplier.name
+                            }))}
+                            value={field.value?.toString() || ""}
+                            onChange={(value) => field.onChange(parseInt(value))}
+                            placeholder="Search suppliers..."
+                            emptyText="No suppliers found"
+                            showAddNew={false}
+                            className="w-full"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="subcontractorId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Subcontractor <span className="text-red-500">*</span></FormLabel>
+                        <FormControl>
+                          <Combobox
+                            options={(subcontractors as any[]).map((sc) => ({
+                              value: sc.id.toString(),
+                              label: sc.name
+                            }))}
+                            value={field.value?.toString() || ""}
+                            onChange={(value) => field.onChange(parseInt(value))}
+                            placeholder="Search subcontractors..."
+                            emptyText="No subcontractors found"
+                            showAddNew={false}
+                            className="w-full"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                        {/* Compliance status badge */}
+                        {watchedSubcontractorId && complianceStatus && (
+                          <div className={`mt-2 p-3 rounded-md border text-sm ${complianceStatus.compliant ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
+                            {complianceStatus.compliant ? (
+                              <span className="font-medium">Compliance OK — all insurance and certifications are valid.</span>
+                            ) : (
+                              <div>
+                                <p className="font-medium mb-1">Order blocked — expired compliance items:</p>
+                                <ul className="list-disc list-inside space-y-0.5">
+                                  {complianceStatus.issues.map((issue, i) => (
+                                    <li key={i}>{issue}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </FormItem>
+                    )}
+                  />
+                )}
 
                 {/* Depot Selection - Only show when supplier is selected */}
                 {watchedSupplierId && supplierDepots.length > 0 && (
@@ -866,13 +985,14 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               </div>
 
               <div className="flex justify-end mt-6">
-                <Button 
-                  type="button" 
+                <Button
+                  type="button"
                   onClick={() => {
                     console.log("Continue to Items button clicked");
                     validateAndGoToNextTab();
                   }}
                   className="w-full sm:w-auto"
+                  disabled={requisitionType === 'subcontractor' && complianceStatus !== undefined && complianceStatus !== null && !complianceStatus.compliant}
                 >
                   Continue to Items
                   <ArrowRight className="ml-2 h-4 w-4" />

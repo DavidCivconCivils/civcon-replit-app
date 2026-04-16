@@ -1525,6 +1525,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check subcontractor compliance status (insurance + certifications)
+  app.get('/api/subcontractors/:id/compliance', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      const compliance = await storage.getSubcontractorComplianceStatus(id);
+      res.json(compliance);
+    } catch (error) {
+      console.error("Error checking subcontractor compliance:", error);
+      res.status(500).json({ message: "Failed to check compliance status" });
+    }
+  });
+
   // Email subcontractor about expired insurance
   app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
     try {
@@ -2255,14 +2270,26 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         ...requestBody,
         requestedById: userId
       });
-      
+
+      // Block requisition creation if subcontractor has expired compliance items
+      if (requisitionData.subcontractorId) {
+        const compliance = await storage.getSubcontractorComplianceStatus(requisitionData.subcontractorId);
+        if (!compliance.compliant) {
+          return res.status(400).json({
+            message: "Cannot create requisition: subcontractor has expired compliance items",
+            issues: compliance.issues
+          });
+        }
+      }
+
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
       // Log the requisition creation to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
-        const supplier = await storage.getSupplier(requisition.supplierId);
+        const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
+        const subcontractor = requisition.subcontractorId ? await storage.getSubcontractor(requisition.subcontractorId) : null;
         await storage.createSystemLog({
           userId: userId,
           userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
@@ -2273,7 +2300,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           entityNumber: requisition.requisitionNumber,
           details: {
             projectName: project?.name,
-            supplierName: supplier?.name,
+            supplierName: supplier?.name || subcontractor?.name,
             totalAmount: requisition.totalAmount,
             itemCount: items.length
           },
@@ -3678,7 +3705,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       if (existingPO) {
         return res.status(400).json({ message: "This requisition already has a purchase order" });
       }
-      
+
+      // Block PO creation if the subcontractor on this requisition has expired compliance items
+      if (requisition.subcontractorId) {
+        const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
+        if (!compliance.compliant) {
+          return res.status(400).json({
+            message: "Cannot create purchase order: subcontractor has expired compliance items",
+            issues: compliance.issues
+          });
+        }
+      }
+
       // Create the purchase order (will throw error if duplicate PO number)
       let purchaseOrder;
       try {

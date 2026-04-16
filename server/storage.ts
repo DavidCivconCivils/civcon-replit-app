@@ -238,6 +238,7 @@ export interface IStorage {
   createSubcontractorCertification(certification: InsertSubcontractorCertification): Promise<SubcontractorCertification>;
   updateSubcontractorCertification(id: number, certification: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined>;
   deleteSubcontractorCertification(id: number): Promise<boolean>;
+  getSubcontractorComplianceStatus(id: number): Promise<{ compliant: boolean; issues: string[] }>;
 
   // Error Log operations
   getErrorLogs(limit?: number): Promise<ErrorLog[]>;
@@ -1318,6 +1319,14 @@ export class DatabaseStorage implements IStorage {
         }
       }
 
+      // Check if subcontractor exists
+      if (requisitionData.subcontractorId) {
+        const subcontractor = await this.getSubcontractor(requisitionData.subcontractorId);
+        if (!subcontractor) {
+          throw new Error(`Subcontractor with ID ${requisitionData.subcontractorId} does not exist`);
+        }
+      }
+
       // Check if user exists and store their name for historical purposes
       if (requisitionData.requestedById) {
         const user = await this.getUser(requisitionData.requestedById);
@@ -1941,6 +1950,33 @@ export class DatabaseStorage implements IStorage {
   async deleteSubcontractorCertification(id: number): Promise<boolean> {
     const result = await db.delete(subcontractorCertifications).where(eq(subcontractorCertifications.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getSubcontractorComplianceStatus(id: number): Promise<{ compliant: boolean; issues: string[] }> {
+    const subcontractor = await this.getSubcontractor(id);
+    if (!subcontractor) {
+      return { compliant: false, issues: ['Subcontractor not found'] };
+    }
+
+    const today = new Date();
+    const issues: string[] = [];
+
+    if (new Date(subcontractor.publicLiabilityExpiryDate) < today) {
+      issues.push(`Public Liability Insurance expired on ${new Date(subcontractor.publicLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    }
+
+    if (new Date(subcontractor.employerLiabilityExpiryDate) < today) {
+      issues.push(`Employer Liability Insurance expired on ${new Date(subcontractor.employerLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    }
+
+    const certifications = await this.getSubcontractorCertifications(id);
+    for (const cert of certifications) {
+      if (cert.expiryDate && new Date(cert.expiryDate) < today) {
+        issues.push(`Certification "${cert.certificationName}" expired on ${new Date(cert.expiryDate).toLocaleDateString('en-GB')}`);
+      }
+    }
+
+    return { compliant: issues.length === 0, issues };
   }
 
   // Enhanced email queue operations
