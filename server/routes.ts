@@ -5361,7 +5361,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 300 }), async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 3600 }), async (req: any, res) => {
     try {
       const now = new Date();
       const currentMonth = now.getMonth();
