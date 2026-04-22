@@ -2970,7 +2970,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Purchase Order routes - optimized for performance (no server cache - role-filtered per user)
-  app.get('/api/purchase-orders', isAuthenticated, async (req: any, res) => {
+  app.get('/api/purchase-orders', isAuthenticated, createCacheMiddleware({ maxAge: 60 }), async (req: any, res) => {
     try {
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
@@ -5361,7 +5361,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 60 }), async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 300 }), async (req: any, res) => {
     try {
       const now = new Date();
       const currentMonth = now.getMonth();
@@ -5898,24 +5898,25 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Per-user rate limit: max 20 error logs per minute to prevent DB spam
+  const errorLogCounts = new Map<string, { count: number; resetAt: number }>();
   app.post('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
-      const errorLogData = req.body;
-      
-      // Get user info if authenticated
-      let userId = null;
-      let userEmail = null;
-      if (req.user) {
-        userId = req.user.id;
-        userEmail = req.user.email;
+      const userId = req.user?.id?.toString() || 'anon';
+      const now = Date.now();
+      const bucket = errorLogCounts.get(userId);
+      if (bucket && now < bucket.resetAt) {
+        if (bucket.count >= 20) {
+          return res.status(429).json({ message: "Rate limit exceeded" });
+        }
+        bucket.count++;
+      } else {
+        errorLogCounts.set(userId, { count: 1, resetAt: now + 60_000 });
       }
 
-      const errorLog = await storage.createErrorLog({
-        ...errorLogData,
-        userId,
-        userEmail,
-      });
-
+      const errorLogData = req.body;
+      const userEmail = req.user?.email || null;
+      const errorLog = await storage.createErrorLog({ ...errorLogData, userId: req.user?.id || null, userEmail });
       res.json(errorLog);
     } catch (error) {
       console.error("Error creating error log:", error);
