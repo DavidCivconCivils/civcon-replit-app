@@ -131,9 +131,9 @@ export default function Requisitions() {
       const response = await apiRequest('GET', `/api/requisitions?${queryParams.toString()}`);
       return await response.json();
     },
-    staleTime: 30 * 1000,
+    staleTime: 60 * 1000,
     gcTime: 10 * 60 * 1000,
-    refetchInterval: 30 * 1000,
+    refetchInterval: 60 * 1000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnMount: true,

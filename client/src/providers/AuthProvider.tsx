@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     const ping = () => apiRequest("POST", "/api/session/heartbeat").catch(() => {});
     ping(); // fire immediately on mount / login
-    const id = setInterval(ping, 30_000);
+    const id = setInterval(ping, 60_000);
     return () => clearInterval(id);
   }, [user?.id]);
 

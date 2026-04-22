@@ -113,7 +113,7 @@ export default function Subcontractors() {
     onError: (error: any) => {
       toast({
         title: "Failed to Send Email",
-        description: error.message || "Could not send insurance reminder email",
+        description: error.message || "Could not send compliance reminder email",
         variant: "destructive",
       });
     },
@@ -280,7 +280,7 @@ export default function Subcontractors() {
                     <ResponsiveTableRow>
                       <ResponsiveTableHeaderCell essential>Name</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnMobile>Contact</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell essential>Insurance Status</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Compliance Status</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnTablet>Certifications</ResponsiveTableHeaderCell>
                       {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
                     </ResponsiveTableRow>
@@ -406,7 +406,7 @@ export default function Subcontractors() {
                                     disabled={emailReminderMutation.isPending}
                                   >
                                     <Mail size={14} className="mr-2" />
-                                    Send Insurance Reminder
+                                    Send Compliance Reminder
                                   </DropdownMenuItem>
 
                                   {/* Separator before destructive actions */}

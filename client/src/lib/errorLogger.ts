@@ -18,6 +18,9 @@ class ClientErrorLogger {
     details?: Partial<ClientErrorDetails>;
   }> = [];
   private isProcessing = false;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly FLUSH_INTERVAL = 10_000; // batch errors, flush every 10s
+  private readonly MAX_QUEUE = 20; // cap queue to prevent memory growth
 
   static getInstance(): ClientErrorLogger {
     if (!ClientErrorLogger.instance) {
@@ -70,6 +73,8 @@ class ClientErrorLogger {
   }
 
   async logError(error: Error | string, details?: Partial<ClientErrorDetails>) {
+    if (this.errorQueue.length >= this.MAX_QUEUE) return; // drop when queue full
+
     const errorDetails: ClientErrorDetails = {
       userAgent: navigator.userAgent,
       url: window.location.href,
@@ -77,31 +82,35 @@ class ClientErrorLogger {
       ...details,
     };
 
-    // Queue the error for processing
     this.errorQueue.push({ error, details: errorDetails });
-    
-    // Process the queue
-    this.processErrorQueue();
+
+    // Schedule a flush if not already scheduled
+    if (!this.flushTimer) {
+      this.flushTimer = setTimeout(() => this.flushQueue(), this.FLUSH_INTERVAL);
+    }
   }
 
-  private async processErrorQueue() {
+  private async flushQueue() {
+    this.flushTimer = null;
     if (this.isProcessing || this.errorQueue.length === 0) return;
-    
-    this.isProcessing = true;
 
-    while (this.errorQueue.length > 0) {
-      const { error, details } = this.errorQueue.shift()!;
-      
+    this.isProcessing = true;
+    const batch = this.errorQueue.splice(0, this.MAX_QUEUE);
+
+    for (const { error, details } of batch) {
       try {
         await this.sendErrorToBackend(error, details);
-      } catch (sendError) {
-        // If sending fails, log to console but don't re-queue to avoid infinite loops
-        console.warn('Failed to send error to backend:', sendError);
-        break; // Stop processing if backend is unavailable
+      } catch {
+        break; // stop sending if backend unavailable
       }
     }
 
     this.isProcessing = false;
+  }
+
+  private async processErrorQueue() {
+    // kept for compatibility — routes to flushQueue
+    this.flushQueue();
   }
 
   private async sendErrorToBackend(error: Error | string, details?: Partial<ClientErrorDetails>) {
