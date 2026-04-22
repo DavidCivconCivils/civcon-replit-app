@@ -1,5 +1,17 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
+import { execSync } from "child_process";
+
+/** Escape user-supplied strings before embedding in email HTML to prevent injection. */
+function htmlEscape(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
@@ -200,6 +212,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         endpoint: req.path, method: req.method, statusCode: 500 
       });
       res.status(500).json({ message: "Failed to fetch active sessions" });
+    }
+  });
+
+  // Online count — accessible to all authenticated users.
+  // Admins get full name list; others get count only.
+  app.get('/api/users/online-count', isAuthenticated, async (req: any, res) => {
+    try {
+      const onlineUsers = await storage.getOnlineUsers();
+      const isAdmin = req.user.role === 'admin';
+      res.json({
+        count: onlineUsers.length,
+        users: isAdmin ? onlineUsers : undefined,
+      });
+    } catch (error) {
+      console.error('Error fetching online count:', error);
+      await ErrorLogger.logError(
+        error instanceof Error ? error : new Error(String(error)),
+        req.user?.id, req.user?.email, req.originalUrl,
+        { endpoint: req.path, method: req.method, statusCode: 500 }
+      );
+      res.status(500).json({ message: 'Failed to fetch online count' });
     }
   });
 
@@ -1492,6 +1525,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check subcontractor compliance status (insurance + certifications)
+  app.get('/api/subcontractors/:id/compliance', isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      const compliance = await storage.getSubcontractorComplianceStatus(id);
+      res.json(compliance);
+    } catch (error) {
+      console.error("Error checking subcontractor compliance:", error);
+      res.status(500).json({ message: "Failed to check compliance status" });
+    }
+  });
+
   // Email subcontractor about expired insurance
   app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
     try {
@@ -1591,7 +1639,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           </div>
 
           <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
-            <p>Dear ${subcontractor.contactPerson || 'Sir/Madam'},</p>
+            <p>Dear ${htmlEscape(subcontractor.contactPerson || 'Sir/Madam')},</p>
             
             <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your documentation requires immediate attention.</p>
             
@@ -2146,7 +2194,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Debug endpoint to test depot fetching and requisition data
-  app.get('/api/debug/requisition-depot/:reqId', async (req: any, res) => {
+  app.get('/api/debug/requisition-depot/:reqId', isAuthenticated, async (req: any, res) => {
     try {
       const reqId = parseInt(req.params.reqId);
       if (isNaN(reqId)) {
@@ -2165,9 +2213,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         depot = await storage.getSupplierDepot(requisition.supplierDepotId);
       }
       
-      console.log(`DEBUG REQ-${reqId}: supplierDepotId=${requisition.supplierDepotId}, depot=${depot ? depot.name : 'null'}`);
-      
-      res.json({ 
+      res.json({
         requisitionId: reqId,
         supplierDepotId: requisition.supplierDepotId,
         depot: depot,
@@ -2224,14 +2270,26 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         ...requestBody,
         requestedById: userId
       });
-      
+
+      // Block requisition creation if subcontractor has expired compliance items
+      if (requisitionData.subcontractorId) {
+        const compliance = await storage.getSubcontractorComplianceStatus(requisitionData.subcontractorId);
+        if (!compliance.compliant) {
+          return res.status(400).json({
+            message: "Cannot create requisition: subcontractor has expired compliance items",
+            issues: compliance.issues
+          });
+        }
+      }
+
       // Create the requisition
       const requisition = await storage.createRequisition(requisitionData, items);
       
       // Log the requisition creation to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
-        const supplier = await storage.getSupplier(requisition.supplierId);
+        const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : null;
+        const subcontractor = requisition.subcontractorId ? await storage.getSubcontractor(requisition.subcontractorId) : null;
         await storage.createSystemLog({
           userId: userId,
           userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
@@ -2242,7 +2300,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           entityNumber: requisition.requisitionNumber,
           details: {
             projectName: project?.name,
-            supplierName: supplier?.name,
+            supplierName: supplier?.name || subcontractor?.name,
             totalAmount: requisition.totalAmount,
             itemCount: items.length
           },
@@ -2431,10 +2489,19 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Track the change
       // Note: Removed automatic change tracking for business operations
 
-      // Delete existing items and insert new ones
+      // Save existing items before deleting (for rollback if insert fails)
+      const existingItems = await storage.getRequisitionItems(id);
       await storage.deleteRequisitionItems(id);
       if (items.length > 0) {
-        await storage.createRequisitionItems(id, items);
+        try {
+          await storage.createRequisitionItems(id, items);
+        } catch (itemError) {
+          // Restore original items to prevent data loss
+          if (existingItems.length > 0) {
+            await storage.createRequisitionItems(id, existingItems);
+          }
+          throw itemError;
+        }
       }
 
       // Invalidate caches and return updated requisition
@@ -2628,8 +2695,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             throw error;
           }
           
-          // ALWAYS update requisition status to 'processed' after successful PO creation
-          await storage.updateRequisition(id, { status: 'processed' });
+          // Update requisition status to 'approved' after successful PO creation
+          await storage.updateRequisition(id, { status: 'approved' });
           
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
@@ -3638,7 +3705,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       if (existingPO) {
         return res.status(400).json({ message: "This requisition already has a purchase order" });
       }
-      
+
+      // Block PO creation if the subcontractor on this requisition has expired compliance items
+      if (requisition.subcontractorId) {
+        const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
+        if (!compliance.compliant) {
+          return res.status(400).json({
+            message: "Cannot create purchase order: subcontractor has expired compliance items",
+            issues: compliance.issues
+          });
+        }
+      }
+
       // Create the purchase order (will throw error if duplicate PO number)
       let purchaseOrder;
       try {
@@ -3657,8 +3735,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Only proceed with email and requisition update if PO was successfully created
-      // Update requisition status to 'processed' since PO has been created
-      await storage.updateRequisition(requisition.id, { status: 'processed' });
+      // Update requisition status to 'approved' since PO has been created
+      await storage.updateRequisition(requisition.id, { status: 'approved' });
       
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
@@ -3707,7 +3785,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <p>We are pleased to issue the attached purchase order for the following:</p>
             <ul>
               <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-              <li><strong>Project:</strong> ${project.name} (${project.contractNumber})</li>
+              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
               <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
             </ul>
             <p>Please review the attached purchase order for complete details.</p>
@@ -4181,6 +4259,100 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     } catch (error) {
       console.error("Failed to create change log:", error);
       res.status(500).json({ message: "Failed to create change log" });
+    }
+  });
+
+  // Sync changelog entries from git commits (admin only)
+  app.post('/api/change-logs/sync-git', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: 'Only admin users can sync changelogs from git' });
+      }
+
+      // Find most recent changelog entry to determine --since date (desc so we get newest, not oldest)
+      const [latestEntry] = await db
+        .select({ releaseDate: changeLogs.releaseDate })
+        .from(changeLogs)
+        .orderBy(desc(changeLogs.releaseDate))
+        .limit(1);
+
+      const since = latestEntry?.releaseDate
+        ? new Date(latestEntry.releaseDate)
+        : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const sinceStr = since.toISOString().split('T')[0];
+
+      let gitOutput = '';
+      try {
+        gitOutput = execSync(
+          `git log --oneline --no-merges --since="${sinceStr}"`,
+          { encoding: 'utf8', timeout: 10000, cwd: process.cwd() }
+        ).trim();
+      } catch {
+        return res.status(500).json({ message: 'Failed to read git log — is this a git repository?' });
+      }
+
+      if (!gitOutput) {
+        return res.json({ created: 0, entries: [] });
+      }
+
+      const commitGroups: Record<string, string[]> = {};
+      for (const line of gitOutput.split('\n')) {
+        const message = line.replace(/^[a-f0-9]+\s+/, '').trim();
+        if (!message) continue;
+        let type: 'feature' | 'bugfix' | 'security' | 'improvement' = 'improvement';
+        if (/^feat(\(.*?\))?:/i.test(message)) type = 'feature';
+        else if (/^fix(\(.*?\))?:/i.test(message)) type = 'bugfix';
+        else if (/^security(\(.*?\))?:/i.test(message)) type = 'security';
+        else if (/^(refactor|perf|chore|improvement)(\(.*?\))?:/i.test(message)) type = 'improvement';
+        if (!commitGroups[type]) commitGroups[type] = [];
+        commitGroups[type].push(message);
+      }
+
+      if (Object.keys(commitGroups).length === 0) {
+        return res.json({ created: 0, entries: [] });
+      }
+
+      const today = new Date();
+      const version = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+      const releaseDateStr = today.toISOString().split('T')[0]; // YYYY-MM-DD string — what date() column needs
+
+      const existing = await db
+        .select({ type: changeLogs.type, version: changeLogs.version })
+        .from(changeLogs)
+        .where(eq(changeLogs.version, version));
+      const existingKeys = new Set(existing.map((e: any) => `${e.version}:${e.type}`));
+
+      const impactMap: Record<string, 'low' | 'medium' | 'high'> = {
+        security: 'high', feature: 'medium', bugfix: 'low', improvement: 'low',
+      };
+      const created: string[] = [];
+
+      for (const [type, messages] of Object.entries(commitGroups)) {
+        if (existingKeys.has(`${version}:${type}`)) continue;
+        const firstMsg = messages[0].replace(/^[a-z]+(\(.*?\))?:\s*/i, '');
+        const title = firstMsg.charAt(0).toUpperCase() + firstMsg.slice(1);
+        const description = messages.map(m => `• ${m}`).join('\n');
+
+        // Insert directly — no Zod parse, pass releaseDate as YYYY-MM-DD string
+        await db.insert(changeLogs).values({
+          version,
+          type: type as any,
+          title,
+          description,
+          impact: impactMap[type] ?? 'low',
+          affectedRoles: ['admin', 'finance', 'operations', 'requester', 'contracts_manager'],
+          status: 'released',
+          isVisible: true,
+          releaseDate: releaseDateStr,
+          createdBy: req.user.id,
+        });
+        created.push(title);
+      }
+
+      res.json({ created: created.length, entries: created });
+    } catch (error) {
+      console.error('Failed to sync changelog from git:', error);
+      res.status(500).json({ message: 'Failed to sync changelog from git' });
     }
   });
 
@@ -5180,7 +5352,8 @@ All updates are now active in your Civcon Office system.
         monthlySpendResult,
         agingReqsResult,
         expiringCertsResult,
-        awaitingPOResult
+        awaitingPOResult,
+        worksTypeResult
       ] = await Promise.all([
         db.execute(sql`
           SELECT
@@ -5229,6 +5402,15 @@ All updates are now active in your Civcon Office system.
           WHERE r.status = 'contracts_approved'
           ORDER BY r.updated_at ASC
           LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT
+            COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN 1 ELSE 0 END), 0) as normal_works_count,
+            COALESCE(SUM(CASE WHEN works_type = 'ce' THEN 1 ELSE 0 END), 0) as ce_count,
+            COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as normal_works_amount,
+            COALESCE(SUM(CASE WHEN works_type = 'ce' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as ce_amount
+          FROM requisitions
+          WHERE status NOT IN ('cancelled', 'rejected')
         `)
       ]);
 
@@ -5272,6 +5454,14 @@ All updates are now active in your Civcon Office system.
         };
       }).sort((a: any, b: any) => b.daysSinceApproval - a.daysSinceApproval);
 
+      const worksTypeRow = worksTypeResult.rows[0] as any;
+      const worksTypeBreakdown = {
+        normalWorksCount: Number(worksTypeRow?.normal_works_count || 0),
+        ceCount: Number(worksTypeRow?.ce_count || 0),
+        normalWorksAmount: Number(worksTypeRow?.normal_works_amount || 0),
+        ceAmount: Number(worksTypeRow?.ce_amount || 0),
+      };
+
       const stats = {
         totalUsers: Number(counts.total_users),
         totalProjects: Number(counts.total_projects),
@@ -5283,13 +5473,25 @@ All updates are now active in your Civcon Office system.
         monthlySpend: Number((monthlySpendResult.rows[0] as any).monthly_spend),
         agingRequisitions,
         expiringCertifications,
-        requisitionsAwaitingPO
+        requisitionsAwaitingPO,
+        worksTypeBreakdown
       };
 
       res.json(stats);
     } catch (error) {
       console.error("Error fetching dashboard stats:", error);
       res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // Dashboard top projects by spend
+  app.get('/api/dashboard/top-projects', isAuthenticated, async (_req, res) => {
+    try {
+      const data = await storage.getTopProjectsBySpend(5);
+      res.json(data);
+    } catch (error) {
+      console.error('Error fetching top projects by spend:', error);
+      res.status(500).json({ message: 'Failed to fetch top projects' });
     }
   });
 
@@ -5579,41 +5781,7 @@ All updates are now active in your Civcon Office system.
 
 
 
-  // Password reset route
-  app.post('/api/reset-password', async (req, res) => {
-    try {
-      const { email, newPassword } = req.body;
-      
-      if (!email || !newPassword) {
-        return res.status(400).json({ message: "Email and new password are required" });
-      }
-      
-      // Check if user exists
-      const user = await storage.getUserByEmail(email);
-      if (!user) {
-        // For security reasons, don't reveal if email exists or not
-        return res.status(200).json({ message: "If your email is registered, a password reset link will be sent." });
-      }
-      
-      // In a real app, we might send an email with a token here
-      // But for this implementation, we'll directly update the password
-      
-      // Hash the password before storing it
-      const hashedPassword = await hashPassword(newPassword);
-      
-      // Update the password using storage's method
-      const updatedUser = await storage.updateUserPassword(user.id, hashedPassword);
-      
-      if (!updatedUser) {
-        return res.status(500).json({ message: "Failed to update password" });
-      }
-      
-      res.status(200).json({ message: "Password has been reset successfully" });
-    } catch (error) {
-      console.error("Error resetting password:", error);
-      res.status(500).json({ message: "An error occurred while resetting the password" });
-    }
-  });
+  // Password reset is handled in auth.ts (admin-only)
 
   // Error logging routes
   app.get('/api/error-logs', isAuthenticated, async (req: any, res) => {
@@ -5697,7 +5865,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/error-logs', async (req, res) => {
+  app.post('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
       const errorLogData = req.body;
       
@@ -5879,7 +6047,7 @@ All updates are now active in your Civcon Office system.
       }
 
       const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
-      
+
       // Validate required fields
       if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
         return res.status(400).json({ message: "Missing required fields" });
@@ -5889,9 +6057,29 @@ All updates are now active in your Civcon Office system.
         return res.status(400).json({ message: "You must confirm the breakdown statement" });
       }
 
+      // Validate cost: must be a positive number and not exceed the emergency PO cap (£25,000)
+      const costValue = parseFloat(estimatedCost);
+      if (isNaN(costValue) || costValue <= 0) {
+        return res.status(400).json({ message: "Estimated cost must be a positive number" });
+      }
+      const EMERGENCY_PO_MAX_COST = 25000;
+      if (costValue > EMERGENCY_PO_MAX_COST) {
+        return res.status(400).json({
+          message: `Estimated cost cannot exceed £${EMERGENCY_PO_MAX_COST.toLocaleString()} for an emergency PO. Please contact HQ for authorisation.`
+        });
+      }
+
       // Get project and supplier details
       const project = await storage.getProject(projectId);
       const supplier = await storage.getSupplier(supplierId);
+
+      // Server-side validation: supplier must have Plant Maintenance category
+      if (!supplier) {
+        return res.status(400).json({ message: "Supplier not found" });
+      }
+      if (!supplier.categories?.includes('Plant Maintenance')) {
+        return res.status(400).json({ message: "Supplier must have 'Plant Maintenance' category for emergency POs" });
+      }
       const createdByName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
 
       const emergencyPo = await storage.createEmergencyPo({
@@ -5973,11 +6161,11 @@ All updates are now active in your Civcon Office system.
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${plantAsset}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${breakdownDescription}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
@@ -6477,10 +6665,14 @@ All updates are now active in your Civcon Office system.
                   const dateB = new Date(b.completedDate || b.expiryDate || 0);
                   return dateB.getTime() - dateA.getTime();
                 });
-                
-                const latestTest = sortedMotTests[0];
-                if (latestTest.expiryDate) {
-                  const expiryDate = latestTest.expiryDate;
+
+                // Use most recent PASSED test for expiry — failed tests have no expiryDate
+                const passedTests = sortedMotTests.filter((t: any) =>
+                  typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
+                );
+                const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
+                if (latestPassedTest?.expiryDate) {
+                  const expiryDate = latestPassedTest.expiryDate;
                   if (expiryDate.includes('.')) {
                     const parts = expiryDate.split('.');
                     motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -6488,7 +6680,9 @@ All updates are now active in your Civcon Office system.
                     motExpiry = expiryDate;
                   }
                 }
-                
+
+                // Mileage from most recent test regardless of result
+                const latestTest = sortedMotTests[0];
                 if (latestTest.odometerValue) {
                   latestMileage = parseInt(latestTest.odometerValue, 10);
                 }
@@ -6726,12 +6920,14 @@ All updates are now active in your Civcon Office system.
           const dateB = new Date(b.completedDate || b.expiryDate || 0);
           return dateB.getTime() - dateA.getTime();
         });
-        
-        // Get expiry date from the most recent test
-        const latestTest = sortedMotTests[0];
-        if (latestTest.expiryDate) {
-          // Convert DD.MM.YYYY or YYYY-MM-DD to YYYY-MM-DD format
-          const expiryDate = latestTest.expiryDate;
+
+        // Get expiry date from most recent PASSED test — failed tests have no expiryDate
+        const passedTests = sortedMotTests.filter((t: any) =>
+          typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
+        );
+        const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
+        if (latestPassedTest?.expiryDate) {
+          const expiryDate = latestPassedTest.expiryDate;
           if (expiryDate.includes('.')) {
             const parts = expiryDate.split('.');
             motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
@@ -6739,8 +6935,9 @@ All updates are now active in your Civcon Office system.
             motExpiry = expiryDate;
           }
         }
-        
-        // Get mileage from latest test
+
+        // Get mileage from most recent test regardless of result
+        const latestTest = sortedMotTests[0];
         if (latestTest.odometerValue) {
           latestMileage = parseInt(latestTest.odometerValue, 10);
         }
@@ -6967,7 +7164,16 @@ All updates are now active in your Civcon Office system.
   // Store connected clients
   const clients = new Set<any>();
   
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req: any) => {
+    // Reject connections without a session cookie. Express session middleware
+    // does not run for WS upgrades, so we check cookie presence as a basic guard.
+    // Full session validation is handled by the session store on each HTTP request.
+    const cookieHeader = req.headers.cookie || '';
+    if (!cookieHeader.includes('connect.sid=')) {
+      ws.close(1008, 'Unauthorized');
+      return;
+    }
+
     console.log('WebSocket client connected');
     clients.add(ws);
 
@@ -6980,7 +7186,7 @@ All updates are now active in your Civcon Office system.
       console.log('WebSocket client disconnected');
       clients.delete(ws);
     });
-    
+
     ws.on('error', (error) => {
       console.error('WebSocket error:', error);
       clients.delete(ws);

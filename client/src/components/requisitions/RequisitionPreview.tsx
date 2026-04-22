@@ -3,6 +3,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Button } from "@/components/ui/button";
 import { Printer, FileDown, Mail } from "lucide-react";
 import { User } from "@shared/schema";
+import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 
 interface RequisitionPreviewProps {
   requisition: {
@@ -47,6 +48,7 @@ interface RequisitionPreviewProps {
     requestedById?: string;
     requestedByName?: string;
     terms?: boolean;
+    worksType?: string | null;
   };
   onExportPdf?: () => void;
   onPrint?: () => void;
@@ -100,11 +102,14 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
         </div>
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
-          <p className="text-sm sm:text-base font-medium">
-            {requisition.status === "pending" ? "Sent for Approval" : 
-             requisition.status === "rejected" ? "Rejected" : 
-             requisition.status || "Draft"}
-          </p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="text-sm sm:text-base font-medium">
+              {requisition.status === "pending" ? "Sent for Approval" :
+               requisition.status === "rejected" ? "Rejected" :
+               requisition.status || "Draft"}
+            </p>
+            <WorksTypeBadge worksType={requisition.worksType} />
+          </div>
         </div>
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Required By:</p>

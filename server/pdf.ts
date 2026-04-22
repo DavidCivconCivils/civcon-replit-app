@@ -301,6 +301,7 @@ export async function generatePDF(
   currentY += 6;
 
   // Grid Layout: Supplier and Delivery Information side by side with Civcon colors
+  // NOTE: worksType (Normal Works / CE) is intentionally excluded from PDFs — internal classification only.
   const deliveryData = type === 'requisition' 
     ? (data as RequisitionData).requisition 
     : (data as PurchaseOrderData).requisition;

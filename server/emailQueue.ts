@@ -61,8 +61,8 @@ class EmailQueueService {
       throw new Error('Missing required email environment variables');
     }
 
-    console.log(`Email configuration: Host=${smtpHost}, Port=${smtpPort}, User=${emailUser}`);
-    
+    console.log(`Email configuration: Host=${smtpHost}, Port=${smtpPort}`);
+
     this.transporter = nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
@@ -73,11 +73,9 @@ class EmailQueueService {
         pass: emailPass
       },
       tls: {
-        ciphers: 'SSLv3',
-        rejectUnauthorized: false
-      },
-      debug: true, // Enable debug logs
-      logger: true // Enable logging
+        // Use modern TLS — rejectUnauthorized must be true to prevent MITM attacks
+        rejectUnauthorized: true
+      }
     });
   }
 
@@ -493,7 +491,7 @@ class EmailQueueService {
 
       // Update retry count and status
       const newRetryCount = (emailItem.retryCount ?? 0) + 1;
-      const status = newRetryCount >= emailItem.maxRetries ? 'failed' : 'pending';
+      const status = newRetryCount >= (emailItem.maxRetries ?? 3) ? 'failed' : 'pending';
       
       // Broadcast real-time update for email failed (only on final failure)
       if (status === 'failed') {

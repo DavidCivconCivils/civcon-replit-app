@@ -28,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
+import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { StatusBadgeWithHelp } from "@/components/ui/status-badge-with-help";
 import { Filter, Search, Eye, Edit, Mail, CheckCircle, Square, CheckSquare, Send, Plus, Trash2, Loader2, Download, MoreVertical } from "lucide-react";
@@ -51,6 +52,7 @@ export default function Orders() {
   const [supplierFilter, setSupplierFilter] = useState<string>("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [approvedByFilter, setApprovedByFilter] = useState<string>("all");
+  const [worksTypeFilter, setWorksTypeFilter] = useState<string>("all");
   const [showFilters, setShowFilters] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -219,18 +221,25 @@ export default function Orders() {
           return false;
         }
       }
-      
+
+      // Works type filter
+      if (worksTypeFilter !== "all") {
+        if ((order as any).requisition?.worksType !== worksTypeFilter) {
+          return false;
+        }
+      }
+
       return true;
     }).sort((a, b) => {
       // Sort by date (newest first)
       return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
     });
-  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter]);
+  }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, worksTypeFilter]);
 
   // Reset displayedCount when filters change
   useEffect(() => {
     setDisplayedCount(100);
-  }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter]);
+  }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, worksTypeFilter]);
 
   // Memoized displayed orders for infinite loading
   const displayedOrders = useMemo(() => {
@@ -901,14 +910,31 @@ export default function Orders() {
                     </Select>
                   </div>
                   
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Works Type
+                    </label>
+                    <Select value={worksTypeFilter} onValueChange={setWorksTypeFilter}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="All types" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Works Types</SelectItem>
+                        <SelectItem value="normal_works">Normal Works</SelectItem>
+                        <SelectItem value="ce">CE</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
                   <div className="flex items-end">
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       onClick={() => {
                         setStatusFilter("all");
                         setSupplierFilter("all");
                         setProjectFilter("all");
                         setApprovedByFilter("all");
+                        setWorksTypeFilter("all");
                         setSearchTerm("");
                       }}
                     >
@@ -932,7 +958,7 @@ export default function Orders() {
                 <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
                 <div className="flex items-center gap-2 text-sm text-neutral-textLight">
                   <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
-                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || searchTerm) && (
+                  {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || worksTypeFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
                       Filtered
                     </span>
@@ -974,6 +1000,7 @@ export default function Orders() {
                         <ResponsiveTableHeaderCell essential>PO #</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnMobile>Requisition #</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnMobile>Works Type</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
                         <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
@@ -1010,6 +1037,9 @@ export default function Orders() {
                             <ResponsiveTableCell hideOnMobile className="font-mono">{order.requisitionId}</ResponsiveTableCell>
                             <ResponsiveTableCell essential className="font-medium text-truncate-responsive">
                               {order.supplier?.name || 'Unknown'}
+                            </ResponsiveTableCell>
+                            <ResponsiveTableCell hideOnMobile>
+                              <WorksTypeBadge worksType={(order as any).requisition?.worksType} />
                             </ResponsiveTableCell>
                             <ResponsiveTableCell hideOnTablet className="font-mono">
                               {order.project?.contractNumber || 'N/A'}

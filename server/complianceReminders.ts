@@ -266,9 +266,9 @@ export function startReminderScheduler(): void {
   const scheduleNext = () => {
     const now = new Date();
     const next = new Date();
-    next.setHours(4, 0, 0, 0);
+    next.setHours(5, 30, 0, 0);
     if (next <= now) {
-      // 04:00 already passed today — schedule for tomorrow
+      // 05:30 already passed today — schedule for tomorrow
       next.setDate(next.getDate() + 1);
     }
     const msUntilNext = next.getTime() - now.getTime();

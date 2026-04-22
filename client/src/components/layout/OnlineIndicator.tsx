@@ -1,0 +1,67 @@
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+interface OnlineData {
+  count: number;
+  users?: { id: string; name: string }[];
+}
+
+export function OnlineIndicator() {
+  const { user } = useAuth();
+
+  const { data } = useQuery<OnlineData>({
+    queryKey: ["/api/users/online-count"],
+    refetchInterval: 30_000,
+    staleTime: 0,
+    enabled: !!user,
+  });
+
+  if (!data || data.count === 0) return null;
+
+  const isAdmin = user?.role === "admin";
+  const label = `${data.count} online`;
+
+  const badge = (
+    <div
+      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-default select-none"
+      data-testid="online-indicator"
+    >
+      <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
+      <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
+    </div>
+  );
+
+  if (!isAdmin || !data.users?.length) {
+    return badge;
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <div
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-pointer select-none hover:bg-green-100 transition-colors"
+          data-testid="online-indicator"
+        >
+          <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
+          <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
+        </div>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-48 p-2">
+        <p className="text-xs font-semibold text-gray-500 mb-2 px-1">Online now</p>
+        <ul className="space-y-1">
+          {data.users.map((u) => (
+            <li key={u.id} className="flex items-center gap-2 px-1 py-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
+              <span className="text-sm text-gray-800 truncate">{u.name}</span>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}

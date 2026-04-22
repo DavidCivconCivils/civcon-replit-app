@@ -19,6 +19,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
+import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical, Filter } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
@@ -44,6 +45,7 @@ export default function Requisitions() {
   const [requisitionToCancel, setRequisitionToCancel] = useState<Requisition | null>(null);
   const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
+  const [worksTypeFilter, setWorksTypeFilter] = useState<string>("all");
   const [editingRequisition, setEditingRequisition] = useState<number | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
@@ -137,12 +139,15 @@ export default function Requisitions() {
   });
 
   // Smart auto-refresh with balanced performance (2 minutes)
-  useAutoRefresh({ 
-    queryKey: ['/api/requisitions', currentPage.toString(), activeTab, projectFilter || '', debouncedSearchTerm], 
+  useAutoRefresh({
+    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
 
-  const requisitions = requisitionsData?.requisitions || [];
+  const allRequisitions = requisitionsData?.requisitions || [];
+  const requisitions = worksTypeFilter === "all"
+    ? allRequisitions
+    : allRequisitions.filter((r: any) => r.worksType === worksTypeFilter);
   const totalCount = requisitionsData?.totalCount || 0;
   const statusCounts = requisitionsData?.statusCounts || {
     pending: 0,
@@ -470,15 +475,26 @@ export default function Requisitions() {
                   </TabsTrigger>
                 </TabsList>
                 
-                <div className="relative w-72">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                  <Input 
-                    placeholder="Search by REQ number, project..." 
-                    className="pl-10 bg-slate-50 border-slate-200 focus:bg-white focus:border-blue-300 rounded-lg"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    data-testid="input-search-requisitions"
-                  />
+                <div className="flex items-center gap-3">
+                  <div className="relative w-72">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Input
+                      placeholder="Search by REQ number, project..."
+                      className="pl-10 bg-slate-50 border-slate-200 focus:bg-white focus:border-blue-300 rounded-lg"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      data-testid="input-search-requisitions"
+                    />
+                  </div>
+                  <select
+                    value={worksTypeFilter}
+                    onChange={(e) => setWorksTypeFilter(e.target.value)}
+                    className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:bg-white focus:border-blue-300 focus:outline-none"
+                  >
+                    <option value="all">All Works Types</option>
+                    <option value="normal_works">Normal Works</option>
+                    <option value="ce">CE</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -634,6 +650,7 @@ export default function Requisitions() {
                             <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Requisition #</ResponsiveTableHeaderCell>
                             <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Project</ResponsiveTableHeaderCell>
                             <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Supplier</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Works Type</ResponsiveTableHeaderCell>
                             <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Date</ResponsiveTableHeaderCell>
                             <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Total</ResponsiveTableHeaderCell>
                             <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Status</ResponsiveTableHeaderCell>
@@ -651,6 +668,7 @@ export default function Requisitions() {
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-slate-800 text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-slate-700 text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-600 text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile><WorksTypeBadge worksType={(req as any).worksType} /></ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-500">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-slate-800">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential>
@@ -853,9 +871,12 @@ export default function Requisitions() {
                                     {projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}
                                   </p>
                                 </div>
-                                <StatusBadge status={req.status} variant="compact" />
+                                <div className="flex flex-col items-end gap-1">
+                                  <StatusBadge status={req.status} variant="compact" />
+                                  <WorksTypeBadge worksType={(req as any).worksType} />
+                                </div>
                               </div>
-                              
+
                               <div className="grid grid-cols-2 gap-3 text-xs">
                                 <div>
                                   <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Supplier</p>

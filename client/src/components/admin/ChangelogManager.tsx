@@ -7,15 +7,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { 
-  BookOpen, 
-  Plus, 
-  Mail, 
-  History, 
+import {
+  BookOpen,
+  Plus,
+  Mail,
+  History,
   GitCommit,
   Calendar,
   Users,
-  Send
+  Send,
+  RefreshCw
 } from 'lucide-react';
 
 interface PendingChange {
@@ -31,6 +32,7 @@ interface PendingChange {
 export default function ChangelogManager() {
   const [version, setVersion] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -81,6 +83,40 @@ export default function ChangelogManager() {
     },
   });
 
+  // Sync changelog entries from git commits
+  const syncFromGit = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/change-logs/sync-git', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to sync from git');
+      }
+      return response.json() as Promise<{ created: number; entries: string[] }>;
+    },
+    onSuccess: (data) => {
+      setIsSyncing(false);
+      toast({
+        title: data.created > 0 ? 'Sync complete' : 'Nothing new',
+        description: data.created > 0
+          ? `Created ${data.created} changelog ${data.created === 1 ? 'entry' : 'entries'} from recent commits`
+          : 'No new commits found since last changelog entry',
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/change-logs/pending'] });
+    },
+    onError: (error) => {
+      setIsSyncing(false);
+      toast({
+        title: 'Sync failed',
+        description: error instanceof Error ? error.message : 'Failed to sync from git',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'feature': return 'bg-blue-100 text-blue-800 border-blue-200';
@@ -118,6 +154,20 @@ export default function ChangelogManager() {
           <h2 className="text-2xl font-bold">Changelog Management</h2>
           <p className="text-gray-600">Track changes and manage system update communications</p>
         </div>
+        <Button
+          onClick={() => {
+            if (!isSyncing) {
+              setIsSyncing(true);
+              syncFromGit.mutate();
+            }
+          }}
+          disabled={isSyncing || syncFromGit.isPending}
+          variant="outline"
+          className="gap-2"
+        >
+          <RefreshCw className={`h-4 w-4 ${isSyncing || syncFromGit.isPending ? 'animate-spin' : ''}`} />
+          {isSyncing || syncFromGit.isPending ? 'Syncing...' : 'Sync from Git'}
+        </Button>
       </div>
 
       {/* Pending Changes Section */}

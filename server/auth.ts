@@ -9,6 +9,7 @@ import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
+import rateLimit from "express-rate-limit";
 
 declare global {
   namespace Express {
@@ -108,6 +109,16 @@ export function setupAuth(app: Express) {
     }
   });
 
+  // Rate limiting — 10 attempts per 15 minutes per IP on auth endpoints
+  const authRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many attempts, please try again later." },
+  });
+  app.use(["/api/login", "/api/register", "/api/reset-password"], authRateLimit);
+
   app.post("/api/register", async (req, res, next) => {
     try {
       const { email, password, firstName, lastName } = req.body;
@@ -150,58 +161,56 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    console.log("Login attempt for:", req.body.email);
-    
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) {
         console.error("Authentication error:", err);
         return next(err);
       }
-      
+
       if (!user) {
-        console.log("Authentication failed:", info?.message);
         return res.status(401).json({ message: info?.message || "Authentication failed" });
       }
-      
-      console.log("User authenticated successfully:", user.id);
-      
-      req.login(user, async (err) => {
+
+      // Regenerate session before login to prevent session fixation attacks
+      req.session.regenerate((err) => {
         if (err) {
-          console.error("Login error:", err);
+          console.error("Session regeneration error:", err);
           return next(err);
         }
-        
-        // Update last login time and log the login event
-        const loginTime = new Date();
-        try {
-          await storage.updateUser(user.id, { lastLoginAt: loginTime });
-          
-          // Log the login to system logs
-          await storage.createSystemLog({
-            userId: user.id,
-            userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-            userEmail: user.email,
-            action: 'login',
-            entityType: 'session',
-            details: {
-              loginMethod: 'password',
-              timestamp: new Date().toISOString()
-            },
-            ipAddress: req.ip || 'unknown',
-            userAgent: req.headers['user-agent'] || undefined
-          });
-        } catch (error) {
-          console.error("Error updating last login time:", error);
-          // Don't fail login if this fails
-        }
-        
-        console.log("User logged in, session established");
-        console.log("Session ID:", req.sessionID);
-        console.log("Session data:", req.session);
-        
-        // Don't send password back to client — include updated lastLoginAt
-        const { password, ...userWithoutPassword } = { ...user, lastLoginAt: loginTime };
-        res.json(userWithoutPassword);
+
+        req.login(user, async (err) => {
+          if (err) {
+            console.error("Login error:", err);
+            return next(err);
+          }
+
+          // Update last login time and log the login event
+          const loginTime = new Date();
+          try {
+            await storage.updateUser(user.id, { lastLoginAt: loginTime });
+
+            // Log the login to system logs
+            await storage.createSystemLog({
+              userId: user.id,
+              userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+              userEmail: user.email,
+              action: 'login',
+              entityType: 'session',
+              details: {
+                loginMethod: 'password',
+                timestamp: new Date().toISOString()
+              },
+              ipAddress: req.ip || 'unknown',
+              userAgent: req.headers['user-agent'] || undefined
+            });
+          } catch (error) {
+            console.error("Error updating last login time:", error);
+          }
+
+          // Don't send password back to client — include updated lastLoginAt
+          const { password, ...userWithoutPassword } = { ...user, lastLoginAt: loginTime };
+          res.json(userWithoutPassword);
+        });
       });
     })(req, res, next);
   });
@@ -252,64 +261,35 @@ export function setupAuth(app: Express) {
     res.json(userWithoutPassword);
   });
   
-  // Debug endpoint to create a test user
-  app.post("/api/create-test-user", async (req, res) => {
+  // Password reset — requires admin authentication
+  app.post("/api/reset-password", isAuthenticated, async (req: any, res) => {
     try {
-      // Check if we already have a test user
-      const existingUser = await storage.getUserByEmail("test@example.com");
-      if (existingUser) {
-        return res.json({ message: "Test user already exists", user: { email: existingUser.email } });
+      if (req.user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can reset passwords" });
       }
-      
-      // Create a test user if not exists
-      const hashedPassword = await hashPassword("password123");
-      const id = crypto.randomUUID();
-      
-      const user = await storage.createUser({
-        id,
-        email: "test@example.com",
-        password: hashedPassword,
-        firstName: "Test",
-        lastName: "User",
-        role: "admin"
-      });
-      
-      const { password, ...userWithoutPassword } = user;
-      res.status(201).json({
-        message: "Test user created successfully",
-        user: userWithoutPassword
-      });
-    } catch (error) {
-      console.error("Error creating test user:", error);
-      res.status(500).json({ message: "Failed to create test user" });
-    }
-  });
-  
-  // Password reset endpoint
-  app.post("/api/reset-password", async (req, res) => {
-    try {
+
       const { email, newPassword } = req.body;
-      
+
       if (!email || !newPassword) {
         return res.status(400).json({ message: "Email and new password are required" });
       }
-      
+
       // Find user by email
       const user = await storage.getUserByEmail(email);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      
+
       // Hash the new password
       const hashedPassword = await hashPassword(newPassword);
-      
+
       // Update user's password
       const updatedUser = await storage.updateUserPassword(user.id, hashedPassword);
-      
+
       if (!updatedUser) {
         return res.status(500).json({ message: "Failed to update password" });
       }
-      
+
       res.status(200).json({ message: "Password reset successful" });
     } catch (error) {
       console.error("Password reset error:", error);

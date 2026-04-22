@@ -28,6 +28,7 @@ interface CalendarEvent {
 }
 
 type CategoryFilter = "all" | "fleet" | "training" | "compliance";
+type UrgencyFilter = "all" | "expired" | "within7" | "within30";
 
 const CATEGORY_CONFIG = {
   fleet: { label: "Fleet", icon: Car, colour: "blue" },
@@ -145,6 +146,7 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
 
 export default function ManagementCalendarPage() {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
+  const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>("all");
   const [view, setView] = useState<"list" | "calendar">("list");
   const [calendarDate, setCalendarDate] = useState(() => {
     const now = new Date();
@@ -153,19 +155,32 @@ export default function ManagementCalendarPage() {
 
   const { data: events = [], isLoading } = useQuery<CalendarEvent[]>({
     queryKey: ["/api/calendar/events"],
-    refetchInterval: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchInterval: 60 * 1000,
   });
 
-  const filtered = useMemo(() => {
+  const categoryFiltered = useMemo(() => {
     return categoryFilter === "all"
       ? events
       : events.filter((e) => e.category === categoryFilter);
   }, [events, categoryFilter]);
 
-  // Stats
-  const expired = events.filter((e) => e.daysUntil < 0).length;
-  const within7 = events.filter((e) => e.daysUntil >= 0 && e.daysUntil <= 7).length;
-  const within30 = events.filter((e) => e.daysUntil > 7 && e.daysUntil <= 30).length;
+  const filtered = useMemo(() => {
+    if (urgencyFilter === "all") return categoryFiltered;
+    if (urgencyFilter === "expired") return categoryFiltered.filter((e) => e.daysUntil < 0);
+    if (urgencyFilter === "within7") return categoryFiltered.filter((e) => e.daysUntil >= 0 && e.daysUntil <= 7);
+    if (urgencyFilter === "within30") return categoryFiltered.filter((e) => e.daysUntil > 7 && e.daysUntil <= 30);
+    return categoryFiltered;
+  }, [categoryFiltered, urgencyFilter]);
+
+  // Stats based on category-filtered events (not further urgency-filtered)
+  const expired = categoryFiltered.filter((e) => e.daysUntil < 0).length;
+  const within7 = categoryFiltered.filter((e) => e.daysUntil >= 0 && e.daysUntil <= 7).length;
+  const within30 = categoryFiltered.filter((e) => e.daysUntil > 7 && e.daysUntil <= 30).length;
+
+  const handleUrgencyFilter = (filter: UrgencyFilter) => {
+    setUrgencyFilter(prev => prev === filter ? "all" : filter);
+  };
 
   const monthName = new Date(calendarDate.year, calendarDate.month, 1).toLocaleDateString("en-GB", {
     month: "long",
@@ -203,32 +218,41 @@ export default function ManagementCalendarPage() {
         </div>
       </div>
 
-      {/* Summary cards */}
+      {/* Summary cards — click to filter by urgency */}
       <div className="grid grid-cols-3 gap-4">
-        <Card className="border-red-200 bg-red-50">
+        <Card
+          className={`border-red-200 bg-red-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "expired" ? "ring-2 ring-red-500" : ""}`}
+          onClick={() => handleUrgencyFilter("expired")}
+        >
           <CardContent className="p-4 flex items-center gap-3">
             <AlertTriangle className="h-6 w-6 text-red-600 shrink-0" />
             <div>
               <p className="text-2xl font-bold text-red-700">{expired}</p>
-              <p className="text-xs text-red-600">Expired</p>
+              <p className="text-xs text-red-600">Expired{urgencyFilter === "expired" ? " (filtered)" : ""}</p>
             </div>
           </CardContent>
         </Card>
-        <Card className="border-orange-200 bg-orange-50">
+        <Card
+          className={`border-orange-200 bg-orange-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "within7" ? "ring-2 ring-orange-500" : ""}`}
+          onClick={() => handleUrgencyFilter("within7")}
+        >
           <CardContent className="p-4 flex items-center gap-3">
             <Clock className="h-6 w-6 text-orange-600 shrink-0" />
             <div>
               <p className="text-2xl font-bold text-orange-700">{within7}</p>
-              <p className="text-xs text-orange-600">Within 7 days</p>
+              <p className="text-xs text-orange-600">Within 7 days{urgencyFilter === "within7" ? " (filtered)" : ""}</p>
             </div>
           </CardContent>
         </Card>
-        <Card className="border-yellow-200 bg-yellow-50">
+        <Card
+          className={`border-yellow-200 bg-yellow-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "within30" ? "ring-2 ring-yellow-500" : ""}`}
+          onClick={() => handleUrgencyFilter("within30")}
+        >
           <CardContent className="p-4 flex items-center gap-3">
             <Clock className="h-6 w-6 text-yellow-600 shrink-0" />
             <div>
               <p className="text-2xl font-bold text-yellow-700">{within30}</p>
-              <p className="text-xs text-yellow-600">Within 30 days</p>
+              <p className="text-xs text-yellow-600">Within 30 days{urgencyFilter === "within30" ? " (filtered)" : ""}</p>
             </div>
           </CardContent>
         </Card>
@@ -239,7 +263,7 @@ export default function ManagementCalendarPage() {
         <Button
           variant={categoryFilter === "all" ? "default" : "outline"}
           size="sm"
-          onClick={() => setCategoryFilter("all")}
+          onClick={() => { setCategoryFilter("all"); setUrgencyFilter("all"); }}
         >
           All ({events.length})
         </Button>
@@ -251,13 +275,23 @@ export default function ManagementCalendarPage() {
               key={cat}
               variant={categoryFilter === cat ? "default" : "outline"}
               size="sm"
-              onClick={() => setCategoryFilter(cat)}
+              onClick={() => { setCategoryFilter(cat); setUrgencyFilter("all"); }}
             >
               <Icon className="h-3.5 w-3.5 mr-1.5" />
               {label} ({count})
             </Button>
           );
         })}
+        {urgencyFilter !== "all" && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setUrgencyFilter("all")}
+            className="text-gray-500"
+          >
+            Clear urgency filter ×
+          </Button>
+        )}
       </div>
 
       {/* Content */}

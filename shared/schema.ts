@@ -120,7 +120,8 @@ export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
   requisitionNumber: varchar("requisition_number", { length: 50 }).notNull().unique(),
   projectId: integer("project_id").references(() => projects.id).notNull(),
-  supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
+  supplierId: integer("supplier_id").references(() => suppliers.id),
+  subcontractorId: integer("subcontractor_id").references(() => subcontractors.id),
   supplierDepotId: integer("supplier_depot_id").references(() => supplierDepots.id), // Optional depot selection
   projectDeliveryAddressId: integer("project_delivery_address_id").references(() => projectDeliveryAddresses.id), // Selected project delivery address
   requestedById: varchar("requested_by_id").references(() => users.id, { onDelete: 'set null' }),
@@ -135,6 +136,7 @@ export const requisitions = pgTable("requisitions", {
   contractsApprovedByName: varchar("contracts_approved_by_name", { length: 255 }), // Stored name for historical purposes
   contractsApprovedAt: timestamp("contracts_approved_at"), // When contracts manager approved
   rejectionReason: text("rejection_reason"),
+  worksType: varchar("works_type", { length: 20 }), // 'normal_works' | 'ce' — internal classification only, never shown on PDFs
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

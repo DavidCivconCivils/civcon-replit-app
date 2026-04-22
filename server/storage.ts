@@ -100,6 +100,7 @@ export interface IStorage {
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   getActiveSessions(): Promise<string[]>; // Returns array of user IDs with active sessions
+  getOnlineUsers(): Promise<{ id: string; name: string }[]>;
   deleteUserSessions(userId: string): Promise<number>; // Deletes all sessions for a user, returns count deleted
 
   // Project operations
@@ -206,6 +207,7 @@ export interface IStorage {
   getProjectExpenditures(): Promise<{ projectId: number, projectName: string, totalAmount: string }[]>;
   getRequisitionsByStatus(): Promise<{ status: string, count: number }[]>;
   getTopSuppliers(limit: number): Promise<{ supplierId: number, supplierName: string, orderCount: number, totalAmount: string }[]>;
+  getTopProjectsBySpend(limit: number): Promise<{ projectId: number, projectName: string, totalSpend: number }[]>;
   getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]>;
   getUserExpenditures(): Promise<{ userId: string, userName: string, totalAmount: string, requisitionCount: number }[]>;
 
@@ -236,6 +238,7 @@ export interface IStorage {
   createSubcontractorCertification(certification: InsertSubcontractorCertification): Promise<SubcontractorCertification>;
   updateSubcontractorCertification(id: number, certification: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined>;
   deleteSubcontractorCertification(id: number): Promise<boolean>;
+  getSubcontractorComplianceStatus(id: number): Promise<{ compliant: boolean; issues: string[] }>;
 
   // Error Log operations
   getErrorLogs(limit?: number): Promise<ErrorLog[]>;
@@ -441,6 +444,30 @@ export class DatabaseStorage implements IStorage {
       console.error("Error fetching active sessions:", error);
       await ErrorLogger.logDatabaseError('getActiveSessions', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
       return [];
+    }
+  }
+
+  async getOnlineUsers(): Promise<{ id: string; name: string }[]> {
+    try {
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const activeUsers = await db
+        .select({
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          email: users.email,
+        })
+        .from(users)
+        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true)));
+      return activeUsers.map(u => ({
+        id: u.id,
+        name: u.firstName && u.lastName
+          ? `${u.firstName} ${u.lastName}`
+          : u.email ?? u.id,
+      }));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('getOnlineUsers', error instanceof Error ? error : new Error(String(error)), undefined, undefined, {});
+      throw error;
     }
   }
 
@@ -1292,6 +1319,14 @@ export class DatabaseStorage implements IStorage {
         }
       }
 
+      // Check if subcontractor exists
+      if (requisitionData.subcontractorId) {
+        const subcontractor = await this.getSubcontractor(requisitionData.subcontractorId);
+        if (!subcontractor) {
+          throw new Error(`Subcontractor with ID ${requisitionData.subcontractorId} does not exist`);
+        }
+      }
+
       // Check if user exists and store their name for historical purposes
       if (requisitionData.requestedById) {
         const user = await this.getUser(requisitionData.requestedById);
@@ -1445,6 +1480,7 @@ export class DatabaseStorage implements IStorage {
         requisitionNumber: requisitions.requisitionNumber,
         requestedById: requisitions.requestedById,
         supplierDepotId: requisitions.supplierDepotId,
+        worksType: requisitions.worksType,
         projectId: projects.id,
         projectName: projects.name,
         projectContractNumber: projects.contractNumber,
@@ -1476,7 +1512,7 @@ export class DatabaseStorage implements IStorage {
       depot: row.depotId ? { id: row.depotId, name: row.depotName, email: row.depotEmail } : null,
       supplier: { id: row.supplierId, name: row.supplierName },
       project: { id: row.projectId, name: row.projectName, contractNumber: row.projectContractNumber },
-      requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId },
+      requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId, worksType: row.worksType },
       approvedByName: row.po.approvedById ? approverMap.get(row.po.approvedById) || null : null,
     }));
   }
@@ -1509,22 +1545,33 @@ export class DatabaseStorage implements IStorage {
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
 
-    // If no PO number provided, generate one automatically
+    // If no PO number provided, generate one automatically with retry for race conditions
     if (!poNumber) {
-      // Generate PO number: PO-YYYY-XXXXX
       const year = new Date().getFullYear();
-      const [{ max }] = await db.select({
-        max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
-      }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
+      const maxAttempts = 5;
 
-      const sequence = max ? parseInt(max) + 1 : 1;
-      poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
-    }
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const [{ max }] = await db.select({
+          max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
+        }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
 
-    // Check if PO number already exists
-    const existingPO = await this.getPurchaseOrderByNumber(poNumber);
-    if (existingPO) {
-      throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
+        const baseSequence = max ? parseInt(max) + 1 : 1;
+        const sequence = baseSequence + attempt;
+        poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
+
+        const existingPO = await this.getPurchaseOrderByNumber(poNumber);
+        if (!existingPO) break;
+
+        if (attempt === maxAttempts - 1) {
+          throw new Error(`Unable to generate a unique PO number after ${maxAttempts} attempts. Please try again.`);
+        }
+      }
+    } else {
+      // Check if manually-provided PO number already exists
+      const existingPO = await this.getPurchaseOrderByNumber(poNumber);
+      if (existingPO) {
+        throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
+      }
     }
 
     const [newPurchaseOrder] = await db
@@ -1702,6 +1749,34 @@ export class DatabaseStorage implements IStorage {
     .limit(limit);
   }
 
+  async getTopProjectsBySpend(limit: number = 5): Promise<{ projectId: number, projectName: string, totalSpend: number }[]> {
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+
+    const result = await db.execute(sql`
+      SELECT
+        p.id as project_id,
+        p.name as project_name,
+        COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) as total_spend
+      FROM projects p
+      LEFT JOIN requisitions r ON r.project_id = p.id
+      LEFT JOIN purchase_orders po ON po.requisition_id = r.id
+        AND po.issue_date >= ${monthStart}
+        AND po.issue_date <= ${monthEnd}
+      GROUP BY p.id, p.name
+      HAVING COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) > 0
+      ORDER BY total_spend DESC
+      LIMIT ${limit}
+    `);
+
+    return result.rows.map((row: any) => ({
+      projectId: Number(row.project_id),
+      projectName: row.project_name,
+      totalSpend: Number(row.total_spend),
+    }));
+  }
+
   async getMonthlyPurchaseTrend(): Promise<{ month: string, totalAmount: string, orderCount: number }[]> {
     return db.select({
       month: sql<string>`TO_CHAR(${purchaseOrders.issueDate}, 'YYYY-MM')`,
@@ -1876,6 +1951,33 @@ export class DatabaseStorage implements IStorage {
   async deleteSubcontractorCertification(id: number): Promise<boolean> {
     const result = await db.delete(subcontractorCertifications).where(eq(subcontractorCertifications.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getSubcontractorComplianceStatus(id: number): Promise<{ compliant: boolean; issues: string[] }> {
+    const subcontractor = await this.getSubcontractor(id);
+    if (!subcontractor) {
+      return { compliant: false, issues: ['Subcontractor not found'] };
+    }
+
+    const today = new Date();
+    const issues: string[] = [];
+
+    if (new Date(subcontractor.publicLiabilityExpiryDate) < today) {
+      issues.push(`Public Liability Insurance expired on ${new Date(subcontractor.publicLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    }
+
+    if (new Date(subcontractor.employerLiabilityExpiryDate) < today) {
+      issues.push(`Employer Liability Insurance expired on ${new Date(subcontractor.employerLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    }
+
+    const certifications = await this.getSubcontractorCertifications(id);
+    for (const cert of certifications) {
+      if (cert.expiryDate && new Date(cert.expiryDate) < today) {
+        issues.push(`Certification "${cert.certificationName}" expired on ${new Date(cert.expiryDate).toLocaleDateString('en-GB')}`);
+      }
+    }
+
+    return { compliant: issues.length === 0, issues };
   }
 
   // Enhanced email queue operations
@@ -2452,7 +2554,7 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
     try {
-      // Check for existing cert with same employeeId + certificationTypeId
+      // Check for existing cert with same employeeId + certificationTypeId — order newest first so we update the most-recent record
       const existing = await db
         .select({ id: employeeCertifications.id })
         .from(employeeCertifications)
@@ -2462,6 +2564,7 @@ export class DatabaseStorage implements IStorage {
             eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
           )
         )
+        .orderBy(desc(employeeCertifications.expiryDate))
         .limit(1);
 
       if (existing.length > 0) {

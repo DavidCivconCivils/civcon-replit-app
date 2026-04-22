@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { useDeploymentReload } from "@/hooks/useDeploymentReload";
 import { clientErrorLogger } from "@/lib/errorLogger";
 
 import Dashboard from "@/pages/dashboard";
@@ -183,6 +184,7 @@ function App() {
 // WebSocket provider component
 function WebSocketProvider() {
   const { isConnected } = useWebSocket();
+  useDeploymentReload();
 
   // Initialize error logger
   React.useEffect(() => {
