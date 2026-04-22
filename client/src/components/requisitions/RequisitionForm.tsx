@@ -344,7 +344,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Only include items with description and valid quantity/price
       const hasDescription = item.description && item.description.trim() !== "";
       const hasValidQuantity = item.quantity && !isNaN(Number(item.quantity)) && Number(item.quantity) > 0;
-      const hasValidPrice = item.unitPrice && !isNaN(parseFloat(item.unitPrice.toString()));
+      const hasValidPrice = item.unitPrice !== undefined && item.unitPrice !== null && !isNaN(parseFloat(item.unitPrice.toString()));
       const hasUnit = item.unit && item.unit.trim() !== "";
       
       const isValid = hasDescription && hasValidQuantity && hasValidPrice && hasUnit;
