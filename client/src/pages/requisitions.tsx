@@ -131,17 +131,29 @@ export default function Requisitions() {
       const response = await apiRequest('GET', `/api/requisitions?${queryParams.toString()}`);
       return await response.json();
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
-    refetchOnWindowFocus: false, // Manual refresh via button for better control
-    refetchOnMount: false, // Use cached data for instant loading
-    refetchOnReconnect: true, // Only refetch when network reconnects
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
   });
 
   // Smart auto-refresh with balanced performance (2 minutes)
   useAutoRefresh({
     queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
+  });
+
+  const tagWorksTypeMutation = useMutation({
+    mutationFn: ({ id, worksType }: { id: number; worksType: string | null }) =>
+      apiRequest('PATCH', `/api/requisitions/${id}/works-type`, { worksType }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      toast({ title: "Works type updated" });
+    },
+    onError: () => toast({ title: "Failed to update works type", variant: "destructive" }),
   });
 
   const allRequisitions = requisitionsData?.requisitions || [];
@@ -363,9 +375,18 @@ export default function Requisitions() {
             </Button>
           )}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
-              {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
+                {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                </span>
+                Live
+              </span>
+            </div>
             {filteredProject ? (
               <p className="text-sm text-slate-500 mt-0.5">
                 {statusCounts.pending} outstanding requisition{statusCounts.pending !== 1 ? 's' : ''}
@@ -668,7 +689,21 @@ export default function Requisitions() {
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-slate-800 text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-slate-700 text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-600 text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile><WorksTypeBadge worksType={(req as any).worksType} /></ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                        <WorksTypeBadge worksType={(req as any).worksType} />
+                                      </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start">
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-500">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-slate-800">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential>
@@ -873,7 +908,21 @@ export default function Requisitions() {
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
                                   <StatusBadge status={req.status} variant="compact" />
-                                  <WorksTypeBadge worksType={(req as any).worksType} />
+                                  <div onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                          <WorksTypeBadge worksType={(req as any).worksType} />
+                                        </button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 </div>
                               </div>
 

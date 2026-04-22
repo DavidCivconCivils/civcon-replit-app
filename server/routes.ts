@@ -2517,6 +2517,34 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  app.patch('/api/requisitions/:id/works-type', isAuthenticated, async (req: any, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid requisition ID" });
+      }
+      const userRole = req.user.role;
+      if (!['admin', 'finance', 'project_manager'].includes(userRole)) {
+        return res.status(403).json({ message: "Insufficient permissions" });
+      }
+      const { worksType } = req.body;
+      if (worksType !== null && worksType !== 'normal_works' && worksType !== 'ce') {
+        return res.status(400).json({ message: "Invalid worksType value" });
+      }
+      const updated = await storage.updateRequisition(id, { worksType });
+      if (!updated) {
+        return res.status(404).json({ message: "Requisition not found" });
+      }
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/dashboard');
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating works type:", error);
+      res.status(500).json({ message: "Failed to update works type" });
+    }
+  });
+
   app.put('/api/requisitions/:id/status', isAuthenticated, async (req: any, res: Response) => {
     try {
       const id = parseInt(req.params.id);
@@ -5405,6 +5433,7 @@ All updates are now active in your Civcon Office system.
         `),
         db.execute(sql`
           SELECT
+            COUNT(*) as total_active,
             COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN 1 ELSE 0 END), 0) as normal_works_count,
             COALESCE(SUM(CASE WHEN works_type = 'ce' THEN 1 ELSE 0 END), 0) as ce_count,
             COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as normal_works_amount,
@@ -5455,9 +5484,13 @@ All updates are now active in your Civcon Office system.
       }).sort((a: any, b: any) => b.daysSinceApproval - a.daysSinceApproval);
 
       const worksTypeRow = worksTypeResult.rows[0] as any;
+      const normalWorksCount = Number(worksTypeRow?.normal_works_count || 0);
+      const ceCount = Number(worksTypeRow?.ce_count || 0);
+      const totalActive = Number(worksTypeRow?.total_active || 0);
       const worksTypeBreakdown = {
-        normalWorksCount: Number(worksTypeRow?.normal_works_count || 0),
-        ceCount: Number(worksTypeRow?.ce_count || 0),
+        normalWorksCount,
+        ceCount,
+        naCount: totalActive - normalWorksCount - ceCount,
         normalWorksAmount: Number(worksTypeRow?.normal_works_amount || 0),
         ceAmount: Number(worksTypeRow?.ce_amount || 0),
       };

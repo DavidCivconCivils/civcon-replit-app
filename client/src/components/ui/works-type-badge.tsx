@@ -6,7 +6,15 @@ interface WorksTypeBadgeProps {
 }
 
 export function WorksTypeBadge({ worksType, className }: WorksTypeBadgeProps) {
-  if (!worksType) return null;
+  if (!worksType) return (
+    <span className={cn(
+      "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+      "bg-gray-50 text-gray-500 border-gray-200",
+      className
+    )}>
+      N/A
+    </span>
+  );
 
   if (worksType === "ce") {
     return (
@@ -32,5 +40,13 @@ export function WorksTypeBadge({ worksType, className }: WorksTypeBadgeProps) {
     );
   }
 
-  return null;
+  return (
+    <span className={cn(
+      "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
+      "bg-gray-50 text-gray-500 border-gray-200",
+      className
+    )}>
+      N/A
+    </span>
+  );
 }

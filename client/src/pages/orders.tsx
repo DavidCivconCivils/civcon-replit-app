@@ -100,14 +100,16 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Optimized loading - fast initial load with smart caching
+  // Optimized loading - live 30-second polling, stops in background tabs
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
-    refetchOnWindowFocus: false, // Manual refresh via button for better control
-    refetchOnMount: false, // Use cached data for instant loading
-    refetchOnReconnect: true, // Only refetch when network reconnects
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
   });
 
   // Optimized requisitions loading with smart caching
@@ -240,6 +242,17 @@ export default function Orders() {
   useEffect(() => {
     setDisplayedCount(100);
   }, [debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, worksTypeFilter]);
+
+  const tagWorksTypeMutation = useMutation({
+    mutationFn: ({ requisitionId, worksType }: { requisitionId: number; worksType: string | null }) =>
+      apiRequest('PATCH', `/api/requisitions/${requisitionId}/works-type`, { worksType }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      toast({ title: "Works type updated" });
+    },
+    onError: () => toast({ title: "Failed to update works type", variant: "destructive" }),
+  });
 
   // Memoized displayed orders for infinite loading
   const displayedOrders = useMemo(() => {
@@ -684,7 +697,14 @@ export default function Orders() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
           <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
-          <HelpTooltip 
+          <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+            </span>
+            Live
+          </span>
+          <HelpTooltip
             content={HELP_CONTENT.processes.purchaseOrderFlow}
             side="right"
           />
@@ -1038,8 +1058,20 @@ export default function Orders() {
                             <ResponsiveTableCell essential className="font-medium text-truncate-responsive">
                               {order.supplier?.name || 'Unknown'}
                             </ResponsiveTableCell>
-                            <ResponsiveTableCell hideOnMobile>
-                              <WorksTypeBadge worksType={(order as any).requisition?.worksType} />
+                            <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                    <WorksTypeBadge worksType={(order as any).requisition?.worksType} />
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: null })}>Clear</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </ResponsiveTableCell>
                             <ResponsiveTableCell hideOnTablet className="font-mono">
                               {order.project?.contractNumber || 'N/A'}
@@ -1190,6 +1222,22 @@ export default function Orders() {
                             <div>
                               <p className="text-muted-foreground">Issue Date</p>
                               <p>{formatDate(order.issueDate)}</p>
+                            </div>
+                            <div onClick={(e) => e.stopPropagation()}>
+                              <p className="text-muted-foreground mb-1">Works Type</p>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                    <WorksTypeBadge worksType={(order as any).requisition?.worksType} />
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start">
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => order.requisitionId && tagWorksTypeMutation.mutate({ requisitionId: order.requisitionId, worksType: null })}>Clear</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </div>
                             {performance && (
                               <div>
