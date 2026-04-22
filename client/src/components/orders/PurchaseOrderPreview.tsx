@@ -1,6 +1,7 @@
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { Printer, FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 
@@ -74,11 +75,14 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         </div>
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
-          <StatusBadge 
-            status={data.status || "draft"} 
-            type="purchase_order" 
-            variant="default" 
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <StatusBadge
+              status={data.status || "draft"}
+              type="purchase_order"
+              variant="default"
+            />
+            <WorksTypeBadge worksType={(requisition as any)?.worksType} />
+          </div>
         </div>
       </div>
       

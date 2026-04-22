@@ -39,6 +39,7 @@ const formSchema = insertRequisitionSchema.extend({
   supplierDepotId: z.number().optional(), // Add depot selection
   projectDeliveryAddressId: z.number().optional(), // Add project delivery address selection
   subcontractorId: z.number().optional(),
+  worksType: z.enum(["normal_works", "ce"], { required_error: "Please select a works type" }),
   terms: z.boolean().refine(val => val === true, {
     message: "You must agree to the terms and conditions",
   }),
@@ -118,6 +119,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       supplierId: undefined,
       supplierDepotId: undefined,
       projectDeliveryAddressId: undefined,
+      worksType: undefined,
       requestDate: new Date().toISOString().split('T')[0],
       // Set a default delivery date to 7 days from now
       deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -442,10 +444,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       const supplierId = form.getValues("supplierId");
       const subcontractorId = form.getValues("subcontractorId");
       const requestDate = form.getValues("requestDate");
+      const worksType = form.getValues("worksType");
 
-      console.log("Basic info values:", { projectId, supplierId, subcontractorId, requestDate });
+      console.log("Basic info values:", { projectId, supplierId, subcontractorId, requestDate, worksType });
 
       // Check values manually first
+      if (!worksType) {
+        toast({
+          title: "Validation Error",
+          description: "Please select Normal Works or CE",
+          variant: "destructive",
+        });
+        return;
+      }
+
       if (!projectId || projectId === 0) {
         toast({
           title: "Validation Error",
@@ -493,7 +505,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       }
 
       // If manual validation passes, use form trigger as backup
-      const fieldsToTrigger: Array<"projectId" | "supplierId" | "requestDate"> = ["projectId", "requestDate"];
+      const fieldsToTrigger: Array<"projectId" | "supplierId" | "requestDate" | "worksType"> = ["projectId", "requestDate", "worksType"];
       if (requisitionType === 'supplier') fieldsToTrigger.push("supplierId");
       const result = await form.trigger(fieldsToTrigger);
       console.log("Form trigger result for basic info:", result);
@@ -802,6 +814,40 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   <span className="text-sm">Subcontractor</span>
                 </label>
               </div>
+
+              {/* Works Type toggle — internal classification, not shown on PDFs */}
+              <FormField
+                control={form.control}
+                name="worksType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Works Type <span className="text-red-500">*</span></FormLabel>
+                    <div className="flex items-center gap-6 p-3 bg-neutral-secondary rounded-md border">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="worksType"
+                          checked={field.value === "normal_works"}
+                          onChange={() => field.onChange("normal_works")}
+                          className="w-4 h-4"
+                        />
+                        <span className="text-sm font-medium">Normal Works</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="worksType"
+                          checked={field.value === "ce"}
+                          onChange={() => field.onChange("ce")}
+                          className="w-4 h-4"
+                        />
+                        <span className="text-sm font-medium">CE <span className="text-neutral-textLight font-normal">(Compensation Event)</span></span>
+                      </label>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
@@ -1763,9 +1809,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     <div>
                       <h5 className="text-sm font-medium mb-1">Requester</h5>
                       <p className="text-sm">
-                        {user?.firstName && user?.lastName 
+                        {user?.firstName && user?.lastName
                           ? `${user.firstName} ${user.lastName}`
                           : user?.email || "Unknown"}
+                      </p>
+                    </div>
+                    <div>
+                      <h5 className="text-sm font-medium mb-1">Works Type</h5>
+                      <p className="text-sm">
+                        {form.getValues("worksType") === "ce" ? "CE (Compensation Event)" :
+                         form.getValues("worksType") === "normal_works" ? "Normal Works" : "Not selected"}
                       </p>
                     </div>
                   </div>

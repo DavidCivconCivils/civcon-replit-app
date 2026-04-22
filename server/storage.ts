@@ -1480,6 +1480,7 @@ export class DatabaseStorage implements IStorage {
         requisitionNumber: requisitions.requisitionNumber,
         requestedById: requisitions.requestedById,
         supplierDepotId: requisitions.supplierDepotId,
+        worksType: requisitions.worksType,
         projectId: projects.id,
         projectName: projects.name,
         projectContractNumber: projects.contractNumber,
@@ -1511,7 +1512,7 @@ export class DatabaseStorage implements IStorage {
       depot: row.depotId ? { id: row.depotId, name: row.depotName, email: row.depotEmail } : null,
       supplier: { id: row.supplierId, name: row.supplierName },
       project: { id: row.projectId, name: row.projectName, contractNumber: row.projectContractNumber },
-      requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId },
+      requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId, worksType: row.worksType },
       approvedByName: row.po.approvedById ? approverMap.get(row.po.approvedById) || null : null,
     }));
   }

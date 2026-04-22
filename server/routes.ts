@@ -5352,7 +5352,8 @@ All updates are now active in your Civcon Office system.
         monthlySpendResult,
         agingReqsResult,
         expiringCertsResult,
-        awaitingPOResult
+        awaitingPOResult,
+        worksTypeResult
       ] = await Promise.all([
         db.execute(sql`
           SELECT
@@ -5401,6 +5402,15 @@ All updates are now active in your Civcon Office system.
           WHERE r.status = 'contracts_approved'
           ORDER BY r.updated_at ASC
           LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT
+            COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN 1 ELSE 0 END), 0) as normal_works_count,
+            COALESCE(SUM(CASE WHEN works_type = 'ce' THEN 1 ELSE 0 END), 0) as ce_count,
+            COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as normal_works_amount,
+            COALESCE(SUM(CASE WHEN works_type = 'ce' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as ce_amount
+          FROM requisitions
+          WHERE status NOT IN ('cancelled', 'rejected')
         `)
       ]);
 
@@ -5444,6 +5454,14 @@ All updates are now active in your Civcon Office system.
         };
       }).sort((a: any, b: any) => b.daysSinceApproval - a.daysSinceApproval);
 
+      const worksTypeRow = worksTypeResult.rows[0] as any;
+      const worksTypeBreakdown = {
+        normalWorksCount: Number(worksTypeRow?.normal_works_count || 0),
+        ceCount: Number(worksTypeRow?.ce_count || 0),
+        normalWorksAmount: Number(worksTypeRow?.normal_works_amount || 0),
+        ceAmount: Number(worksTypeRow?.ce_amount || 0),
+      };
+
       const stats = {
         totalUsers: Number(counts.total_users),
         totalProjects: Number(counts.total_projects),
@@ -5455,7 +5473,8 @@ All updates are now active in your Civcon Office system.
         monthlySpend: Number((monthlySpendResult.rows[0] as any).monthly_spend),
         agingRequisitions,
         expiringCertifications,
-        requisitionsAwaitingPO
+        requisitionsAwaitingPO,
+        worksTypeBreakdown
       };
 
       res.json(stats);

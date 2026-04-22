@@ -70,6 +70,12 @@ interface DashboardStats {
   agingRequisitions: AgingRequisition[];
   expiringCertifications: ExpiringCertification[];
   requisitionsAwaitingPO: RequisitionAwaitingPO[];
+  worksTypeBreakdown?: {
+    normalWorksCount: number;
+    ceCount: number;
+    normalWorksAmount: number;
+    ceAmount: number;
+  };
 }
 
 export default function Dashboard() {
@@ -181,6 +187,40 @@ export default function Dashboard() {
           description="All time requisitions"
         />
       </div>
+
+      {/* Works Type Breakdown */}
+      {stats.worksTypeBreakdown && (stats.worksTypeBreakdown.normalWorksCount > 0 || stats.worksTypeBreakdown.ceCount > 0) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Normal Works</p>
+                  <p className="text-2xl font-bold text-slate-800">{stats.worksTypeBreakdown.normalWorksCount}</p>
+                  <p className="text-xs text-gray-400 mt-1">£{stats.worksTypeBreakdown.normalWorksAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
+                </div>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                  Normal Works
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]" style={{ borderRadius: '12px' }}>
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Compensation Events (CE)</p>
+                  <p className="text-2xl font-bold text-orange-700">{stats.worksTypeBreakdown.ceCount}</p>
+                  <p className="text-xs text-gray-400 mt-1">£{stats.worksTypeBreakdown.ceAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
+                </div>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-orange-100 text-orange-700 border border-orange-200">
+                  CE
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Actionable Alerts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">

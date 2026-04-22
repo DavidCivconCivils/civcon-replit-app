@@ -136,6 +136,7 @@ export const requisitions = pgTable("requisitions", {
   contractsApprovedByName: varchar("contracts_approved_by_name", { length: 255 }), // Stored name for historical purposes
   contractsApprovedAt: timestamp("contracts_approved_at"), // When contracts manager approved
   rejectionReason: text("rejection_reason"),
+  worksType: varchar("works_type", { length: 20 }), // 'normal_works' | 'ce' — internal classification only, never shown on PDFs
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
