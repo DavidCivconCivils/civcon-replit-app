@@ -131,11 +131,13 @@ export default function Requisitions() {
       const response = await apiRequest('GET', `/api/requisitions?${queryParams.toString()}`);
       return await response.json();
     },
-    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
-    refetchOnWindowFocus: false, // Manual refresh via button for better control
-    refetchOnMount: false, // Use cached data for instant loading
-    refetchOnReconnect: true, // Only refetch when network reconnects
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
   });
 
   // Smart auto-refresh with balanced performance (2 minutes)
@@ -373,9 +375,18 @@ export default function Requisitions() {
             </Button>
           )}
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
-              {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
+                {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                </span>
+                Live
+              </span>
+            </div>
             {filteredProject ? (
               <p className="text-sm text-slate-500 mt-0.5">
                 {statusCounts.pending} outstanding requisition{statusCounts.pending !== 1 ? 's' : ''}

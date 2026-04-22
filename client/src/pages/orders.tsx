@@ -100,14 +100,16 @@ export default function Orders() {
     }
   }, [location, isFinanceOrAdmin]);
 
-  // Optimized loading - fast initial load with smart caching
+  // Optimized loading - live 30-second polling, stops in background tabs
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
-    staleTime: 2 * 60 * 1000, // 2 minutes - smart caching for performance
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory for instant tab switching
-    refetchOnWindowFocus: false, // Manual refresh via button for better control
-    refetchOnMount: false, // Use cached data for instant loading
-    refetchOnReconnect: true, // Only refetch when network reconnects
+    staleTime: 30 * 1000,
+    gcTime: 10 * 60 * 1000,
+    refetchInterval: 30 * 1000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
   });
 
   // Optimized requisitions loading with smart caching
@@ -695,7 +697,14 @@ export default function Orders() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
           <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
-          <HelpTooltip 
+          <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+            </span>
+            Live
+          </span>
+          <HelpTooltip
             content={HELP_CONTENT.processes.purchaseOrderFlow}
             side="right"
           />
