@@ -1596,7 +1596,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Generate email content based on insurance status
       let urgencyLevel = hasExpiredInsurance ? 'URGENT' : 'IMPORTANT';
-      let subject = `${urgencyLevel}: Insurance Documentation Required - ${subcontractor.name}`;
+      let subject = `${urgencyLevel}: Documents Required - ${subcontractor.name}`;
 
       let insuranceIssues: string[] = [];
       let certificationIssues: string[] = [];
@@ -1634,33 +1634,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-            <h2 style="color: #dc3545; margin: 0;">Insurance & Certification Documentation Required</h2>
-            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civil Engineering Ltd - Procurement Department</p>
+            <h2 style="color: #dc3545; margin: 0;">Documents Required</h2>
+            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civil Engineering Ltd - Compliance Team</p>
           </div>
 
           <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
             <p>Dear ${htmlEscape(subcontractor.contactPerson || 'Sir/Madam')},</p>
-            
-            <p>I hope this email finds you well. We are writing to inform you that our records indicate that some of your documentation requires immediate attention.</p>
-            
+
+            <p>I hope you're keeping well! We'd love to have you on board and continue working together — we just need a little help keeping our records up to date. It looks like some of your documentation needs to be renewed, and we'd be grateful if you could assist us with this.</p>
+
             ${insuranceIssues.length > 0 ? `
             <div style="background-color: ${hasExpiredInsurance ? '#f8d7da' : '#fff3cd'}; border-left: 4px solid ${hasExpiredInsurance ? '#dc3545' : '#ffc107'}; padding: 15px; margin: 20px 0;">
-              <h3 style="margin: 0 0 10px 0; color: ${hasExpiredInsurance ? '#721c24' : '#856404'};">Insurance Issues Identified:</h3>
+              <h3 style="margin: 0 0 10px 0; color: ${hasExpiredInsurance ? '#721c24' : '#856404'};">Insurance Items Needing Attention:</h3>
               ${insuranceIssues.map(issue => `<p style="margin: 5px 0;">${issue}</p>`).join('')}
             </div>
             ` : ''}
 
             ${certificationIssues.length > 0 ? `
             <div style="background-color: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0;">
-              <h3 style="margin: 0 0 10px 0; color: #856404;">Certification Issues Identified:</h3>
+              <h3 style="margin: 0 0 10px 0; color: #856404;">Certification Items Needing Attention:</h3>
               ${certificationIssues.map(issue => `<p style="margin: 5px 0;">${issue}</p>`).join('')}
             </div>
             ` : ''}
 
-            <p><strong>Required Action:</strong></p>
-            <p>To maintain compliance with our procurement requirements and ensure continuous work authorization, please provide updated documentation for the items listed above.</p>
-
-            <p><strong>What We Need:</strong></p>
+            <p><strong>What We'd Love From You:</strong></p>
+            <p>Could you please send us updated documentation for the items above so we can keep everything in order? Here's what we'll need:</p>
             <ul>
               ${insuranceIssues.length > 0 ? '<li>Updated insurance certificates showing current coverage</li>' : ''}
               ${certificationIssues.length > 0 ? '<li>Updated certifications with current validity</li>' : ''}
@@ -1676,23 +1674,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
               <li>Employer Liability Insurance: Minimum £10,000,000</li>
             </ul>
 
-            ${hasExpiredInsurance ? 
-              '<p style="background-color: #f8d7da; padding: 10px; border-radius: 4px; color: #721c24;"><strong>IMPORTANT:</strong> Work may be suspended until valid insurance documentation is provided.</p>' : 
-              '<p style="background-color: #d1ecf1; padding: 10px; border-radius: 4px; color: #0c5460;"><strong>Please Note:</strong> To avoid any work interruption, please provide updated documentation before the expiry dates listed above.</p>'
+            ${hasExpiredInsurance ?
+              '<p style="background-color: #f8d7da; padding: 10px; border-radius: 4px; color: #721c24;"><strong>Please Note:</strong> We may need to pause work until valid insurance documentation has been received — we appreciate your understanding and prompt attention.</p>' :
+              '<p style="background-color: #d1ecf1; padding: 10px; border-radius: 4px; color: #0c5460;"><strong>Friendly Reminder:</strong> To avoid any interruption to your work, it would be wonderful if you could send the updated documents before the expiry dates shown above.</p>'
             }
 
-            <p><strong>How to Submit:</strong></p>
-            <p>Please email the updated documentation to: <a href="mailto:${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}">${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}</a></p>
+            <p><strong>How to Send Your Documents:</strong></p>
+            <p>Could you please send your documents directly to our compliance team at: <a href="mailto:compliance@civconcivils.co.uk">compliance@civconcivils.co.uk</a></p>
 
-            <p>If you have any questions or need clarification on our requirements, please don't hesitate to contact our procurement team.</p>
+            <p>If you have any questions at all or need anything clarified, please don't hesitate to get in touch — we're always happy to help.</p>
 
-            <p>Thank you for your prompt attention to this matter and your continued partnership with Civcon Civil Engineering Ltd.</p>
+            <p>Thank you so much for your time and for your continued partnership with Civcon Civil Engineering Ltd. We really do appreciate it!</p>
 
             <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #dee2e6;">
-              <p style="margin: 0;"><strong>Kind regards,</strong></p>
-              <p style="margin: 5px 0 0 0;">Procurement Department</p>
+              <p style="margin: 0;"><strong>Warm regards,</strong></p>
+              <p style="margin: 5px 0 0 0;">Compliance Team</p>
               <p style="margin: 0; color: #6c757d;">Civcon Civil Engineering Ltd</p>
-              <p style="margin: 0; color: #6c757d;">Email: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}</p>
+              <p style="margin: 0; color: #6c757d;">Email: <a href="mailto:compliance@civconcivils.co.uk">compliance@civconcivils.co.uk</a></p>
             </div>
           </div>
 
@@ -1706,26 +1704,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       `;
 
       const emailText = `
-Insurance & Certification Documentation Required - ${subcontractor.name}
+Documents Required - ${subcontractor.name}
 
 Dear ${subcontractor.contactPerson || 'Sir/Madam'},
 
-We are writing to inform you that some of your documentation requires immediate attention.
+I hope you're keeping well! We'd love to have you on board and continue working together — we just need a little help keeping our records up to date. It looks like some of your documentation needs to be renewed, and we'd be grateful if you could assist us with this.
 
 ${insuranceIssues.length > 0 ? `
-Insurance Issues Identified:
+Insurance Items Needing Attention:
 ${insuranceIssues.join('\n')}
 ` : ''}
 
 ${certificationIssues.length > 0 ? `
-Certification Issues Identified:
+Certification Items Needing Attention:
 ${certificationIssues.join('\n')}
 ` : ''}
 
-Required Action:
-Please provide updated documentation for the items listed above.
-
-What We Need:
+What We'd Love From You:
+Could you please send us updated documentation for the items above? Here's what we'll need:
 ${insuranceIssues.length > 0 ? '- Updated insurance certificates showing current coverage\n' : ''}${certificationIssues.length > 0 ? '- Updated certifications with current validity\n' : ''}- Policy numbers and coverage amounts (for insurance)
 - Certification IDs and validity periods (for certifications)
 - New expiry dates
@@ -1735,20 +1731,22 @@ Minimum Coverage Requirements:
 - Public Liability Insurance: Minimum £10,000,000
 - Employer Liability Insurance: Minimum £10,000,000
 
-${hasExpiredInsurance ? 
-  'IMPORTANT: Work may be suspended until valid insurance documentation is provided.' : 
-  'Please Note: To avoid any work interruption, please provide updated documentation before the expiry dates listed above.'
+${hasExpiredInsurance ?
+  'Please Note: We may need to pause work until valid insurance documentation has been received — we appreciate your understanding and prompt attention.' :
+  'Friendly Reminder: To avoid any interruption to your work, it would be wonderful if you could send the updated documents before the expiry dates shown above.'
 }
 
-How to Submit:
-Please email the updated documentation to: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}
+How to Send Your Documents:
+Could you please send your documents directly to our compliance team at: compliance@civconcivils.co.uk
 
-Thank you for your prompt attention to this matter.
+If you have any questions at all or need anything clarified, please don't hesitate to get in touch — we're always happy to help.
 
-Kind regards,
-Procurement Department
+Thank you so much for your time and for your continued partnership with Civcon Civil Engineering Ltd. We really do appreciate it!
+
+Warm regards,
+Compliance Team
 Civcon Civil Engineering Ltd
-Email: ${process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk'}
+Email: compliance@civconcivils.co.uk
 
 Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
       `;
@@ -1756,9 +1754,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Send the email with logging information
       // Send insurance reminder email immediately
       const { emailQueueService } = await import('./emailQueue');
+      // Build CC list: always include compliance team, plus the logged-in user if available
+      const ccAddresses = ['compliance@civconcivils.co.uk'];
+      if (req.user.email && req.user.email !== 'compliance@civconcivils.co.uk') {
+        ccAddresses.push(req.user.email);
+      }
       const emailResult = await emailQueueService.sendEmailImmediately({
         to: subcontractor.email,
-        cc: req.user.email, // CC the person sending the email
+        cc: ccAddresses.join(', '),
         subject: subject,
         text: emailText,
         html: emailHtml,
