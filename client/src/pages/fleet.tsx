@@ -38,7 +38,8 @@ import {
   Clock,
   ArrowUp,
   ArrowDown,
-  ArrowUpDown
+  ArrowUpDown,
+  RefreshCw
 } from "lucide-react";
 import type { Vehicle, InsertVehicle } from "@shared/schema";
 import { format, differenceInDays, parseISO } from "date-fns";
@@ -148,6 +149,34 @@ export default function FleetPage() {
       toast({ title: "Error", description: error.message || "Failed to delete vehicle", variant: "destructive" });
     }
   });
+
+  const [refreshingIds, setRefreshingIds] = useState<Set<number>>(new Set());
+
+  const refreshMotMutation = useMutation({
+    mutationFn: async ({ id, registration }: { id: number; registration: string }) => {
+      const res = await fetch(`/api/vehicle-lookup?registration=${encodeURIComponent(registration)}`);
+      if (!res.ok) throw new Error("DVSA lookup failed");
+      const data = await res.json();
+      if (!data.motExpiry) throw new Error("No MOT date returned from DVSA");
+      await apiRequest('PATCH', `/api/vehicles/${id}`, { motDate: data.motExpiry });
+      return data.motExpiry;
+    },
+    onSuccess: (motExpiry, { registration }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/vehicles'] });
+      toast({ title: "MOT date updated", description: `${registration} — new expiry: ${motExpiry}` });
+    },
+    onError: (error: any, { registration }) => {
+      toast({ title: "Refresh failed", description: `${registration}: ${error.message}`, variant: "destructive" });
+    },
+    onSettled: (_, __, { id }) => {
+      setRefreshingIds(prev => { const s = new Set(prev); s.delete(id); return s; });
+    },
+  });
+
+  const handleRefreshMot = (vehicle: Vehicle) => {
+    setRefreshingIds(prev => new Set(prev).add(vehicle.id));
+    refreshMotMutation.mutate({ id: vehicle.id, registration: vehicle.registration });
+  };
 
   // Handle opening the vehicle details drawer
   // Opens instantly with cached MOT data if available, otherwise shows basic vehicle data
@@ -379,6 +408,21 @@ export default function FleetPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {stats.motExpired > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-red-300 text-red-700 hover:bg-red-50"
+              onClick={() => {
+                const expired = vehicles.filter(v => v.motDate && differenceInDays(parseISO(v.motDate), new Date()) < 0 && v.status === 'active');
+                expired.forEach(v => handleRefreshMot(v));
+              }}
+              disabled={refreshingIds.size > 0}
+            >
+              <RefreshCw className={`h-4 w-4 mr-1.5 ${refreshingIds.size > 0 ? 'animate-spin' : ''}`} />
+              Refresh {stats.motExpired} Expired MOT{stats.motExpired !== 1 ? 's' : ''}
+            </Button>
+          )}
           <Button
             variant={activeOnly ? "default" : "outline"}
             size="sm"
@@ -420,6 +464,8 @@ export default function FleetPage() {
           onEdit={setEditingVehicle}
           onDelete={setDeleteConfirmId}
           onViewDetails={handleViewVehicleDetails}
+          onRefreshMot={handleRefreshMot}
+          refreshingIds={refreshingIds}
           sortField={sortField}
           sortDirection={sortDirection}
           onSort={handleSort}
@@ -482,12 +528,14 @@ interface FleetListProps {
   onEdit: (vehicle: Vehicle) => void;
   onDelete: (id: number) => void;
   onViewDetails: (vehicle: Vehicle) => void;
+  onRefreshMot: (vehicle: Vehicle) => void;
+  refreshingIds: Set<number>;
   sortField: SortField;
   sortDirection: SortDirection;
   onSort: (field: SortField) => void;
 }
 
-function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortDirection, onSort }: FleetListProps) {
+function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, refreshingIds, sortField, sortDirection, onSort }: FleetListProps) {
   const today = new Date();
 
   const getDateStatus = (dateStr: string | null): "expired" | "expiring-soon" | "ok" => {
@@ -572,12 +620,26 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, sortField, sortD
                     </TableCell>
                     <TableCell>{vehicle.driver || "-"}</TableCell>
                     <TableCell>
-                      <span className={
-                        getDateStatus(vehicle.motDate) === "expired" ? "text-red-700 font-bold" :
-                        getDateStatus(vehicle.motDate) === "expiring-soon" ? "text-orange-600 font-semibold" : ""
-                      }>
-                        {formatDateDisplay(vehicle.motDate)}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={
+                          getDateStatus(vehicle.motDate) === "expired" ? "text-red-700 font-bold" :
+                          getDateStatus(vehicle.motDate) === "expiring-soon" ? "text-orange-600 font-semibold" : ""
+                        }>
+                          {formatDateDisplay(vehicle.motDate)}
+                        </span>
+                        {getDateStatus(vehicle.motDate) === "expired" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-5 w-5 text-red-500 hover:text-red-700"
+                            onClick={() => onRefreshMot(vehicle)}
+                            disabled={refreshingIds.has(vehicle.id)}
+                            title="Refresh MOT from DVSA"
+                          >
+                            <RefreshCw className={`h-3 w-3 ${refreshingIds.has(vehicle.id) ? "animate-spin" : ""}`} />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <span className={
