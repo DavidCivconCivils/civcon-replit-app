@@ -144,6 +144,16 @@ export default function Requisitions() {
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
 
+  const tagWorksTypeMutation = useMutation({
+    mutationFn: ({ id, worksType }: { id: number; worksType: string | null }) =>
+      apiRequest('PATCH', `/api/requisitions/${id}/works-type`, { worksType }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      toast({ title: "Works type updated" });
+    },
+    onError: () => toast({ title: "Failed to update works type", variant: "destructive" }),
+  });
+
   const allRequisitions = requisitionsData?.requisitions || [];
   const requisitions = worksTypeFilter === "all"
     ? allRequisitions
@@ -668,7 +678,21 @@ export default function Requisitions() {
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-slate-800 text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-slate-700 text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-600 text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile><WorksTypeBadge worksType={(req as any).worksType} /></ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                        <WorksTypeBadge worksType={(req as any).worksType} />
+                                      </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start">
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
+                                </ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-500">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-slate-800">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential>
@@ -873,7 +897,21 @@ export default function Requisitions() {
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
                                   <StatusBadge status={req.status} variant="compact" />
-                                  <WorksTypeBadge worksType={(req as any).worksType} />
+                                  <div onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <button className="cursor-pointer hover:opacity-80 transition-opacity">
+                                          <WorksTypeBadge worksType={(req as any).worksType} />
+                                        </button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </div>
                                 </div>
                               </div>
 

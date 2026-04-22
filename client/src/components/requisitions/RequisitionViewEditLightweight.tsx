@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
 import { LoadingSelectTrigger, LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -40,6 +41,7 @@ export default function RequisitionViewEditLightweight({
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [worksType, setWorksType] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: requisition, isLoading } = useQuery({
@@ -94,6 +96,7 @@ export default function RequisitionViewEditLightweight({
     setDeliveryDate("");
     setDeliveryAddress("");
     setDeliveryInstructions("");
+    setWorksType(null);
   }, [requisitionId]);
 
   useEffect(() => {
@@ -104,6 +107,7 @@ export default function RequisitionViewEditLightweight({
       setDeliveryDate(requisition.deliveryDate || "");
       setDeliveryAddress(requisition.deliveryAddress || "");
       setDeliveryInstructions(requisition.deliveryInstructions || "");
+      setWorksType(requisition.worksType ?? null);
     }
   }, [requisition, projectId]);
 
@@ -127,6 +131,7 @@ export default function RequisitionViewEditLightweight({
       setDeliveryDate(requisition.deliveryDate || "");
       setDeliveryAddress(requisition.deliveryAddress || "");
       setDeliveryInstructions(requisition.deliveryInstructions || "");
+      setWorksType(requisition.worksType ?? null);
       setItems(rawItems.map((item: RequisitionItem) => ({
         id: item.id,
         description: item.description,
@@ -175,6 +180,7 @@ export default function RequisitionViewEditLightweight({
         deliveryInstructions,
         deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
+        worksType,
         items: items.map(item => ({
           ...item,
           unitPrice: item.unitPrice.toString(),
@@ -281,11 +287,17 @@ export default function RequisitionViewEditLightweight({
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
           <p className="text-sm sm:text-base font-medium">
-            {requisition.status === "pending" ? "Sent for Approval" : 
+            {requisition.status === "pending" ? "Sent for Approval" :
              requisition.status === "contracts_approved" ? "Contracts Approved" :
-             requisition.status === "rejected" ? "Rejected" : 
+             requisition.status === "rejected" ? "Rejected" :
              requisition.status || "Draft"}
           </p>
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm text-neutral-textLight">Works Type:</p>
+          <div className="mt-0.5">
+            <WorksTypeBadge worksType={worksType} />
+          </div>
         </div>
         <div>
           <p className="text-xs sm:text-sm text-neutral-textLight">Required By:</p>
