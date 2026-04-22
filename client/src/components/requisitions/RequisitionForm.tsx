@@ -98,19 +98,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     enabled: requisitionType === 'subcontractor',
   });
 
-  const watchedSubcontractorId = form.watch("subcontractorId");
-
-  const { data: complianceStatus } = useQuery<{ compliant: boolean; issues: string[] } | null>({
-    queryKey: ['/api/subcontractors', watchedSubcontractorId, 'compliance'],
-    queryFn: async () => {
-      if (!watchedSubcontractorId) return null;
-      const response = await fetch(`/api/subcontractors/${watchedSubcontractorId}/compliance`);
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!watchedSubcontractorId && requisitionType === 'subcontractor',
-  });
-
   // Initialize form with user ID already set
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -145,6 +132,18 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedSupplierId = form.watch("supplierId");
   const watchedDeliveryMethod = form.watch("deliveryMethod");
   const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
+  const watchedSubcontractorId = form.watch("subcontractorId");
+
+  const { data: complianceStatus } = useQuery<{ compliant: boolean; issues: string[] } | null>({
+    queryKey: ['/api/subcontractors', watchedSubcontractorId, 'compliance'],
+    queryFn: async () => {
+      if (!watchedSubcontractorId) return null;
+      const response = await fetch(`/api/subcontractors/${watchedSubcontractorId}/compliance`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!watchedSubcontractorId && requisitionType === 'subcontractor',
+  });
 
   // Fetch preferred suppliers for the selected project
   const { data: preferredSuppliers = [] } = useQuery({
