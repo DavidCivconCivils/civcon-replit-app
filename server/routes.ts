@@ -2726,8 +2726,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             throw error;
           }
           
-          // Update requisition status to 'approved' after successful PO creation
-          await storage.updateRequisition(id, { status: 'approved' });
+          // Update requisition status to 'processed' after successful PO creation
+          await storage.updateRequisition(id, { status: 'processed' });
           
           // Send email to supplier/depot and requester if purchase order was created
           const project = await storage.getProject(requisition.projectId);
@@ -3766,8 +3766,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Only proceed with email and requisition update if PO was successfully created
-      // Update requisition status to 'approved' since PO has been created
-      await storage.updateRequisition(requisition.id, { status: 'approved' });
+      // Update requisition status to 'processed' since PO has been created
+      await storage.updateRequisition(requisition.id, { status: 'processed' });
       
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
