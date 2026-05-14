@@ -262,21 +262,5 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
   }
 }
 
-export function startReminderScheduler(): void {
-  const scheduleNext = () => {
-    const now = new Date();
-    const next = new Date();
-    next.setHours(5, 30, 0, 0);
-    if (next <= now) {
-      // 05:30 already passed today — schedule for tomorrow
-      next.setDate(next.getDate() + 1);
-    }
-    const msUntilNext = next.getTime() - now.getTime();
-    console.log(`[Compliance] Reminder scheduler started — next run at ${next.toISOString()}`);
-    setTimeout(() => {
-      checkAndSendExpiryReminders();
-      setInterval(checkAndSendExpiryReminders, 24 * 60 * 60 * 1000);
-    }, msUntilNext);
-  };
-  scheduleNext();
-}
+// In-process scheduling removed — trigger via POST /api/internal/cron/compliance-reminders
+// from an external daily cron (cron-job.org / GitHub Actions / Replit Scheduled Deployment).

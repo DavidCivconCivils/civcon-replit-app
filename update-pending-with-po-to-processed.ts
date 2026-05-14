@@ -1,19 +1,19 @@
 
 import { db } from './server/db';
 import { requisitions, purchaseOrders } from './shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 async function updatePendingWithPOToProcessed() {
-  console.log('Starting update of "Pending PO" requisitions that already have a Purchase Order...\n');
+  console.log('Starting update of "Pending PO" and "Approved" requisitions that already have a Purchase Order...\n');
   
   try {
     // Find all requisitions with status 'contracts_approved' (Pending PO)
     const pendingRequisitions = await db
       .select()
       .from(requisitions)
-      .where(eq(requisitions.status, 'contracts_approved'));
-    
-    console.log(`Found ${pendingRequisitions.length} requisitions with "Pending PO" status\n`);
+      .where(inArray(requisitions.status, ['contracts_approved', 'approved']));
+
+    console.log(`Found ${pendingRequisitions.length} requisitions with "Pending PO"/"Approved" status\n`);
     
     if (pendingRequisitions.length === 0) {
       console.log('No requisitions to check.');
