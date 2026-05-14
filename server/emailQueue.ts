@@ -39,6 +39,30 @@ interface EmailOptions {
   }[];
 }
 
+// Conservative RFC-5322-ish email validation. Synchronous, no DNS lookup.
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
+
+export function isValidEmail(addr: string): boolean {
+  if (!addr || typeof addr !== 'string') return false;
+  const trimmed = addr.trim();
+  if (trimmed.length === 0 || trimmed.length > 320) return false;
+  return EMAIL_REGEX.test(trimmed);
+}
+
+// Split a comma-separated address list, validate each entry.
+// Returns { valid: joined string of valid addresses, invalid: array of rejected entries }.
+function sanitizeRecipientList(value: string | undefined): { valid: string; invalid: string[] } {
+  if (!value) return { valid: '', invalid: [] };
+  const parts = value.split(',').map(p => p.trim()).filter(p => p.length > 0);
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    if (isValidEmail(p)) valid.push(p);
+    else invalid.push(p);
+  }
+  return { valid: valid.join(', '), invalid };
+}
+
 // Background email processing service
 class EmailQueueService {
   private isProcessing = false;
@@ -85,6 +109,19 @@ class EmailQueueService {
     entityId?: number;
     createdBy?: string;
   }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    // Validate recipients before doing any work
+    const toSan = sanitizeRecipientList(options.to);
+    if (!toSan.valid) {
+      console.warn(`IMMEDIATE EMAIL REJECTED - no valid 'to' recipient. Original: "${options.to}"`);
+      return { success: false, error: 'No valid recipient address' };
+    }
+    const ccSan = sanitizeRecipientList(options.cc);
+    const bccSan = sanitizeRecipientList(options.bcc);
+    if (ccSan.invalid.length || bccSan.invalid.length) {
+      console.warn(`IMMEDIATE EMAIL - dropped invalid cc/bcc: ${[...ccSan.invalid, ...bccSan.invalid].join(', ')}`);
+    }
+    options = { ...options, to: toSan.valid, cc: ccSan.valid || undefined, bcc: bccSan.valid || undefined };
+
     try {
       console.log(`IMMEDIATE EMAIL SEND: ${options.subject} to ${options.to}`);
       console.log(`EMAIL TYPE: ${options.emailType}, ENTITY ID: ${options.entityId}, CREATED BY: ${options.createdBy}`);
@@ -126,7 +163,7 @@ class EmailQueueService {
 
       console.log(`IMMEDIATE EMAIL SUCCESS - Message ID: ${result.messageId} to ${options.to}`);
       
-      // Log the email immediately with tracking token
+      // Log the email immediately with tracking token and body
       const emailLogId = await this.logEmail({
         to: options.to,
         cc: options.cc,
@@ -137,7 +174,9 @@ class EmailQueueService {
         userId: options.createdBy,
         status: 'sent',
         messageId: result.messageId,
-        trackingToken: trackingToken
+        trackingToken: trackingToken,
+        text: options.text,
+        html: htmlContent,
       });
       
       // Broadcast real-time update for immediate email sent
@@ -185,7 +224,9 @@ class EmailQueueService {
         entityId: options.entityId,
         userId: options.createdBy,
         status: 'failed',
-        errorMessage: error instanceof Error ? error.message : 'Unknown error'
+        errorMessage: error instanceof Error ? error.message : 'Unknown error',
+        text: options.text,
+        html: options.html,
       });
       
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
@@ -198,6 +239,19 @@ class EmailQueueService {
     entityId?: number;
     createdBy?: string;
   }): Promise<number> {
+    // Validate recipients before insertion
+    const toSan = sanitizeRecipientList(options.to);
+    if (!toSan.valid) {
+      console.warn(`QUEUE EMAIL REJECTED - no valid 'to' recipient. Original: "${options.to}"`);
+      throw new Error('No valid recipient address');
+    }
+    const ccSan = sanitizeRecipientList(options.cc);
+    const bccSan = sanitizeRecipientList(options.bcc);
+    if (ccSan.invalid.length || bccSan.invalid.length) {
+      console.warn(`QUEUE EMAIL - dropped invalid cc/bcc: ${[...ccSan.invalid, ...bccSan.invalid].join(', ')}`);
+    }
+    options = { ...options, to: toSan.valid, cc: ccSan.valid || undefined, bcc: bccSan.valid || undefined };
+
     try {
       console.log(`Queueing email: ${options.subject} to ${options.to}`);
       
@@ -293,6 +347,8 @@ class EmailQueueService {
     messageId?: string;
     errorMessage?: string;
     trackingToken?: string;
+    text?: string;
+    html?: string;
   }) {
     try {
       const [emailLog] = await db.insert(emailLogs).values({
@@ -307,6 +363,8 @@ class EmailQueueService {
         messageId: data.messageId,
         errorMessage: data.errorMessage,
         trackingToken: data.trackingToken, // Store tracking token directly
+        text: data.text,
+        html: data.html,
         sentAt: data.status === 'sent' ? new Date() : null
       }).returning({ id: emailLogs.id });
       
@@ -464,6 +522,8 @@ class EmailQueueService {
         messageId: result.messageId,
         sentBy: emailItem.createdBy,
         trackingToken: emailItem.trackingToken ?? undefined,
+        text: emailItem.text ?? undefined,
+        html: emailItem.html ?? undefined,
         queueId: null,
       });
 

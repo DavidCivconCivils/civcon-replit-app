@@ -1250,16 +1250,17 @@ export class DatabaseStorage implements IStorage {
 
     statusResults.forEach(result => {
       const normalizedStatus = result.status.toLowerCase();
+      const count = Number(result.count) || 0;
       if (normalizedStatus === 'pending') {
-        statusCounts.pending = result.count;
+        statusCounts.pending = count;
       } else if (normalizedStatus === 'contracts_approved') {
-        statusCounts.contracts_approved = result.count;
+        statusCounts.contracts_approved = count;
       } else if (normalizedStatus === 'approved' || normalizedStatus === 'processed') {
-        statusCounts.approved += result.count;
+        statusCounts.approved += count;
       } else if (normalizedStatus === 'rejected' || normalizedStatus === 'denied') {
-        statusCounts.rejected += result.count;
+        statusCounts.rejected += count;
       } else if (normalizedStatus === 'cancelled') {
-        statusCounts.cancelled = result.count;
+        statusCounts.cancelled = count;
       }
     });
 

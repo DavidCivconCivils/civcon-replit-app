@@ -198,6 +198,8 @@ export const emailLogs = pgTable("email_logs", {
   messageId: varchar("message_id", { length: 255 }), // Email provider message ID
   errorMessage: text("error_message"),
   trackingToken: varchar("tracking_token", { length: 100 }), // Direct token for tracking without fake events - removed unique constraint temporarily
+  text: text("text"), // Plain-text body retained for audit (survives queue cleanup)
+  html: text("html"), // HTML body retained for audit (survives queue cleanup)
   sentAt: timestamp("sent_at").defaultNow(),
   sentBy: varchar("sent_by").references(() => users.id), // Who sent the email
   queueId: integer("queue_id").references(() => emailQueue.id), // Link to queue record if applicable

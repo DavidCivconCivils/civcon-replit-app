@@ -2828,18 +2828,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               user: requester
             });
             
-            // Determine approver title (Contracts Manager or Admin)
-            const approverTitle = user.role === 'admin' ? 'Admin' : 'Contracts Manager';
-            
+            // Approver display name (falls back to email if no name set)
+            const approverName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Approver';
+
             // Send email notification to procurement about the approval
             const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
             const procurementEmailResult = await emailQueueService.sendEmailImmediately({
               to: procurementEmail,
               cc: requester.email,
-              subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverTitle}`,
-              text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverTitle} ${user.firstName} ${user.lastName} and is now ready for finance review and purchase order creation.`,
+              subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
+              text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for finance review and purchase order creation.`,
               html: `
-                <h1>Requisition Approved by ${approverTitle}</h1>
+                <h1>Requisition Approved by ${approverName}</h1>
                 <p>A purchase requisition has been approved and is ready for the next stage of processing:</p>
                 <ul>
                   <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
@@ -2847,7 +2847,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Supplier:</strong> ${supplier.name}</li>
                   <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
                   <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                  <li><strong>Approved By:</strong> ${approverTitle} ${user.firstName} ${user.lastName}</li>
+                  <li><strong>Approved By:</strong> ${approverName}</li>
                   <li><strong>Status:</strong> Ready for Finance Review</li>
                 </ul>
                 <p><strong>Next Action:</strong> This requisition is now ready for finance team review and purchase order creation.</p>
@@ -2872,16 +2872,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             // Send email notification to requester about contracts approval
             const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
               to: requester.email || 'requester@example.com',
-              subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverTitle}`,
-              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverTitle} and is now with Finance for final approval.`,
+              subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
+              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with Finance for final approval.`,
               html: `
-                <h1>${approverTitle} Approval Received</h1>
+                <h1>Approval Received</h1>
                 <p>Dear ${requester.firstName || 'User'},</p>
-                <p>Good news! Your purchase requisition has been approved by the ${approverTitle} and is progressing through the approval process:</p>
+                <p>Good news! Your purchase requisition has been approved by ${approverName} and is progressing through the approval process:</p>
                 <ul>
                   <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
                   <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Approved by:</strong> ${approverTitle} ${user.firstName} ${user.lastName}</li>
+                  <li><strong>Approved by:</strong> ${approverName}</li>
                   <li><strong>Next Step:</strong> Finance Team Review</li>
                 </ul>
                 <p>Your requisition is now with the Finance team for final approval and purchase order generation.</p>
@@ -6364,12 +6364,51 @@ All updates are now active in your Civcon Office system.
   });
 
   // Email Tracking Routes
+  // In-process rate limiter for tracking pixel: max 30 hits per (token, ip) per 5 min.
+  // Prevents inflated open counts and basic DoS. Single-process only; revisit if scaled.
+  const pixelHitWindow = new Map<string, number[]>();
+  const PIXEL_RATE_LIMIT = 30;
+  const PIXEL_WINDOW_MS = 5 * 60 * 1000;
+  const PIXEL_MAP_MAX = 5000;
+  const BOT_UA_DENYLIST = [
+    'googlebot', 'bingbot', 'ahrefsbot', 'yahoo', 'yandex', 'baidu',
+    'facebookexternalhit', 'slackbot', 'discordbot', 'linkedinbot',
+    'twitterbot', 'whatsapp', 'telegrambot', 'applebot',
+    'headlesschrome', 'phantomjs', 'curl/', 'wget/', 'python-requests',
+    'tracking-initialization'
+  ];
+  function isBotUserAgent(ua: string | undefined): boolean {
+    if (!ua || ua.trim().length === 0) return true;
+    const lower = ua.toLowerCase();
+    return BOT_UA_DENYLIST.some(s => lower.includes(s));
+  }
+  function pixelHitAllowed(token: string, ip: string): boolean {
+    const key = `${token}:${ip}`;
+    const now = Date.now();
+    const hits = (pixelHitWindow.get(key) || []).filter(t => now - t < PIXEL_WINDOW_MS);
+    if (hits.length >= PIXEL_RATE_LIMIT) {
+      pixelHitWindow.set(key, hits);
+      return false;
+    }
+    hits.push(now);
+    pixelHitWindow.set(key, hits);
+    if (pixelHitWindow.size > PIXEL_MAP_MAX) {
+      const cutoff = now - PIXEL_WINDOW_MS;
+      for (const [k, arr] of pixelHitWindow) {
+        const fresh = arr.filter(t => t > cutoff);
+        if (fresh.length === 0) pixelHitWindow.delete(k);
+        else pixelHitWindow.set(k, fresh);
+      }
+    }
+    return true;
+  }
+
   app.get('/api/track/pixel/:token', async (req, res) => {
     try {
       const { token } = req.params;
       const userAgent = req.get('User-Agent');
       const ipAddress = getClientIp(req);
-      
+
       // Security validation: Validate token format
       if (!token || !/^[a-fA-F0-9-]{36}$/.test(token)) {
         console.error(`Invalid tracking token format: ${token}`);
@@ -6380,14 +6419,21 @@ All updates are now active in your Civcon Office system.
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         return res.send(pixelBuffer);
       }
-      
+
+      // Bot/crawler filter and per-(token,ip) rate limit — still return the pixel,
+      // but skip the DB write so open counts stay clean.
+      const isBot = isBotUserAgent(userAgent);
+      const allowed = !isBot && pixelHitAllowed(token, ipAddress || 'unknown');
+      if (isBot) console.log(`Tracking pixel skipped (bot UA): ${userAgent}`);
+      else if (!allowed) console.log(`Tracking pixel rate-limited for token ${token} ip ${ipAddress}`);
+
       console.log(`Tracking pixel accessed for token: ${token}`);
-      
+
       // Import tracking service
       const TrackingService = (await import('./trackingService')).default;
-      
+
       // Find the email log for this tracking token
-      const emailLog = await db
+      const emailLog = allowed ? await db
         .select({
           id: emailLogs.id,
           entityType: emailLogs.emailType,
@@ -6396,11 +6442,11 @@ All updates are now active in your Civcon Office system.
         })
         .from(emailLogs)
         .where(eq(emailLogs.trackingToken, token))
-        .limit(1);
-      
-      if (emailLog.length > 0) {
+        .limit(1) : [];
+
+      if (allowed && emailLog.length > 0) {
         const log = emailLog[0];
-        
+
         try {
           // Log the tracking event (don't fail if this fails)
           await TrackingService.logTrackingEvent({
@@ -6412,13 +6458,13 @@ All updates are now active in your Civcon Office system.
             userAgent,
             ipAddress
           });
-          
+
           console.log(`Email opened: ${log.recipientEmail} - ${log.entityType} ${log.entityId}`);
         } catch (trackingError) {
           console.error('Failed to log tracking event:', trackingError);
           // Continue to serve pixel even if tracking fails
         }
-      } else {
+      } else if (allowed) {
         console.warn(`No email log found for tracking token: ${token}`);
       }
       
