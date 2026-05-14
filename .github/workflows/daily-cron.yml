@@ -1,0 +1,87 @@
+name: Daily cron jobs
+
+# Triggers the internal cron endpoints on the live Replit deployment so the
+# web container no longer needs an in-process scheduler. Both endpoints are
+# secret-guarded by the x-cron-secret header (CRON_SECRET in repo secrets).
+#
+# Schedules (UTC):
+#   - 04:05 → DVSA MOT refresh
+#   - 05:30 → Compliance reminders
+# Note: GitHub Actions cron can be delayed 5–30 min under load. Acceptable for
+# daily jobs. Use workflow_dispatch to fire manually for testing.
+
+on:
+  schedule:
+    - cron: '5 4 * * *'   # 04:05 UTC — DVSA MOT refresh
+    - cron: '30 5 * * *'  # 05:30 UTC — Compliance reminders
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Which cron to run manually'
+        required: true
+        default: 'compliance-reminders'
+        type: choice
+        options:
+          - compliance-reminders
+          - dvsa-refresh
+
+jobs:
+  fire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Determine target endpoint
+        id: target
+        env:
+          MANUAL_JOB: ${{ inputs.job }}
+        run: |
+          set -euo pipefail
+          BASE="https://civcon-office.replit.app/api/internal/cron"
+
+          if [ -n "${MANUAL_JOB:-}" ]; then
+            echo "Manual run: $MANUAL_JOB"
+            echo "url=${BASE}/${MANUAL_JOB}" >> "$GITHUB_OUTPUT"
+            echo "label=${MANUAL_JOB}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Schedule routing: GitHub doesn't tell us which cron line fired,
+          # so derive from the current UTC hour. 04:xx → DVSA, otherwise compliance.
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" = "04" ]; then
+            echo "url=${BASE}/dvsa-refresh" >> "$GITHUB_OUTPUT"
+            echo "label=dvsa-refresh" >> "$GITHUB_OUTPUT"
+          else
+            echo "url=${BASE}/compliance-reminders" >> "$GITHUB_OUTPUT"
+            echo "label=compliance-reminders" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: POST to internal cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          URL: ${{ steps.target.outputs.url }}
+          LABEL: ${{ steps.target.outputs.label }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CRON_SECRET:-}" ]; then
+            echo "CRON_SECRET secret is not set in this repo. Add it under Settings > Secrets and variables > Actions." >&2
+            exit 1
+          fi
+
+          echo "Triggering $LABEL at $URL"
+          # Empty JSON body is required — Replit's edge proxy rejects
+          # zero-length POSTs with 411 Length Required.
+          HTTP_CODE=$(curl -sS -o /tmp/body -w '%{http_code}' \
+            -X POST "$URL" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H 'Content-Type: application/json' \
+            -d '{}')
+
+          echo "--- response (http $HTTP_CODE) ---"
+          cat /tmp/body
+          echo
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Cron call failed with HTTP $HTTP_CODE" >&2
+            exit 1
+          fi
