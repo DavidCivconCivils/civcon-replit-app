@@ -85,3 +85,12 @@ jobs:
             echo "Cron call failed with HTTP $HTTP_CODE" >&2
             exit 1
           fi
+
+          # Guard against the SPA-fallback case: if the cron route isn't
+          # deployed yet, Express's catch-all serves index.html and curl
+          # gets a 200. The real endpoint always returns JSON containing
+          # "ok". Fail loudly so a missing deploy isn't silently green.
+          if ! grep -q '"ok"' /tmp/body; then
+            echo "Response body is not the cron endpoint's JSON — endpoint likely not deployed." >&2
+            exit 1
+          fi
