@@ -29,6 +29,7 @@ import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
+import { refreshAllVehicleMot } from "./dvsaScheduler";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -116,6 +117,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const DEPLOY_ID = Date.now().toString();
   app.get('/api/version', (_req, res) => {
     res.json({ deployId: DEPLOY_ID });
+  });
+
+  // Internal cron endpoints — replace in-process daily schedulers so the web
+  // container can actually idle out on Replit Autoscale. Trigger these from
+  // a free external cron (cron-job.org / GitHub Actions / Replit Scheduled
+  // Deployment) using the CRON_SECRET header.
+  function requireCronSecret(req: Request, res: Response): boolean {
+    const expected = process.env.CRON_SECRET;
+    if (!expected) {
+      res.status(503).json({ message: 'CRON_SECRET not configured' });
+      return false;
+    }
+    const provided = req.header('x-cron-secret');
+    if (provided !== expected) {
+      res.status(401).json({ message: 'Unauthorized' });
+      return false;
+    }
+    return true;
+  }
+
+  app.post('/api/internal/cron/compliance-reminders', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const result = await checkAndSendExpiryReminders();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('[cron] compliance reminders failed:', err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/internal/cron/dvsa-refresh', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const windowDays = req.body?.windowDays && Number.isFinite(Number(req.body.windowDays))
+        ? Number(req.body.windowDays)
+        : undefined;
+      await refreshAllVehicleMot({ onlyExpiringWithinDays: windowDays });
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[cron] dvsa refresh failed:', err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   // Auth routes
@@ -1793,7 +1837,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Requisition routes
-  app.get('/api/requisitions', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions', isAuthenticated, createCacheMiddleware({
+    maxAge: 60,
+    // Role-scoped responses — key must include user id + role so non-admin users
+    // don't share cache entries with each other or with admins.
+    key: (req: any) => `requisitions:${req.user?.id}:${req.user?.role}:${req.originalUrl}`,
+  }), async (req: any, res) => {
     try {
       // Extract pagination and filter parameters
       const page = req.query.page ? parseInt(req.query.page as string) : 1;
@@ -5364,7 +5413,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 3600 }), async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 14400 }), async (req: any, res) => {
     try {
       const now = new Date();
       const currentMonth = now.getMonth();

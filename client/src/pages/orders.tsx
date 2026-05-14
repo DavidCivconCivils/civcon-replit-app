@@ -39,7 +39,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
-import * as XLSX from 'xlsx';
 
 export default function Orders() {
   const { user } = useAuth();
@@ -643,6 +642,9 @@ export default function Orders() {
         'PO Total': `£${parseFloat(row.poTotal || 0).toFixed(2)}`,
         'Approved By': row.approvedBy,
       }));
+
+      // Lazy-load xlsx so it ships as its own chunk (≈200KB gzip)
+      const XLSX = await import('xlsx');
 
       // Create worksheet
       const worksheet = XLSX.utils.json_to_sheet(excelData);

@@ -70,7 +70,10 @@ class EmailQueueService {
 
   constructor() {
     this.initializeTransporter();
-    this.startQueueProcessor();
+    // Event-driven only: queue is kicked on enqueue (setImmediate in queueEmail)
+    // and on the 5-min retry backoff (scheduled inside processEmailItem on failure).
+    // No standing poller — lets Replit autoscale actually idle the container.
+    console.log('Email queue processor: event-driven mode (no standing poller)');
   }
 
   private initializeTransporter() {
@@ -582,6 +585,14 @@ class EmailQueueService {
         })
         .where(eq(emailQueue.id, emailItem.id));
 
+      // Schedule a one-shot retry kick (replaces the old standing poller).
+      // The timer fires once; if the queue is drained when it fires, nothing else is scheduled.
+      if (status === 'pending') {
+        setTimeout(() => {
+          this.processQueue().catch(err => console.error('Retry-driven processQueue error:', err));
+        }, 5 * 60 * 1000).unref?.();
+      }
+
       // Log the failed email attempt
       await storage.createEmailLog({
         to: emailItem.to,
@@ -614,24 +625,6 @@ class EmailQueueService {
   }
 
   private consecutiveEmpty = 0;
-
-  private startQueueProcessor() {
-    const baseInterval = 30000;
-    const maxInterval = 120000;
-
-    const scheduleNext = () => {
-      const delay = this.consecutiveEmpty >= 3
-        ? Math.min(baseInterval * Math.pow(2, this.consecutiveEmpty - 2), maxInterval)
-        : baseInterval;
-      setTimeout(async () => {
-        await this.processQueue();
-        scheduleNext();
-      }, delay);
-    };
-
-    console.log('Email queue processor ENABLED - adaptive polling (30s-120s)');
-    scheduleNext();
-  }
 
   // Get queue statistics
   async getQueueStats() {

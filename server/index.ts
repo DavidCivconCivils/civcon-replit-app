@@ -1,7 +1,8 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { startReminderScheduler } from "./complianceReminders";
-import { startDvsaScheduler } from "./dvsaScheduler";
+// Daily schedulers are now triggered via authenticated cron endpoints
+// (POST /api/internal/cron/compliance-reminders, /api/internal/cron/dvsa-refresh)
+// so the web container can idle out on Replit Autoscale.
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -110,6 +111,4 @@ app.use((req, res, next) => {
     log(`serving on port ${port}`);
   });
 
-  startReminderScheduler();
-  startDvsaScheduler();
 })();

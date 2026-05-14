@@ -33,20 +33,29 @@ async function getDvsaToken(): Promise<string | null> {
   }
 }
 
-export async function refreshAllVehicleMot(): Promise<void> {
+export async function refreshAllVehicleMot(opts: { onlyExpiringWithinDays?: number } = {}): Promise<void> {
   if (!process.env.DVSA_CLIENT_ID || !process.env.DVSA_API_KEY) {
     console.log("[DVSA] API credentials not configured — skipping daily refresh.");
     return;
   }
 
-  console.log("[DVSA] Starting daily MOT refresh for all vehicles...");
+  const windowDays = opts.onlyExpiringWithinDays ?? 45;
+  console.log(`[DVSA] Starting MOT refresh (vehicles with MOT due within ${windowDays} days or unknown)...`);
 
   try {
-    const vehicles = (await storage.getVehicles()).filter(v => v.status === 'active');
+    const allActive = (await storage.getVehicles()).filter(v => v.status === 'active');
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() + windowDays);
+    const vehicles = allActive.filter(v => {
+      if (!v.motDate) return true; // never fetched yet
+      const expiry = new Date(v.motDate);
+      return isNaN(expiry.getTime()) || expiry <= cutoff;
+    });
     if (vehicles.length === 0) {
-      console.log("[DVSA] No vehicles found — nothing to refresh.");
+      console.log(`[DVSA] No vehicles with MOT due within ${windowDays} days — nothing to refresh.`);
       return;
     }
+    console.log(`[DVSA] Refreshing ${vehicles.length} of ${allActive.length} active vehicles.`);
 
     const accessToken = await getDvsaToken();
     if (!accessToken) {
@@ -119,18 +128,5 @@ export async function refreshAllVehicleMot(): Promise<void> {
   }
 }
 
-export function startDvsaScheduler(): void {
-  const scheduleNext = () => {
-    const now = new Date();
-    const next = new Date();
-    next.setHours(4, 5, 0, 0);
-    if (next <= now) next.setDate(next.getDate() + 1);
-    const msUntilNext = next.getTime() - now.getTime();
-    console.log(`[DVSA] Daily MOT refresh scheduled — next run at ${next.toISOString()}`);
-    setTimeout(() => {
-      refreshAllVehicleMot();
-      setInterval(refreshAllVehicleMot, 24 * 60 * 60 * 1000);
-    }, msUntilNext);
-  };
-  scheduleNext();
-}
+// In-process scheduling removed — trigger via POST /api/internal/cron/dvsa-refresh
+// from an external daily cron.
