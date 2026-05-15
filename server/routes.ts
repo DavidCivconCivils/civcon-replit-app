@@ -2792,44 +2792,51 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           // Only send approval notification to requester, not to supplier
           // Supplier email will be sent only when explicitly requested via the Email button
-          if (project && supplier && requester && user) {
-            console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
-            
-            // Send only approval notification to requester
-            const { emailQueueService } = await import('./emailQueue');
-            const requesterEmailResult = await emailQueueService.sendEmailImmediately({
-              to: requester.email || 'requester@example.com',
-              subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
-              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
-              html: `
-                <h1>Requisition Approved</h1>
-                <p>Dear ${requester.firstName || 'User'},</p>
-                <p>We are pleased to inform you that your purchase requisition has been approved:</p>
-                <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-                  <li><strong>Project:</strong> ${project.name}</li>
-                  <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-                </ul>
-                <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
-                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-              `,
-              emailType: 'requisition_approval',
-              entityId: requisition.id,
-              createdBy: req.user.id
-            });
-            
-            console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!requesterEmailResult.success) {
-              console.error('Failed to email requester:', requesterEmailResult.error);
+          try {
+            if (project && supplier && requester && user) {
+              console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
+
+              // Send only approval notification to requester
+              const { emailQueueService } = await import('./emailQueue');
+              const requesterEmailResult = await emailQueueService.sendEmailImmediately({
+                to: requester.email || 'requester@example.com',
+                subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
+                text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
+                html: `
+                  <h1>Requisition Approved</h1>
+                  <p>Dear ${requester.firstName || 'User'},</p>
+                  <p>We are pleased to inform you that your purchase requisition has been approved:</p>
+                  <ul>
+                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                    <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
+                    <li><strong>Project:</strong> ${project.name}</li>
+                    <li><strong>Supplier:</strong> ${supplier.name}</li>
+                    <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+                  </ul>
+                  <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
+                  <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+                `,
+                emailType: 'requisition_approval',
+                entityId: requisition.id,
+                createdBy: req.user.id
+              });
+
+              console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (!requesterEmailResult.success) {
+                console.error('Failed to email requester:', requesterEmailResult.error);
+              }
             }
+          } catch (emailError) {
+            console.error('Non-fatal: approval notification email failed:', emailError);
           }
           
           // Return both the updated requisition and the new purchase order
-          return res.json({ 
-            requisition: updatedRequisition, 
-            purchaseOrder 
+          invalidateCache('/api/requisitions');
+          invalidateCache('/api/dashboard');
+          invalidateCache('/api/purchase-orders');
+          return res.json({
+            requisition: updatedRequisition,
+            purchaseOrder
           });
         }
       } else if (status === 'contracts_approved') {
@@ -2838,114 +2845,118 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const user = await storage.getUser(userId);
         const requester = await storage.getUser(requisition.requestedById);
         
-        if (user && requester) {
-          // Import notification service
-          const { notificationService } = await import('./notificationService');
-          
-          // Notify requester that contracts manager approved their requisition
-          await notificationService.notifyContractsApprovalConfirmation(
-            requisition.id,
-            requisition.requisitionNumber,
-            requisition.requestedById,
-            user.firstName + ' ' + user.lastName
-          );
-          
-          // Notify finance/admin that requisition is ready for final approval
-          await notificationService.notifyContractsManagerApproval(
-            requisition.id,
-            requisition.requisitionNumber,
-            user.firstName + ' ' + user.lastName,
-            requisition.totalAmount.toString()
-          );
-          
-          // Get project and supplier details for email
-          const project = await storage.getProject(requisition.projectId);
-          const supplier = await storage.getSupplier(requisition.supplierId);
-          
-          if (project && supplier) {
-            // Import email service and PDF generator
-            const { emailQueueService } = await import('./emailQueue');
-            const { generatePDF } = await import('./pdf');
-            
-            // Generate PDF for attachment
-            const requisitionItems = await storage.getRequisitionItems(requisition.id);
-            const pdfBuffer = await generatePDF('requisition', {
-              requisition,
-              items: requisitionItems,
-              project,
-              supplier,
-              user: requester
-            });
-            
-            // Approver display name (falls back to email if no name set)
-            const approverName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Approver';
+        try {
+          if (user && requester) {
+            // Import notification service
+            const { notificationService } = await import('./notificationService');
 
-            // Send email notification to procurement about the approval
-            const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
-            const procurementEmailResult = await emailQueueService.sendEmailImmediately({
-              to: procurementEmail,
-              cc: requester.email,
-              subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
-              text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for finance review and purchase order creation.`,
-              html: `
-                <h1>Requisition Approved by ${approverName}</h1>
-                <p>A purchase requisition has been approved and is ready for the next stage of processing:</p>
-                <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                  <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                  <li><strong>Approved By:</strong> ${approverName}</li>
-                  <li><strong>Status:</strong> Ready for Finance Review</li>
-                </ul>
-                <p><strong>Next Action:</strong> This requisition is now ready for finance team review and purchase order creation.</p>
-                <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
-              `,
-              attachments: [
-                {
-                  filename: `${requisition.requisitionNumber}-approved.pdf`,
-                  content: pdfBuffer
-                }
-              ],
-              emailType: 'requisition_approval_notification',
-              entityId: requisition.id,
-              createdBy: req.user.id
-            });
-            
-            console.log(`Procurement approval notification: ${procurementEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!procurementEmailResult.success) {
-              console.error('Failed to email procurement about approval:', procurementEmailResult.error);
-            }
-            
-            // Send email notification to requester about contracts approval
-            const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
-              to: requester.email || 'requester@example.com',
-              subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
-              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with Finance for final approval.`,
-              html: `
-                <h1>Approval Received</h1>
-                <p>Dear ${requester.firstName || 'User'},</p>
-                <p>Good news! Your purchase requisition has been approved by ${approverName} and is progressing through the approval process:</p>
-                <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Approved by:</strong> ${approverName}</li>
-                  <li><strong>Next Step:</strong> Finance Team Review</li>
-                </ul>
-                <p>Your requisition is now with the Finance team for final approval and purchase order generation.</p>
-                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-              `,
-              emailType: 'requisition_contracts_approval',
-              entityId: requisition.id,
-              createdBy: req.user.id
-            });
-            
-            console.log(`Contracts approval email to requester: ${contractsApprovalEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!contractsApprovalEmailResult.success) {
-              console.error('Failed to email requester about contracts approval:', contractsApprovalEmailResult.error);
+            // Notify requester that contracts manager approved their requisition
+            await notificationService.notifyContractsApprovalConfirmation(
+              requisition.id,
+              requisition.requisitionNumber,
+              requisition.requestedById,
+              user.firstName + ' ' + user.lastName
+            );
+
+            // Notify finance/admin that requisition is ready for final approval
+            await notificationService.notifyContractsManagerApproval(
+              requisition.id,
+              requisition.requisitionNumber,
+              user.firstName + ' ' + user.lastName,
+              requisition.totalAmount.toString()
+            );
+
+            // Get project and supplier details for email
+            const project = await storage.getProject(requisition.projectId);
+            const supplier = await storage.getSupplier(requisition.supplierId);
+
+            if (project && supplier) {
+              // Import email service and PDF generator
+              const { emailQueueService } = await import('./emailQueue');
+              const { generatePDF } = await import('./pdf');
+
+              // Generate PDF for attachment
+              const requisitionItems = await storage.getRequisitionItems(requisition.id);
+              const pdfBuffer = await generatePDF('requisition', {
+                requisition,
+                items: requisitionItems,
+                project,
+                supplier,
+                user: requester
+              });
+
+              // Approver display name (falls back to email if no name set)
+              const approverName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Approver';
+
+              // Send email notification to procurement about the approval
+              const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+              const procurementEmailResult = await emailQueueService.sendEmailImmediately({
+                to: procurementEmail,
+                cc: requester.email,
+                subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
+                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for finance review and purchase order creation.`,
+                html: `
+                  <h1>Requisition Approved by ${approverName}</h1>
+                  <p>A purchase requisition has been approved and is ready for the next stage of processing:</p>
+                  <ul>
+                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                    <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+                    <li><strong>Supplier:</strong> ${supplier.name}</li>
+                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                    <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
+                    <li><strong>Approved By:</strong> ${approverName}</li>
+                    <li><strong>Status:</strong> Ready for Finance Review</li>
+                  </ul>
+                  <p><strong>Next Action:</strong> This requisition is now ready for finance team review and purchase order creation.</p>
+                  <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+                `,
+                attachments: [
+                  {
+                    filename: `${requisition.requisitionNumber}-approved.pdf`,
+                    content: pdfBuffer
+                  }
+                ],
+                emailType: 'requisition_approval_notification',
+                entityId: requisition.id,
+                createdBy: req.user.id
+              });
+
+              console.log(`Procurement approval notification: ${procurementEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (!procurementEmailResult.success) {
+                console.error('Failed to email procurement about approval:', procurementEmailResult.error);
+              }
+
+              // Send email notification to requester about contracts approval
+              const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
+                to: requester.email || 'requester@example.com',
+                subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
+                text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with Finance for final approval.`,
+                html: `
+                  <h1>Approval Received</h1>
+                  <p>Dear ${requester.firstName || 'User'},</p>
+                  <p>Good news! Your purchase requisition has been approved by ${approverName} and is progressing through the approval process:</p>
+                  <ul>
+                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                    <li><strong>Approved by:</strong> ${approverName}</li>
+                    <li><strong>Next Step:</strong> Finance Team Review</li>
+                  </ul>
+                  <p>Your requisition is now with the Finance team for final approval and purchase order generation.</p>
+                  <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+                `,
+                emailType: 'requisition_contracts_approval',
+                entityId: requisition.id,
+                createdBy: req.user.id
+              });
+
+              console.log(`Contracts approval email to requester: ${contractsApprovalEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (!contractsApprovalEmailResult.success) {
+                console.error('Failed to email requester about contracts approval:', contractsApprovalEmailResult.error);
+              }
             }
           }
+        } catch (emailError) {
+          console.error('Non-fatal: contracts approval notification failed:', emailError);
         }
       } else if (status === 'rejected') {
         // Send email notification about rejection
@@ -2955,48 +2966,52 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const requester = await storage.getUser(requisition.requestedById);
         const project = await storage.getProject(requisition.projectId);
         
-        if (requester && project && user) {
-          // Import notification service for rejection
-          const { notificationService } = await import('./notificationService');
-          
-          // Notify about rejection with enhanced info
-          await notificationService.notifyRequisitionRejected(
-            requisition.id,
-            requisition.requisitionNumber,
-            requisition.requestedById,
-            rejectionReason,
-            user.firstName + ' ' + user.lastName
-          );
-          
-          // Send rejection email to requester with reason immediately
-          const { emailQueueService } = await import('./emailQueue');
-          const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
-            to: requester.email || 'requester@example.com',
-            subject: `Your Requisition ${requisition.requisitionNumber} has been rejected`,
-            text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
-            html: `
-              <h1>Requisition Rejected</h1>
-              <p>Dear ${requester.firstName || 'User'},</p>
-              <p>We regret to inform you that your purchase requisition has been rejected:</p>
-              <ul>
-                <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                <li><strong>Project:</strong> ${project.name}</li>
-                <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                <li><strong>Rejected by:</strong> ${user.firstName} ${user.lastName}</li>
-              </ul>
-              <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
-              <p>If you need any clarification, please contact the ${isContractsManager ? 'contracts' : 'finance'} department.</p>
-              <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-            `,
-            emailType: 'requisition_rejection',
-            entityId: requisition.id,
-            createdBy: req.user.id
-          });
-          
-          console.log(`Rejection email to requester: ${rejectionEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-          if (!rejectionEmailResult.success) {
-            console.error('Failed to email requester about rejection:', rejectionEmailResult.error);
+        try {
+          if (requester && project && user) {
+            // Import notification service for rejection
+            const { notificationService } = await import('./notificationService');
+
+            // Notify about rejection with enhanced info
+            await notificationService.notifyRequisitionRejected(
+              requisition.id,
+              requisition.requisitionNumber,
+              requisition.requestedById,
+              rejectionReason,
+              user.firstName + ' ' + user.lastName
+            );
+
+            // Send rejection email to requester with reason immediately
+            const { emailQueueService } = await import('./emailQueue');
+            const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
+              to: requester.email || 'requester@example.com',
+              subject: `Your Requisition ${requisition.requisitionNumber} has been rejected`,
+              text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
+              html: `
+                <h1>Requisition Rejected</h1>
+                <p>Dear ${requester.firstName || 'User'},</p>
+                <p>We regret to inform you that your purchase requisition has been rejected:</p>
+                <ul>
+                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                  <li><strong>Project:</strong> ${project.name}</li>
+                  <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                  <li><strong>Rejected by:</strong> ${user.firstName} ${user.lastName}</li>
+                </ul>
+                <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
+                <p>If you need any clarification, please contact the ${isContractsManager ? 'contracts' : 'finance'} department.</p>
+                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+              `,
+              emailType: 'requisition_rejection',
+              entityId: requisition.id,
+              createdBy: req.user.id
+            });
+
+            console.log(`Rejection email to requester: ${rejectionEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+            if (!rejectionEmailResult.success) {
+              console.error('Failed to email requester about rejection:', rejectionEmailResult.error);
+            }
           }
+        } catch (emailError) {
+          console.error('Non-fatal: rejection notification email failed:', emailError);
         }
       }
       
@@ -5413,7 +5428,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 14400 }), async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const now = new Date();
       const currentMonth = now.getMonth();
