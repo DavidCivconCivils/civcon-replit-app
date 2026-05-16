@@ -2722,13 +2722,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const userId = req.user.id;
         console.log('Approving requisition with user:', userId);
         const user = await storage.getUser(userId);
-        
+
         // Generate purchase order only if it doesn't exist already
         const existingPO = await storage.getPurchaseOrderByRequisition(id);
+        let purchaseOrder: any = existingPO ?? null;
+
         if (!existingPO) {
           // Store approver name for historical purposes
           const approverName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : '';
-          
+
           // Create purchase order with the provided PO number
           const purchaseOrderData = {
             requisitionId: id,
@@ -2739,11 +2741,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             totalAmount: requisition.totalAmount,
             poNumber // Use the provided PO number instead of generating one
           };
-          
-          let purchaseOrder;
+
           try {
             purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-            
+
             // Log the PO creation to system logs
             try {
               const project = await storage.getProject(requisition.projectId);
@@ -2769,83 +2770,74 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               console.error("Error logging PO creation:", logError);
             }
           } catch (error: any) {
-            // This should not happen now since we check for duplicates before updating status
-            // But keep error handling for other potential PO creation errors
             console.error('Unexpected error creating PO:', error);
             throw error;
           }
-          
-          // Update requisition status to 'processed' after successful PO creation
-          await storage.updateRequisition(id, { status: 'processed' });
-          
-          // Send email to supplier/depot and requester if purchase order was created
+        }
+
+        // Always flip to 'processed' once a PO is associated — idempotent on retry
+        await storage.updateRequisition(id, { status: 'processed' });
+
+        // Send approval notification — all prep + send steps are best-effort
+        try {
           const project = await storage.getProject(requisition.projectId);
           const supplier = await storage.getSupplier(requisition.supplierId);
           const requester = await storage.getUser(requisition.requestedById);
-          const items = await storage.getRequisitionItems(requisition.id);
-          
-          // Get depot information if a depot was selected
-          let depot = null;
+
           if (requisition.supplierDepotId) {
-            depot = await storage.getSupplierDepot(requisition.supplierDepotId);
+            await storage.getSupplierDepot(requisition.supplierDepotId);
           }
-          
-          // Only send approval notification to requester, not to supplier
-          // Supplier email will be sent only when explicitly requested via the Email button
-          try {
-            if (project && supplier && requester && user) {
-              console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
 
-              // Send only approval notification to requester
-              const { emailQueueService } = await import('./emailQueue');
-              const requesterEmailResult = await emailQueueService.sendEmailImmediately({
-                to: requester.email || 'requester@example.com',
-                subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
-                text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
-                html: `
-                  <h1>Requisition Approved</h1>
-                  <p>Dear ${requester.firstName || 'User'},</p>
-                  <p>We are pleased to inform you that your purchase requisition has been approved:</p>
-                  <ul>
-                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                    <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-                    <li><strong>Project:</strong> ${project.name}</li>
-                    <li><strong>Supplier:</strong> ${supplier.name}</li>
-                    <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-                  </ul>
-                  <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
-                  <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-                `,
-                emailType: 'requisition_approval',
-                entityId: requisition.id,
-                createdBy: req.user.id
-              });
+          if (project && supplier && requester && user && purchaseOrder) {
+            console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
 
-              console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!requesterEmailResult.success) {
-                console.error('Failed to email requester:', requesterEmailResult.error);
-              }
+            const { emailQueueService } = await import('./emailQueue');
+            const requesterEmailResult = await emailQueueService.sendEmailImmediately({
+              to: requester.email || 'requester@example.com',
+              subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
+              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
+              html: `
+                <h1>Requisition Approved</h1>
+                <p>Dear ${requester.firstName || 'User'},</p>
+                <p>We are pleased to inform you that your purchase requisition has been approved:</p>
+                <ul>
+                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                  <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
+                  <li><strong>Project:</strong> ${project.name}</li>
+                  <li><strong>Supplier:</strong> ${supplier.name}</li>
+                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+                </ul>
+                <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
+                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+              `,
+              emailType: 'requisition_approval',
+              entityId: requisition.id,
+              createdBy: req.user.id
+            });
+
+            console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+            if (!requesterEmailResult.success) {
+              console.error('Failed to email requester:', requesterEmailResult.error);
             }
-          } catch (emailError) {
-            console.error('Non-fatal: approval notification email failed:', emailError);
           }
-          
-          // Return both the updated requisition and the new purchase order
-          invalidateCache('/api/requisitions');
-          invalidateCache('/api/dashboard');
-          invalidateCache('/api/purchase-orders');
-          return res.json({
-            requisition: updatedRequisition,
-            purchaseOrder
-          });
+        } catch (emailError) {
+          console.error('Non-fatal: approval notification email failed:', emailError);
         }
+
+        invalidateCache('/api/requisitions');
+        invalidateCache('/api/dashboard');
+        invalidateCache('/api/purchase-orders');
+        return res.json({
+          requisition: updatedRequisition,
+          purchaseOrder
+        });
       } else if (status === 'contracts_approved') {
         // Contracts manager has approved - notify both requester and finance/admin
         const userId = req.user.id;
-        const user = await storage.getUser(userId);
-        const requester = await storage.getUser(requisition.requestedById);
-        
         try {
+          const user = await storage.getUser(userId);
+          const requester = await storage.getUser(requisition.requestedById);
+
           if (user && requester) {
             // Import notification service
             const { notificationService } = await import('./notificationService');
@@ -2962,11 +2954,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         // Send email notification about rejection
         // Handle both standard auth and claims-based auth
         const userId = req.user.id || req.user.claims?.sub;
-        const user = await storage.getUser(userId);
-        const requester = await storage.getUser(requisition.requestedById);
-        const project = await storage.getProject(requisition.projectId);
-        
         try {
+          const user = await storage.getUser(userId);
+          const requester = await storage.getUser(requisition.requestedById);
+          const project = await storage.getProject(requisition.projectId);
+
           if (requester && project && user) {
             // Import notification service for rejection
             const { notificationService } = await import('./notificationService');
@@ -3024,13 +3016,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       console.error("Error stack:", error instanceof Error ? error.stack : 'No stack trace');
       
       // Log the specific error to help debug
-      await ErrorLogger.logError(error, {
-        userId: req.user?.id,
-        endpoint: req.originalUrl,
-        method: req.method,
-        requestBody: req.body,
-        statusCode: 500
-      });
+      await ErrorLogger.logError(
+        error instanceof Error ? error : new Error(String(error)),
+        req.user?.id,
+        req.user?.email,
+        req.originalUrl,
+        { endpoint: req.path, method: req.method, statusCode: 500 }
+      );
       
       res.status(500).json({ message: "Failed to update requisition status" });
     }
