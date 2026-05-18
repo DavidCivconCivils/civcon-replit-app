@@ -86,11 +86,11 @@ export function getRequisitionStatusConfig(status: string): {
       };
     case "approved":
       return {
-        label: "Pending PO",
+        label: "Approved",
         bgColor: "bg-green-100",
         textColor: "text-green-800",
         borderColor: "border-green-200",
-        icon: "📝"
+        icon: "✅"
       };
     case "contracts_approved":
       return {
