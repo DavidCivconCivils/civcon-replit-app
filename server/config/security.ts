@@ -30,23 +30,25 @@ export function validateSecurityEnvironment() {
 
 // Enhanced security headers middleware
 export function addSecurityHeaders(req: any, res: any, next: any) {
-  // Prevent clickjacking
-  res.setHeader('X-Frame-Options', 'DENY');
-  
-  // Prevent MIME type sniffing
+  // Allow Replit's preview panel to embed the app in an iframe
+  // X-Frame-Options is superseded by CSP frame-ancestors below
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  
-  // Enable XSS protection
   res.setHeader('X-XSS-Protection', '1; mode=block');
-  
-  // Enforce HTTPS
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  
-  // Content Security Policy
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'");
-  
-  // Referrer Policy
+
+  // Content Security Policy — allow Replit domains for preview/dev tooling
+  res.setHeader(
+    'Content-Security-Policy',
+    [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://replit.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "connect-src 'self' wss: ws:",
+      "frame-ancestors 'self' https://*.replit.dev https://*.replit.app https://replit.com",
+    ].join('; ')
+  );
+
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  
   next();
 }
