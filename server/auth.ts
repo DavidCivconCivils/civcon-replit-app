@@ -81,7 +81,7 @@ export function setupAuth(app: Express) {
         if (!user || !(await comparePasswords(password, user.password))) {
           return done(null, false, { message: "Invalid email or password" });
         }
-        if (!user.isActive) {
+        if (user.isActive === false) {
           return done(null, false, { message: "Account is inactive. Please contact an administrator." });
         }
         return done(null, user);
@@ -101,7 +101,7 @@ export function setupAuth(app: Express) {
       const userId = String(id);
       const user = await storage.getUser(userId);
       if (!user) return done(null, false);
-      if (!user.isActive) return done(null, false); // Reject sessions for deactivated accounts
+      if (user.isActive === false) return done(null, false); // Reject sessions for deactivated accounts
       return done(null, user);
     } catch (error) {
       console.error('Error during deserialization:', error);
