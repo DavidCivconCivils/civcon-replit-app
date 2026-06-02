@@ -15,6 +15,12 @@
 import { db } from "../server/db";
 import { users } from "../shared/schema";
 
+function safeDate(value: any): string {
+  if (!value) return "never";
+  const d = value instanceof Date ? value : new Date(value);
+  return isNaN(d.getTime()) ? `invalid(${String(value)})` : d.toISOString();
+}
+
 function describeDatabaseUrl(raw: string | undefined) {
   if (!raw) return "DATABASE_URL is NOT set";
   try {
@@ -45,7 +51,7 @@ async function main() {
         `isActive=${JSON.stringify(u.isActive)}`, // shows true / false / null distinctly
         `pwLen=${pw.length}`,
         `pwFormat=${looksLikeScrypt ? "scrypt(hash.salt) OK" : "NOT scrypt format"}`,
-        `lastLoginAt=${u.lastLoginAt ? new Date(u.lastLoginAt as any).toISOString() : "never"}`,
+        `lastLoginAt=${safeDate(u.lastLoginAt)}`,
       ].join("  |  "),
     );
   }
