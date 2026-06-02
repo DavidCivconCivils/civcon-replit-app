@@ -10,6 +10,7 @@ import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
 import rateLimit from "express-rate-limit";
+import { DATABASE_CONNECTION_URL } from "./db";
 
 declare global {
   namespace Express {
@@ -41,8 +42,8 @@ export function setupAuth(app: Express) {
   // Create PostgreSQL pool for session storage
   // connect-pg-simple requires a traditional pg.Pool, not Neon's HTTP client
   const pgPool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: process.env.DATABASE_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined
+    connectionString: DATABASE_CONNECTION_URL,
+    ssl: DATABASE_CONNECTION_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined
   });
 
   // Use PostgreSQL-backed session store for persistent sessions
