@@ -24,3 +24,6 @@ const pool = new Pool({
 });
 
 export const db = drizzle(pool, { schema });
+
+// Startup banner so it's obvious which driver the running process uses.
+console.log('[db] Connected via node-postgres (pg) driver — neon-http disabled');
