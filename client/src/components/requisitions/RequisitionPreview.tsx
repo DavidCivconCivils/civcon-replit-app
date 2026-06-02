@@ -36,6 +36,9 @@ interface RequisitionPreviewProps {
     deliveryInstructions?: string;
     status?: string;
     rejectionReason?: string;
+    financialControllerNote?: string | null;
+    financialControllerApprovedByName?: string | null;
+    financialControllerApprovedAt?: string | Date | null;
     items: {
       description: string;
       quantity: number;
@@ -255,6 +258,22 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
         <div className="bg-red-50 p-3 sm:p-4 rounded-md mb-6 border border-red-200">
           <h4 className="text-sm sm:text-base font-medium mb-2 text-red-800">Rejection Reason</h4>
           <p className="text-sm text-red-700">{requisition.rejectionReason}</p>
+        </div>
+      )}
+
+      {/* Financial Controller allocation note (for the finance team) */}
+      {requisition.financialControllerNote && (
+        <div className="bg-indigo-50 p-3 sm:p-4 rounded-md mb-6 border border-indigo-200 no-print">
+          <h4 className="text-sm sm:text-base font-medium mb-1 text-indigo-900">
+            Financial Controller Note for Finance Team
+          </h4>
+          {requisition.financialControllerApprovedByName && (
+            <p className="text-xs text-indigo-700 mb-2">
+              Added by {requisition.financialControllerApprovedByName}
+              {requisition.financialControllerApprovedAt ? ` on ${formatDate(requisition.financialControllerApprovedAt as any)}` : ''}
+            </p>
+          )}
+          <p className="text-sm text-indigo-800 whitespace-pre-wrap">{requisition.financialControllerNote}</p>
         </div>
       )}
       

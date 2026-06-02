@@ -176,6 +176,7 @@ export interface IStorage {
     statusCounts: {
       pending: number;
       contracts_approved: number;
+      financial_controller_approved: number;
       approved: number;
       rejected: number;
       cancelled: number;
@@ -1167,6 +1168,7 @@ export class DatabaseStorage implements IStorage {
     statusCounts: {
       pending: number;
       contracts_approved: number;
+      financial_controller_approved: number;
       approved: number;
       rejected: number;
       cancelled: number;
@@ -1242,6 +1244,7 @@ export class DatabaseStorage implements IStorage {
     const statusCounts = {
       pending: 0,
       contracts_approved: 0,
+      financial_controller_approved: 0,
       approved: 0,
       rejected: 0,
       cancelled: 0,
@@ -1255,6 +1258,8 @@ export class DatabaseStorage implements IStorage {
         statusCounts.pending = count;
       } else if (normalizedStatus === 'contracts_approved') {
         statusCounts.contracts_approved = count;
+      } else if (normalizedStatus === 'financial_controller_approved') {
+        statusCounts.financial_controller_approved = count;
       } else if (normalizedStatus === 'approved' || normalizedStatus === 'processed') {
         statusCounts.approved += count;
       } else if (normalizedStatus === 'rejected' || normalizedStatus === 'denied') {

@@ -131,10 +131,14 @@ export const requisitions = pgTable("requisitions", {
   deliveryMethod: varchar("delivery_method", { length: 20 }).notNull().default("delivered"),
   deliveryAddress: text("delivery_address").notNull(),
   deliveryInstructions: text("delivery_instructions"),
-  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, contracts_approved, approved, rejected, cancelled
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending, contracts_approved, financial_controller_approved, approved, rejected, cancelled
   contractsApprovedById: varchar("contracts_approved_by_id").references(() => users.id, { onDelete: 'set null' }), // Contracts manager who approved
   contractsApprovedByName: varchar("contracts_approved_by_name", { length: 255 }), // Stored name for historical purposes
   contractsApprovedAt: timestamp("contracts_approved_at"), // When contracts manager approved
+  financialControllerApprovedById: varchar("financial_controller_approved_by_id").references(() => users.id, { onDelete: 'set null' }), // Financial controller who approved
+  financialControllerApprovedByName: varchar("financial_controller_approved_by_name", { length: 255 }), // Stored name for historical purposes
+  financialControllerApprovedAt: timestamp("financial_controller_approved_at"), // When financial controller approved
+  financialControllerNote: text("financial_controller_note"), // Allocation note for the finance team
   rejectionReason: text("rejection_reason"),
   worksType: varchar("works_type", { length: 20 }), // 'normal_works' | 'ce' — internal classification only, never shown on PDFs
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
@@ -287,7 +291,7 @@ export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", 
 });
 
 // Valid user roles
-export const USER_ROLES = ["admin", "finance", "contracts_manager", "project_manager", "requester", "compliance"] as const;
+export const USER_ROLES = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager", "requester", "compliance"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
 // Types and Schemas

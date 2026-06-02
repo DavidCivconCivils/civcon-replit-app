@@ -35,6 +35,8 @@ export const HELP_CONTENT = {
   requisitionStatuses: {
     draft: "A requisition that hasn't been submitted for approval yet. You can still edit and modify it.",
     pending: "The requisition has been submitted and is awaiting approval from finance or management.",
+    contracts_approved: "Approved by the Contracts Manager and awaiting Financial Controller review.",
+    financial_controller_approved: "Approved by the Financial Controller, with an allocation note for the finance team. Ready for final finance approval and PO creation.",
     approved: "The requisition has been approved and can be converted to a purchase order.",
     rejected: "The requisition was not approved. Check the rejection reason and create a new one if needed.",
     cancelled: "The requisition was cancelled and will not be processed further."

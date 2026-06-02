@@ -79,17 +79,21 @@ export class NotificationService {
 
   /**
    * Create notification for contracts manager approval (new step in workflow)
+   * Targets the financial controller(s) who review before finance.
    */
   async notifyContractsManagerApproval(requisitionId: number, requisitionNumber: string, contractsManagerName: string, totalAmount: string) {
-    // Get all finance and admin users
+    // Get all financial controller users (fallback to finance/admin if none exist yet)
     const users = await storage.getUsers();
-    const financeAdminUsers = users.filter(user => user.role === 'finance' || user.role === 'admin');
+    const financialControllers = users.filter(user => user.role === 'financial_controller');
+    const targetUsers = financialControllers.length > 0
+      ? financialControllers
+      : users.filter(user => user.role === 'finance' || user.role === 'admin');
 
-    const notifications: InsertNotification[] = financeAdminUsers.map(user => ({
+    const notifications: InsertNotification[] = targetUsers.map(user => ({
       userId: user.id,
       type: 'requisition_approval',
-      title: `Requisition Ready for Finance Approval`,
-      message: `${contractsManagerName} has approved requisition ${requisitionNumber} for £${totalAmount}. Ready for final finance approval.`,
+      title: `Requisition Ready for Financial Controller Review`,
+      message: `${contractsManagerName} has approved requisition ${requisitionNumber} for £${totalAmount}. Ready for Financial Controller review.`,
       entityType: 'requisition',
       entityId: requisitionId,
       actionUrl: `/requisitions`,
@@ -97,6 +101,30 @@ export class NotificationService {
     }));
 
     // Create all notifications
+    for (const notification of notifications) {
+      await storage.createNotification(notification);
+    }
+  }
+
+  /**
+   * Create notification for financial controller approval - notifies finance/admin
+   * that the requisition is ready for final approval + PO, including the allocation note.
+   */
+  async notifyFinancialControllerApproval(requisitionId: number, requisitionNumber: string, financialControllerName: string, totalAmount: string, note: string) {
+    const users = await storage.getUsers();
+    const financeAdminUsers = users.filter(user => user.role === 'finance' || user.role === 'admin');
+
+    const notifications: InsertNotification[] = financeAdminUsers.map(user => ({
+      userId: user.id,
+      type: 'requisition_approval',
+      title: `Requisition Ready for Finance / PO`,
+      message: `${financialControllerName} has approved requisition ${requisitionNumber} for £${totalAmount}. Allocation note: ${note}`,
+      entityType: 'requisition',
+      entityId: requisitionId,
+      actionUrl: `/requisitions`,
+      priority: 'high'
+    }));
+
     for (const notification of notifications) {
       await storage.createNotification(notification);
     }

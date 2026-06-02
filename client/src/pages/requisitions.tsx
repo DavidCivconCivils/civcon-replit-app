@@ -99,7 +99,8 @@ export default function Requisitions() {
   if (activeTab !== 'all') {
     const statusMap: Record<string, string> = {
       'pending': 'pending',
-      'ready_for_po': 'contracts_approved',
+      'awaiting_fc': 'contracts_approved',
+      'ready_for_po': 'financial_controller_approved',
       'approved': 'approved',
       'rejected': 'rejected',
       'cancelled': 'cancelled'
@@ -120,6 +121,7 @@ export default function Requisitions() {
     statusCounts: {
       pending: number;
       contracts_approved: number;
+      financial_controller_approved: number;
       approved: number;
       rejected: number;
       cancelled: number;
@@ -164,6 +166,7 @@ export default function Requisitions() {
   const statusCounts = requisitionsData?.statusCounts || {
     pending: 0,
     contracts_approved: 0,
+    financial_controller_approved: 0,
     approved: 0,
     rejected: 0,
     cancelled: 0,
@@ -346,6 +349,8 @@ export default function Requisitions() {
         return 'border-l-4 border-l-amber-400';
       case 'contracts_approved':
         return 'border-l-4 border-l-blue-400';
+      case 'financial_controller_approved':
+        return 'border-l-4 border-l-indigo-400';
       case 'approved':
         return 'border-l-4 border-l-emerald-400';
       case 'rejected':
@@ -444,16 +449,30 @@ export default function Requisitions() {
                       )}
                     </TabsTrigger>
                   )}
+                  {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                    <TabsTrigger
+                      value="awaiting_fc"
+                      data-testid="tab-awaiting-fc"
+                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    >
+                      Awaiting FC
+                      {statusCounts.contracts_approved > 0 && (
+                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700 px-1.5">
+                          {statusCounts.contracts_approved}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  )}
                   {(user?.role === 'admin' || user?.role === 'finance') && (
-                    <TabsTrigger 
-                      value="ready_for_po" 
+                    <TabsTrigger
+                      value="ready_for_po"
                       data-testid="tab-ready-for-po"
                       className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Ready for PO
-                      {statusCounts.contracts_approved > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700 px-1.5">
-                          {statusCounts.contracts_approved}
+                      {statusCounts.financial_controller_approved > 0 && (
+                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 px-1.5">
+                          {statusCounts.financial_controller_approved}
                         </span>
                       )}
                     </TabsTrigger>
@@ -575,6 +594,21 @@ export default function Requisitions() {
                               )}
                             </Button>
                           )}
+                          {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                            <Button
+                              variant={activeTab === 'awaiting_fc' ? 'default' : 'outline'}
+                              className={`w-full justify-between h-12 ${activeTab === 'awaiting_fc' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                              onClick={() => { setActiveTab('awaiting_fc'); setMobileFiltersOpen(false); }}
+                              data-testid="button-filter-awaiting-fc"
+                            >
+                              <span className="font-medium">Awaiting FC</span>
+                              {statusCounts.contracts_approved > 0 && (
+                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'awaiting_fc' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
+                                  {statusCounts.contracts_approved}
+                                </span>
+                              )}
+                            </Button>
+                          )}
                           {(user?.role === 'admin' || user?.role === 'finance') && (
                             <Button
                               variant={activeTab === 'ready_for_po' ? 'default' : 'outline'}
@@ -583,9 +617,9 @@ export default function Requisitions() {
                               data-testid="button-filter-ready-for-po"
                             >
                               <span className="font-medium">Ready for PO</span>
-                              {statusCounts.contracts_approved > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
-                                  {statusCounts.contracts_approved}
+                              {statusCounts.financial_controller_approved > 0 && (
+                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'}`}>
+                                  {statusCounts.financial_controller_approved}
                                 </span>
                               )}
                             </Button>
@@ -755,13 +789,31 @@ export default function Requisitions() {
                                         </>
                                       )}
 
-                                      {/* Finance approval for contracts_approved items */}
-                                      {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                      {/* Financial Controller review for contracts_approved items */}
+                                      {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
                                         <Tooltip>
                                           <TooltipTrigger asChild>
-                                            <Button 
-                                              variant="ghost" 
-                                              size="icon" 
+                                            <Button
+                                              variant="ghost"
+                                              size="icon"
+                                              className="h-8 w-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg"
+                                              onClick={() => handleApproveRequisition(req.id)}
+                                              data-testid={`button-fc-approve-${req.id}`}
+                                            >
+                                              <CheckCircle size={16} />
+                                            </Button>
+                                          </TooltipTrigger>
+                                          <TooltipContent>Financial Controller Approval</TooltipContent>
+                                        </Tooltip>
+                                      )}
+
+                                      {/* Finance approval for financial_controller_approved items */}
+                                      {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <Button
+                                              variant="ghost"
+                                              size="icon"
                                               className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
                                               onClick={() => handleApproveRequisition(req.id)}
                                               data-testid={`button-final-approve-${req.id}`}
@@ -816,7 +868,8 @@ export default function Requisitions() {
                                           {/* Separator before destructive actions */}
                                           {((req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin")) ||
                                             (req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin")) ||
-                                            (req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin"))) && (
+                                            (req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller") ||
+                                            (req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin"))) && (
                                             <DropdownMenuSeparator />
                                           )}
 
@@ -835,8 +888,22 @@ export default function Requisitions() {
                                             </DropdownMenuItem>
                                           )}
 
-                                          {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                            <DropdownMenuItem 
+                                          {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
+                                            <DropdownMenuItem
+                                              className="text-destructive focus:text-destructive"
+                                              onClick={() => {
+                                                setRequisitionToApprove(req.id);
+                                                setShowApprovalDialog(true);
+                                              }}
+                                              data-testid={`button-fc-deny-${req.id}`}
+                                            >
+                                              <XCircle size={14} className="mr-2" />
+                                              Deny Requisition
+                                            </DropdownMenuItem>
+                                          )}
+
+                                          {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                            <DropdownMenuItem
                                               className="text-destructive focus:text-destructive"
                                               onClick={() => {
                                                 setRequisitionToApprove(req.id);
@@ -882,21 +949,24 @@ export default function Requisitions() {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                         const borderClass = getStatusBorderClass(req.status);
                         const needsContractsApproval = req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin");
-                        const needsFinanceApproval = req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin");
-                        const needsAction = needsContractsApproval || needsFinanceApproval;
-                        const actionCardClass = needsContractsApproval 
-                          ? "ring-2 ring-amber-400 border-amber-300 bg-amber-50/30" 
-                          : needsFinanceApproval 
-                            ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30" 
+                        const needsFcApproval = req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller";
+                        const needsFinanceApproval = req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin");
+                        const needsAction = needsContractsApproval || needsFcApproval || needsFinanceApproval;
+                        const actionCardClass = needsContractsApproval
+                          ? "ring-2 ring-amber-400 border-amber-300 bg-amber-50/30"
+                          : needsFcApproval
+                            ? "ring-2 ring-indigo-400 border-indigo-300 bg-indigo-50/30"
+                            : needsFinanceApproval
+                            ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30"
                             : "bg-white border-slate-100";
                         return (
                           <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
                             <div className="space-y-3">
                               {/* Action needed banner for cards requiring approval */}
                               {needsAction && (
-                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${needsContractsApproval ? 'bg-amber-500 text-white' : 'bg-blue-500 text-white'}`}>
+                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${needsContractsApproval ? 'bg-amber-500 text-white' : needsFcApproval ? 'bg-indigo-500 text-white' : 'bg-blue-500 text-white'}`}>
                                   <CheckCircle className="h-3.5 w-3.5" />
-                                  {needsContractsApproval ? 'Awaiting Your Approval' : 'Ready for Final Approval'}
+                                  {needsContractsApproval ? 'Awaiting Your Approval' : needsFcApproval ? 'Awaiting Your Review' : 'Ready for Final Approval'}
                                 </div>
                               )}
                               <div className="flex justify-between items-start">
@@ -1028,10 +1098,41 @@ export default function Requisitions() {
                                 </div>
                               )}
                               
-                              {/* Prominent approval actions for contracts_approved requisitions - Finance / Admin (Final approval + PO) */}
-                              {req.status.toLowerCase() === "contracts_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                              {/* Prominent review actions for contracts_approved requisitions - Financial Controller (note + send to finance) */}
+                              {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
+                                <div className="flex gap-3 pt-3 border-t border-indigo-200 mt-2">
+                                  <Button
+                                    variant="default"
+                                    className="flex-1 h-14 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-semibold rounded-xl shadow-md active:scale-95 transition-transform"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleApproveRequisition(req.id);
+                                    }}
+                                    data-testid={`button-mobile-fc-approve-${req.id}`}
+                                  >
+                                    <CheckCircle className="h-5 w-5 mr-2" />
+                                    Approve & Add Note
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    className="flex-1 h-14 border-2 border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 text-base font-semibold rounded-xl active:scale-95 transition-transform"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRequisitionToApprove(req.id);
+                                      setShowApprovalDialog(true);
+                                    }}
+                                    data-testid={`button-mobile-fc-deny-${req.id}`}
+                                  >
+                                    <XCircle className="h-5 w-5 mr-2" />
+                                    Deny
+                                  </Button>
+                                </div>
+                              )}
+
+                              {/* Prominent approval actions for financial_controller_approved requisitions - Finance / Admin (Final approval + PO) */}
+                              {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
                                 <div className="flex gap-3 pt-3 border-t border-blue-200 mt-2">
-                                  <Button 
+                                  <Button
                                     variant="default"
                                     className="flex-1 h-14 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold rounded-xl shadow-md active:scale-95 transition-transform"
                                     onClick={(e) => {

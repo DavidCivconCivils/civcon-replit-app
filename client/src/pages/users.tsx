@@ -67,7 +67,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  role: z.enum(["admin", "finance", "contracts_manager", "requester", "project_manager"], {
+  role: z.enum(["admin", "finance", "contracts_manager", "financial_controller", "requester", "project_manager"], {
     required_error: "Please select a role",
   }),
   password: z.string().optional(),
@@ -293,6 +293,7 @@ export default function UsersPage() {
       case "admin": return "Administrator";
       case "finance": return "Finance Team";
       case "contracts_manager": return "Contracts Manager";
+      case "financial_controller": return "Financial Controller";
       case "requester": return "Requester";
       case "project_manager": return "Project Manager";
       default: return role;
@@ -450,6 +451,8 @@ export default function UsersPage() {
                                 ? "bg-purple-100 text-purple-800" 
                                 : user.role === "contracts_manager"
                                 ? "bg-orange-100 text-orange-800"
+                                : user.role === "financial_controller"
+                                ? "bg-indigo-100 text-indigo-800"
                                 : user.role === "project_manager"
                                 ? "bg-teal-100 text-teal-800"
                                 : "bg-green-100 text-green-800"
@@ -580,6 +583,8 @@ export default function UsersPage() {
                                   ? "bg-purple-100 text-purple-800" 
                                   : user.role === "contracts_manager"
                                   ? "bg-orange-100 text-orange-800"
+                                  : user.role === "financial_controller"
+                                  ? "bg-indigo-100 text-indigo-800"
                                   : user.role === "project_manager"
                                   ? "bg-teal-100 text-teal-800"
                                   : "bg-green-100 text-green-800"
@@ -896,6 +901,7 @@ export default function UsersPage() {
                         <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="finance">Finance Team</SelectItem>
                         <SelectItem value="contracts_manager">Contracts Manager</SelectItem>
+                        <SelectItem value="financial_controller">Financial Controller</SelectItem>
                         <SelectItem value="project_manager">Project Manager</SelectItem>
                         <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>

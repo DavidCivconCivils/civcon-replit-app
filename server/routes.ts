@@ -2604,16 +2604,21 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
       
-      const { status, poNumber, rejectionReason } = req.body;
-      if (!status || !['pending', 'contracts_approved', 'approved', 'rejected', 'cancelled'].includes(status)) {
+      const { status, poNumber, rejectionReason, financialControllerNote } = req.body;
+      if (!status || !['pending', 'contracts_approved', 'financial_controller_approved', 'approved', 'rejected', 'cancelled'].includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
       }
-      
+
       // If approving, require a PO number
       if (status === 'approved' && !poNumber) {
         return res.status(400).json({ message: "Purchase Order number is required for approval" });
       }
-      
+
+      // Financial Controller approval requires an allocation note for the finance team
+      if (status === 'financial_controller_approved' && !financialControllerNote?.trim()) {
+        return res.status(400).json({ message: "A note for the finance team is required" });
+      }
+
       // If rejecting, require a reason
       if (status === 'rejected' && !rejectionReason) {
         return res.status(400).json({ message: "Rejection reason is required" });
@@ -2627,22 +2632,26 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
       const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
+      const isFinancialController = req.user.role === 'financial_controller'; // FC-only — admin does NOT bypass this gate
       const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
-      
+
       // New workflow validation:
       // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
-      // - Contracts_approved: Can be approved by finance/admin (goes to approved) 
-      // - Any status: Can be rejected by contracts manager, finance, or admin
+      // - Contracts_approved: Can be approved by financial controller, with a note (goes to financial_controller_approved)
+      // - Financial_controller_approved: Can be approved by finance/admin (goes to approved)
+      // - Any status: Can be rejected by contracts manager, financial controller, finance, or admin
       // - Only requester can cancel
-      
+
       let hasPermission = false;
-      
+
       if (status === 'contracts_approved' && isContractsManager && requisition.status?.toLowerCase() === 'pending') {
         hasPermission = true; // Contracts manager or admin approving pending requisition
-      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status?.toLowerCase() === 'contracts_approved') {
-        hasPermission = true; // Finance or admin approving contracts-approved requisition
-      } else if (status === 'rejected' && (isContractsManager || isFinanceOrAdmin)) {
-        hasPermission = true; // Contracts manager, finance, or admin can reject
+      } else if (status === 'financial_controller_approved' && isFinancialController && requisition.status?.toLowerCase() === 'contracts_approved') {
+        hasPermission = true; // Financial controller approving contracts-approved requisition
+      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status?.toLowerCase() === 'financial_controller_approved') {
+        hasPermission = true; // Finance or admin approving financial-controller-approved requisition
+      } else if (status === 'rejected' && (isContractsManager || isFinancialController || isFinanceOrAdmin)) {
+        hasPermission = true; // Contracts manager, financial controller, finance, or admin can reject
       } else if (status === 'cancelled' && isRequester) {
         hasPermission = true; // Requester can cancel their own requisition
       }
@@ -2668,6 +2677,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           updateData.contractsApprovedByName = approverName;
         }
       }
+
+      // Track financial controller approval (and capture the allocation note for finance)
+      if (status === 'financial_controller_approved' && isFinancialController) {
+        updateData.financialControllerApprovedById = req.user.id;
+        updateData.financialControllerApprovedAt = new Date();
+        updateData.financialControllerNote = financialControllerNote.trim();
+        const fcApprover = await storage.getUser(req.user.id);
+        if (fcApprover) {
+          const fcApproverName = `${fcApprover.firstName || ''} ${fcApprover.lastName || ''}`.trim() || fcApprover.email;
+          updateData.financialControllerApprovedByName = fcApproverName;
+        }
+      }
       
       // CRITICAL FIX: If approving to final status, check for duplicate PO number BEFORE updating requisition
       if (status === 'approved' && poNumber) {
@@ -2688,6 +2709,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const supplier = await storage.getSupplier(requisition.supplierId);
         let action = 'requisition_status_changed';
         if (status === 'contracts_approved') action = 'requisition_contracts_approved';
+        else if (status === 'financial_controller_approved') action = 'requisition_financial_controller_approved';
         else if (status === 'approved') action = 'requisition_approved';
         else if (status === 'rejected') action = 'requisition_rejected';
         else if (status === 'cancelled') action = 'requisition_cancelled';
@@ -2707,7 +2729,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             supplierName: supplier?.name,
             totalAmount: requisition.totalAmount,
             poNumber: poNumber || undefined,
-            rejectionReason: rejectionReason || undefined
+            rejectionReason: rejectionReason || undefined,
+            financialControllerNote: status === 'financial_controller_approved' ? financialControllerNote?.trim() : undefined
           },
           ipAddress: req.ip || 'unknown',
           userAgent: req.headers['user-agent'] || undefined
@@ -2832,7 +2855,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           purchaseOrder
         });
       } else if (status === 'contracts_approved') {
-        // Contracts manager has approved - notify both requester and finance/admin
+        // Contracts manager has approved - notify requester and the financial controller(s)
         const userId = req.user.id;
         try {
           const user = await storage.getUser(userId);
@@ -2850,7 +2873,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               user.firstName + ' ' + user.lastName
             );
 
-            // Notify finance/admin that requisition is ready for final approval
+            // Notify financial controller(s) that the requisition is ready for their review
             await notificationService.notifyContractsManagerApproval(
               requisition.id,
               requisition.requisitionNumber,
@@ -2886,7 +2909,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 to: procurementEmail,
                 cc: requester.email,
                 subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
-                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for finance review and purchase order creation.`,
+                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for Financial Controller review.`,
                 html: `
                   <h1>Requisition Approved by ${approverName}</h1>
                   <p>A purchase requisition has been approved and is ready for the next stage of processing:</p>
@@ -2897,9 +2920,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                     <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
                     <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
                     <li><strong>Approved By:</strong> ${approverName}</li>
-                    <li><strong>Status:</strong> Ready for Finance Review</li>
+                    <li><strong>Status:</strong> Ready for Financial Controller Review</li>
                   </ul>
-                  <p><strong>Next Action:</strong> This requisition is now ready for finance team review and purchase order creation.</p>
+                  <p><strong>Next Action:</strong> This requisition is now ready for Financial Controller review before it proceeds to the finance team.</p>
                   <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
                 `,
                 attachments: [
@@ -2922,7 +2945,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
                 to: requester.email || 'requester@example.com',
                 subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
-                text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with Finance for final approval.`,
+                text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with the Financial Controller for review.`,
                 html: `
                   <h1>Approval Received</h1>
                   <p>Dear ${requester.firstName || 'User'},</p>
@@ -2931,9 +2954,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                     <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
                     <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
                     <li><strong>Approved by:</strong> ${approverName}</li>
-                    <li><strong>Next Step:</strong> Finance Team Review</li>
+                    <li><strong>Next Step:</strong> Financial Controller Review</li>
                   </ul>
-                  <p>Your requisition is now with the Finance team for final approval and purchase order generation.</p>
+                  <p>Your requisition is now with the Financial Controller for review before it proceeds to the finance team.</p>
                   <p>Regards,<br>Civcon Civil Engineering Ltd</p>
                 `,
                 emailType: 'requisition_contracts_approval',
@@ -2949,6 +2972,106 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }
         } catch (emailError) {
           console.error('Non-fatal: contracts approval notification failed:', emailError);
+        }
+      } else if (status === 'financial_controller_approved') {
+        // Financial controller has approved with an allocation note - notify and email the finance team
+        const userId = req.user.id;
+        const note = financialControllerNote.trim();
+        try {
+          const user = await storage.getUser(userId);
+          const requester = await storage.getUser(requisition.requestedById);
+
+          if (user) {
+            const { notificationService } = await import('./notificationService');
+            const fcName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Financial Controller';
+
+            // In-app notify finance/admin that the requisition is ready for final approval + PO, including the note
+            await notificationService.notifyFinancialControllerApproval(
+              requisition.id,
+              requisition.requisitionNumber,
+              fcName,
+              requisition.totalAmount.toString(),
+              note
+            );
+
+            // Confirm to the requester that the requisition is progressing
+            if (requester) {
+              await notificationService.notifyStatusChange(
+                requisition.requestedById,
+                'requisition',
+                requisition.id,
+                requisition.requisitionNumber,
+                'contracts_approved',
+                'financial_controller_approved'
+              );
+            }
+
+            const project = await storage.getProject(requisition.projectId);
+            const supplier = await storage.getSupplier(requisition.supplierId);
+
+            if (project && supplier && requester) {
+              const { emailQueueService } = await import('./emailQueue');
+              const { generatePDF } = await import('./pdf');
+
+              const requisitionItems = await storage.getRequisitionItems(requisition.id);
+              const pdfBuffer = await generatePDF('requisition', {
+                requisition,
+                items: requisitionItems,
+                project,
+                supplier,
+                user: requester
+              });
+
+              // Build the finance team recipient list (finance + admin users)
+              const allUsers = await storage.getUsers();
+              const financeRecipients = allUsers
+                .filter(u => (u.role === 'finance' || u.role === 'admin') && u.isActive !== false && u.email)
+                .map(u => u.email);
+              const toAddress = financeRecipients.length > 0
+                ? financeRecipients.join(', ')
+                : (process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk');
+
+              const financeEmailResult = await emailQueueService.sendEmailImmediately({
+                to: toAddress,
+                subject: `Requisition ${requisition.requisitionNumber} ready for PO — approved by ${fcName}`,
+                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\nAllocation note from the Financial Controller:\n${note}`,
+                html: `
+                  <h1>Requisition Ready for Finance / PO</h1>
+                  <p>Purchase requisition <strong>${requisition.requisitionNumber}</strong> has been approved by the Financial Controller and is ready for final finance approval and purchase order creation:</p>
+                  <ul>
+                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
+                    <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+                    <li><strong>Supplier:</strong> ${supplier.name}</li>
+                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
+                    <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
+                    <li><strong>Approved By (Financial Controller):</strong> ${fcName}</li>
+                  </ul>
+                  <div style="background-color:#eef2ff;border-left:4px solid #6366f1;padding:12px 16px;margin:16px 0;border-radius:6px;">
+                    <p style="margin:0 0 4px 0;"><strong>Allocation note for the Finance Team:</strong></p>
+                    <p style="margin:0;white-space:pre-wrap;">${note}</p>
+                  </div>
+                  <p><strong>Next Action:</strong> Finance to give final approval and create the purchase order.</p>
+                  <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+                `,
+                attachments: [
+                  {
+                    filename: `${requisition.requisitionNumber}-fc-approved.pdf`,
+                    content: pdfBuffer
+                  }
+                ],
+                emailType: 'requisition_financial_controller_approval',
+                entityId: requisition.id,
+                createdBy: req.user.id
+              });
+
+              console.log(`Finance notification (FC approval): ${financeEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (!financeEmailResult.success) {
+                console.error('Failed to email finance about FC approval:', financeEmailResult.error);
+              }
+            }
+          }
+        } catch (emailError) {
+          console.error('Non-fatal: financial controller approval notification failed:', emailError);
         }
       } else if (status === 'rejected') {
         // Send email notification about rejection
@@ -5486,7 +5609,7 @@ All updates are now active in your Civcon Office system.
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
-          WHERE r.status = 'contracts_approved'
+          WHERE r.status = 'financial_controller_approved'
           ORDER BY r.updated_at ASC
           LIMIT 5
         `),
