@@ -772,10 +772,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="mb-4 bg-neutral-secondary border w-full grid grid-cols-3 h-auto">
-              <TabsTrigger value="basic-info" className="text-xs sm:text-sm px-2 py-2">Basic Info</TabsTrigger>
-              <TabsTrigger value="items-info" className="text-xs sm:text-sm px-2 py-2">Items & Delivery</TabsTrigger>
-              <TabsTrigger value="delivery-info" className="text-xs sm:text-sm px-2 py-2">Review & Submit</TabsTrigger>
+            <TabsList className="mb-4 bg-neutral-secondary border w-full h-auto">
+              <TabsTrigger value="basic-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Basic Info</TabsTrigger>
+              <TabsTrigger value="items-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Items & Delivery</TabsTrigger>
+              <TabsTrigger value="delivery-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Review & Submit</TabsTrigger>
             </TabsList>
 
             {/* Basic Info Tab */}
@@ -872,7 +872,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           placeholder="Search projects..."
                           emptyText="No projects found"
                           showAddNew={false}
-                          className="w-full"
+                          width="w-full"
+                          className="w-full max-w-[calc(100vw-2rem)]"
                         />
                       </FormControl>
                       <FormMessage />
@@ -904,7 +905,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             placeholder="Search suppliers..."
                             emptyText="No suppliers found"
                             showAddNew={false}
-                            className="w-full"
+                            width="w-full"
+                            className="w-full max-w-[calc(100vw-2rem)]"
                           />
                         </FormControl>
                         <FormMessage />
@@ -929,7 +931,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             placeholder="Search subcontractors..."
                             emptyText="No subcontractors found"
                             showAddNew={false}
-                            className="w-full"
+                            width="w-full"
+                            className="w-full max-w-[calc(100vw-2rem)]"
                           />
                         </FormControl>
                         <FormMessage />
@@ -1108,6 +1111,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       onClose={() => setDropdownOpen(null)}
                                       triggerRef={{ current: triggerRefs.current[`desc-${index}`] }}
                                       maxHeight="18rem"
+                                      className="max-w-[calc(100vw-2rem)]"
                                     >
                                       {(() => {
                                         const filteredItems = getFilteredSupplierItems(field.value || "", supplierItems);
@@ -1227,6 +1231,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     onClose={() => setDropdownOpen(null)}
                                     triggerRef={{ current: triggerRefs.current[`unit-${index}`] }}
                                     maxHeight="15rem"
+                                    className="max-w-[calc(100vw-2rem)]"
                                   >
                                     {[
                                       "Each", "Meters", "Kg", "Box", "Day", "Hour", "Liter", "Roll", 
@@ -1386,6 +1391,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     onClose={() => setDropdownOpen(null)}
                                     triggerRef={{ current: triggerRefs.current[`mobile-desc-${index}`] }}
                                     maxHeight="18rem"
+                                    className="max-w-[calc(100vw-2rem)]"
                                   >
                                     {(() => {
                                       const filteredItems = getFilteredSupplierItems(field.value || "", supplierItems);
@@ -1448,7 +1454,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         />
 
                         {/* Quantity and Unit Row */}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <FormField
                             control={form.control}
                             name={`items.${index}.quantity`}
@@ -2017,7 +2023,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 } : null)} 
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                   Unit

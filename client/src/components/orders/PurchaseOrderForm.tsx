@@ -105,7 +105,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px]">
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create Purchase Order</DialogTitle>
         </DialogHeader>
@@ -127,7 +127,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                 user,
               }}
             />
-            <DialogFooter className="flex justify-between">
+            <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-between">
               <Button variant="outline" onClick={() => setPreviewMode(false)}>
                 Back to Edit
               </Button>
@@ -154,7 +154,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                           <SelectValue placeholder="Select a requisition" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
+                      <SelectContent className="max-w-[calc(100vw-2rem)] max-h-[40vh] overflow-y-auto">
                         {isLoading ? (
                           <SelectItem value="loading" disabled>Loading...</SelectItem>
                         ) : requisitions && requisitions.length > 0 ? (
@@ -202,7 +202,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
+                      <SelectContent className="max-w-[calc(100vw-2rem)] max-h-[40vh] overflow-y-auto">
                         <SelectItem value="issued">Issued</SelectItem>
                         <SelectItem value="in progress">In Progress</SelectItem>
                         <SelectItem value="delivered">Delivered</SelectItem>
@@ -217,7 +217,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
               {requisitionDetails && (
                 <div className="border rounded-md p-4 bg-neutral/20">
                   <h4 className="font-medium mb-2">Requisition Details</h4>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                     <div>
                       <span className="text-neutral-textLight">Requisition Number:</span>
                       <p>{requisitionDetails.requisitionNumber}</p>

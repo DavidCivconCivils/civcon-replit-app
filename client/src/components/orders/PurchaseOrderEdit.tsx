@@ -256,7 +256,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                             <SelectValue placeholder="Select status" />
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
+                        <SelectContent className="max-w-[calc(100vw-2rem)] max-h-[40vh] overflow-y-auto">
                           <SelectItem value="draft">Draft</SelectItem>
                           <SelectItem value="issued">Issued</SelectItem>
                           <SelectItem value="confirmed">Confirmed</SelectItem>
@@ -317,14 +317,14 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[400px] p-0">
+                          <PopoverContent className="w-[400px] max-w-[calc(100vw-2rem)] p-0">
                             <Command shouldFilter={false}>
                               <CommandInput 
                                 placeholder="Search projects..." 
                                 value={projectSearchTerm}
                                 onValueChange={setProjectSearchTerm}
                               />
-                              <CommandList>
+                              <CommandList className="max-h-[40vh] overflow-y-auto">
                                 <CommandEmpty>No projects found.</CommandEmpty>
                                 <CommandGroup>
                                   {projects
@@ -448,8 +448,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
               ) : (
                 <div className="space-y-4">
                   {fields.map((field, index) => (
-                    <div key={field.id} className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border rounded-lg">
-                      <div className="md:col-span-2">
+                    <div key={field.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 p-4 border rounded-lg">
+                      <div className="sm:col-span-2 md:col-span-2">
                         <FormField
                           control={form.control}
                           name={`items.${index}.description`}
@@ -513,13 +513,13 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                         />
                       </div>
                       
-                      <div className="flex items-end">
+                      <div className="flex items-end sm:col-span-2 md:col-span-1">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
                           onClick={() => remove(index)}
-                          className="text-red-600 hover:text-red-700"
+                          className="text-red-600 hover:text-red-700 w-full md:w-auto"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -559,11 +559,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           )}
 
           {/* Form Actions */}
-          <div className="flex gap-2 pt-4">
-            <Button 
-              type="submit" 
+          <div className="flex flex-col gap-2 pt-4 sm:flex-row">
+            <Button
+              type="submit"
               disabled={updatePurchaseOrderMutation.isPending}
-              className="flex items-center gap-2"
+              className="flex items-center justify-center gap-2 w-full sm:w-auto"
             >
               {updatePurchaseOrderMutation.isPending ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
@@ -572,7 +572,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
               )}
               Save Changes
             </Button>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">
               Cancel
             </Button>
           </div>
