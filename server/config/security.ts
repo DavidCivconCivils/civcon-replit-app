@@ -45,7 +45,7 @@ export function addSecurityHeaders(req: any, res: any, next: any) {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "connect-src 'self' wss: ws:",
-      "frame-ancestors 'self' https://*.replit.dev https://*.replit.app https://replit.com",
+      "frame-ancestors 'self' https://*.replit.dev https://*.worf.replit.dev https://*.replit.app https://replit.com",
     ].join('; ')
   );
 
