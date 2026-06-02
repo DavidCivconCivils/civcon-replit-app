@@ -3,35 +3,27 @@
  *
  *   tsx scripts/inspect-users-table.ts
  *
- * Read-only except for one isolated UPDATE+SELECT probe on a single row that it
- * sets back afterward. Reveals column definition, triggers, and rules that could
- * be overriding writes to is_active.
+ * Shows the set_timestamp trigger function source, then runs an UPDATE+RETURNING
+ * + re-select probe to prove whether writes persist.
  */
 import { neon } from "@neondatabase/serverless";
 
 const sql = neon(process.env.DATABASE_URL!);
 
 async function main() {
-  console.log("\n===== is_active COLUMN DEFINITION =====");
-  const cols = await sql`
-    SELECT column_name, data_type, column_default, is_nullable, is_generated, generation_expression
-    FROM information_schema.columns
-    WHERE table_name = 'users' AND column_name = 'is_active'`;
-  console.log(cols);
-
-  console.log("\n===== TRIGGERS ON users =====");
-  const triggers = await sql`
-    SELECT tgname, pg_get_triggerdef(t.oid) AS def
-    FROM pg_trigger t
-    WHERE t.tgrelid = 'users'::regclass AND NOT t.tgisinternal`;
-  console.log(triggers.length ? triggers : "(none)");
-
-  console.log("\n===== RULES ON users =====");
-  const rules = await sql`SELECT rulename, definition FROM pg_rules WHERE tablename = 'users'`;
-  console.log(rules.length ? rules : "(none)");
+  console.log("\n===== trigger_set_timestamp() SOURCE =====");
+  try {
+    const fn = await sql`SELECT pg_get_functiondef(p.oid) AS def
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE p.proname = 'trigger_set_timestamp'`;
+    for (const row of fn) console.log(row.def);
+    if (!fn.length) console.log("(function not found)");
+  } catch (e) {
+    console.log("could not read function:", (e as Error).message);
+  }
 
   console.log("\n===== RAW UPDATE PROBE (admin@civconcivils.co.uk) =====");
-  const beforeRow = await sql`SELECT email, is_active FROM users WHERE email = 'admin@civconcivils.co.uk'`;
+  const beforeRow = await sql`SELECT email, is_active, updated_at FROM users WHERE email = 'admin@civconcivils.co.uk'`;
   console.log("before:", beforeRow);
 
   const updated = await sql`UPDATE users SET is_active = true WHERE email = 'admin@civconcivils.co.uk' RETURNING email, is_active`;
@@ -40,10 +32,19 @@ async function main() {
   const afterRow = await sql`SELECT email, is_active FROM users WHERE email = 'admin@civconcivils.co.uk'`;
   console.log("after re-select:", afterRow);
 
-  console.log("\nInterpretation:");
-  console.log(" - If RETURNING shows true but re-select shows false  -> a trigger/rule reverts it.");
-  console.log(" - If RETURNING itself shows false                    -> a BEFORE trigger forces it.");
-  console.log(" - If after re-select shows true                      -> writes DO persist (earlier ORM update was the problem).");
+  console.log("\n===== PROBE WITH TRIGGER DISABLED =====");
+  try {
+    await sql`ALTER TABLE users DISABLE TRIGGER set_timestamp`;
+    const upd2 = await sql`UPDATE users SET is_active = true WHERE email = 'admin@civconcivils.co.uk' RETURNING email, is_active`;
+    console.log("UPDATE (trigger disabled) RETURNING:", upd2);
+    const after2 = await sql`SELECT email, is_active FROM users WHERE email = 'admin@civconcivils.co.uk'`;
+    console.log("after re-select (trigger disabled):", after2);
+    await sql`ALTER TABLE users ENABLE TRIGGER set_timestamp`;
+    console.log("(trigger re-enabled)");
+  } catch (e) {
+    console.log("disabled-trigger probe failed:", (e as Error).message);
+    try { await sql`ALTER TABLE users ENABLE TRIGGER set_timestamp`; } catch {}
+  }
 
   process.exit(0);
 }
