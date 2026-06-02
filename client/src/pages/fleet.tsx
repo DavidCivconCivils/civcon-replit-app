@@ -11,7 +11,17 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  ResponsiveTable,
+  ResponsiveTableHeader,
+  ResponsiveTableBody,
+  ResponsiveTableRow,
+  ResponsiveTableCell,
+  ResponsiveTableHeaderCell,
+  ResponsiveTableActions,
+  MobileCardList,
+  MobileCardItem,
+} from "@/components/ui/responsive-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
@@ -552,15 +562,18 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
   };
 
   // Sortable header component
-  const SortableHeader = ({ field, children }: { field: SortField; children: React.ReactNode }) => {
+  const SortableHeader = ({ field, children, ...rest }: { field: SortField; children: React.ReactNode; hideOnMobile?: boolean; hideOnTablet?: boolean; essential?: boolean }) => {
     const isActive = sortField === field;
     return (
-      <TableHead 
+      <ResponsiveTableHeaderCell
+        {...rest}
         className="cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-800"
-        onClick={() => onSort(field)}
-        data-testid={`header-sort-${field}`}
       >
-        <div className="flex items-center gap-1">
+        <div
+          className="flex items-center gap-1"
+          onClick={() => onSort(field)}
+          data-testid={`header-sort-${field}`}
+        >
           {children}
           {isActive ? (
             sortDirection === "asc" ? (
@@ -572,38 +585,39 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
             <ArrowUpDown className="h-4 w-4 text-gray-400" />
           )}
         </div>
-      </TableHead>
+      </ResponsiveTableHeaderCell>
     );
   };
 
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableHeader field="registration">Registration</SortableHeader>
-                <SortableHeader field="make">Make / Model</SortableHeader>
-                <TableHead>Driver</TableHead>
-                <SortableHeader field="motDate">MOT Date</SortableHeader>
-                <TableHead>Tax Date</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        {/* Desktop Table */}
+        <div className="hidden md:block">
+          <ResponsiveTable>
+            <ResponsiveTableHeader>
+              <ResponsiveTableRow>
+                <SortableHeader field="registration" essential>Registration</SortableHeader>
+                <SortableHeader field="make" hideOnMobile>Make / Model</SortableHeader>
+                <ResponsiveTableHeaderCell hideOnTablet>Driver</ResponsiveTableHeaderCell>
+                <SortableHeader field="motDate" hideOnMobile>MOT Date</SortableHeader>
+                <ResponsiveTableHeaderCell hideOnTablet>Tax Date</ResponsiveTableHeaderCell>
+                <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                <ResponsiveTableHeaderCell essential className="text-right">Actions</ResponsiveTableHeaderCell>
+              </ResponsiveTableRow>
+            </ResponsiveTableHeader>
+            <ResponsiveTableBody>
               {vehicles.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-gray-500">
+                <ResponsiveTableRow>
+                  <ResponsiveTableCell essential colSpan={7} className="text-center py-8 text-gray-500">
                     No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
-                  </TableCell>
-                </TableRow>
+                  </ResponsiveTableCell>
+                </ResponsiveTableRow>
               ) : (
                 vehicles.map((vehicle) => (
-                  <TableRow key={vehicle.id} data-testid={`row-vehicle-${vehicle.id}`}>
-                    <TableCell>
-                      <Badge 
+                  <ResponsiveTableRow key={vehicle.id} data-testid={`row-vehicle-${vehicle.id}`}>
+                    <ResponsiveTableCell essential>
+                      <Badge
                         className="font-mono text-sm bg-yellow-400 text-black hover:bg-yellow-500 hover:scale-105 px-3 py-1 cursor-pointer transition-transform"
                         data-testid={`badge-registration-${vehicle.id}`}
                         onClick={() => onViewDetails(vehicle)}
@@ -613,13 +627,13 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                       >
                         {vehicle.registration}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnMobile>
                       <span className="font-medium">{vehicle.make}</span>
                       <span className="text-gray-500 ml-1">{vehicle.model}</span>
-                    </TableCell>
-                    <TableCell>{vehicle.driver || "-"}</TableCell>
-                    <TableCell>
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnTablet>{vehicle.driver || "-"}</ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnMobile>
                       <div className="flex items-center gap-1.5">
                         <span className={
                           getDateStatus(vehicle.motDate) === "expired" ? "text-red-700 font-bold" :
@@ -640,45 +654,160 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                           </Button>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell>
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnTablet>
                       <span className={
                         getDateStatus(vehicle.taxDate) === "expired" ? "text-red-700 font-bold" :
                         getDateStatus(vehicle.taxDate) === "expiring-soon" ? "text-orange-600 font-semibold" : ""
                       }>
                         {formatDateDisplay(vehicle.taxDate)}
                       </span>
-                    </TableCell>
-                    <TableCell>
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell essential>
                       <Badge variant={vehicle.status === "active" ? "default" : "secondary"}>
                         {vehicle.status}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button 
-                          variant="ghost" 
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell essential className="text-right">
+                      <ResponsiveTableActions className="justify-end">
+                        <Button
+                          variant="ghost"
                           size="icon"
                           onClick={() => onEdit(vehicle)}
                           data-testid={`button-edit-${vehicle.id}`}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
+                        <Button
+                          variant="ghost"
                           size="icon"
                           onClick={() => onDelete(vehicle.id)}
                           data-testid={`button-delete-${vehicle.id}`}
                         >
                           <Trash2 className="h-4 w-4 text-red-500" />
                         </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                      </ResponsiveTableActions>
+                    </ResponsiveTableCell>
+                  </ResponsiveTableRow>
                 ))
               )}
-            </TableBody>
-          </Table>
+            </ResponsiveTableBody>
+          </ResponsiveTable>
+        </div>
+
+        {/* Mobile Card View */}
+        <div className="md:hidden p-3">
+          {vehicles.length === 0 ? (
+            <div className="text-center py-8 text-gray-500">
+              No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
+            </div>
+          ) : (
+            <MobileCardList>
+              {vehicles.map((vehicle) => {
+                const motStatus = getDateStatus(vehicle.motDate);
+                const taxStatus = getDateStatus(vehicle.taxDate);
+                return (
+                  <MobileCardItem
+                    key={vehicle.id}
+                    onClick={() => onViewDetails(vehicle)}
+                    className="rounded-xl shadow-sm border border-slate-100"
+                    data-testid={`card-vehicle-${vehicle.id}`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-start gap-2">
+                        <div className="flex-1 min-w-0">
+                          <Badge
+                            className="font-mono text-sm bg-yellow-400 text-black hover:bg-yellow-500 px-3 py-1"
+                            data-testid={`badge-registration-${vehicle.id}`}
+                          >
+                            {vehicle.registration}
+                          </Badge>
+                          <p className="text-sm text-slate-700 mt-1.5">
+                            <span className="font-medium">{vehicle.make}</span>
+                            <span className="text-slate-500 ml-1">{vehicle.model}</span>
+                          </p>
+                        </div>
+                        <Badge variant={vehicle.status === "active" ? "default" : "secondary"}>
+                          {vehicle.status}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Driver</p>
+                          <p className="text-slate-700 mt-0.5 truncate">{vehicle.driver || "-"}</p>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">MOT Date</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className={
+                              motStatus === "expired" ? "text-red-700 font-bold" :
+                              motStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-slate-700"
+                            }>
+                              {formatDateDisplay(vehicle.motDate)}
+                            </span>
+                            {motStatus === "expired" && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5 text-red-500 hover:text-red-700"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRefreshMot(vehicle);
+                                }}
+                                disabled={refreshingIds.has(vehicle.id)}
+                                title="Refresh MOT from DVSA"
+                              >
+                                <RefreshCw className={`h-3 w-3 ${refreshingIds.has(vehicle.id) ? "animate-spin" : ""}`} />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Tax Date</p>
+                          <p className={`mt-0.5 ${
+                            taxStatus === "expired" ? "text-red-700 font-bold" :
+                            taxStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-slate-700"
+                          }`}>
+                            {formatDateDisplay(vehicle.taxDate)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-10 px-3 rounded-lg font-medium"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(vehicle);
+                          }}
+                          data-testid={`button-edit-${vehicle.id}`}
+                        >
+                          <Edit className="h-4 w-4 mr-1.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-10 px-3 text-red-600 border-red-200 hover:bg-red-50 rounded-lg font-medium"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(vehicle.id);
+                          }}
+                          data-testid={`button-delete-${vehicle.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1.5" />
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  </MobileCardItem>
+                );
+              })}
+            </MobileCardList>
+          )}
         </div>
       </CardContent>
     </Card>

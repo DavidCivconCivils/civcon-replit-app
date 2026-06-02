@@ -2,14 +2,17 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from "@/components/ui/table";
+import {
+  ResponsiveTable,
+  ResponsiveTableHeader,
+  ResponsiveTableBody,
+  ResponsiveTableRow,
+  ResponsiveTableCell,
+  ResponsiveTableHeaderCell,
+  ResponsiveTableActions,
+  MobileCardList,
+  MobileCardItem,
+} from "@/components/ui/responsive-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -419,78 +422,146 @@ export default function SupplierItems() {
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
             </div>
           ) : filteredItems && filteredItems.length > 0 ? (
-            <div className="border rounded-md overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Item Name</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Unit Price</TableHead>
-                    <TableHead>Unit</TableHead>
-                    <TableHead className="w-[100px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.itemName}</TableCell>
-                      <TableCell>{item.description || "—"}</TableCell>
-                      <TableCell>{formatCurrency(parseFloat(item.unitPrice.toString()))}</TableCell>
-                      <TableCell>{item.unit}</TableCell>
-                      <TableCell>
-                        <div className="flex space-x-1">
-                          <TooltipProvider>
-                            {/* Primary Action: Edit (always visible) */}
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleEdit(item)}
-                                  className="h-8 w-8"
-                                  data-testid={`button-edit-item-${item.id}`}
-                                >
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                              </TooltipTrigger>
-                              <TooltipContent>Edit Item</TooltipContent>
-                            </Tooltip>
-
-                            {/* Secondary Actions: Dropdown Menu */}
-                            <DropdownMenu>
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block border rounded-md overflow-hidden">
+                <ResponsiveTable>
+                  <ResponsiveTableHeader>
+                    <ResponsiveTableRow>
+                      <ResponsiveTableHeaderCell essential>Item Name</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>Description</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Unit Price</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Unit</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential className="w-[100px]">Actions</ResponsiveTableHeaderCell>
+                    </ResponsiveTableRow>
+                  </ResponsiveTableHeader>
+                  <ResponsiveTableBody>
+                    {filteredItems.map((item) => (
+                      <ResponsiveTableRow key={item.id}>
+                        <ResponsiveTableCell essential className="font-medium">{item.itemName}</ResponsiveTableCell>
+                        <ResponsiveTableCell hideOnMobile>{item.description || "—"}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential>{formatCurrency(parseFloat(item.unitPrice.toString()))}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential>{item.unit}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential>
+                          <ResponsiveTableActions>
+                            <TooltipProvider>
+                              {/* Primary Action: Edit (always visible) */}
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-8 w-8"
-                                      data-testid={`button-actions-item-${item.id}`}
-                                    >
-                                      <MoreVertical className="h-4 w-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleEdit(item)}
+                                    className="h-8 w-8"
+                                    data-testid={`button-edit-item-${item.id}`}
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                  </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>More Actions</TooltipContent>
+                                <TooltipContent>Edit Item</TooltipContent>
                               </Tooltip>
-                              <DropdownMenuContent align="end" className="w-40">
-                                <DropdownMenuItem 
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={() => handleDelete(item.id)}
-                                >
-                                  <Trash2 size={14} className="mr-2" />
-                                  Delete Item
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TooltipProvider>
+
+                              {/* Secondary Actions: Dropdown Menu */}
+                              <DropdownMenu>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8"
+                                        data-testid={`button-actions-item-${item.id}`}
+                                      >
+                                        <MoreVertical className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                  </TooltipTrigger>
+                                  <TooltipContent>More Actions</TooltipContent>
+                                </Tooltip>
+                                <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => handleDelete(item.id)}
+                                  >
+                                    <Trash2 size={14} className="mr-2" />
+                                    Delete Item
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TooltipProvider>
+                          </ResponsiveTableActions>
+                        </ResponsiveTableCell>
+                      </ResponsiveTableRow>
+                    ))}
+                  </ResponsiveTableBody>
+                </ResponsiveTable>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="md:hidden">
+                <MobileCardList>
+                  {filteredItems.map((item) => (
+                    <MobileCardItem key={item.id} className="bg-white border-slate-100 rounded-xl shadow-sm border">
+                      <div className="space-y-3">
+                        <div className="flex justify-between items-start gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-800 truncate">{item.itemName}</p>
+                            {item.description && (
+                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.description}</p>
+                            )}
+                          </div>
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <div className="flex space-x-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEdit(item)}
+                                className="h-9 w-9"
+                                data-testid={`button-edit-item-${item.id}`}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-9 w-9"
+                                    data-testid={`button-actions-item-${item.id}`}
+                                  >
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onClick={() => handleDelete(item.id)}
+                                  >
+                                    <Trash2 size={14} className="mr-2" />
+                                    Delete Item
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </div>
                         </div>
-                      </TableCell>
-                    </TableRow>
+
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                          <div>
+                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit Price</p>
+                            <p className="font-semibold text-slate-800 mt-0.5">{formatCurrency(parseFloat(item.unitPrice.toString()))}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit</p>
+                            <p className="text-slate-700 mt-0.5">{item.unit}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </MobileCardItem>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
+                </MobileCardList>
+              </div>
+            </>
           ) : (
             <div className="text-center p-8">
               <p className="text-neutral-textLight mb-4">

@@ -10,7 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  ResponsiveTable,
+  ResponsiveTableHeader,
+  ResponsiveTableBody,
+  ResponsiveTableRow,
+  ResponsiveTableCell,
+  ResponsiveTableHeaderCell,
+  ResponsiveTableActions,
+  MobileCardList,
+  MobileCardItem,
+} from "@/components/ui/responsive-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
@@ -267,59 +277,125 @@ export default function CompliancePage() {
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Policy Number</TableHead>
-                      <TableHead>Insurer</TableHead>
-                      <TableHead>Start Date</TableHead>
-                      <TableHead>Expiry Date</TableHead>
-                      <TableHead>Days Remaining</TableHead>
-                      {canWrite && <TableHead>Actions</TableHead>}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+              <>
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <ResponsiveTable>
+                    <ResponsiveTableHeader>
+                      <ResponsiveTableRow>
+                        <ResponsiveTableHeaderCell essential>Name</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Type</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Policy Number</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Insurer</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell hideOnTablet>Start Date</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Expiry Date</ResponsiveTableHeaderCell>
+                        <ResponsiveTableHeaderCell essential>Days Remaining</ResponsiveTableHeaderCell>
+                        {canWrite && <ResponsiveTableHeaderCell essential className="text-right">Actions</ResponsiveTableHeaderCell>}
+                      </ResponsiveTableRow>
+                    </ResponsiveTableHeader>
+                    <ResponsiveTableBody>
+                      {documents.map((doc) => (
+                        <ResponsiveTableRow key={doc.id} data-testid={`row-document-${doc.id}`}>
+                          <ResponsiveTableCell essential className="font-semibold">{doc.name}</ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnTablet>{doc.type}</ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnTablet>{doc.policyNumber || "-"}</ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnTablet>{doc.insurer || "-"}</ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnTablet>{formatDate(doc.startDate)}</ResponsiveTableCell>
+                          <ResponsiveTableCell essential>{formatDate(doc.expiryDate)}</ResponsiveTableCell>
+                          <ResponsiveTableCell essential>
+                            <DaysRemainingBadge expiryDate={doc.expiryDate} />
+                          </ResponsiveTableCell>
+                          {canWrite && (
+                            <ResponsiveTableCell essential className="text-right">
+                              <ResponsiveTableActions>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setEditingDocument(doc)}
+                                  data-testid={`button-edit-${doc.id}`}
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteConfirmId(doc.id)}
+                                  data-testid={`button-delete-${doc.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4 text-red-500" />
+                                </Button>
+                              </ResponsiveTableActions>
+                            </ResponsiveTableCell>
+                          )}
+                        </ResponsiveTableRow>
+                      ))}
+                    </ResponsiveTableBody>
+                  </ResponsiveTable>
+                </div>
+
+                {/* Mobile Card View */}
+                <div className="md:hidden">
+                  <MobileCardList>
                     {documents.map((doc) => (
-                      <TableRow key={doc.id} data-testid={`row-document-${doc.id}`}>
-                        <TableCell className="font-semibold">{doc.name}</TableCell>
-                        <TableCell>{doc.type}</TableCell>
-                        <TableCell>{doc.policyNumber || "-"}</TableCell>
-                        <TableCell>{doc.insurer || "-"}</TableCell>
-                        <TableCell>{formatDate(doc.startDate)}</TableCell>
-                        <TableCell>{formatDate(doc.expiryDate)}</TableCell>
-                        <TableCell>
-                          <DaysRemainingBadge expiryDate={doc.expiryDate} />
-                        </TableCell>
-                        {canWrite && (
-                          <TableCell>
-                            <div className="flex items-center gap-2">
+                      <MobileCardItem key={doc.id} className="bg-white border border-slate-100 rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-start gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-800 truncate">{doc.name}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">{doc.type}</p>
+                            </div>
+                            <DaysRemainingBadge expiryDate={doc.expiryDate} />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Expiry Date</p>
+                              <p className="text-slate-700 mt-0.5">{formatDate(doc.expiryDate)}</p>
+                            </div>
+                            <div>
+                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Start Date</p>
+                              <p className="text-slate-700 mt-0.5">{formatDate(doc.startDate)}</p>
+                            </div>
+                            <div>
+                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Policy Number</p>
+                              <p className="text-slate-700 mt-0.5 truncate">{doc.policyNumber || "-"}</p>
+                            </div>
+                            <div>
+                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Insurer</p>
+                              <p className="text-slate-700 mt-0.5 truncate">{doc.insurer || "-"}</p>
+                            </div>
+                          </div>
+
+                          {canWrite && (
+                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                               <Button
-                                variant="ghost"
-                                size="icon"
+                                variant="outline"
+                                size="sm"
+                                className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
                                 onClick={() => setEditingDocument(doc)}
-                                data-testid={`button-edit-${doc.id}`}
+                                data-testid={`button-mobile-edit-${doc.id}`}
                               >
-                                <Edit className="h-4 w-4" />
+                                <Edit className="h-4 w-4 mr-1.5" />
+                                Edit
                               </Button>
                               <Button
-                                variant="ghost"
-                                size="icon"
+                                variant="outline"
+                                size="sm"
+                                className="h-10 px-3 text-red-600 border-red-200 hover:bg-red-50 rounded-lg font-medium"
                                 onClick={() => setDeleteConfirmId(doc.id)}
-                                data-testid={`button-delete-${doc.id}`}
+                                data-testid={`button-mobile-delete-${doc.id}`}
                               >
-                                <Trash2 className="h-4 w-4 text-red-500" />
+                                <Trash2 className="h-4 w-4 mr-1.5" />
+                                Delete
                               </Button>
                             </div>
-                          </TableCell>
-                        )}
-                      </TableRow>
+                          )}
+                        </div>
+                      </MobileCardItem>
                     ))}
-                  </TableBody>
-                </Table>
-              </div>
+                  </MobileCardList>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

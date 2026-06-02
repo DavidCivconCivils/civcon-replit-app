@@ -35,6 +35,7 @@ interface ResponsiveTableCellProps {
   hideOnMobile?: boolean;
   hideOnTablet?: boolean;
   essential?: boolean;
+  colSpan?: number;
 }
 
 interface ResponsiveTableActionsProps {
@@ -84,12 +85,13 @@ export function ResponsiveTableRow({ children, className, onClick }: ResponsiveT
   );
 }
 
-export function ResponsiveTableCell({ 
-  children, 
-  className, 
-  hideOnMobile = false, 
+export function ResponsiveTableCell({
+  children,
+  className,
+  hideOnMobile = false,
   hideOnTablet = false,
-  essential = false 
+  essential = false,
+  colSpan
 }: ResponsiveTableCellProps) {
   const cellClasses = cn(
     essential && "col-essential",
@@ -99,7 +101,7 @@ export function ResponsiveTableCell({
   );
 
   return (
-    <td className={cellClasses}>
+    <td className={cellClasses} colSpan={colSpan}>
       {children}
     </td>
   );

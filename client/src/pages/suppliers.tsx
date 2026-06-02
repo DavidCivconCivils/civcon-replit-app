@@ -11,7 +11,17 @@ import { SupplierDetailsPanel } from "@/components/suppliers/SupplierDetailsPane
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  ResponsiveTable,
+  ResponsiveTableHeader,
+  ResponsiveTableBody,
+  ResponsiveTableRow,
+  ResponsiveTableCell,
+  ResponsiveTableHeaderCell,
+  ResponsiveTableActions,
+  MobileCardList,
+  MobileCardItem,
+} from "@/components/ui/responsive-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Search, GitMerge, X, ArrowUpDown, ArrowUp, ArrowDown, Check, Pencil, MapPin, Package } from "lucide-react";
@@ -604,19 +614,19 @@ export default function Suppliers() {
           ) : (
             <>
               {/* Mobile Cards View */}
-              <div className="md:hidden space-y-3 pb-4">
+              <MobileCardList className="md:hidden space-y-3 pb-4">
                 {sortedSuppliers.map((supplier) => {
                   const statusConfig = getStatusConfig(supplier);
                   const isEditingEmail = editingEmailId === supplier.id;
-                  
+
                   return (
-                    <div
+                    <MobileCardItem
                       key={supplier.id}
-                      className="bg-white rounded-xl p-4 border border-gray-200 active:bg-gray-50 transition-colors"
-                      data-testid={`card-supplier-${supplier.id}`}
+                      onClick={() => handleViewSupplier(supplier)}
+                      className="bg-white rounded-xl border border-gray-200 active:bg-gray-50 transition-colors"
                     >
                       {/* Supplier Name - 16px semibold */}
-                      <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-start justify-between mb-2" data-testid={`card-supplier-${supplier.id}`}>
                         <div className="flex-1">
                           <h3 className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
                             {supplier.name}
@@ -696,7 +706,10 @@ export default function Suppliers() {
 
                       {/* View Button - 44px height, full width */}
                       <Button
-                        onClick={() => handleViewSupplier(supplier)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleViewSupplier(supplier);
+                        }}
                         variant="outline"
                         className="w-full h-11"
                         aria-label={`View supplier details - ${supplier.name}`}
@@ -704,78 +717,79 @@ export default function Suppliers() {
                       >
                         View
                       </Button>
-                    </div>
+                    </MobileCardItem>
                   );
                 })}
-              </div>
+              </MobileCardList>
 
-              {/* Desktop Table - P0: 4 columns ONLY */}
-              <div className="hidden md:block overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-b border-gray-200 hover:bg-transparent">
-                    {/* P0: Supplier column (left-aligned) */}
-                    <TableHead 
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+              <ResponsiveTable minWidth={640}>
+                <ResponsiveTableHeader>
+                  <ResponsiveTableRow className="border-b border-gray-200 hover:bg-transparent">
+                    {/* Supplier column (left-aligned) - essential */}
+                    <ResponsiveTableHeaderCell
+                      essential
                       className="px-6 py-4 text-left cursor-pointer group hover:bg-gray-50 transition-colors"
-                      onClick={() => handleSort('name')}
-                      style={{ minWidth: '200px' }}
                     >
-                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <div
+                        className="flex items-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide"
+                        onClick={() => handleSort('name')}
+                      >
                         Supplier
                         <SortIndicator field="name" />
                       </div>
-                    </TableHead>
-                    
-                    {/* P0: Contact/Email column (left-aligned) */}
-                    <TableHead 
+                    </ResponsiveTableHeaderCell>
+
+                    {/* Email column (left-aligned) - hidden on mobile */}
+                    <ResponsiveTableHeaderCell
+                      hideOnMobile
                       className="px-4 py-4 text-left"
-                      style={{ minWidth: '180px' }}
                     >
                       <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
                         Email
                       </div>
-                    </TableHead>
-                    
-                    {/* P0: Status column (center-aligned) */}
-                    <TableHead 
+                    </ResponsiveTableHeaderCell>
+
+                    {/* Status column (center-aligned) - essential */}
+                    <ResponsiveTableHeaderCell
+                      essential
                       className="px-4 py-4 text-center cursor-pointer group hover:bg-gray-50 transition-colors"
-                      onClick={() => handleSort('status')}
-                      style={{ minWidth: '140px' }}
                     >
-                      <div className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <div
+                        className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide"
+                        onClick={() => handleSort('status')}
+                      >
                         Status
                         <SortIndicator field="status" />
                       </div>
-                    </TableHead>
-                    
-                    {/* P0: Actions column (right-aligned) */}
-                    <TableHead 
+                    </ResponsiveTableHeaderCell>
+
+                    {/* Actions column (right-aligned) - essential */}
+                    <ResponsiveTableHeaderCell
+                      essential
                       className="px-6 py-4 text-right"
-                      style={{ minWidth: '120px' }}
                     >
                       <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
                         Actions
                       </div>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+                    </ResponsiveTableHeaderCell>
+                  </ResponsiveTableRow>
+                </ResponsiveTableHeader>
+                <ResponsiveTableBody>
                   {sortedSuppliers.map((supplier) => {
                     const statusConfig = getStatusConfig(supplier);
                     const isEditingEmail = editingEmailId === supplier.id;
-                    
+
                     return (
-                      <TableRow 
+                      <ResponsiveTableRow
                         key={supplier.id}
                         /* P1: Row hover with light background and smooth transition */
                         className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200"
-                        /* P0: 12pt (3*4pt) row padding */
-                        style={{ height: '64px' }}
-                        data-testid={`row-supplier-${supplier.id}`}
                       >
-                        {/* P0: Supplier Cell - Name (16px semibold) + ID (12px muted) */}
-                        <TableCell className="px-6 py-3">
-                          <div>
+                        {/* Supplier Cell - Name (16px semibold) + ID (12px muted) - essential */}
+                        <ResponsiveTableCell essential className="px-6 py-3">
+                          <div data-testid={`row-supplier-${supplier.id}`}>
                             <div className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
                               {supplier.name}
                             </div>
@@ -783,11 +797,11 @@ export default function Suppliers() {
                               ID {supplier.id}
                             </div>
                           </div>
-                        </TableCell>
-                        
-                        {/* P0: Contact Cell - Email (14px link style, clickable mailto) */}
+                        </ResponsiveTableCell>
+
+                        {/* Contact Cell - Email (14px link style, clickable mailto) - hidden on mobile */}
                         {/* P1: Inline editing - double-click to edit, Enter to save, Esc to cancel */}
-                        <TableCell className="px-4 py-3">
+                        <ResponsiveTableCell hideOnMobile className="px-4 py-3">
                           {isEditingEmail ? (
                             <Input
                               ref={emailInputRef}
@@ -817,11 +831,11 @@ export default function Suppliers() {
                               {supplier.email}
                             </a>
                           )}
-                        </TableCell>
-                        
-                        {/* P0: Status Cell - Badge (12px text, 6px/8px padding, 12px radius, center-aligned) */}
-                        <TableCell className="px-4 py-3 text-center">
-                          <Badge 
+                        </ResponsiveTableCell>
+
+                        {/* Status Cell - Badge (center-aligned) - essential */}
+                        <ResponsiveTableCell essential className="px-4 py-3 text-center">
+                          <Badge
                             variant={statusConfig.variant}
                             /* P0: 12px text, 6px/8px padding, 12px radius */
                             className={`text-xs px-2 py-1.5 rounded-xl inline-flex items-center gap-1 ${statusConfig.className}`}
@@ -829,38 +843,40 @@ export default function Suppliers() {
                           >
                             {statusConfig.label}
                           </Badge>
-                        </TableCell>
-                        
-                        {/* P0: Actions Cell - "View" button with text label (right-aligned) */}
+                        </ResponsiveTableCell>
+
+                        {/* Actions Cell - "View" button with text label (right-aligned) - essential */}
                         {/* P1: Click target minimum 40x40px */}
-                        <TableCell className="px-6 py-3 text-right">
-                          <Button
-                            onClick={() => handleViewSupplier(supplier)}
-                            variant="outline"
-                            size="sm"
-                            /* P1: Minimum 40x40px click target */
-                            className="h-10 min-w-[80px]"
-                            /* P2: ARIA label with supplier name */
-                            aria-label={`View supplier details - ${supplier.name}`}
-                            /* P1: Focus ring - 2px outline */
-                            style={{ outline: 'none' }}
-                            onFocus={(e) => {
-                              e.currentTarget.style.outline = '2px solid #3B82F6';
-                              e.currentTarget.style.outlineOffset = '2px';
-                            }}
-                            onBlur={(e) => {
-                              e.currentTarget.style.outline = 'none';
-                            }}
-                            data-testid={`button-view-${supplier.id}`}
-                          >
-                            View
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                        <ResponsiveTableCell essential className="px-6 py-3 text-right">
+                          <ResponsiveTableActions className="justify-end">
+                            <Button
+                              onClick={() => handleViewSupplier(supplier)}
+                              variant="outline"
+                              size="sm"
+                              /* P1: Minimum 40x40px click target */
+                              className="h-10 min-w-[80px]"
+                              /* P2: ARIA label with supplier name */
+                              aria-label={`View supplier details - ${supplier.name}`}
+                              /* P1: Focus ring - 2px outline */
+                              style={{ outline: 'none' }}
+                              onFocus={(e) => {
+                                e.currentTarget.style.outline = '2px solid #3B82F6';
+                                e.currentTarget.style.outlineOffset = '2px';
+                              }}
+                              onBlur={(e) => {
+                                e.currentTarget.style.outline = 'none';
+                              }}
+                              data-testid={`button-view-${supplier.id}`}
+                            >
+                              View
+                            </Button>
+                          </ResponsiveTableActions>
+                        </ResponsiveTableCell>
+                      </ResponsiveTableRow>
                     );
                   })}
-                </TableBody>
-              </Table>
+                </ResponsiveTableBody>
+              </ResponsiveTable>
               </div>
             </>
           )}
