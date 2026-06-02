@@ -580,7 +580,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProject(id: number): Promise<boolean> {
     const result = await db.delete(projects).where(eq(projects.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Project Delivery Address operations
@@ -662,7 +662,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProjectDeliveryAddress(id: number): Promise<boolean> {
     const result = await db.delete(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Supplier operations
@@ -873,7 +873,7 @@ export class DatabaseStorage implements IStorage {
     
     // Finally delete the supplier
     const result = await db.delete(suppliers).where(eq(suppliers.id, id));
-    return { success: result.rowCount > 0 };
+    return { success: (result.rowCount ?? 0) > 0 };
   }
 
   // Supplier merge operations
@@ -999,7 +999,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSupplierDepot(id: number): Promise<boolean> {
     const result = await db.delete(supplierDepots).where(eq(supplierDepots.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Supplier Items operations
@@ -1138,7 +1138,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSupplierItem(id: number): Promise<boolean> {
     const result = await db.delete(supplierItems).where(eq(supplierItems.id, id));
-    return result.rowCount > 0;
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Requisition operations
@@ -2042,7 +2042,7 @@ export class DatabaseStorage implements IStorage {
       
       // Now delete the queue item
       const result = await db.delete(emailQueue).where(eq(emailQueue.id, id));
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Error deleting email queue item:", error);
       return false;
@@ -2162,7 +2162,7 @@ export class DatabaseStorage implements IStorage {
   async deleteErrorLog(id: number): Promise<boolean> {
     try {
       const result = await db.delete(errorLogs).where(eq(errorLogs.id, id));
-      return result.rowCount > 0;
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Error deleting error log:", error);
       return false;

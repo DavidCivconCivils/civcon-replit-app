@@ -69,7 +69,7 @@ const FloatingActionButton = React.forwardRef<HTMLButtonElement, FloatingActionB
     }
 
     return (
-      <div className={cn("z-50", position !== "center" && getPositionStyles())}>
+      <div className={cn("z-50", position !== "center" && getPositionStyles(), position !== "center" && "safe-area-bottom safe-area-x")}>
         <button
           ref={ref}
           className={cn(

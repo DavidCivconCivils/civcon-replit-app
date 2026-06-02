@@ -63,7 +63,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <Header />
         
         {/* Main content container with responsive padding */}
-        <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10">
+        <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 safe-area-bottom safe-area-x">
           <div className="max-w-full mx-auto">
             <PageTransition>
               {children}
