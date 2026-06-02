@@ -100,13 +100,13 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
   const today = new Date();
 
   return (
-    <div>
-      <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500 mb-1">
+    <div className="overflow-x-auto">
+      <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500 mb-1 min-w-[420px]">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
           <div key={d} className="py-1">{d}</div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7 gap-0.5 min-w-[420px]">
         {cells.map((day, i) => {
           const isToday = day !== null && today.getFullYear() === year && today.getMonth() === month && today.getDate() === day;
           const dayEvents = day ? byDay[day] ?? [] : [];
@@ -192,7 +192,7 @@ export default function ManagementCalendarPage() {
   return (
     <div className="p-4 md:p-6 space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Calendar className="h-8 w-8 text-primary" />
           <div>
@@ -219,7 +219,7 @@ export default function ManagementCalendarPage() {
       </div>
 
       {/* Summary cards — click to filter by urgency */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card
           className={`border-red-200 bg-red-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "expired" ? "ring-2 ring-red-500" : ""}`}
           onClick={() => handleUrgencyFilter("expired")}

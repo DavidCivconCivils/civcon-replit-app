@@ -67,7 +67,7 @@ export default function Reports() {
   
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-neutral-text">Reports</h1>
         <Button className="flex items-center">
           <Download className="mr-2 h-4 w-4" />
@@ -304,7 +304,7 @@ export default function Reports() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-4">
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {monthlyTrend.length > 0 && (
                     <>
                       <div className="text-center">
