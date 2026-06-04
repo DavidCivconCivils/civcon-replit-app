@@ -23,11 +23,38 @@ import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical, Filter } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+
+const statusTabLabels: Record<string, string> = {
+  all: "All",
+  pending: "Pending",
+  awaiting_fc: "Awaiting FC",
+  ready_for_po: "Ready for PO",
+  approved: "Processed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
+      {label}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="rounded-full p-0.5 hover:bg-foreground/10"
+        aria-label={`Remove ${label} filter`}
+      >
+        <XCircle className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
 
 export default function Requisitions() {
   const [location, setLocation] = useLocation();
@@ -50,6 +77,17 @@ export default function Requisitions() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Active-filter awareness for the "clear filters" affordances + chips.
+  const hasActiveFilters =
+    Boolean(searchTerm) || activeTab !== "all" || Boolean(projectFilter) || worksTypeFilter !== "all";
+  const clearAllFilters = () => {
+    setSearchTerm("");
+    setActiveTab("all");
+    setProjectFilter(null);
+    setWorksTypeFilter("all");
+    setCurrentPage(1);
+  };
 
   // Debounce search term (250ms delay)
   useEffect(() => {
@@ -683,7 +721,42 @@ export default function Requisitions() {
             </div>
 
             <TabsContent value={activeTab} className="mt-5">
-              <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+              {hasActiveFilters && (
+                <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="active-filter-chips">
+                  <span className="text-xs font-medium text-muted-foreground">Filters:</span>
+                  {activeTab !== "all" && (
+                    <FilterChip
+                      label={statusTabLabels[activeTab] ?? activeTab}
+                      onRemove={() => setActiveTab("all")}
+                    />
+                  )}
+                  {searchTerm && (
+                    <FilterChip label={`Search: "${searchTerm}"`} onRemove={() => setSearchTerm("")} />
+                  )}
+                  {projectFilter && (
+                    <FilterChip
+                      label={`Project: ${projects.find((p) => String(p.id) === projectFilter)?.name ?? projectFilter}`}
+                      onRemove={() => setProjectFilter(null)}
+                    />
+                  )}
+                  {worksTypeFilter !== "all" && (
+                    <FilterChip
+                      label={`Works: ${worksTypeFilter}`}
+                      onRemove={() => setWorksTypeFilter("all")}
+                    />
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearAllFilters}
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    data-testid="button-clear-all-filters"
+                  >
+                    Clear all
+                  </Button>
+                </div>
+              )}
+              <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
                 {isLoading ? (
                   <>
                     {/* Desktop skeleton */}
@@ -1200,24 +1273,21 @@ export default function Requisitions() {
                     )}
                   </>
                 ) : (
-                  <div className="p-12 text-center">
-                    <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-slate-100 flex items-center justify-center">
-                      <FileText className="w-8 h-8 text-slate-400" />
-                    </div>
-                    <h3 className="text-lg font-semibold text-slate-700 mb-2">No Requisitions Found</h3>
-                    <p className="text-slate-500 mb-6 max-w-sm mx-auto">
-                      {searchTerm || activeTab !== "all"
+                  <EmptyState
+                    icon={FileText}
+                    title="No requisitions found"
+                    description={
+                      hasActiveFilters
                         ? "Try adjusting your filters or search terms."
-                        : "Get started by creating your first requisition."}
-                    </p>
-                    <Button 
-                      onClick={handleShowForm}
-                      className="bg-blue-600 hover:bg-blue-700 text-white shadow-md"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      New Requisition
-                    </Button>
-                  </div>
+                        : "Get started by creating your first requisition."
+                    }
+                    action={{ label: "New Requisition", onClick: handleShowForm, icon: Plus }}
+                    secondaryAction={
+                      hasActiveFilters
+                        ? { label: "Clear filters", onClick: clearAllFilters, icon: XCircle }
+                        : undefined
+                    }
+                  />
                 )}
 
                 {/* Results count when showing all on one page */}

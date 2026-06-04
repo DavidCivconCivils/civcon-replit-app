@@ -134,6 +134,19 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
   const watchedSubcontractorId = form.watch("subcontractorId");
 
+  // Dirty-close guard: warn before the tab is closed/refreshed/navigated away
+  // from with unsaved changes, to prevent silent loss of a part-filled form.
+  const isFormDirty = form.formState.isDirty;
+  useEffect(() => {
+    if (!isFormDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isFormDirty]);
+
   const { data: complianceStatus } = useQuery<{ compliant: boolean; issues: string[] } | null>({
     queryKey: ['/api/subcontractors', watchedSubcontractorId, 'compliance'],
     queryFn: async () => {

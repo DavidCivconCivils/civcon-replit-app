@@ -17,6 +17,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Requisition } from "@shared/schema";
+import { ApprovalStepper } from "@/components/ui/approval-stepper";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -418,6 +419,12 @@ export default function RequisitionApprovalDialog({
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
+            {/* Inline approval pipeline so every approver sees where it is + what's next */}
+            {requisition && (
+              <div className="rounded-lg border border-border bg-muted/40 px-3 py-3">
+                <ApprovalStepper status={requisition.status} />
+              </div>
+            )}
             {/* Financial Controller: required allocation note for the finance team */}
             {isFinancialController && requisition?.status === 'contracts_approved' && (
               <div className="grid gap-2">
