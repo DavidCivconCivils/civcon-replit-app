@@ -1,6 +1,11 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { initTheme } from "./components/theme-provider";
+
+// Apply the persisted theme before React renders to avoid a flash of the
+// wrong color scheme.
+initTheme();
 
 const rootElement = document.getElementById("root")!;
 rootElement.classList.remove("loading-fallback");

@@ -17,29 +17,29 @@ import { cn } from "@/lib/utils"
  * - warn: Amber warning - used for caution/warning actions
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 shadow-sm",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium ring-offset-background transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-blue-500 text-white hover:bg-blue-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+        default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-md active:translate-y-px font-medium",
         destructive:
-          "bg-red-500 text-white hover:bg-red-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 hover:shadow-md active:translate-y-px font-medium",
         outline:
-          "border border-neutral-200 bg-white hover:bg-neutral-50 hover:shadow-md hover:-translate-y-0.5 text-neutral-800 rounded-full active:scale-95 transition-all duration-200",
+          "border border-border bg-surface text-foreground shadow-sm hover:bg-muted hover:shadow-md active:translate-y-px",
         secondary:
-          "bg-neutral-100 text-neutral-900 hover:bg-neutral-200 hover:shadow-md hover:-translate-y-0.5 rounded-xl font-medium active:scale-95 transition-all duration-200 border border-neutral-200",
-        ghost: "hover:bg-neutral-100 hover:text-neutral-900 hover:shadow-sm rounded-xl shadow-none active:scale-95 transition-all duration-200",
-        link: "text-blue-500 underline-offset-4 hover:underline shadow-none hover:text-blue-600 transition-colors duration-200",
-        ios: "bg-white border border-neutral-200 text-neutral-900 hover:bg-neutral-50 hover:shadow-lg hover:-translate-y-0.5 rounded-xl active:scale-95 transition-all duration-200",
-        success: "bg-green-500 text-white hover:bg-green-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
-        warn: "bg-amber-500 text-white hover:bg-amber-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
+          "bg-secondary text-secondary-foreground border border-border shadow-sm hover:bg-secondary/80 hover:shadow-md active:translate-y-px font-medium",
+        ghost: "text-foreground hover:bg-muted hover:text-foreground active:translate-y-px",
+        link: "text-primary underline-offset-4 hover:underline hover:text-primary/80 transition-colors duration-200",
+        ios: "bg-surface border border-border text-foreground shadow-sm hover:bg-muted hover:shadow-md active:translate-y-px",
+        success: "bg-success text-success-foreground shadow-sm hover:bg-success/90 hover:shadow-md active:translate-y-px font-medium",
+        warn: "bg-warning text-warning-foreground shadow-sm hover:bg-warning/90 hover:shadow-md active:translate-y-px font-medium",
       },
       size: {
         default: "h-11 px-5 py-2",
         sm: "h-9 rounded-md px-4 text-xs",
         lg: "h-11 px-8 py-3 text-base",
         xl: "h-12 px-10 py-3 text-base",
-        icon: "h-11 w-11 rounded-full",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {
