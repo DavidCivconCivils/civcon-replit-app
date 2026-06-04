@@ -83,8 +83,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/**
+ * Standalone theme controller used as a fallback when no ThemeProvider is an
+ * ancestor. Keeps the toggle fully functional (writes the class + localStorage
+ * directly) instead of throwing and white-screening the app.
+ */
+function useStandaloneTheme(): ThemeContextValue {
+  const [theme, setThemeState] = React.useState<Theme>(() => getStoredTheme());
+  const [resolvedTheme, setResolvedTheme] = React.useState<"light" | "dark">(() =>
+    (getStoredTheme() === "system" ? getSystemTheme() : getStoredTheme()) as "light" | "dark",
+  );
+  const setTheme = React.useCallback((next: Theme) => {
+    setThemeState(next);
+    window.localStorage.setItem(STORAGE_KEY, next);
+    const resolved = next === "system" ? getSystemTheme() : next;
+    setResolvedTheme(resolved);
+    applyThemeClass(resolved);
+  }, []);
+  const toggleTheme = React.useCallback(() => {
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  }, [resolvedTheme, setTheme]);
+  return { theme, resolvedTheme, setTheme, toggleTheme };
+}
+
 export function useTheme(): ThemeContextValue {
   const ctx = React.useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used within a ThemeProvider");
-  return ctx;
+  // Always call the fallback hook (rules-of-hooks safe); prefer real context.
+  const fallback = useStandaloneTheme();
+  return ctx ?? fallback;
 }
