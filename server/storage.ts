@@ -123,7 +123,7 @@ export interface IStorage {
   getSupplier(id: number): Promise<Supplier | undefined>;
   createSupplier(supplier: InsertSupplier): Promise<Supplier>;
   updateSupplier(id: number, supplier: Partial<InsertSupplier>): Promise<Supplier | undefined>;
-  deleteSupplier(id: number): Promise<boolean>;
+  deleteSupplier(id: number, confirmed?: boolean): Promise<{success: boolean, requiresConfirmation?: boolean, message?: string}>;
 
   // Supplier merge operations
   getMergePreview(supplierId: number): Promise<{
@@ -1427,7 +1427,7 @@ export class DatabaseStorage implements IStorage {
         })}`;
       }
       
-      await ErrorLogger.logDatabaseError('createRequisition', new Error(enhancedErrorMessage), requisitionData.requestedById, undefined, { requisitionData, items });
+      await ErrorLogger.logDatabaseError('createRequisition', new Error(enhancedErrorMessage), requisitionData.requestedById ?? undefined, undefined, { requisitionData, items });
       throw error;
     }
   }
@@ -1503,7 +1503,7 @@ export class DatabaseStorage implements IStorage {
       .leftJoin(supplierDepots, eq(requisitions.supplierDepotId, supplierDepots.id))
       .orderBy(desc(purchaseOrders.createdAt));
 
-    const approverIds = [...new Set(results.map(r => r.po.approvedById).filter(Boolean))];
+    const approverIds = Array.from(new Set(results.map(r => r.po.approvedById).filter(Boolean)));
     let approverMap = new Map<string, string>();
     if (approverIds.length > 0) {
       const approverUsers = await db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName, email: users.email }).from(users).where(inArray(users.id, approverIds as string[]));
@@ -1614,7 +1614,7 @@ export class DatabaseStorage implements IStorage {
       // Get related data for audit trail
       const requisition = await this.getRequisition(purchaseOrder.requisitionId);
       const project = requisition ? await this.getProject(requisition.projectId) : null;
-      const supplier = requisition ? await this.getSupplier(requisition.supplierId) : null;
+      const supplier = requisition?.supplierId ? await this.getSupplier(requisition.supplierId) : null;
 
       // Create audit trail entry BEFORE deletion
       if (userInfo) {
@@ -2205,17 +2205,17 @@ export class DatabaseStorage implements IStorage {
 
   async getEmailTrackingEvents(emailLogId?: number, limit: number = 100): Promise<EmailTracking[]> {
     try {
-      let query = db
+      const baseQuery = db
         .select()
         .from(emailTracking)
         .orderBy(desc(emailTracking.timestamp))
         .limit(limit);
       
-      if (emailLogId) {
-        query = query.where(eq(emailTracking.emailLogId, emailLogId));
-      }
+      const result = emailLogId
+        ? await baseQuery.where(eq(emailTracking.emailLogId, emailLogId))
+        : await baseQuery;
       
-      return await query;
+      return result;
     } catch (error) {
       console.error("Error fetching email tracking events:", error);
       throw error;
@@ -2231,32 +2231,23 @@ export class DatabaseStorage implements IStorage {
   }> {
     try {
       // Build base query for emails
-      let emailQuery = db.select({ count: count() }).from(emailLogs);
+      const emailWhereClause = (entityType && entityId)
+        ? and(eq(emailLogs.emailType, entityType), eq(emailLogs.entityId, entityId))
+        : undefined;
       
-      if (entityType && entityId) {
-        emailQuery = emailQuery.where(and(
-          eq(emailLogs.emailType, entityType),
-          eq(emailLogs.entityId, entityId)
-        ));
-      }
-      
-      const [emailCount] = await emailQuery;
+      const [emailCount] = emailWhereClause
+        ? await db.select({ count: count() }).from(emailLogs).where(emailWhereClause)
+        : await db.select({ count: count() }).from(emailLogs);
       const totalEmails = emailCount.count;
       
       // Build query for tracking events
-      let trackingQuery = db.select({ 
-        eventType: emailTracking.eventType,
-        count: count() 
-      }).from(emailTracking);
+      const trackingWhereClause = (entityType && entityId)
+        ? and(eq(emailTracking.entityType, entityType), eq(emailTracking.entityId, entityId))
+        : undefined;
       
-      if (entityType && entityId) {
-        trackingQuery = trackingQuery.where(and(
-          eq(emailTracking.entityType, entityType),
-          eq(emailTracking.entityId, entityId)
-        ));
-      }
-      
-      const trackingCounts = await trackingQuery.groupBy(emailTracking.eventType);
+      const trackingCounts = trackingWhereClause
+        ? await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).where(trackingWhereClause).groupBy(emailTracking.eventType)
+        : await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).groupBy(emailTracking.eventType);
       
       const totalOpens = trackingCounts.find(t => t.eventType === 'opened')?.count || 0;
       const totalDownloads = trackingCounts.find(t => t.eventType === 'pdf_downloaded')?.count || 0;
@@ -2718,7 +2709,7 @@ export class DatabaseStorage implements IStorage {
         .where(gte(emergencyPos.createdAt, weekStart))
         .groupBy(emergencyPos.createdById);
       
-      return result.map(r => ({ userId: r.userId, count: r.count }));
+      return result.map(r => ({ userId: r.userId ?? '', count: r.count }));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getAllUsersEmergencyPoCountsThisWeek', error instanceof Error ? error : new Error(String(error)));
       throw error;

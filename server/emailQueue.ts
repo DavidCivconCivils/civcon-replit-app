@@ -731,7 +731,7 @@ class EmailQueueService {
         .set({
           status: 'pending',
           scheduledAt: new Date(),
-          errorMessage: null
+          lastError: null
         })
         .where(eq(emailQueue.id, queueId));
 

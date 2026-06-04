@@ -85,11 +85,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const triggerRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Fetch projects and suppliers
-  const { data: projects = [] } = useQuery({
+  const { data: projects = [] } = useQuery<any[]>({
     queryKey: ['/api/projects'],
   });
 
-  const { data: suppliers = [] } = useQuery({
+  const { data: suppliers = [] } = useQuery<any[]>({
     queryKey: ['/api/suppliers'],
   });
 
@@ -120,8 +120,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
           description: "",
           quantity: 1.0,
           unit: "Each",
-          unitPrice: "0",
-          totalPrice: "0",
+          unitPrice: 0,
+          totalPrice: 0,
         },
       ],
       terms: false,
@@ -146,7 +146,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   });
 
   // Fetch preferred suppliers for the selected project
-  const { data: preferredSuppliers = [] } = useQuery({
+  const { data: preferredSuppliers = [] } = useQuery<any[]>({
     queryKey: [`/api/projects/${watchedProjectId}/preferred-suppliers`],
     enabled: !!watchedProjectId,
   });
@@ -260,16 +260,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Calculate totals for each line
       items.forEach((item, index) => {
         const quantity = parseFloat(item.quantity.toString());
-        const unitPrice = parseFloat(item.unitPrice);
+        const unitPrice = Number(item.unitPrice);
         const totalPrice = quantity * unitPrice;
 
         // Update the total price in the form
-        form.setValue(`items.${index}.totalPrice`, totalPrice.toFixed(2));
+        form.setValue(`items.${index}.totalPrice`, parseFloat(totalPrice.toFixed(2)));
       });
 
       // Calculate grand total
       const grandTotal = items.reduce((sum, item) => {
-        return sum + parseFloat(item.totalPrice);
+        return sum + Number(item.totalPrice);
       }, 0);
 
       form.setValue("totalAmount", grandTotal.toFixed(2));
@@ -304,8 +304,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       description: "",
       quantity: 1.0,
       unit: "Each",
-      unitPrice: "0",
-      totalPrice: "0",
+      unitPrice: 0,
+      totalPrice: 0,
     });
 
     // Move to items tab if we're not already on it

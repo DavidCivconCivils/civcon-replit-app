@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -29,7 +29,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
   const [previewMode, setPreviewMode] = useState(false);
 
   // Fetch contracts-approved requisitions (ready for PO creation by finance)
-  const { data: requisitions, isLoading } = useQuery({
+  const { data: requisitions, isLoading } = useQuery<any[]>({
     queryKey: ['/api/requisitions'],
     select: (data) => data.filter((req: any) => req.status?.toLowerCase() === 'contracts_approved'),
   });
@@ -46,16 +46,17 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
 
   // Fetch requisition details when selected
   const requisitionId = form.watch("requisitionId");
-  const { data: requisitionDetails } = useQuery({
+  const { data: requisitionDetails } = useQuery<any>({
     queryKey: ['/api/requisitions', requisitionId],
     enabled: !!requisitionId,
-    onSuccess: (data) => {
-      // Update form total amount
-      if (data && data.totalAmount) {
-        form.setValue("totalAmount", data.totalAmount);
-      }
-    }
   });
+
+  // Update form total amount when requisition details load
+  useEffect(() => {
+    if (requisitionDetails?.totalAmount) {
+      form.setValue("totalAmount", requisitionDetails.totalAmount);
+    }
+  }, [requisitionDetails, form]);
 
   const createMutation = useMutation({
     mutationFn: async (data: FormValues) => {
