@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { 
   LayoutDashboard, 
   Building, 
@@ -36,6 +37,8 @@ interface SidebarProps {
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
+  // Reports is an analytics surface — show it to management-level roles.
+  const canViewReports = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager"].includes(user?.role ?? "");
   const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
   const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
     const saved = localStorage.getItem("procurementExpanded");
@@ -67,14 +70,14 @@ export default function Sidebar({ isOpen }: SidebarProps) {
 
   return (
     <div className={cn(
-      "w-full sm:w-72 md:w-64 bg-primary text-white h-full flex-shrink-0 fixed md:static z-40 transform max-w-xs sm:max-w-sm md:max-w-none",
+      "w-full sm:w-72 md:w-64 bg-sidebar text-sidebar-foreground h-full flex-shrink-0 fixed md:static z-40 transform max-w-xs sm:max-w-sm md:max-w-none",
       isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
     )}>
       <div className="flex flex-col h-full">
         {/* Logo */}
-        <div className="p-3 sm:p-4 flex items-center justify-center border-b border-primary-light">
+        <div className="p-3 sm:p-4 flex items-center justify-center border-b border-sidebar-border">
           <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
-          <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block">Civcon Office</h1>
+          <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block text-white">Civcon Office</h1>
         </div>
 
         {/* Navigation */}
@@ -84,7 +87,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             <div className="space-y-1">
               <button
                 onClick={() => setIsProcurementExpanded(!isProcurementExpanded)}
-                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
                 data-testid="button-toggle-procurement"
               >
                 <span>Procurement</span>
@@ -112,10 +115,10 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             </div>
 
             {/* Management Section */}
-            <div className="space-y-1 pt-2 border-t border-primary-light/30">
+            <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
               <button
                 onClick={() => setIsManagementExpanded(!isManagementExpanded)}
-                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
                 data-testid="button-toggle-management"
               >
                 <span>Management</span>
@@ -132,16 +135,19 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
                   <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={location === "/management-calendar"} />
+                  {canViewReports && (
+                    <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
+                  )}
                 </>
               )}
             </div>
 
             {/* Developer Tools Section */}
             {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
-              <div className="space-y-1 pt-2 border-t border-primary-light/30">
+              <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
-                  className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-white/60 uppercase tracking-wider hover:text-white/80 touch-target-44"
+                  className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
                   data-testid="button-toggle-devtools"
                 >
                   <span>Developer Tools</span>
@@ -166,36 +172,37 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         </nav>
         
         {/* User Profile */}
-        <div className="p-2 sm:p-3 md:p-4 border-t border-primary-light">
+        <div className="p-2 sm:p-3 md:p-4 border-t border-sidebar-border">
           <div className="flex items-center">
-            <Avatar className="h-7 w-7 sm:h-8 sm:w-8 md:h-10 md:w-10 rounded-full bg-primary-light overflow-hidden flex-shrink-0">
+            <Avatar className="h-7 w-7 sm:h-8 sm:w-8 md:h-10 md:w-10 rounded-full bg-white/10 overflow-hidden flex-shrink-0">
               {user?.profileImageUrl ? (
                 <AvatarImage src={user.profileImageUrl} alt="User avatar" />
               ) : null}
-              <AvatarFallback className="bg-primary-light text-xs sm:text-sm">
+              <AvatarFallback className="bg-white/10 text-white text-xs sm:text-sm">
                 {user?.firstName?.charAt(0) || ''}{user?.lastName?.charAt(0) || ''}
               </AvatarFallback>
             </Avatar>
             <div className="ml-2 sm:ml-3 overflow-hidden flex-1 min-w-0">
-              <p className="text-xs sm:text-sm font-medium truncate">
+              <p className="text-xs sm:text-sm font-medium truncate text-white">
                 {user?.firstName} {user?.lastName}
               </p>
-              <p className="text-xs text-neutral-tertiary truncate">
-                {user?.role === 'admin' ? 'Administrator' : 
-                 user?.role === 'finance' ? 'Finance Team' : 
+              <p className="text-xs text-sidebar-foreground/60 truncate">
+                {user?.role === 'admin' ? 'Administrator' :
+                 user?.role === 'finance' ? 'Finance Team' :
                  user?.role === 'contracts_manager' ? 'Contracts Manager' :
                  user?.role === 'project_manager' ? 'Project Manager' :
                  'Requester'}
               </p>
             </div>
             <div className="ml-auto flex gap-1 flex-shrink-0">
+              <ThemeToggle className="text-sidebar-foreground hover:bg-white/10 hover:text-white" />
               <button
                 onClick={() => {
                   console.log("Sidebar logout clicked!");
                   logoutMutation.mutate();
                 }}
                 disabled={logoutMutation.isPending}
-                className="p-2.5 sm:p-3 rounded-md hover:bg-primary-light button-press disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="p-2.5 sm:p-3 rounded-md hover:bg-white/10 button-press disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label="Logout"
                 data-testid="button-logout-sidebar"
               >
@@ -226,21 +233,18 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
   return (
     <Link href={href}>
       <div className={cn(
-        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative",
-        active 
-          ? "bg-white/20 text-white shadow-lg font-bold border-l-4 border-white" 
-          : "hover:bg-primary-light text-white/90 hover:text-white border-l-4 border-transparent"
+        "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative border-l-4 transition-colors",
+        active
+          ? "bg-white/10 text-white font-semibold border-sidebar-accent"
+          : "hover:bg-white/10 text-sidebar-foreground hover:text-white border-transparent"
       )}>
         <span className={cn(
           "mr-2 sm:mr-3 flex-shrink-0",
-          active ? "text-white" : ""
+          active ? "text-sidebar-accent" : ""
         )}>
           {icon}
         </span>
         <span className="truncate">{text}</span>
-        {active && (
-          <div className="ml-auto w-2 h-2 bg-white rounded-full animate-pulse" />
-        )}
       </div>
     </Link>
   );
@@ -256,7 +260,7 @@ function NavButtonLink({ onClick, icon, text }: NavButtonLinkProps) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative hover:bg-primary-light text-white/90 hover:text-white border-l-4 border-transparent"
+      className="flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative hover:bg-white/10 text-sidebar-foreground hover:text-white border-l-4 border-transparent transition-colors"
       data-testid="button-emergency-breakdown"
     >
       <span className="mr-2 sm:mr-3 flex-shrink-0">
