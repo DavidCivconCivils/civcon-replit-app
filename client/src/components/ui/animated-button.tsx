@@ -14,9 +14,9 @@ const animatedButtonVariants = cva(
       variant: {
         default: "bg-blue-500 text-white hover:bg-blue-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg",
         destructive: "bg-red-500 text-white hover:bg-red-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg hover:animate-pulse",
-        outline: "border-2 border-neutral-200 bg-white hover:bg-neutral-50 hover:shadow-lg hover:-translate-y-1 hover:scale-105 text-neutral-800 rounded-full active:scale-95",
-        secondary: "bg-neutral-100 text-neutral-900 hover:bg-neutral-200 hover:shadow-lg hover:-translate-y-1 hover:scale-105 rounded-xl font-medium active:scale-95 border border-neutral-200",
-        ghost: "hover:bg-neutral-100 hover:text-neutral-900 hover:shadow-md hover:scale-105 rounded-xl shadow-none active:scale-95",
+        outline: "border-2 border-border bg-white hover:bg-muted hover:shadow-lg hover:-translate-y-1 hover:scale-105 text-foreground rounded-full active:scale-95",
+        secondary: "bg-muted text-foreground hover:bg-muted hover:shadow-lg hover:-translate-y-1 hover:scale-105 rounded-xl font-medium active:scale-95 border border-border",
+        ghost: "hover:bg-muted hover:text-foreground hover:shadow-md hover:scale-105 rounded-xl shadow-none active:scale-95",
         success: "bg-green-500 text-white hover:bg-green-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg",
         gradient: "bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:from-blue-600 hover:to-purple-700 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg",
       },

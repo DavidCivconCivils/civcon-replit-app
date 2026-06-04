@@ -214,23 +214,23 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
               />
               
               {requisitionDetails && (
-                <div className="border rounded-md p-4 bg-neutral/20">
+                <div className="border rounded-md p-4 bg-background/20">
                   <h4 className="font-medium mb-2">Requisition Details</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                     <div>
-                      <span className="text-neutral-textLight">Requisition Number:</span>
+                      <span className="text-muted-foreground">Requisition Number:</span>
                       <p>{requisitionDetails.requisitionNumber}</p>
                     </div>
                     <div>
-                      <span className="text-neutral-textLight">Requested By:</span>
+                      <span className="text-muted-foreground">Requested By:</span>
                       <p>{requisitionDetails.requestedById}</p>
                     </div>
                     <div>
-                      <span className="text-neutral-textLight">Supplier:</span>
+                      <span className="text-muted-foreground">Supplier:</span>
                       <p>{requisitionDetails.supplier?.name || 'Unknown'}</p>
                     </div>
                     <div>
-                      <span className="text-neutral-textLight">Total Amount:</span>
+                      <span className="text-muted-foreground">Total Amount:</span>
                       <p className="font-medium">£{parseFloat(requisitionDetails.totalAmount || "0").toFixed(2)}</p>
                     </div>
                   </div>

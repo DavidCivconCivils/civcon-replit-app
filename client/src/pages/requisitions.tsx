@@ -1309,7 +1309,7 @@ export default function Requisitions() {
               {isLoadingDetails ? (
                 <div className="p-8 text-center">
                   <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-                  <p className="mt-2 text-neutral-textLight">Loading details...</p>
+                  <p className="mt-2 text-muted-foreground">Loading details...</p>
                 </div>
               ) : requisitionDetails ? (
                 <RequisitionPreview 
@@ -1318,7 +1318,7 @@ export default function Requisitions() {
                   onEmail={handleEmailRequisition}
                 />
               ) : (
-                <p className="text-neutral-textLight">Could not load requisition details.</p>
+                <p className="text-muted-foreground">Could not load requisition details.</p>
               )}
             </DialogContent>
           </Dialog>

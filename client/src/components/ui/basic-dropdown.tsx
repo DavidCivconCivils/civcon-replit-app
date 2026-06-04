@@ -43,7 +43,7 @@ export function BasicDropdown({
       disabled={disabled}
       className={cn(
         "h-10 w-full rounded-xl px-3 py-2 text-base",
-        "border border-neutral-200 bg-background",
+        "border border-border bg-background",
         "transition-all duration-200 ease-out",
         "focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary focus:ring-offset-1",
         width,

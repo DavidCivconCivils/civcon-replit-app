@@ -163,7 +163,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
         <CardContent>
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-text" size={18} />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-foreground" size={18} />
               <Input
                 placeholder="Search by user, reference number, project, or supplier..."
                 className="pl-10"
@@ -200,7 +200,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
               </div>
             </>
           ) : filteredLogs.length === 0 ? (
-            <div className="text-center py-12 text-neutral-text">
+            <div className="text-center py-12 text-foreground">
               <Clock className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-medium">No activity logs found</p>
               <p className="text-sm mt-1">Logs will appear here as users perform actions</p>
@@ -224,7 +224,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                         <TableCell className="whitespace-nowrap">
                           <div className="flex flex-col">
                             <span className="text-sm font-medium">{formatTimestamp(log.timestamp)}</span>
-                            <span className="text-xs text-neutral-text">
+                            <span className="text-xs text-foreground">
                               {log.timestamp ? formatDistanceToNow(new Date(log.timestamp), { addSuffix: true }) : ''}
                             </span>
                           </div>
@@ -236,7 +236,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                             </div>
                             <div>
                               <div className="font-medium text-sm">{log.userName || 'Unknown'}</div>
-                              <div className="text-xs text-neutral-text">{log.userEmail}</div>
+                              <div className="text-xs text-foreground">{log.userEmail}</div>
                             </div>
                           </div>
                         </TableCell>
@@ -249,10 +249,10 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                               {log.entityNumber}
                             </span>
                           ) : (
-                            <span className="text-neutral-text text-sm">-</span>
+                            <span className="text-foreground text-sm">-</span>
                           )}
                         </TableCell>
-                        <TableCell className="max-w-xs truncate text-sm text-neutral-text">
+                        <TableCell className="max-w-xs truncate text-sm text-foreground">
                           {getDetails(log) || '-'}
                         </TableCell>
                       </TableRow>
@@ -271,13 +271,13 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                         </div>
                         <div>
                           <div className="font-medium text-sm">{log.userName || 'Unknown'}</div>
-                          <div className="text-xs text-neutral-text">{log.userEmail}</div>
+                          <div className="text-xs text-foreground">{log.userEmail}</div>
                         </div>
                       </div>
                       {getActionBadge(log.action)}
                     </div>
                     <div className="space-y-2 text-sm">
-                      <div className="flex items-center gap-2 text-neutral-text">
+                      <div className="flex items-center gap-2 text-foreground">
                         <Clock className="h-4 w-4" />
                         <span>{formatTimestamp(log.timestamp)}</span>
                       </div>
@@ -289,7 +289,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                         </div>
                       )}
                       {getDetails(log) && (
-                        <p className="text-neutral-text text-sm">{getDetails(log)}</p>
+                        <p className="text-foreground text-sm">{getDetails(log)}</p>
                       )}
                     </div>
                   </Card>
@@ -298,7 +298,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
 
               {totalPages > 1 && (
                 <div className="flex items-center justify-between mt-6 pt-4 border-t">
-                  <div className="text-sm text-neutral-text">
+                  <div className="text-sm text-foreground">
                     Showing {((page - 1) * pageSize) + 1} - {Math.min(page * pageSize, totalLogs)} of {totalLogs} logs
                   </div>
                   <div className="flex items-center gap-2">

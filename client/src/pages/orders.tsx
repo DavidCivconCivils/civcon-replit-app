@@ -698,7 +698,7 @@ export default function Orders() {
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Purchase Orders</h1>
           <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -792,7 +792,7 @@ export default function Orders() {
                 
                 {isMultiSelectMode && selectedOrders.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm text-neutral-textLight">
+                    <span className="text-xs sm:text-sm text-muted-foreground">
                       {selectedOrders.length} selected
                     </span>
                     <Button 
@@ -843,7 +843,7 @@ export default function Orders() {
               </div>
               
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search orders..." 
                   className="pl-10"
@@ -975,10 +975,10 @@ export default function Orders() {
               className="max-h-[70vh] overflow-y-auto"
               style={{ scrollbarWidth: 'thin' }}
             >
-            <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
+            <div className="px-4 py-5 sm:px-6 border-b border-border">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
-                <div className="flex items-center gap-2 text-sm text-neutral-textLight">
+                <h3 className="text-lg font-medium text-foreground">All Purchase Orders</h3>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
                   {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || worksTypeFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
@@ -1323,7 +1323,7 @@ export default function Orders() {
                 <div className="p-4 text-center border-t">
                   <div className="flex items-center justify-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm text-neutral-textLight">Loading more orders...</span>
+                    <span className="text-sm text-muted-foreground">Loading more orders...</span>
                   </div>
                 </div>
               )}
@@ -1344,7 +1344,7 @@ export default function Orders() {
             ) : (
               <div className="p-8 text-center">
                 <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>
-                <p className="text-neutral-textLight mb-4">
+                <p className="text-muted-foreground mb-4">
                   {searchTerm
                     ? "Try adjusting your search terms."
                     : "No purchase orders have been created yet."}
@@ -1430,7 +1430,7 @@ export default function Orders() {
               </div>
             ) : (
               <div className="text-center py-8 border rounded-md bg-white shadow">
-                <p className="text-neutral-textLight">No contracts-approved requisitions ready for PO creation.</p>
+                <p className="text-muted-foreground">No contracts-approved requisitions ready for PO creation.</p>
               </div>
             )}
           </TabsContent>
@@ -1450,7 +1450,7 @@ export default function Orders() {
           {isLoadingDetails ? (
             <div className="p-8 text-center">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-neutral-textLight">Loading details...</p>
+              <p className="mt-2 text-muted-foreground">Loading details...</p>
             </div>
           ) : orderDetails ? (
             <PurchaseOrderPreview 
@@ -1466,7 +1466,7 @@ export default function Orders() {
               } : undefined}
             />
           ) : (
-            <p className="text-neutral-textLight">Could not load purchase order details.</p>
+            <p className="text-muted-foreground">Could not load purchase order details.</p>
           )}
         </DialogContent>
       </Dialog>

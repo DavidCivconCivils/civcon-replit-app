@@ -323,7 +323,7 @@ export default function RequisitionViewEditUltraOptimized({
   if (!requisition) {
     return (
       <div className="text-center p-8">
-        <p className="text-neutral-textLight">Requisition not found.</p>
+        <p className="text-muted-foreground">Requisition not found.</p>
       </div>
     );
   }
@@ -335,7 +335,7 @@ export default function RequisitionViewEditUltraOptimized({
         <div>
           <h2 className="text-2xl font-bold">{requisition.requisitionNumber}</h2>
           <div className="flex items-center gap-2">
-            <span className="text-neutral-textLight">Status:</span>
+            <span className="text-muted-foreground">Status:</span>
             <StatusBadge status={requisition.status} variant="detailed" />
           </div>
         </div>

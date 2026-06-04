@@ -68,7 +68,7 @@ export default function Reports() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold text-neutral-text">Reports</h1>
+        <h1 className="text-2xl font-bold text-foreground">Reports</h1>
         <Button className="flex items-center">
           <Download className="mr-2 h-4 w-4" />
           Export Data
@@ -77,7 +77,7 @@ export default function Reports() {
       
       {/* Report Filters */}
       <div className="bg-white rounded-lg shadow p-4">
-        <h3 className="text-lg font-medium text-neutral-text mb-4">Generate Report</h3>
+        <h3 className="text-lg font-medium text-foreground mb-4">Generate Report</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <Label htmlFor="report-type">Report Type</Label>
@@ -167,7 +167,7 @@ export default function Reports() {
                 <div className="mt-4 space-y-2">
                   {userExpenditures.map((user: any, index: number) => (
                     <div key={user.userId} className="flex justify-between">
-                      <span className="text-sm text-neutral-textLight">
+                      <span className="text-sm text-muted-foreground">
                         {user.userName} ({user.requisitionCount} requisitions):
                       </span>
                       <span className="text-sm font-medium">{formatCurrency(parseFloat(user.totalAmount))}</span>
@@ -177,7 +177,7 @@ export default function Reports() {
               </>
             ) : (
               <div className="h-64 flex items-center justify-center">
-                <p className="text-neutral-textLight">No user expenditure data available</p>
+                <p className="text-muted-foreground">No user expenditure data available</p>
               </div>
             )}
           </CardContent>
@@ -218,7 +218,7 @@ export default function Reports() {
                 <div className="mt-4 space-y-2">
                   {projectExpenditures.map((project: any, index: number) => (
                     <div key={project.projectId} className="flex justify-between">
-                      <span className="text-sm text-neutral-textLight">{project.projectName}:</span>
+                      <span className="text-sm text-muted-foreground">{project.projectName}:</span>
                       <span className="text-sm font-medium">{formatCurrency(parseFloat(project.totalAmount))}</span>
                     </div>
                   ))}
@@ -226,7 +226,7 @@ export default function Reports() {
               </>
             ) : (
               <div className="h-64 flex items-center justify-center">
-                <p className="text-neutral-textLight">No project expenditure data available</p>
+                <p className="text-muted-foreground">No project expenditure data available</p>
               </div>
             )}
           </CardContent>
@@ -248,12 +248,12 @@ export default function Reports() {
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
               </div>
             ) : topSuppliers && topSuppliers.length > 0 ? (
-              <ul className="divide-y divide-neutral-secondary">
+              <ul className="divide-y divide-border">
                 {topSuppliers.map((supplier: any) => (
                   <li key={supplier.supplierId} className="py-3 flex justify-between items-center">
                     <div>
-                      <p className="text-sm font-medium text-neutral-text">{supplier.supplierName}</p>
-                      <p className="text-xs text-neutral-textLight">{supplier.orderCount} Purchase Orders</p>
+                      <p className="text-sm font-medium text-foreground">{supplier.supplierName}</p>
+                      <p className="text-xs text-muted-foreground">{supplier.orderCount} Purchase Orders</p>
                     </div>
                     <p className="text-sm font-medium">{formatCurrency(parseFloat(supplier.totalAmount))}</p>
                   </li>
@@ -261,7 +261,7 @@ export default function Reports() {
               </ul>
             ) : (
               <div className="h-64 flex items-center justify-center">
-                <p className="text-neutral-textLight">No supplier data available</p>
+                <p className="text-muted-foreground">No supplier data available</p>
               </div>
             )}
           </CardContent>
@@ -308,8 +308,8 @@ export default function Reports() {
                   {monthlyTrend.length > 0 && (
                     <>
                       <div className="text-center">
-                        <p className="text-xs text-neutral-textLight">This Month</p>
-                        <p className="text-lg font-medium text-neutral-text">
+                        <p className="text-xs text-muted-foreground">This Month</p>
+                        <p className="text-lg font-medium text-foreground">
                           {formatCurrency(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount))}
                         </p>
                         {monthlyTrend.length > 1 && (
@@ -320,8 +320,8 @@ export default function Reports() {
                         )}
                       </div>
                       <div className="text-center">
-                        <p className="text-xs text-neutral-textLight">Avg. Order Value</p>
-                        <p className="text-lg font-medium text-neutral-text">
+                        <p className="text-xs text-muted-foreground">Avg. Order Value</p>
+                        <p className="text-lg font-medium text-foreground">
                           {formatCurrency(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) / monthlyTrend[monthlyTrend.length - 1].orderCount)}
                         </p>
                         {monthlyTrend.length > 1 && (
@@ -332,8 +332,8 @@ export default function Reports() {
                         )}
                       </div>
                       <div className="text-center">
-                        <p className="text-xs text-neutral-textLight">Orders Count</p>
-                        <p className="text-lg font-medium text-neutral-text">{monthlyTrend[monthlyTrend.length - 1].orderCount}</p>
+                        <p className="text-xs text-muted-foreground">Orders Count</p>
+                        <p className="text-lg font-medium text-foreground">{monthlyTrend[monthlyTrend.length - 1].orderCount}</p>
                         {monthlyTrend.length > 1 && (
                           <p className={`text-xs ${monthlyTrend[monthlyTrend.length - 1].orderCount > monthlyTrend[monthlyTrend.length - 2].orderCount ? 'text-status-success' : 'text-status-error'}`}>
                             {monthlyTrend[monthlyTrend.length - 1].orderCount > monthlyTrend[monthlyTrend.length - 2].orderCount ? '+' : ''}
@@ -347,7 +347,7 @@ export default function Reports() {
               </>
             ) : (
               <div className="h-64 flex items-center justify-center">
-                <p className="text-neutral-textLight">No monthly trend data available</p>
+                <p className="text-muted-foreground">No monthly trend data available</p>
               </div>
             )}
           </CardContent>

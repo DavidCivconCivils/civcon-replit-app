@@ -173,7 +173,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   if (isLoading) {
     return (
       <div className="p-8 text-center">
-        <p className="text-neutral-textLight">Loading purchase order...</p>
+        <p className="text-muted-foreground">Loading purchase order...</p>
       </div>
     );
   }
@@ -181,7 +181,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   if (!orderData) {
     return (
       <div className="p-8 text-center">
-        <p className="text-neutral-textLight">Purchase order not found</p>
+        <p className="text-muted-foreground">Purchase order not found</p>
       </div>
     );
   }
@@ -197,7 +197,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         <div className="flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold">Edit Purchase Order</h2>
-            <p className="text-neutral-textLight">
+            <p className="text-muted-foreground">
               Editing PO #{orderData?.poNumber || 'Unknown'} for Requisition #{requisition?.requisitionNumber || 'Unknown'}
             </p>
           </div>
@@ -377,13 +377,13 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                     <div className="mt-4 space-y-2 border-t pt-4">
                       <div>
                         <Label className="text-sm font-medium">Contract Number</Label>
-                        <p className="text-sm text-neutral-textLight">
+                        <p className="text-sm text-muted-foreground">
                           {projects.find(p => p.id === form.watch("projectId"))?.contractNumber}
                         </p>
                       </div>
                       <div>
                         <Label className="text-sm font-medium">Status</Label>
-                        <p className="text-sm text-neutral-textLight capitalize">
+                        <p className="text-sm text-muted-foreground capitalize">
                           {projects.find(p => p.id === form.watch("projectId"))?.status}
                         </p>
                       </div>
@@ -401,19 +401,19 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   <CardContent className="space-y-2">
                     <div>
                       <Label className="text-sm font-medium">Supplier Name</Label>
-                      <p className="text-sm text-neutral-textLight">{supplier.name}</p>
+                      <p className="text-sm text-muted-foreground">{supplier.name}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium">Contact Person</Label>
-                      <p className="text-sm text-neutral-textLight">{supplier.contactPerson}</p>
+                      <p className="text-sm text-muted-foreground">{supplier.contactPerson}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium">Email</Label>
-                      <p className="text-sm text-neutral-textLight">{supplier.email}</p>
+                      <p className="text-sm text-muted-foreground">{supplier.email}</p>
                     </div>
                     <div>
                       <Label className="text-sm font-medium">Phone</Label>
-                      <p className="text-sm text-neutral-textLight">{supplier.phone}</p>
+                      <p className="text-sm text-muted-foreground">{supplier.phone}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -443,7 +443,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
             <CardContent>
               {fields.length === 0 ? (
                 <div className="text-center py-8">
-                  <p className="text-neutral-textLight">No items added yet. Click "Add Item" to start.</p>
+                  <p className="text-muted-foreground">No items added yet. Click "Add Item" to start.</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -540,18 +540,18 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
               <CardContent className="space-y-2">
                 <div>
                   <Label className="text-sm font-medium">Delivery Date</Label>
-                  <p className="text-sm text-neutral-textLight">
+                  <p className="text-sm text-muted-foreground">
                     {formatDate(requisition.deliveryDate)}
                   </p>
                 </div>
                 <div>
                   <Label className="text-sm font-medium">Delivery Address</Label>
-                  <p className="text-sm text-neutral-textLight">{requisition.deliveryAddress}</p>
+                  <p className="text-sm text-muted-foreground">{requisition.deliveryAddress}</p>
                 </div>
                 {requisition.deliveryInstructions && (
                   <div>
                     <Label className="text-sm font-medium">Delivery Instructions</Label>
-                    <p className="text-sm text-neutral-textLight">{requisition.deliveryInstructions}</p>
+                    <p className="text-sm text-muted-foreground">{requisition.deliveryInstructions}</p>
                   </div>
                 )}
               </CardContent>

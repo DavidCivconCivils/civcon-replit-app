@@ -313,7 +313,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
   if (!requisition) {
     return (
       <div className="text-center p-8">
-        <p className="text-neutral-textLight">Requisition not found.</p>
+        <p className="text-muted-foreground">Requisition not found.</p>
       </div>
     );
   }
@@ -325,7 +325,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
         <div>
           <h2 className="text-2xl font-bold">{requisition.requisitionNumber}</h2>
           <div className="flex items-center gap-2">
-            <span className="text-neutral-textLight">Status:</span>
+            <span className="text-muted-foreground">Status:</span>
             <StatusBadge status={requisition.status} variant="detailed" />
           </div>
         </div>
@@ -370,8 +370,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
             {/* Requisition Header - Same as preview */}
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
               <div className="order-2 sm:order-1">
-                <h2 className="text-lg sm:text-xl font-bold text-neutral-text">Purchase Requisition</h2>
-                <p className="text-sm text-neutral-textLight font-mono">{requisition.requisitionNumber}</p>
+                <h2 className="text-lg sm:text-xl font-bold text-foreground">Purchase Requisition</h2>
+                <p className="text-sm text-muted-foreground font-mono">{requisition.requisitionNumber}</p>
                 <span className="inline-block mt-1 px-2 py-0.5 bg-blue-100 text-blue-800 text-xs rounded">Editing</span>
               </div>
               <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
@@ -386,7 +386,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 name="projectId"
                 render={({ field }) => (
                   <FormItem>
-                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Project:</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mb-1">Project:</p>
                     <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
                       <FormControl>
                         <SelectTrigger className="h-9">
@@ -410,7 +410,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 name="requestDate"
                 render={({ field }) => (
                   <FormItem>
-                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Date:</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mb-1">Date:</p>
                     <FormControl>
                       <Input type="date" {...field} className="h-9" />
                     </FormControl>
@@ -419,7 +419,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 )}
               />
               <div>
-                <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
+                <p className="text-xs sm:text-sm text-muted-foreground">Status:</p>
                 <p className="text-sm sm:text-base font-medium">
                   {requisition.status === "pending" ? "Sent for Approval" : 
                    requisition.status === "rejected" ? "Rejected" : 
@@ -431,7 +431,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 name="deliveryDate"
                 render={({ field }) => (
                   <FormItem>
-                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Required By:</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mb-1">Required By:</p>
                     <FormControl>
                       <Input type="date" {...field} className="h-9" />
                     </FormControl>
@@ -442,7 +442,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
             </div>
 
             {/* Supplier Info - Matching preview card */}
-            <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+            <div className="bg-background p-3 sm:p-4 rounded-md mb-6">
               <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
               <FormField
                 control={form.control}
@@ -468,7 +468,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 )}
               />
               {requisition.depot && (
-                <div className="mt-2 text-xs text-neutral-textLight">
+                <div className="mt-2 text-xs text-muted-foreground">
                   <p className="text-blue-600">(Current Depot: {requisition.depot.name})</p>
                 </div>
               )}
@@ -491,9 +491,9 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 const totalPrice = quantity * unitPrice;
                 
                 return (
-                  <div key={item.id || (item as any).tempId || `item-${index}`} className="bg-white border border-neutral-secondary rounded-lg p-3">
+                  <div key={item.id || (item as any).tempId || `item-${index}`} className="bg-white border border-border rounded-lg p-3">
                     <div className="flex justify-between items-start mb-2">
-                      <span className="text-xs text-neutral-textLight">#{index + 1}</span>
+                      <span className="text-xs text-muted-foreground">#{index + 1}</span>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
                         <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => removeItem(index)}>
@@ -514,7 +514,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                         name={`items.${index}.quantity`}
                         render={({ field }) => (
                           <div>
-                            <p className="text-xs text-neutral-textLight mb-1">Qty</p>
+                            <p className="text-xs text-muted-foreground mb-1">Qty</p>
                             <Input 
                               type="number" 
                               step="0.001"
@@ -533,7 +533,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                         name={`items.${index}.unit`}
                         render={({ field }) => (
                           <div>
-                            <p className="text-xs text-neutral-textLight mb-1">Unit</p>
+                            <p className="text-xs text-muted-foreground mb-1">Unit</p>
                             <Input {...field} className="text-sm h-8" />
                           </div>
                         )}
@@ -543,7 +543,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                         name={`items.${index}.unitPrice`}
                         render={({ field }) => (
                           <div>
-                            <p className="text-xs text-neutral-textLight mb-1">Price</p>
+                            <p className="text-xs text-muted-foreground mb-1">Price</p>
                             <Input 
                               type="number"
                               step="0.01"
@@ -563,7 +563,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
               })}
               
               {/* Mobile Total */}
-              <div className="bg-neutral-secondary/40 rounded-lg p-3 flex justify-between items-center">
+              <div className="bg-muted/40 rounded-lg p-3 flex justify-between items-center">
                 <span className="text-sm font-medium">Total Amount:</span>
                 <span className="text-base font-bold">{formatCurrency(parseFloat(form.watch("totalAmount") || "0"))}</span>
               </div>
@@ -571,19 +571,19 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
 
             {/* Desktop Table Layout for Items - hidden on small screens */}
             <div className="hidden sm:block overflow-x-auto mb-6">
-              <table className="min-w-full divide-y divide-neutral-secondary border border-neutral-secondary rounded-md">
-                <thead className="bg-neutral-secondary">
+              <table className="min-w-full divide-y divide-border border border-border rounded-md">
+                <thead className="bg-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-8">#</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-20">Qty</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-20">Unit</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-24">Unit Price</th>
-                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-24">Total</th>
-                    <th scope="col" className="px-2 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider w-10"></th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-8">#</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Description</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-20">Qty</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-20">Unit</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-24">Unit Price</th>
+                    <th scope="col" className="px-3 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-24">Total</th>
+                    <th scope="col" className="px-2 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-10"></th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-neutral-secondary">
+                <tbody className="bg-white divide-y divide-border">
                   {form.watch("items").map((item, index) => {
                     const quantity = Number(item.quantity) || 0;
                     const unitPrice = Number(item.unitPrice) || 0;
@@ -591,8 +591,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     
                     return (
                       <tr key={item.id || (item as any).tempId || `item-${index}`}>
-                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
-                        <td className="px-3 py-2 text-sm text-neutral-text">
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
+                        <td className="px-3 py-2 text-sm text-foreground">
                           <FormField
                             control={form.control}
                             name={`items.${index}.description`}
@@ -601,7 +601,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             )}
                           />
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-foreground">
                           <FormField
                             control={form.control}
                             name={`items.${index}.quantity`}
@@ -619,7 +619,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             )}
                           />
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-foreground">
                           <FormField
                             control={form.control}
                             name={`items.${index}.unit`}
@@ -628,7 +628,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             )}
                           />
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-sm text-neutral-text">
+                        <td className="px-3 py-2 whitespace-nowrap text-sm text-foreground">
                           <FormField
                             control={form.control}
                             name={`items.${index}.unitPrice`}
@@ -646,7 +646,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                             )}
                           />
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-neutral-text">
+                        <td className="px-3 py-2 whitespace-nowrap text-sm font-medium text-foreground">
                           {formatCurrency(totalPrice)}
                         </td>
                         <td className="px-2 py-2 whitespace-nowrap">
@@ -658,8 +658,8 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-neutral-secondary">
-                  <tr className="bg-neutral-secondary/40">
+                <tfoot className="bg-muted">
+                  <tr className="bg-muted/40">
                     <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
                     <td colSpan={2} className="px-4 py-2 text-sm font-bold">
                       {formatCurrency(parseFloat(form.watch("totalAmount") || "0"))}
@@ -676,7 +676,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 name="deliveryAddress"
                 render={({ field }) => (
                   <FormItem>
-                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Delivery Address:</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mb-1">Delivery Address:</p>
                     <FormControl>
                       <Textarea {...field} placeholder="Enter delivery address" className="min-h-[60px]" />
                     </FormControl>
@@ -689,7 +689,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 name="deliveryInstructions"
                 render={({ field }) => (
                   <FormItem>
-                    <p className="text-xs sm:text-sm text-neutral-textLight mb-1">Delivery Instructions (Optional):</p>
+                    <p className="text-xs sm:text-sm text-muted-foreground mb-1">Delivery Instructions (Optional):</p>
                     <FormControl>
                       <Textarea {...field} value={field.value || ""} placeholder="Enter delivery instructions" className="min-h-[60px]" />
                     </FormControl>
@@ -700,9 +700,9 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
             </div>
 
             {/* Signature Section - Read only */}
-            <div className="border-t border-neutral-secondary pt-4 mb-6">
+            <div className="border-t border-border pt-4 mb-6">
               <div>
-                <p className="text-xs sm:text-sm text-neutral-textLight">Requested By:</p>
+                <p className="text-xs sm:text-sm text-muted-foreground">Requested By:</p>
                 <p className="text-sm sm:text-base font-medium">
                   {requisition.user?.firstName} {requisition.user?.lastName}
                 </p>

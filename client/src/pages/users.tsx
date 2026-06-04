@@ -332,7 +332,7 @@ export default function UsersPage() {
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-2xl font-bold">User Management</h1>
-            <p className="text-neutral-text">
+            <p className="text-foreground">
               {isAdmin ? "Manage system users and their access levels" : "View and manage user account status"}
             </p>
           </div>
@@ -372,7 +372,7 @@ export default function UsersPage() {
         <Card className="mb-6">
           <CardContent className="pt-6">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-text" size={18} />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-foreground" size={18} />
               <Input
                 placeholder="Search users by name or email..."
                 className="pl-10"
@@ -421,7 +421,7 @@ export default function UsersPage() {
                   <ResponsiveTableBody>
                     {filteredUsers.length === 0 ? (
                       <ResponsiveTableRow>
-                        <ResponsiveTableCell essential className="text-center py-8 text-neutral-text">
+                        <ResponsiveTableCell essential className="text-center py-8 text-foreground">
                           No users found
                         </ResponsiveTableCell>
                       </ResponsiveTableRow>
@@ -442,7 +442,7 @@ export default function UsersPage() {
                               ) : (
                                 <Badge
                                   variant="outline"
-                                  className="bg-neutral-50 text-neutral-600 border-neutral-200 w-fit"
+                                  className="bg-muted text-muted-foreground border-border w-fit"
                                   data-testid={`status-offline-${user.id}`}
                                 >
                                   Offline
@@ -543,7 +543,7 @@ export default function UsersPage() {
               {/* Mobile card view - shown on mobile only */}
               <div className="md:hidden">
                 {filteredUsers.length === 0 ? (
-                  <div className="text-center py-8 text-neutral-text">
+                  <div className="text-center py-8 text-foreground">
                     No users found
                   </div>
                 ) : (
@@ -567,7 +567,7 @@ export default function UsersPage() {
                                 ) : (
                                   <Badge
                                     variant="outline"
-                                    className="bg-neutral-50 text-neutral-600 border-neutral-200"
+                                    className="bg-muted text-muted-foreground border-border"
                                     data-testid={`status-offline-${user.id}`}
                                   >
                                     Offline
@@ -577,7 +577,7 @@ export default function UsersPage() {
                               <h3 className="font-semibold text-lg" data-testid={`text-username-${user.id}`}>
                                 {user.firstName} {user.lastName}
                               </h3>
-                              <p className="text-sm text-neutral-text" data-testid={`text-email-${user.id}`}>
+                              <p className="text-sm text-foreground" data-testid={`text-email-${user.id}`}>
                                 {user.email}
                               </p>
                             </div>
@@ -585,7 +585,7 @@ export default function UsersPage() {
 
                           {/* Role */}
                           <div>
-                            <span className="text-xs text-neutral-text">Role</span>
+                            <span className="text-xs text-foreground">Role</span>
                             <div className="mt-1">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                                 user.role === "admin"
@@ -607,7 +607,7 @@ export default function UsersPage() {
 
                           {/* Last Login */}
                           <div>
-                            <span className="text-xs text-neutral-text">Last Login</span>
+                            <span className="text-xs text-foreground">Last Login</span>
                             <p className="text-sm font-medium mt-1" data-testid={`text-last-login-${user.id}`}>
                               {formatLastLogin(user.lastLoginAt)}
                             </p>
@@ -701,7 +701,7 @@ export default function UsersPage() {
                 {isLoadingEmergency ? (
                   <LoadingTableRows rowCount={5} columnCount={5} />
                 ) : emergencyUsage.length === 0 ? (
-                  <p className="text-center text-neutral-text py-8">No usage data available</p>
+                  <p className="text-center text-foreground py-8">No usage data available</p>
                 ) : (
                   <>
                     {/* Desktop view */}
@@ -790,15 +790,15 @@ export default function UsersPage() {
                           <div className="grid grid-cols-3 gap-2 mt-3 text-center">
                             <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.usedThisWeek}</p>
-                              <p className="text-xs text-neutral-text">Used</p>
+                              <p className="text-xs text-foreground">Used</p>
                             </div>
                             <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.emergencyLimit}</p>
-                              <p className="text-xs text-neutral-text">Limit</p>
+                              <p className="text-xs text-foreground">Limit</p>
                             </div>
                             <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.remaining}</p>
-                              <p className="text-xs text-neutral-text">Remaining</p>
+                              <p className="text-xs text-foreground">Remaining</p>
                             </div>
                           </div>
                         </Card>

@@ -405,7 +405,7 @@ export default function RequisitionApprovalDialog({
               </DialogHeader>
               <div className="p-8 text-center">
                 <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-                <p className="text-neutral-textLight">Loading requisition details...</p>
+                <p className="text-muted-foreground">Loading requisition details...</p>
               </div>
             </>
           ) : (

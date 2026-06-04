@@ -169,7 +169,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
   if (isLoading) {
     return (
       <div className="p-8 text-center">
-        <p className="text-neutral-textLight">Loading requisition...</p>
+        <p className="text-muted-foreground">Loading requisition...</p>
       </div>
     );
   }
@@ -177,7 +177,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
   if (!requisitionData) {
     return (
       <div className="p-8 text-center">
-        <p className="text-neutral-textLight">Requisition not found</p>
+        <p className="text-muted-foreground">Requisition not found</p>
       </div>
     );
   }
@@ -194,7 +194,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
         <div className="flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold">Edit Requisition</h2>
-            <p className="text-neutral-textLight">
+            <p className="text-muted-foreground">
               Editing Requisition #{data?.requisitionNumber || 'Unknown'}
             </p>
           </div>
@@ -332,7 +332,7 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
           </CardHeader>
           <CardContent>
             {fields.length === 0 ? (
-              <div className="text-center py-8 text-neutral-textLight">
+              <div className="text-center py-8 text-muted-foreground">
                 No items added yet. Click "Add Item" to get started.
               </div>
             ) : (
@@ -448,8 +448,8 @@ export default function RequisitionEdit({ requisitionId, onClose }: RequisitionE
 
                 {/* Total Amount */}
                 <div className="flex justify-end">
-                  <div className="bg-neutral-backgroundSecondary p-4 rounded-lg">
-                    <div className="text-sm text-neutral-textLight">Total Amount</div>
+                  <div className="bg-muted p-4 rounded-lg">
+                    <div className="text-sm text-muted-foreground">Total Amount</div>
                     <div className="text-2xl font-bold text-primary">
                       {formatCurrency(totalAmount)}
                     </div>

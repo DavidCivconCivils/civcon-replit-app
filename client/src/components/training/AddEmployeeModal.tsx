@@ -303,17 +303,17 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                                 filteredRoles.map((role) => (
                                   <div
                                     key={role.id}
-                                    className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 border-b border-neutral-100 dark:border-border last:border-b-0"
+                                    className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/20 border-b border-border dark:border-border last:border-b-0"
                                     onMouseDown={(e) => {
                                       e.preventDefault();
                                       handleSelectJobRole(role);
                                     }}
                                   >
-                                    <div className="font-medium text-neutral-900 dark:text-white">{role.name}</div>
+                                    <div className="font-medium text-foreground dark:text-white">{role.name}</div>
                                   </div>
                                 ))
                               ) : (
-                                <div className="px-4 py-3 text-sm text-neutral-500 dark:text-muted-foreground text-center">
+                                <div className="px-4 py-3 text-sm text-muted-foreground dark:text-muted-foreground text-center">
                                   {jobRolesLoading ? 'Loading roles...' : 'No job roles found'}
                                 </div>
                               )}

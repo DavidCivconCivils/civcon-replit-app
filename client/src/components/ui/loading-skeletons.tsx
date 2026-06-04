@@ -70,7 +70,7 @@ export function LoadingTableRows({ rowCount = 5, columnCount = 5, className }: L
   return (
     <div className={cn("w-full", className)}>
       {Array.from({ length: rowCount }).map((_, rowIndex) => (
-        <div key={rowIndex} className="flex items-center gap-4 py-3 border-b border-neutral-secondary last:border-0">
+        <div key={rowIndex} className="flex items-center gap-4 py-3 border-b border-border last:border-0">
           {Array.from({ length: columnCount }).map((_, colIndex) => (
             <Skeleton 
               key={colIndex} 

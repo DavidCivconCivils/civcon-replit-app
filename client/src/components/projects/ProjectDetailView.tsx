@@ -172,8 +172,8 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
             Back to Projects
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-neutral-text">{project.name}</h1>
-            <p className="text-sm text-neutral-textLight">Contract: {project.contractNumber}</p>
+            <h1 className="text-2xl font-bold text-foreground">{project.name}</h1>
+            <p className="text-sm text-muted-foreground">Contract: {project.contractNumber}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -240,11 +240,11 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Contract Number</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Contract Number</Label>
               <p className="text-sm font-mono bg-muted p-2 rounded">{project.contractNumber}</p>
             </div>
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Status</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Status</Label>
               <div className="mt-1">
                 <Badge className={getStatusColor(project.status)}>
                   {project.status}
@@ -252,7 +252,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               </div>
             </div>
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Start Date</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Start Date</Label>
               <p className="text-sm flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
                 {format(new Date(project.startDate), 'PPP')}
@@ -260,7 +260,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
             </div>
             {project.endDate && (
               <div>
-                <Label className="text-sm font-medium text-neutral-textLight">End Date</Label>
+                <Label className="text-sm font-medium text-muted-foreground">End Date</Label>
                 <p className="text-sm flex items-center gap-1">
                   <Calendar className="h-4 w-4" />
                   {format(new Date(project.endDate), 'PPP')}
@@ -271,7 +271,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
           {project.address && (
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Address</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Address</Label>
               <p className="text-sm flex items-start gap-1">
                 <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 {project.address}
@@ -281,7 +281,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
           {project.what3words && (
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">What3Words</Label>
+              <Label className="text-sm font-medium text-muted-foreground">What3Words</Label>
               <p className="text-sm font-mono bg-muted p-2 rounded">{project.what3words}</p>
             </div>
           )}
