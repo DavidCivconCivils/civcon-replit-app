@@ -26,6 +26,10 @@ export default defineConfig({
     ...optionalPlugins,
   ],
   resolve: {
+    // Resolve TS/TSX before JS/JSX so the canonical .tsx sources always win over
+    // any stale .jsx duplicates that may exist on disk (Vite's default order puts
+    // .jsx before .tsx, which silently shadowed the real source).
+    extensions: [".mjs", ".ts", ".tsx", ".js", ".jsx", ".json"],
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
       "@shared": path.resolve(import.meta.dirname, "shared"),
