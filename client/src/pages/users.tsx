@@ -14,6 +14,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  ResponsiveTable,
+  ResponsiveTableHeader,
+  ResponsiveTableBody,
+  ResponsiveTableRow,
+  ResponsiveTableCell,
+  ResponsiveTableHeaderCell,
+  ResponsiveTableActions,
+  MobileCardList,
+  MobileCardItem,
+} from "@/components/ui/responsive-table";
+import {
   Card,
   CardContent,
   CardDescription,
@@ -67,7 +78,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  role: z.enum(["admin", "finance", "contracts_manager", "requester", "project_manager"], {
+  role: z.enum(["admin", "finance", "contracts_manager", "financial_controller", "requester", "project_manager"], {
     required_error: "Please select a role",
   }),
   password: z.string().optional(),
@@ -293,6 +304,7 @@ export default function UsersPage() {
       case "admin": return "Administrator";
       case "finance": return "Finance Team";
       case "contracts_manager": return "Contracts Manager";
+      case "financial_controller": return "Financial Controller";
       case "requester": return "Requester";
       case "project_manager": return "Project Manager";
       default: return role;
@@ -395,32 +407,32 @@ export default function UsersPage() {
               <>
               {/* Desktop table view - hidden on mobile */}
               <div className="hidden md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Last Login</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                <ResponsiveTable>
+                  <ResponsiveTableHeader>
+                    <ResponsiveTableRow>
+                      <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Name</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnMobile>Email</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential>Role</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell hideOnTablet>Last Login</ResponsiveTableHeaderCell>
+                      <ResponsiveTableHeaderCell essential className="text-right">Actions</ResponsiveTableHeaderCell>
+                    </ResponsiveTableRow>
+                  </ResponsiveTableHeader>
+                  <ResponsiveTableBody>
                     {filteredUsers.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={6} className="text-center py-8 text-neutral-text">
+                      <ResponsiveTableRow>
+                        <ResponsiveTableCell essential className="text-center py-8 text-neutral-text">
                           No users found
-                        </TableCell>
-                      </TableRow>
+                        </ResponsiveTableCell>
+                      </ResponsiveTableRow>
                     ) : (
                       filteredUsers.map((user: User) => (
-                        <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
-                          <TableCell>
+                        <ResponsiveTableRow key={user.id} className="hover:bg-slate-50/50">
+                          <ResponsiveTableCell essential>
                             <div className="flex flex-col gap-1">
                               {isUserOnline(user.id) ? (
-                                <Badge 
-                                  variant="outline" 
+                                <Badge
+                                  variant="outline"
                                   className="bg-green-50 text-green-700 border-green-200 w-fit"
                                   data-testid={`status-online-${user.id}`}
                                 >
@@ -428,8 +440,8 @@ export default function UsersPage() {
                                   Online
                                 </Badge>
                               ) : (
-                                <Badge 
-                                  variant="outline" 
+                                <Badge
+                                  variant="outline"
                                   className="bg-neutral-50 text-neutral-600 border-neutral-200 w-fit"
                                   data-testid={`status-offline-${user.id}`}
                                 >
@@ -437,31 +449,33 @@ export default function UsersPage() {
                                 </Badge>
                               )}
                             </div>
-                          </TableCell>
-                          <TableCell className="font-medium" data-testid={`text-username-${user.id}`}>
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell essential className="font-medium" data-testid={`text-username-${user.id}`}>
                             {user.firstName} {user.lastName}
-                          </TableCell>
-                          <TableCell data-testid={`text-email-${user.id}`}>{user.email}</TableCell>
-                          <TableCell>
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnMobile data-testid={`text-email-${user.id}`}>{user.email}</ResponsiveTableCell>
+                          <ResponsiveTableCell essential>
                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              user.role === "admin" 
-                                ? "bg-blue-100 text-blue-800" 
-                                : user.role === "finance" 
-                                ? "bg-purple-100 text-purple-800" 
+                              user.role === "admin"
+                                ? "bg-blue-100 text-blue-800"
+                                : user.role === "finance"
+                                ? "bg-purple-100 text-purple-800"
                                 : user.role === "contracts_manager"
                                 ? "bg-orange-100 text-orange-800"
+                                : user.role === "financial_controller"
+                                ? "bg-indigo-100 text-indigo-800"
                                 : user.role === "project_manager"
                                 ? "bg-teal-100 text-teal-800"
                                 : "bg-green-100 text-green-800"
                             }`} data-testid={`text-role-${user.id}`}>
                               {getRoleDisplay(user.role)}
                             </span>
-                          </TableCell>
-                          <TableCell data-testid={`text-last-login-${user.id}`}>
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell hideOnTablet data-testid={`text-last-login-${user.id}`}>
                             {formatLastLogin(user.lastLoginAt)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex gap-2 justify-end">
+                          </ResponsiveTableCell>
+                          <ResponsiveTableCell essential className="text-right">
+                            <ResponsiveTableActions className="justify-end">
                               {isAdmin && (
                                 <>
                                   <Button
@@ -517,33 +531,33 @@ export default function UsersPage() {
                                   </Button>
                                 </>
                               )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                            </ResponsiveTableActions>
+                          </ResponsiveTableCell>
+                        </ResponsiveTableRow>
                       ))
                     )}
-                  </TableBody>
-                </Table>
+                  </ResponsiveTableBody>
+                </ResponsiveTable>
               </div>
 
               {/* Mobile card view - shown on mobile only */}
-              <div className="md:hidden space-y-4">
+              <div className="md:hidden">
                 {filteredUsers.length === 0 ? (
                   <div className="text-center py-8 text-neutral-text">
                     No users found
                   </div>
                 ) : (
-                  filteredUsers.map((user: User) => (
-                    <Card key={user.id} data-testid={`card-user-${user.id}`}>
-                      <CardContent className="pt-6">
-                        <div className="space-y-3">
+                  <MobileCardList>
+                    {filteredUsers.map((user: User) => (
+                      <MobileCardItem key={user.id}>
+                        <div className="space-y-3" data-testid={`card-user-${user.id}`}>
                           {/* Online status and name */}
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
                               <div className="flex items-center gap-2 mb-1 flex-wrap">
                                 {isUserOnline(user.id) ? (
-                                  <Badge 
-                                    variant="outline" 
+                                  <Badge
+                                    variant="outline"
                                     className="bg-green-50 text-green-700 border-green-200"
                                     data-testid={`status-online-${user.id}`}
                                   >
@@ -551,8 +565,8 @@ export default function UsersPage() {
                                     Online
                                   </Badge>
                                 ) : (
-                                  <Badge 
-                                    variant="outline" 
+                                  <Badge
+                                    variant="outline"
                                     className="bg-neutral-50 text-neutral-600 border-neutral-200"
                                     data-testid={`status-offline-${user.id}`}
                                   >
@@ -574,12 +588,14 @@ export default function UsersPage() {
                             <span className="text-xs text-neutral-text">Role</span>
                             <div className="mt-1">
                               <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                user.role === "admin" 
-                                  ? "bg-blue-100 text-blue-800" 
-                                  : user.role === "finance" 
-                                  ? "bg-purple-100 text-purple-800" 
+                                user.role === "admin"
+                                  ? "bg-blue-100 text-blue-800"
+                                  : user.role === "finance"
+                                  ? "bg-purple-100 text-purple-800"
                                   : user.role === "contracts_manager"
                                   ? "bg-orange-100 text-orange-800"
+                                  : user.role === "financial_controller"
+                                  ? "bg-indigo-100 text-indigo-800"
                                   : user.role === "project_manager"
                                   ? "bg-teal-100 text-teal-800"
                                   : "bg-green-100 text-green-800"
@@ -659,9 +675,9 @@ export default function UsersPage() {
                             )}
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
-                  ))
+                      </MobileCardItem>
+                    ))}
+                  </MobileCardList>
                 )}
               </div>
               </>
@@ -896,6 +912,7 @@ export default function UsersPage() {
                         <SelectItem value="admin">Administrator</SelectItem>
                         <SelectItem value="finance">Finance Team</SelectItem>
                         <SelectItem value="contracts_manager">Contracts Manager</SelectItem>
+                        <SelectItem value="financial_controller">Financial Controller</SelectItem>
                         <SelectItem value="project_manager">Project Manager</SelectItem>
                         <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>

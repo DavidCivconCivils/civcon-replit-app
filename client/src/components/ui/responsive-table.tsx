@@ -5,6 +5,12 @@ import { Card, CardContent } from '@/components/ui/card';
 interface ResponsiveTableProps {
   children: React.ReactNode;
   className?: string;
+  /**
+   * Minimum table width in px before horizontal scrolling kicks in.
+   * Default 640 lets simple tables shrink to fit small screens; dense
+   * tables can opt into a wider floor (e.g. 800/960).
+   */
+  minWidth?: number;
 }
 
 interface ResponsiveTableHeaderProps {
@@ -29,6 +35,7 @@ interface ResponsiveTableCellProps {
   hideOnMobile?: boolean;
   hideOnTablet?: boolean;
   essential?: boolean;
+  colSpan?: number;
 }
 
 interface ResponsiveTableActionsProps {
@@ -36,11 +43,14 @@ interface ResponsiveTableActionsProps {
   className?: string;
 }
 
-export function ResponsiveTable({ children, className }: ResponsiveTableProps) {
+export function ResponsiveTable({ children, className, minWidth = 640 }: ResponsiveTableProps) {
   return (
     <div className="table-wrapper">
       <div className="table-container table-container-responsive">
-        <table className={cn("table-modern min-w-[800px]", className)}>
+        <table
+          className={cn("table-modern", className)}
+          style={{ '--table-min-width': `${minWidth}px` } as React.CSSProperties}
+        >
           {children}
         </table>
       </div>
@@ -75,12 +85,13 @@ export function ResponsiveTableRow({ children, className, onClick }: ResponsiveT
   );
 }
 
-export function ResponsiveTableCell({ 
-  children, 
-  className, 
-  hideOnMobile = false, 
+export function ResponsiveTableCell({
+  children,
+  className,
+  hideOnMobile = false,
   hideOnTablet = false,
-  essential = false 
+  essential = false,
+  colSpan
 }: ResponsiveTableCellProps) {
   const cellClasses = cn(
     essential && "col-essential",
@@ -90,7 +101,7 @@ export function ResponsiveTableCell({
   );
 
   return (
-    <td className={cellClasses}>
+    <td className={cellClasses} colSpan={colSpan}>
       {children}
     </td>
   );

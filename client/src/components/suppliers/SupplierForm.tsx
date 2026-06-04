@@ -375,7 +375,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                       </div>
                       
                       {showSuggestions && (
-                        <div className="absolute z-50 w-full mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                        <div className="absolute z-50 w-full max-w-[calc(100vw-2rem)] mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
                           {isLoadingSuppliers ? (
                             <div className="px-3 py-2 text-sm text-gray-500">Loading categories...</div>
                           ) : filteredSuggestions.length > 0 ? (

@@ -504,7 +504,10 @@
 
   .table-modern {
     @apply w-full border-collapse;
-    min-width: 800px; /* Ensure minimum width for readability */
+    /* Overridable per-table via the ResponsiveTable `minWidth` prop. Default
+       lets simple tables shrink to fit small screens instead of forcing an
+       800px horizontal scroll even after columns are hidden. */
+    min-width: var(--table-min-width, 640px);
   }
 
   .table-modern thead {
@@ -612,6 +615,43 @@
 
   .table-container-responsive::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
+  }
+
+  /* Hide scrollbars while keeping scrollability (used by horizontally
+     scrollable tab strips on mobile). */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Safe-area padding for notched / home-indicator devices.
+     viewport-fit=cover (index.html) exposes env(safe-area-inset-*). */
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .safe-area-x {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* On touch devices, enlarge menu/option tap rows to the 44px minimum
+     without sacrificing compact menus on desktop (mouse/trackpad). */
+  @media (pointer: coarse) {
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"] {
+      min-height: 44px;
+    }
   }
 
   /* Text overflow handling for mobile */

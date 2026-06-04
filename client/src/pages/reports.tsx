@@ -31,25 +31,25 @@ export default function Reports() {
   const [reportFormat, setReportFormat] = useState("pdf");
   
   // Fetch data for reports
-  const { data: projectExpenditures, isLoading: isLoadingProjectData } = useQuery({
+  const { data: projectExpenditures, isLoading: isLoadingProjectData } = useQuery<any[]>({
     queryKey: ['/api/reports/project-expenditures'],
     staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
-  const { data: topSuppliers, isLoading: isLoadingSupplierData } = useQuery({
+  const { data: topSuppliers, isLoading: isLoadingSupplierData } = useQuery<any[]>({
     queryKey: ['/api/reports/top-suppliers'],
     staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
-  const { data: monthlyTrend, isLoading: isLoadingTrendData } = useQuery({
+  const { data: monthlyTrend, isLoading: isLoadingTrendData } = useQuery<any[]>({
     queryKey: ['/api/reports/monthly-trend'],
     staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
   });
   
-  const { data: userExpenditures, isLoading: isLoadingUserData } = useQuery({
+  const { data: userExpenditures, isLoading: isLoadingUserData } = useQuery<any[]>({
     queryKey: ['/api/reports/user-expenditures'],
     staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
     gcTime: 10 * 60 * 1000, // 10 minutes in memory
@@ -67,7 +67,7 @@ export default function Reports() {
   
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-neutral-text">Reports</h1>
         <Button className="flex items-center">
           <Download className="mr-2 h-4 w-4" />
@@ -304,7 +304,7 @@ export default function Reports() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
-                <div className="mt-4 grid grid-cols-3 gap-4">
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {monthlyTrend.length > 0 && (
                     <>
                       <div className="text-center">

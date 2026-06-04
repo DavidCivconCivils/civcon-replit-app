@@ -592,6 +592,7 @@ export default function Subcontractors() {
               <p className="mt-2 text-gray-600">Loading certifications...</p>
             </div>
           ) : certifications && certifications.length > 0 ? (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -639,6 +640,7 @@ export default function Subcontractors() {
                 })}
               </TableBody>
             </Table>
+            </div>
           ) : (
             <div className="text-center py-8">
               <div className="text-gray-500">No certifications found for this subcontractor.</div>

@@ -595,48 +595,93 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
             {certificationsLoading ? (
               <div className="text-center py-4">Loading certifications...</div>
             ) : certifications && certifications.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Certification Name</TableHead>
-                    <TableHead>Certification ID</TableHead>
-                    <TableHead>Expiry Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                {/* Table view for tablet/desktop (md and up) */}
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Certification Name</TableHead>
+                        <TableHead>Certification ID</TableHead>
+                        <TableHead>Expiry Date</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {certifications.map((cert) => {
+                        const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'secondary' as const };
+
+                        return (
+                          <TableRow key={cert.id}>
+                            <TableCell className="font-medium">{cert.certificationName}</TableCell>
+                            <TableCell>{cert.certificationId}</TableCell>
+                            <TableCell>{cert.expiryDate ? formatDate(cert.expiryDate.toString()) : 'N/A'}</TableCell>
+                            <TableCell>
+                              <Badge variant={status.variant} className="text-xs">
+                                {status.status === "expired" ? "EXPIRED" :
+                                 status.status === "expiring" ? `EXPIRES IN ${status.daysUntilExpiry} ${status.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                                 status.status === "valid" ? "VALID" : "UNKNOWN"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteCertificationMutation.mutate(cert.id)}
+                                disabled={deleteCertificationMutation.isPending}
+                                className="text-red-600 hover:text-red-700"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Stacked card view for phones (below md) */}
+                <div className="md:hidden space-y-3">
                   {certifications.map((cert) => {
                     const status = cert.expiryDate ? getExpiryStatus(cert.expiryDate.toString()) : { status: 'unknown', daysUntilExpiry: 0, variant: 'secondary' as const };
 
                     return (
-                      <TableRow key={cert.id}>
-                        <TableCell className="font-medium">{cert.certificationName}</TableCell>
-                        <TableCell>{cert.certificationId}</TableCell>
-                        <TableCell>{cert.expiryDate ? formatDate(cert.expiryDate.toString()) : 'N/A'}</TableCell>
-                        <TableCell>
-                          <Badge variant={status.variant} className="text-xs">
-                            {status.status === "expired" ? "EXPIRED" :
-                             status.status === "expiring" ? `EXPIRES IN ${status.daysUntilExpiry} ${status.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
-                             status.status === "valid" ? "VALID" : "UNKNOWN"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
+                      <div key={cert.id} className="border rounded-lg p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="font-medium break-words">{cert.certificationName}</div>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => deleteCertificationMutation.mutate(cert.id)}
                             disabled={deleteCertificationMutation.isPending}
-                            className="text-red-600 hover:text-red-700"
+                            className="text-red-600 hover:text-red-700 shrink-0 -mr-2 -mt-1"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
-                        </TableCell>
-                      </TableRow>
+                        </div>
+                        <div className="flex justify-between gap-2 text-sm">
+                          <span className="text-muted-foreground">Certification ID</span>
+                          <span className="text-right break-words">{cert.certificationId}</span>
+                        </div>
+                        <div className="flex justify-between gap-2 text-sm">
+                          <span className="text-muted-foreground">Expiry Date</span>
+                          <span className="text-right">{cert.expiryDate ? formatDate(cert.expiryDate.toString()) : 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between gap-2 text-sm items-center">
+                          <span className="text-muted-foreground">Status</span>
+                          <Badge variant={status.variant} className="text-xs">
+                            {status.status === "expired" ? "EXPIRED" :
+                             status.status === "expiring" ? `EXPIRES IN ${status.daysUntilExpiry} ${status.daysUntilExpiry === 1 ? 'DAY' : 'DAYS'}` :
+                             status.status === "valid" ? "VALID" : "UNKNOWN"}
+                          </Badge>
+                        </div>
+                      </div>
                     );
                   })}
-                </TableBody>
-              </Table>
+                </div>
+              </>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
                 <p>No certifications added yet.</p>

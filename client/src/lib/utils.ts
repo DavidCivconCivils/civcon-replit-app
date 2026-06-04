@@ -94,11 +94,19 @@ export function getRequisitionStatusConfig(status: string): {
       };
     case "contracts_approved":
       return {
-        label: "Pending PO",
+        label: "Pending FC Review",
         bgColor: "bg-blue-100",
         textColor: "text-blue-800",
         borderColor: "border-blue-200",
         icon: "📝"
+      };
+    case "financial_controller_approved":
+      return {
+        label: "Pending PO",
+        bgColor: "bg-indigo-100",
+        textColor: "text-indigo-800",
+        borderColor: "border-indigo-200",
+        icon: "🧮"
       };
     case "rejected":
       return {

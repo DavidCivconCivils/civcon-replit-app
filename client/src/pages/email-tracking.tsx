@@ -133,9 +133,9 @@ export default function EmailTracking() {
 
   return (
     <div className="space-y-6" data-testid="email-tracking-dashboard">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-neutral-text">Email Tracking Dashboard</h1>
-        <Badge variant="outline" className="flex items-center gap-2">
+        <Badge variant="outline" className="flex w-fit items-center gap-2">
           <Activity className="h-4 w-4" />
           Real-time Tracking
         </Badge>

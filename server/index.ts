@@ -71,6 +71,20 @@ app.use((req, res, next) => {
   app.use(addSecurityHeaders);
   app.use(validateApiSecurity);
   app.use(encryptSensitiveResponse);
+
+  // Prevent browser from caching Vite's internal dev-mode modules.
+  // Without this, stale cached versions of /@vite/client and /@react-refresh
+  // survive server restarts and cause "does not provide export" module errors.
+  app.use((req: any, res: any, next: any) => {
+    if (
+      req.path.startsWith('/@vite/') ||
+      req.path.startsWith('/@react-refresh') ||
+      req.path.startsWith('/@fs/')
+    ) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
   
   // Initialize email queue service
   await import("./emailQueue");

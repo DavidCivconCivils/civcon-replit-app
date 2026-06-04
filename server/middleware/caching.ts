@@ -35,7 +35,7 @@ export function invalidateCache(pattern?: string) {
     cache.clear();
     return;
   }
-  for (const key of cache.keys()) {
+  for (const key of Array.from(cache.keys())) {
     if (key.includes(pattern)) {
       cache.delete(key);
     }
@@ -44,7 +44,7 @@ export function invalidateCache(pattern?: string) {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [key, value] of cache.entries()) {
+  for (const [key, value] of Array.from(cache.entries())) {
     if (now - value.timestamp >= value.maxAge * 1000) {
       cache.delete(key);
     }

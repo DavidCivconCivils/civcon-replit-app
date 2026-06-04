@@ -35,11 +35,11 @@ const buttonVariants = cva(
         warn: "bg-amber-500 text-white hover:bg-amber-600 hover:shadow-lg hover:-translate-y-0.5 rounded-full font-medium active:scale-95 transition-all duration-200",
       },
       size: {
-        default: "h-10 px-5 py-2",
+        default: "h-11 px-5 py-2",
         sm: "h-9 rounded-md px-4 text-xs",
         lg: "h-11 px-8 py-3 text-base",
         xl: "h-12 px-10 py-3 text-base",
-        icon: "h-10 w-10 rounded-full",
+        icon: "h-11 w-11 rounded-full",
       },
     },
     defaultVariants: {

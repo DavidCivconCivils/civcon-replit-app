@@ -237,7 +237,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 md:p-8">
-      <div className="flex flex-col md:flex-row md:justify-between md:items-start gap-6 mb-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-8">
         <div>
           <h1 className="text-4xl font-black text-gray-900 dark:text-white flex items-center gap-4">
             <GraduationCap className="h-12 w-12" />
@@ -551,8 +551,8 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
   return (
     <div className="space-y-6">
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2 relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="sm:col-span-2 lg:col-span-3 relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input
               type="text"
@@ -600,27 +600,27 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
             onAction={onAddEmployee}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
+          <div className="table-container-responsive overflow-x-auto max-h-[70vh] overflow-y-auto">
+            <table className="w-full min-w-[640px]">
               <thead className="bg-gray-50 dark:bg-gray-900 border-b-2 border-gray-200 dark:border-gray-700">
                 <tr>
-                  <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employee</th>
-                  <th className="text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Role</th>
-                  <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Status</th>
-                  <th className="text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Certifications</th>
+                  <th className="sticky left-0 top-0 z-20 bg-gray-50 dark:bg-gray-900 text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[200px]">Employee</th>
+                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Role</th>
+                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[120px]">Status</th>
+                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Certifications</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredEmployees.map((employee) => {
                   const empCerts = certifications.filter(c => c.employeeId === employee.id);
                   return (
-                    <tr 
-                      key={employee.id} 
-                      className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+                    <tr
+                      key={employee.id}
+                      className="group border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
                       onClick={() => onEmployeeClick(employee)}
                       data-testid={`employee-row-${employee.id}`}
                     >
-                      <td className="px-6 py-4">
+                      <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-6 py-4 min-w-[200px]">
                         <div>
                           <p className="font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
                           <p className="text-sm text-gray-600 dark:text-gray-400">{employee.employeeNumber}</p>
@@ -781,26 +781,26 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                 <AccordionContent className="px-6 pb-4">
                   <div className="pt-2">
                     {/* Desktop Table View */}
-                    <div className="hidden md:block overflow-x-auto">
-                      <table className="w-full">
+                    <div className="hidden md:block table-container-responsive overflow-x-auto">
+                      <table className="w-full min-w-[640px]">
                         <thead className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
                           <tr>
-                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Category</th>
-                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Variant</th>
-                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Validity</th>
-                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Employees</th>
-                            <th className="text-right px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">Actions</th>
+                            <th className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[160px]">Category</th>
+                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Variant</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[110px]">Validity</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[110px]">Employees</th>
+                            <th className="text-right px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[100px]">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {schemeGroup.certTypes.map((certType) => (
-                            <tr 
+                            <tr
                               key={certType.id}
-                              className="border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
+                              className="group border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
                               onClick={() => onCertTypeClick(certType)}
                               data-testid={`certification-row-${certType.id}`}
                             >
-                              <td className="px-4 py-3">
+                              <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-4 py-3 min-w-[160px]">
                                 <p className="font-semibold text-gray-900 dark:text-white">
                                   {certType.category || '-'}
                                 </p>
