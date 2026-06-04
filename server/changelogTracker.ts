@@ -57,7 +57,13 @@ class ChangelogTracker {
 
       const [newChangeLog] = await db
         .insert(changeLogs)
-        .values(validatedData)
+        .values({
+          ...validatedData,
+          releaseDate:
+            validatedData.releaseDate instanceof Date
+              ? validatedData.releaseDate.toISOString().split('T')[0]
+              : validatedData.releaseDate,
+        })
         .returning();
 
       console.log(`[CHANGELOG] Committed changelog entry: ${consolidatedEntry.title}`);

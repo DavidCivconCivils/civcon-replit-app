@@ -656,7 +656,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Add new supplier item mutation
   const addItemMutation = useMutation({
-    mutationFn: async (data: AddItemFormValues & { supplierId: number }) => {
+    mutationFn: async (data: AddItemFormValues & { supplierId: number; itemName?: string }) => {
       return await apiRequest("POST", `/api/suppliers/${data.supplierId}/items`, data);
     },
     onSuccess: (newItem: any) => {
@@ -683,7 +683,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue(`items.${index}.description`, itemToAdd.description, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.unitPrice`, itemToAdd.unitPrice, {
+        form.setValue(`items.${index}.unitPrice`, Number(itemToAdd.unitPrice), {
           shouldValidate: true,
         });
         form.setValue(`items.${index}.unit`, itemToAdd.unit, {
@@ -746,7 +746,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       itemName: itemToAdd.description,
       description: itemToAdd.description,
       unit: itemToAdd.unit,
-      unitPrice: parseFloat(itemToAdd.unitPrice) || 0
+      unitPrice: String(parseFloat(itemToAdd.unitPrice) || 0)
     });
   };
 
@@ -1126,7 +1126,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                   onMouseDown={(e) => {
                                                     e.preventDefault();
                                                     field.onChange(item.itemName);
-                                                    form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                    form.setValue(`items.${index}.unitPrice`, Number(item.unitPrice) || 0, {
                                                       shouldValidate: true,
                                                     });
                                                     form.setValue(`items.${index}.unit`, item.unit || "Each", {
@@ -1157,7 +1157,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                     index,
                                                     description: field.value,
                                                     unit: form.getValues(`items.${index}.unit`) || "Each",
-                                                    unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                    unitPrice: String(form.getValues(`items.${index}.unitPrice`) ?? "0")
                                                   });
                                                   setShowAddItemDialog(true);
                                                   setDropdownOpen(null);
@@ -1299,7 +1299,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             />
                           </td>
                           <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">
-                            {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
+                            {formatCurrency(Number(watchedItems[index]?.totalPrice || 0))}
                           </td>
                           <td className="px-4 py-2 whitespace-nowrap text-center">
                             <Button 
@@ -1406,7 +1406,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                           onMouseDown={(e) => {
                                             e.preventDefault();
                                             field.onChange(item.itemName);
-                                            form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", { shouldValidate: true });
+                                            form.setValue(`items.${index}.unitPrice`, Number(item.unitPrice) || 0, { shouldValidate: true });
                                             form.setValue(`items.${index}.unit`, item.unit || "Each", { shouldValidate: true });
                                             calculateTotals();
                                             setDropdownOpen(null);
@@ -1433,7 +1433,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                   index,
                                                   description: field.value,
                                                   unit: form.getValues(`items.${index}.unit`) || "Each",
-                                                  unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                  unitPrice: String(form.getValues(`items.${index}.unitPrice`) ?? "0")
                                                 });
                                                 setShowAddItemDialog(true);
                                                 setDropdownOpen(null);
@@ -1523,7 +1523,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           <div className="flex justify-between items-center text-sm">
                             <span className="font-medium text-neutral-700">Item Total:</span>
                             <span className="font-medium text-neutral-900">
-                              {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
+                              {formatCurrency(Number(watchedItems[index]?.totalPrice || 0))}
                             </span>
                           </div>
                         </div>
@@ -1745,7 +1745,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             {watchedDeliveryMethod === "collected" ? "Collection Instructions" : "Delivery Instructions"}
                           </FormLabel>
                           <FormControl>
-                            <Textarea rows={3} {...field} />
+                            <Textarea rows={3} {...field} value={field.value ?? ""} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1851,8 +1851,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               <td className="px-2 py-1 text-xs">{item.description}</td>
                               <td className="px-2 py-1 text-xs">{item.quantity}</td>
                               <td className="px-2 py-1 text-xs">{item.unit}</td>
-                              <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.unitPrice))}</td>
-                              <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.totalPrice))}</td>
+                              <td className="px-2 py-1 text-xs">{formatCurrency(Number(item.unitPrice))}</td>
+                              <td className="px-2 py-1 text-xs">{formatCurrency(Number(item.totalPrice))}</td>
                             </tr>
                           ))}
                           <tr>
@@ -1872,13 +1872,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           <div className="flex justify-between items-start mb-2">
                             <span className="text-sm font-medium text-neutral-500">Item #{idx + 1}</span>
                             <span className="text-sm font-medium text-neutral-900">
-                              {formatCurrency(parseFloat(item.totalPrice))}
+                              {formatCurrency(Number(item.totalPrice))}
                             </span>
                           </div>
                           <div className="space-y-1">
                             <div className="text-sm font-medium text-neutral-900">{item.description}</div>
                             <div className="text-xs text-neutral-600">
-                              {item.quantity} × {item.unit} @ {formatCurrency(parseFloat(item.unitPrice))}
+                              {item.quantity} × {item.unit} @ {formatCurrency(Number(item.unitPrice))}
                             </div>
                           </div>
                         </div>
@@ -1984,8 +1984,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 requestDate: form.getValues("requestDate"),
                 deliveryDate: form.getValues("deliveryDate"),
                 deliveryAddress: form.getValues("deliveryAddress"),
-                deliveryInstructions: form.getValues("deliveryInstructions"),
-                items: form.getValues("items"),
+                deliveryInstructions: form.getValues("deliveryInstructions") ?? "",
+                items: form.getValues("items").map((item) => ({
+                  ...item,
+                  unitPrice: String(item.unitPrice),
+                  totalPrice: String(item.totalPrice),
+                })),
                 totalAmount: form.getValues("totalAmount"),
                 status: "Draft",
                 requestedById: user?.id || "",

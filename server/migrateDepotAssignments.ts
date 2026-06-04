@@ -26,6 +26,12 @@ export async function migrateDepotAssignments() {
     // Step 2: Update each requisition with the supplier's main depot
     let updatedRequisitions = 0;
     for (const requisition of requisitionsWithoutDepot) {
+      // Skip requisitions without a supplier assigned
+      if (requisition.supplierId == null) {
+        console.warn(`Requisition ${requisition.requisitionNumber} has no supplier assigned; skipping`);
+        continue;
+      }
+
       // Find the main depot for this supplier
       const mainDepot = await db
         .select({
@@ -88,7 +94,7 @@ export async function migrateDepotAssignments() {
     console.error('Error during depot assignment migration:', error);
     return {
       success: false,
-      error: error.message,
+      error: error instanceof Error ? error.message : String(error),
     };
   }
 }

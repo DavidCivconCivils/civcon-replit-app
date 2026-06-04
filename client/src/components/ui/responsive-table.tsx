@@ -36,6 +36,7 @@ interface ResponsiveTableCellProps {
   hideOnTablet?: boolean;
   essential?: boolean;
   colSpan?: number;
+  onClick?: (e: React.MouseEvent) => void;
 }
 
 interface ResponsiveTableActionsProps {
@@ -91,7 +92,8 @@ export function ResponsiveTableCell({
   hideOnMobile = false,
   hideOnTablet = false,
   essential = false,
-  colSpan
+  colSpan,
+  onClick
 }: ResponsiveTableCellProps) {
   const cellClasses = cn(
     essential && "col-essential",
@@ -101,7 +103,7 @@ export function ResponsiveTableCell({
   );
 
   return (
-    <td className={cellClasses} colSpan={colSpan}>
+    <td className={cellClasses} colSpan={colSpan} onClick={onClick}>
       {children}
     </td>
   );

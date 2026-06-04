@@ -206,7 +206,7 @@ export default function RequisitionViewEditUltraOptimized({
     if (requisition && !loadFromCache(requisitionId)) {
       const newFormData = {
         projectId: requisition.projectId,
-        supplierId: requisition.supplierId,
+        supplierId: requisition.supplierId ?? 0,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
         deliveryAddress: requisition.deliveryAddress,

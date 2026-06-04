@@ -116,17 +116,15 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
             <PurchaseOrderPreview 
               data={{
                 poNumber: 'PO-XXXX-XXXXX', // Will be generated on server
-                purchaseOrder: {
-                  issueDate: form.getValues("issueDate"),
-                  status: form.getValues("status"),
-                  totalAmount: form.getValues("totalAmount"),
-                },
+                issueDate: form.getValues("issueDate"),
+                status: form.getValues("status") ?? "",
+                totalAmount: form.getValues("totalAmount"),
                 requisition: requisitionDetails,
                 items: requisitionDetails.items || [],
                 project: requisitionDetails.project,
                 supplier: requisitionDetails.supplier,
                 user,
-              }}
+              } as any}
             />
             <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-between">
               <Button variant="outline" onClick={() => setPreviewMode(false)}>

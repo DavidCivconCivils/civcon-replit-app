@@ -2552,10 +2552,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           if (existingItems.length > 0) {
             await storage.createRequisitionItems(id, existingItems.map(i => ({
               description: i.description,
-              quantity: i.quantity,
+              quantity: Number(i.quantity),
               unit: i.unit,
-              unitPrice: i.unitPrice,
-              totalPrice: i.totalPrice,
+              unitPrice: Number(i.unitPrice),
+              totalPrice: Number(i.totalPrice),
             })));
           }
           throw itemError;
@@ -3639,10 +3639,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           {
             endpoint: '/api/purchase-orders/:id/email',
             method: 'POST',
-            poNumber: purchaseOrder.poNumber,
-            recipientEmail,
-            recipientType: depot ? 'depot' : 'supplier',
-            error: emailResult.error
+            requestBody: {
+              poNumber: purchaseOrder.poNumber,
+              recipientEmail,
+              recipientType: depot ? 'depot' : 'supplier',
+              error: emailResult.error
+            }
           }
         );
         
@@ -3655,11 +3657,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
     } catch (error) {
       console.error("Error emailing purchase order:", error);
-      console.error("Error details:", error.message);
-      console.error("Error stack:", error.stack);
-      res.status(500).json({ 
-        message: "Failed to email purchase order", 
-        error: error.message 
+      console.error("Error details:", error instanceof Error ? error.message : String(error));
+      console.error("Error stack:", error instanceof Error ? error.stack : undefined);
+      res.status(500).json({
+        message: "Failed to email purchase order",
+        error: error instanceof Error ? error.message : String(error)
       });
     }
   });
@@ -3687,7 +3689,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const parsed = typeof req.body.body === 'string' ? JSON.parse(req.body.body) : req.body.body;
           orderIds = parsed.orderIds;
         } catch (e) {
-          console.log('Failed to parse nested body:', e.message);
+          console.log('Failed to parse nested body:', e instanceof Error ? e.message : String(e));
         }
       }
       
@@ -4121,8 +4123,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           description: item.description,
           quantity: item.quantity,
           unit: item.unit,
-          unitPrice: item.unitPrice.toString(),
-          totalPrice: (item.quantity * item.unitPrice).toFixed(2),
+          unitPrice: item.unitPrice,
+          totalPrice: Number((item.quantity * item.unitPrice).toFixed(2)),
         }));
         await storage.createRequisitionItems(purchaseOrder.requisitionId, itemsForRequisition);
 
@@ -4293,7 +4295,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const results = [];
       for (const { name, config } of configs) {
         try {
-          const transporter = nodemailer.createTransporter(config);
+          const transporter = nodemailer.createTransport(config);
           await transporter.verify();
           results.push({ name, success: true, message: 'Connection successful' });
         } catch (error) {
@@ -4468,7 +4470,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       const [newChangeLog] = await db
         .insert(changeLogs)
-        .values(validatedData)
+        .values({
+          ...validatedData,
+          releaseDate: validatedData.releaseDate.toISOString().split('T')[0],
+        })
         .returning();
 
       res.status(201).json({ success: true, changeLog: newChangeLog });
@@ -4772,7 +4777,7 @@ This update is now active in your Civcon Office system.
           return { success: true, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog email to ${user.email}:`, error);
-          return { success: false, email: user.email, error: error.message };
+          return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
         }
       });
 
@@ -5039,7 +5044,7 @@ All updates are now active in your Civcon Office system.
           return { success: true, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog summary to ${user.email}:`, error);
-          return { success: false, email: user.email, error: error.message };
+          return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
         }
       });
 
@@ -5911,8 +5916,8 @@ All updates are now active in your Civcon Office system.
       }
       
       const { emailQueueService } = await import('./emailQueue');
-      // Trigger immediate processing
-      setImmediate(() => emailQueueService.processQueue());
+      // Trigger immediate processing (processQueue is internal; invoke via dynamic access)
+      setImmediate(() => (emailQueueService as any).processQueue());
       
       res.json({ message: "Manual queue processing triggered" });
     } catch (error) {
@@ -6119,12 +6124,8 @@ All updates are now active in your Civcon Office system.
         return res.status(403).json({ message: "Only admin users can clear error logs" });
       }
 
-      const success = await storage.clearErrorLogs();
-      if (success) {
-        res.json({ message: "Error logs cleared successfully" });
-      } else {
-        res.status(500).json({ message: "Failed to clear error logs" });
-      }
+      await storage.clearErrorLogs();
+      res.json({ message: "Error logs cleared successfully" });
     } catch (error) {
       console.error("Error clearing error logs:", error);
       res.status(500).json({ message: "Failed to clear error logs" });
@@ -6218,7 +6219,7 @@ All updates are now active in your Civcon Office system.
       
       const usersWithUsage = allUsers.map(user => ({
         userId: user.id,
-        username: user.username,
+        email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
@@ -6353,8 +6354,8 @@ All updates are now active in your Civcon Office system.
             type: 'emergency_po_created',
             title: 'Emergency PO Created',
             message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
-            link: `/orders?tab=emergency&id=${emergencyPo.id}`,
-            read: false
+            actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
+            isRead: false
           });
         }
       } catch (notifError) {
@@ -6364,9 +6365,14 @@ All updates are now active in your Civcon Office system.
       // Send email to supplier
       if (supplier?.email) {
         try {
+          const { emailQueueService } = await import('./emailQueue');
           await emailQueueService.sendEmailImmediately({
             to: supplier.email,
+            emailType: 'emergency_po',
+            entityId: emergencyPo.id,
+            createdBy: req.user.id,
             subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+            text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
             html: `
               <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
@@ -6424,10 +6430,12 @@ All updates are now active in your Civcon Office system.
 
       // Broadcast WebSocket update
       try {
-        broadcastUpdate({
-          type: 'EMERGENCY_PO_CREATED',
-          data: emergencyPo
-        });
+        if ((global as any).broadcast) {
+          (global as any).broadcast({
+            type: 'EMERGENCY_PO_CREATED',
+            data: emergencyPo
+          });
+        }
       } catch (wsError) {
         console.error("Error broadcasting WebSocket update:", wsError);
       }
@@ -6637,8 +6645,8 @@ All updates are now active in your Civcon Office system.
           await TrackingService.logTrackingEvent({
             trackingToken: token,
             eventType: 'opened',
-            entityType: log.entityType,
-            entityId: log.entityId,
+            entityType: log.entityType ?? '',
+            entityId: log.entityId ?? 0,
             recipientEmail: log.recipientEmail,
             userAgent,
             ipAddress

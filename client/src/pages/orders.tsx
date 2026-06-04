@@ -1060,7 +1060,7 @@ export default function Orders() {
                             <ResponsiveTableCell essential className="font-medium text-truncate-responsive">
                               {order.supplier?.name || 'Unknown'}
                             </ResponsiveTableCell>
-                            <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                            <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <button className="cursor-pointer hover:opacity-80 transition-opacity">

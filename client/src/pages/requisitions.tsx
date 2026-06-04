@@ -144,7 +144,7 @@ export default function Requisitions() {
 
   // Smart auto-refresh with balanced performance (2 minutes)
   useAutoRefresh({
-    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
+    queryKey: ['/api/requisitions', String(currentPage), activeTab, projectFilter ?? "", debouncedSearchTerm],
     interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
   });
 
@@ -723,7 +723,7 @@ export default function Requisitions() {
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-slate-800 text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-slate-700 text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-slate-600 text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                                <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                       <button className="cursor-pointer hover:opacity-80 transition-opacity">
