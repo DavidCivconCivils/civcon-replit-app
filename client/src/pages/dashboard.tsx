@@ -6,6 +6,7 @@ import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
+import { PageHeader } from "@/components/ui/page-header";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   ShoppingCart, 
@@ -100,7 +101,7 @@ export default function Dashboard() {
   if (statsError || !stats) {
     return (
       <div className="p-6">
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
+        <div className="rounded-lg border border-destructive/25 bg-destructive/10 p-4 text-destructive">
           Failed to load dashboard data. Please refresh the page or try again later.
         </div>
       </div>
@@ -126,39 +127,40 @@ export default function Dashboard() {
 
   const getUrgencyBadge = (daysAging: number) => {
     if (daysAging >= 7) return <Badge variant="destructive" className="text-xs">Critical</Badge>;
-    if (daysAging >= 5) return <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">Urgent</Badge>;
-    return <Badge variant="outline" className="text-xs bg-yellow-50 text-yellow-700 border-yellow-200">Aging</Badge>;
+    if (daysAging >= 5) return <Badge variant="outline" className="text-xs badge-soft-warning">Urgent</Badge>;
+    return <Badge variant="outline" className="text-xs badge-soft-warning">Aging</Badge>;
   };
 
   const getExpiryBadge = (status: string, days: number) => {
     if (status === 'critical') return <Badge variant="destructive" className="text-xs">{days}d left</Badge>;
-    if (status === 'warning') return <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700 border-orange-200">{days}d left</Badge>;
-    return <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">{days}d left</Badge>;
+    if (status === 'warning') return <Badge variant="outline" className="text-xs badge-soft-warning">{days}d left</Badge>;
+    return <Badge variant="outline" className="text-xs badge-soft-info">{days}d left</Badge>;
   };
 
   return (
     <div className="space-y-5 container-responsive">
-      {/* Dashboard title with refresh button */}
-      <div className="flex items-center justify-between">
-        <h1 className="font-bold text-foreground" style={{ fontSize: 'clamp(1.5rem, calc(4vw + 0.5rem), 2rem)' }}>Dashboard</h1>
-
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">
-            Last updated: {format(lastUpdated, 'h:mm a')}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="text-muted-foreground hover:text-foreground"
-            data-testid="button-refresh-dashboard"
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        </div>
-      </div>
+      {/* Dashboard header */}
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <>
+            <span className="text-xs text-muted-foreground">
+              Last updated: {format(lastUpdated, 'h:mm a')}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="text-muted-foreground hover:text-foreground"
+              data-testid="button-refresh-dashboard"
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {/* Key Metrics - Only actionable stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -197,10 +199,10 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Normal Works</p>
-                  <p className="text-2xl font-bold text-slate-800">{stats.worksTypeBreakdown.normalWorksCount}</p>
+                  <p className="text-2xl font-bold text-foreground">{stats.worksTypeBreakdown.normalWorksCount}</p>
                   <p className="text-xs text-muted-foreground mt-1">£{stats.worksTypeBreakdown.normalWorksAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium badge-soft-neutral">
                   Normal Works
                 </span>
               </div>
@@ -211,10 +213,10 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Compensation Events (CE)</p>
-                  <p className="text-2xl font-bold text-orange-700">{stats.worksTypeBreakdown.ceCount}</p>
+                  <p className="text-2xl font-bold text-warning">{stats.worksTypeBreakdown.ceCount}</p>
                   <p className="text-xs text-muted-foreground mt-1">£{stats.worksTypeBreakdown.ceAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-orange-100 text-orange-700 border border-orange-200">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium badge-soft-warning">
                   CE
                 </span>
               </div>
@@ -225,10 +227,10 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Unclassified (N/A)</p>
-                  <p className="text-2xl font-bold text-gray-600">{stats.worksTypeBreakdown.naCount}</p>
+                  <p className="text-2xl font-bold text-foreground">{stats.worksTypeBreakdown.naCount}</p>
                   <p className="text-xs text-muted-foreground mt-1">Legacy records</p>
                 </div>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium bg-gray-50 text-gray-500 border border-gray-200">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium badge-soft-neutral">
                   N/A
                 </span>
               </div>
@@ -244,13 +246,13 @@ export default function Dashboard() {
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-orange-50 flex items-center justify-center">
-                  <AlertTriangle className="w-4 h-4 text-orange-600" />
+                <div className="w-8 h-8 rounded-full surface-soft-warning flex items-center justify-center">
+                  <AlertTriangle className="w-4 h-4" />
                 </div>
                 <CardTitle className="text-sm font-medium text-foreground">Aging Requisitions</CardTitle>
               </div>
               {stats.agingRequisitions.length > 0 && (
-                <Badge variant="outline" className="bg-orange-50 text-orange-700 border-orange-200">
+                <Badge variant="outline" className="badge-soft-warning">
                   {stats.agingRequisitions.length}
                 </Badge>
               )}
@@ -281,7 +283,7 @@ export default function Dashboard() {
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    className="w-full text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                    className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
                     onClick={() => handleNavigation('/requisitions')}
                   >
                     View all pending
@@ -297,13 +299,13 @@ export default function Dashboard() {
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center">
-                  <GraduationCap className="w-4 h-4 text-red-600" />
+                <div className="w-8 h-8 rounded-full surface-soft-danger flex items-center justify-center">
+                  <GraduationCap className="w-4 h-4" />
                 </div>
                 <CardTitle className="text-sm font-medium text-foreground">Training Expirations</CardTitle>
               </div>
               {stats.expiringCertifications.length > 0 && (
-                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                <Badge variant="outline" className="badge-soft-danger">
                   {stats.expiringCertifications.length}
                 </Badge>
               )}
@@ -334,7 +336,7 @@ export default function Dashboard() {
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                    className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
                     onClick={() => handleNavigation('/training-matrix')}
                   >
                     View training matrix
@@ -350,13 +352,13 @@ export default function Dashboard() {
           <CardHeader className="p-4 pb-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center">
-                  <Package className="w-4 h-4 text-blue-600" />
+                <div className="w-8 h-8 rounded-full surface-soft-info flex items-center justify-center">
+                  <Package className="w-4 h-4" />
                 </div>
                 <CardTitle className="text-sm font-medium text-foreground">Requisitions Awaiting PO</CardTitle>
               </div>
               {requisitionsAwaitingPO.length > 0 && (
-                <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                <Badge variant="outline" className="badge-soft-info">
                   {requisitionsAwaitingPO.length}
                 </Badge>
               )}
@@ -379,7 +381,7 @@ export default function Dashboard() {
                       <p className="text-xs text-muted-foreground truncate">{req.supplierName}</p>
                     </div>
                     <div className="flex items-center gap-2 ml-2">
-                      <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                      <Badge variant="outline" className="text-xs badge-soft-info">
                         {req.daysSinceApproval}d ago
                       </Badge>
                     </div>
@@ -389,7 +391,7 @@ export default function Dashboard() {
                   <Button 
                     variant="ghost" 
                     size="sm" 
-                    className="w-full text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                    className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
                     onClick={() => handleNavigation('/orders')}
                   >
                     View orders page

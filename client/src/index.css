@@ -781,3 +781,43 @@
     }
   }
 }
+
+/* Token-driven "soft" status tints — adapt to light/dark automatically.
+   Replace literal bg-orange-50/text-orange-700 etc. with these. */
+@layer components {
+  .badge-soft-info {
+    background: hsl(var(--primary) / 0.12);
+    color: hsl(var(--primary));
+    border: 1px solid hsl(var(--primary) / 0.25);
+  }
+  .badge-soft-success {
+    background: hsl(var(--success) / 0.14);
+    color: hsl(var(--success));
+    border: 1px solid hsl(var(--success) / 0.28);
+  }
+  .badge-soft-warning {
+    background: hsl(var(--warning) / 0.16);
+    color: hsl(var(--warning));
+    border: 1px solid hsl(var(--warning) / 0.30);
+  }
+  .badge-soft-danger {
+    background: hsl(var(--destructive) / 0.12);
+    color: hsl(var(--destructive));
+    border: 1px solid hsl(var(--destructive) / 0.25);
+  }
+  .badge-soft-accent {
+    background: hsl(var(--brand-accent) / 0.14);
+    color: hsl(var(--brand-accent));
+    border: 1px solid hsl(var(--brand-accent) / 0.28);
+  }
+  .badge-soft-neutral {
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+    border: 1px solid hsl(var(--border));
+  }
+  /* Soft tinted surface for icon chips / callout boxes */
+  .surface-soft-info { background: hsl(var(--primary) / 0.10); color: hsl(var(--primary)); }
+  .surface-soft-success { background: hsl(var(--success) / 0.12); color: hsl(var(--success)); }
+  .surface-soft-warning { background: hsl(var(--warning) / 0.14); color: hsl(var(--warning)); }
+  .surface-soft-danger { background: hsl(var(--destructive) / 0.10); color: hsl(var(--destructive)); }
+}
