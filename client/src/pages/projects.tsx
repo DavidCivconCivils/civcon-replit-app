@@ -101,11 +101,11 @@ export default function Projects() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
             <Building2 className="h-8 w-8 text-blue-600" />
             Projects
           </h1>
-          <p className="text-gray-600 mt-1">Manage and monitor your construction projects</p>
+          <p className="text-muted-foreground mt-1">Manage and monitor your construction projects</p>
         </div>
         <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5">
           <Plus className="mr-2 h-4 w-4" />
@@ -122,7 +122,7 @@ export default function Projects() {
                 <FolderOpen className="h-4 w-4" />
                 <span className="text-sm font-medium">Total</span>
               </div>
-              <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
+              <div className="text-2xl font-bold text-foreground">{stats.total}</div>
             </CardContent>
           </Card>
           
@@ -132,7 +132,7 @@ export default function Projects() {
                 <CheckCircle className="h-4 w-4" />
                 <span className="text-sm font-medium">Active</span>
               </div>
-              <div className="text-2xl font-bold text-gray-900">{stats.active}</div>
+              <div className="text-2xl font-bold text-foreground">{stats.active}</div>
             </CardContent>
           </Card>
           
@@ -142,17 +142,17 @@ export default function Projects() {
                 <Clock className="h-4 w-4" />
                 <span className="text-sm font-medium">In Progress</span>
               </div>
-              <div className="text-2xl font-bold text-gray-900">{stats.inProgress}</div>
+              <div className="text-2xl font-bold text-foreground">{stats.inProgress}</div>
             </CardContent>
           </Card>
           
           <Card className="border-l-4 border-l-gray-500">
             <CardContent className="p-4">
-              <div className="flex items-center gap-2 text-gray-600 mb-1">
+              <div className="flex items-center gap-2 text-muted-foreground mb-1">
                 <Building2 className="h-4 w-4" />
                 <span className="text-sm font-medium">Completed</span>
               </div>
-              <div className="text-2xl font-bold text-gray-900">{stats.completed}</div>
+              <div className="text-2xl font-bold text-foreground">{stats.completed}</div>
             </CardContent>
           </Card>
         </div>
@@ -169,7 +169,7 @@ export default function Projects() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="status-filter" className="text-sm font-medium text-gray-700 mb-2 block">
+              <Label htmlFor="status-filter" className="text-sm font-medium text-foreground mb-2 block">
                 Project Status
               </Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -212,11 +212,11 @@ export default function Projects() {
             </div>
             
             <div>
-              <Label htmlFor="search-projects" className="text-sm font-medium text-gray-700 mb-2 block">
+              <Label htmlFor="search-projects" className="text-sm font-medium text-foreground mb-2 block">
                 Search Projects
               </Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   id="search-projects" 
                   placeholder="Search by name or contract number..." 
@@ -230,7 +230,7 @@ export default function Projects() {
           
           {(searchTerm || statusFilter !== "all") && (
             <div className="mt-4 flex items-center gap-2">
-              <span className="text-sm text-gray-600">
+              <span className="text-sm text-muted-foreground">
                 Showing {filteredProjects?.length || 0} of {projects?.length || 0} projects
               </span>
               {statusFilter !== "all" && (
@@ -253,19 +253,19 @@ export default function Projects() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <Card key={n} className="overflow-hidden animate-pulse">
-              <div className="h-4 bg-gray-200 rounded w-3/4 m-4"></div>
+              <div className="h-4 bg-muted rounded w-3/4 m-4"></div>
               <div className="p-6 space-y-4">
-                <div className="h-6 bg-gray-200 rounded w-full"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                <div className="h-6 bg-muted rounded w-full"></div>
+                <div className="h-4 bg-muted rounded w-1/2"></div>
                 <div className="space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-full"></div>
-                  <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+                  <div className="h-4 bg-muted rounded w-full"></div>
+                  <div className="h-4 bg-muted rounded w-2/3"></div>
                 </div>
               </div>
-              <div className="border-t p-4 bg-gray-50">
+              <div className="border-t p-4 bg-muted">
                 <div className="flex justify-between">
-                  <div className="h-4 bg-gray-200 rounded w-16"></div>
-                  <div className="h-4 bg-gray-200 rounded w-20"></div>
+                  <div className="h-4 bg-muted rounded w-16"></div>
+                  <div className="h-4 bg-muted rounded w-20"></div>
                 </div>
               </div>
             </Card>
@@ -285,11 +285,11 @@ export default function Projects() {
       ) : (
         <Card className="text-center py-12">
           <CardContent>
-            <div className="mx-auto w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-              <Building2 className="h-8 w-8 text-gray-400" />
+            <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+              <Building2 className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">No Projects Found</h3>
-            <p className="text-gray-600 mb-6 max-w-md mx-auto">
+            <h3 className="text-xl font-semibold text-foreground mb-2">No Projects Found</h3>
+            <p className="text-muted-foreground mb-6 max-w-md mx-auto">
               {searchTerm || statusFilter !== "all"
                 ? "Try adjusting your filters or search terms to find the projects you're looking for."
                 : "Get started by creating your first project. Projects help you organize and track your construction work."}

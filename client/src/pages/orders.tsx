@@ -858,7 +858,7 @@ export default function Orders() {
               <div className="border-t pt-4 mt-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Status
                     </label>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -876,7 +876,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Supplier
                     </label>
                     <Select value={supplierFilter} onValueChange={setSupplierFilter}>
@@ -895,7 +895,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Project
                     </label>
                     <Select value={projectFilter} onValueChange={setProjectFilter}>
@@ -914,7 +914,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Approved By
                     </label>
                     <Select value={approvedByFilter} onValueChange={setApprovedByFilter}>
@@ -933,7 +933,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Works Type
                     </label>
                     <Select value={worksTypeFilter} onValueChange={setWorksTypeFilter}>
@@ -1091,7 +1091,7 @@ export default function Orders() {
                               {performance ? (
                                 <PerformanceBadge performance={performance} />
                               ) : (
-                                <span className="text-xs text-gray-400">N/A</span>
+                                <span className="text-xs text-muted-foreground">N/A</span>
                               )}
                             </ResponsiveTableCell>
                             <ResponsiveTableCell essential className="text-right action-column-fixed">

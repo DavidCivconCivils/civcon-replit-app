@@ -250,52 +250,52 @@ export default function EmployeeDetailsPanel({
 
       {/* Panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-full md:w-[600px] bg-white dark:bg-gray-800 shadow-2xl transform transition-transform duration-300 ease-out z-50 ${
+        className={`fixed top-0 right-0 h-full w-full md:w-[600px] bg-white dark:bg-muted shadow-2xl transform transition-transform duration-300 ease-out z-50 ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full">
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b-2 border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
+          <div className="flex items-center justify-between p-6 border-b-2 border-border dark:border-border bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
             <div className="flex-1">
               <div className="flex items-center gap-3">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                <h2 className="text-2xl font-bold text-foreground dark:text-white">
                   {employee.firstName} {employee.lastName}
                 </h2>
                 {localStatus === 'inactive' && (
-                  <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-300">
+                  <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-muted dark:bg-muted text-muted-foreground dark:text-muted-foreground">
                     Inactive
                   </span>
                 )}
               </div>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
+              <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1 font-medium">
                 {employee.role || 'No Role'} • {employee.employeeNumber}
               </p>
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-white/50 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="p-2 hover:bg-white/50 dark:hover:bg-muted rounded-lg transition-colors"
               data-testid="button-close-employee-details"
             >
-              <X className="w-6 h-6 text-gray-600 dark:text-gray-400" />
+              <X className="w-6 h-6 text-muted-foreground dark:text-muted-foreground" />
             </button>
           </div>
 
           {/* Status Toggle */}
-          <div className="px-6 py-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/30">
+          <div className="px-6 py-3 border-b border-border dark:border-border bg-muted dark:bg-muted/30">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 {localStatus === 'active' ? (
                   <UserCheck className="w-4 h-4 text-green-600 dark:text-green-400" />
                 ) : (
-                  <UserX className="w-4 h-4 text-gray-400" />
+                  <UserX className="w-4 h-4 text-muted-foreground" />
                 )}
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                <span className="text-sm font-medium text-foreground dark:text-muted-foreground">
                   Employee Status
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <span className={`text-sm font-medium ${localStatus === 'active' ? 'text-green-600 dark:text-green-400' : 'text-gray-400'}`}>
+                <span className={`text-sm font-medium ${localStatus === 'active' ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
                   {localStatus === 'active' ? 'Active' : 'Inactive'}
                 </span>
                 <Switch
@@ -311,29 +311,29 @@ export default function EmployeeDetailsPanel({
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-3 gap-4 p-6 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50">
+          <div className="grid grid-cols-3 gap-4 p-6 border-b border-border dark:border-border bg-muted dark:bg-muted/50">
             <div className="text-center">
               <div className="text-3xl font-black text-green-600 dark:text-green-400">
                 {validCerts.length}
               </div>
-              <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">Valid</div>
+              <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-1 font-medium">Valid</div>
             </div>
             <div className="text-center">
               <div className="text-3xl font-black text-orange-600 dark:text-orange-400">
                 {expiringSoonCerts.length}
               </div>
-              <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">Expiring</div>
+              <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-1 font-medium">Expiring</div>
             </div>
             <div className="text-center">
               <div className="text-3xl font-black text-red-600 dark:text-red-400">
                 {expiredCerts.length}
               </div>
-              <div className="text-xs text-gray-600 dark:text-gray-400 mt-1 font-medium">Expired</div>
+              <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-1 font-medium">Expired</div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+          <div className="px-6 py-4 border-b border-border dark:border-border bg-white dark:bg-muted">
             {/* Desktop: Inline Buttons */}
             <div className="hidden md:flex gap-3">
               <button
@@ -375,7 +375,7 @@ export default function EmployeeDetailsPanel({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
-                    className="flex items-center justify-center p-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg transition-colors"
+                    className="flex items-center justify-center p-3 bg-muted dark:bg-muted hover:bg-muted dark:hover:bg-muted text-foreground dark:text-muted-foreground rounded-lg transition-colors"
                     data-testid="button-more-actions"
                   >
                     <MoreVertical className="w-5 h-5" />
@@ -398,18 +398,18 @@ export default function EmployeeDetailsPanel({
           {/* Certifications List */}
           <div className="flex-1 overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+              <h3 className="text-lg font-bold text-foreground dark:text-white">
                 Certifications ({employeeCerts.length})
               </h3>
             </div>
 
             {employeeCerts.length === 0 ? (
               <div className="text-center py-12">
-                <Award className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-                <p className="text-gray-500 dark:text-gray-400 font-medium">
+                <Award className="w-16 h-16 text-muted-foreground dark:text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground dark:text-muted-foreground font-medium">
                   No certifications on record
                 </p>
-                <p className="text-sm text-gray-400 dark:text-gray-500 mt-2">
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-2">
                   Add certifications to track compliance
                 </p>
               </div>
@@ -420,16 +420,16 @@ export default function EmployeeDetailsPanel({
                   .map((cert) => (
                     <div
                       key={cert.id}
-                      className="border-2 border-gray-200 dark:border-gray-700 rounded-xl p-4 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
+                      className="border-2 border-border dark:border-border rounded-xl p-4 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
                       data-testid={`certification-card-${cert.id}`}
                     >
                       <div className="flex items-start justify-between mb-3">
                         <div className="flex-1">
-                          <h4 className="font-bold text-gray-900 dark:text-white text-base">
+                          <h4 className="font-bold text-foreground dark:text-white text-base">
                             {cert.certificationType.name}
                           </h4>
                           {cert.certificateNumber && (
-                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                            <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                               #{cert.certificateNumber}
                             </p>
                           )}
@@ -442,7 +442,7 @@ export default function EmployeeDetailsPanel({
                             title="Edit certification"
                             data-testid={`button-edit-cert-${cert.id}`}
                           >
-                            <Pencil className="w-4 h-4 text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                            <Pencil className="w-4 h-4 text-muted-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400" />
                           </button>
                           <button
                             onClick={() => setCertToDelete(cert)}
@@ -450,24 +450,24 @@ export default function EmployeeDetailsPanel({
                             title="Remove certification"
                             data-testid={`button-delete-cert-${cert.id}`}
                           >
-                            <Trash2 className="w-4 h-4 text-gray-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
+                            <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
                           </button>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-3 mt-3">
                         <div>
-                          <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-1">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground mb-1">
                             <Calendar className="w-3.5 h-3.5" />
                             <span className="font-medium">Issue Date</span>
                           </div>
-                          <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                          <p className="text-sm font-semibold text-foreground dark:text-white">
                             {cert.issueDate}
                           </p>
                         </div>
 
                         <div>
-                          <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-1">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground mb-1">
                             <Clock className="w-3.5 h-3.5" />
                             <span className="font-medium">Expiry Date</span>
                           </div>
@@ -478,8 +478,8 @@ export default function EmployeeDetailsPanel({
                       </div>
 
                       {cert.notes && (
-                        <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-                          <p className="text-xs text-gray-600 dark:text-gray-400">
+                        <div className="mt-3 pt-3 border-t border-border dark:border-border">
+                          <p className="text-xs text-muted-foreground dark:text-muted-foreground">
                             {cert.notes}
                           </p>
                         </div>
@@ -506,7 +506,7 @@ export default function EmployeeDetailsPanel({
                     Are you sure you want to remove <strong>{certToDelete.certificationType.name}</strong> from{" "}
                     <strong>{employee?.firstName} {employee?.lastName}</strong>?
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     This action cannot be undone. The certification record will be permanently deleted from the system.
                   </p>
                 </div>
@@ -554,7 +554,7 @@ export default function EmployeeDetailsPanel({
                 <p>
                   Are you sure you want to delete <strong>{employee?.firstName} {employee?.lastName}</strong>?
                 </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                   This will permanently delete the employee and all {employeeCerts.length} certification records. This action cannot be undone.
                 </p>
               </div>
@@ -595,7 +595,7 @@ export default function EmployeeDetailsPanel({
                   Send a certification status email to <strong>{employee?.firstName} {employee?.lastName}</strong>?
                 </p>
                 {employee?.email ? (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     Email will be sent to: <strong>{employee.email}</strong>
                     <br />
                     CC: adam/alex jones
@@ -606,7 +606,7 @@ export default function EmployeeDetailsPanel({
                   </p>
                 )}
                 {(expiredCerts.length > 0 || expiringSoonCerts.length > 0) && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     The email will include:
                     {expiredCerts.length > 0 && ` ${expiredCerts.length} expired certification(s)`}
                     {expiredCerts.length > 0 && expiringSoonCerts.length > 0 && ' and'}

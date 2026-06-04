@@ -411,7 +411,7 @@ export default function Requisitions() {
               variant="ghost"
               size="sm"
               onClick={() => setLocation('/requisitions')}
-              className="flex items-center text-slate-500 hover:text-slate-700 -ml-2"
+              className="flex items-center text-muted-foreground hover:text-foreground -ml-2"
             >
               <ArrowLeft className="mr-1.5 h-4 w-4" />
               Back
@@ -419,7 +419,7 @@ export default function Requisitions() {
           )}
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-800">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
               </h1>
               <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
@@ -431,11 +431,11 @@ export default function Requisitions() {
               </span>
             </div>
             {filteredProject ? (
-              <p className="text-sm text-slate-500 mt-0.5">
+              <p className="text-sm text-muted-foreground mt-0.5">
                 {statusCounts.pending} outstanding requisition{statusCounts.pending !== 1 ? 's' : ''}
               </p>
             ) : (
-              <p className="text-sm text-slate-500 mt-0.5 hidden sm:block">
+              <p className="text-sm text-muted-foreground mt-0.5 hidden sm:block">
                 Manage and track all procurement requests
               </p>
             )}
@@ -458,9 +458,9 @@ export default function Requisitions() {
           {/* Tabs for filtering by status */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             {/* Desktop Filters - Refined Design */}
-            <div className="hidden md:block bg-white rounded-xl shadow-sm border border-slate-100 p-5">
+            <div className="hidden md:block bg-white rounded-xl shadow-sm border border-border p-5">
               <div className="flex justify-between items-center gap-6">
-                <TabsList className="bg-slate-50/80 p-1 rounded-lg gap-1">
+                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1">
                   <TabsTrigger 
                     value="all" 
                     data-testid="tab-all"
@@ -468,7 +468,7 @@ export default function Requisitions() {
                   >
                     All
                     {statusCounts.all > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700 px-1.5">
+                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground px-1.5">
                         {statusCounts.all}
                       </span>
                     )}
@@ -546,7 +546,7 @@ export default function Requisitions() {
                   >
                     Cancelled
                     {statusCounts.cancelled > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 px-1.5">
+                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground px-1.5">
                         {statusCounts.cancelled}
                       </span>
                     )}
@@ -555,10 +555,10 @@ export default function Requisitions() {
                 
                 <div className="flex items-center gap-3">
                   <div className="relative w-72">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Search by REQ number, project..."
-                      className="pl-10 bg-slate-50 border-slate-200 focus:bg-white focus:border-blue-300 rounded-lg"
+                      className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       data-testid="input-search-requisitions"
@@ -567,7 +567,7 @@ export default function Requisitions() {
                   <select
                     value={worksTypeFilter}
                     onChange={(e) => setWorksTypeFilter(e.target.value)}
-                    className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700 focus:bg-white focus:border-blue-300 focus:outline-none"
+                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-white focus:border-blue-300 focus:outline-none"
                   >
                     <option value="all">All Works Types</option>
                     <option value="normal_works">Normal Works</option>
@@ -578,16 +578,16 @@ export default function Requisitions() {
             </div>
 
             {/* Mobile Filters - Button with Sheet */}
-            <div className="md:hidden bg-white rounded-xl shadow-sm border border-slate-100 p-4">
+            <div className="md:hidden bg-white rounded-xl shadow-sm border border-border p-4">
               <div className="flex items-center justify-between gap-3">
                 <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                   <SheetTrigger asChild>
                     <Button 
                       variant="outline" 
-                      className="flex items-center gap-2 border-slate-200 bg-slate-50 hover:bg-slate-100"
+                      className="flex items-center gap-2 border-border bg-muted hover:bg-muted"
                       data-testid="button-mobile-filters"
                     >
-                      <Filter className="h-4 w-4 text-slate-500" />
+                      <Filter className="h-4 w-4 text-muted-foreground" />
                       <span className="font-medium">Filters</span>
                       {activeTab !== 'all' && (
                         <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white px-1.5">
@@ -602,17 +602,17 @@ export default function Requisitions() {
                     </SheetHeader>
                     <div className="mt-6 space-y-4">
                       <div>
-                        <Label className="text-sm font-semibold text-slate-700 mb-3 block">Status</Label>
+                        <Label className="text-sm font-semibold text-foreground mb-3 block">Status</Label>
                         <div className="space-y-2">
                           <Button
                             variant={activeTab === 'all' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'all' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                            className={`w-full justify-between h-12 ${activeTab === 'all' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                             onClick={() => { setActiveTab('all'); setMobileFiltersOpen(false); }}
                             data-testid="button-filter-all"
                           >
                             <span className="font-medium">All</span>
                             {statusCounts.all > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-muted text-foreground'}`}>
                                 {statusCounts.all}
                               </span>
                             )}
@@ -620,7 +620,7 @@ export default function Requisitions() {
                           {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
                             <Button
                               variant={activeTab === 'pending' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'pending' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                              className={`w-full justify-between h-12 ${activeTab === 'pending' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                               onClick={() => { setActiveTab('pending'); setMobileFiltersOpen(false); }}
                               data-testid="button-filter-pending"
                             >
@@ -635,7 +635,7 @@ export default function Requisitions() {
                           {(user?.role === 'admin' || user?.role === 'financial_controller') && (
                             <Button
                               variant={activeTab === 'awaiting_fc' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'awaiting_fc' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                              className={`w-full justify-between h-12 ${activeTab === 'awaiting_fc' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                               onClick={() => { setActiveTab('awaiting_fc'); setMobileFiltersOpen(false); }}
                               data-testid="button-filter-awaiting-fc"
                             >
@@ -650,7 +650,7 @@ export default function Requisitions() {
                           {(user?.role === 'admin' || user?.role === 'finance') && (
                             <Button
                               variant={activeTab === 'ready_for_po' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'ready_for_po' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                              className={`w-full justify-between h-12 ${activeTab === 'ready_for_po' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                               onClick={() => { setActiveTab('ready_for_po'); setMobileFiltersOpen(false); }}
                               data-testid="button-filter-ready-for-po"
                             >
@@ -664,7 +664,7 @@ export default function Requisitions() {
                           )}
                           <Button
                             variant={activeTab === 'approved' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'approved' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                            className={`w-full justify-between h-12 ${activeTab === 'approved' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                             onClick={() => { setActiveTab('approved'); setMobileFiltersOpen(false); }}
                             data-testid="button-filter-approved"
                           >
@@ -677,7 +677,7 @@ export default function Requisitions() {
                           </Button>
                           <Button
                             variant={activeTab === 'rejected' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'rejected' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                            className={`w-full justify-between h-12 ${activeTab === 'rejected' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                             onClick={() => { setActiveTab('rejected'); setMobileFiltersOpen(false); }}
                             data-testid="button-filter-rejected"
                           >
@@ -690,13 +690,13 @@ export default function Requisitions() {
                           </Button>
                           <Button
                             variant={activeTab === 'cancelled' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'cancelled' ? 'bg-blue-600 hover:bg-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                            className={`w-full justify-between h-12 ${activeTab === 'cancelled' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
                             onClick={() => { setActiveTab('cancelled'); setMobileFiltersOpen(false); }}
                             data-testid="button-filter-cancelled"
                           >
                             <span className="font-medium">Cancelled</span>
                             {statusCounts.cancelled > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'cancelled' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'cancelled' ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'}`}>
                                 {statusCounts.cancelled}
                               </span>
                             )}
@@ -708,10 +708,10 @@ export default function Requisitions() {
                 </Sheet>
                 
                 <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Search REQ#..." 
-                    className="pl-10 bg-slate-50 border-slate-200 focus:bg-white focus:border-blue-300 rounded-lg"
+                    className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     data-testid="input-search-mobile"
@@ -773,17 +773,17 @@ export default function Requisitions() {
                     {/* Desktop Table */}
                     <div className="hidden sm:block">
                       <ResponsiveTable>
-                        <ResponsiveTableHeader className="bg-slate-50/80">
+                        <ResponsiveTableHeader className="bg-muted/80">
                           <ResponsiveTableRow>
-                            <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Requisition #</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Project</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Supplier</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Works Type</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Date</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Total</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Status</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnTablet className="text-slate-600 font-semibold text-xs uppercase tracking-wide">Performance</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed text-slate-600 font-semibold text-xs uppercase tracking-wide">Actions</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Requisition #</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Project</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Supplier</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Works Type</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Date</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Total</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Status</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell hideOnTablet className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Performance</ResponsiveTableHeaderCell>
+                            <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed text-muted-foreground font-semibold text-xs uppercase tracking-wide">Actions</ResponsiveTableHeaderCell>
                           </ResponsiveTableRow>
                         </ResponsiveTableHeader>
                         <ResponsiveTableBody>
@@ -792,10 +792,10 @@ export default function Requisitions() {
                             const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                             const borderClass = getStatusBorderClass(req.status);
                             return (
-                              <ResponsiveTableRow key={req.id} className={`${borderClass} hover:bg-slate-50/50`}>
-                                <ResponsiveTableCell essential className="font-semibold font-mono text-slate-800 text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="text-slate-700 text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-slate-600 text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
+                              <ResponsiveTableRow key={req.id} className={`${borderClass} hover:bg-muted/50`}>
+                                <ResponsiveTableCell essential className="font-semibold font-mono text-foreground text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -811,8 +811,8 @@ export default function Requisitions() {
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-slate-500">{formatDate(req.requestDate)}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="font-semibold text-slate-800">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground">{formatDate(req.requestDate)}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="font-semibold text-foreground">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential>
                                   <StatusBadge status={req.status} variant="compact" />
                                 </ResponsiveTableCell>
@@ -820,7 +820,7 @@ export default function Requisitions() {
                                   {performance ? (
                                     <PerformanceBadge performance={performance} />
                                   ) : (
-                                    <span className="text-xs text-slate-400 italic">-</span>
+                                    <span className="text-xs text-muted-foreground italic">-</span>
                                   )}
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-right action-column-fixed">
@@ -906,7 +906,7 @@ export default function Requisitions() {
                                               <Button 
                                                 variant="ghost" 
                                                 size="icon" 
-                                                className="h-8 w-8 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-lg"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
                                                 data-testid={`button-actions-${req.id}`}
                                               >
                                                 <MoreVertical size={16} />
@@ -1031,7 +1031,7 @@ export default function Requisitions() {
                             ? "ring-2 ring-indigo-400 border-indigo-300 bg-indigo-50/30"
                             : needsFinanceApproval
                             ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30"
-                            : "bg-white border-slate-100";
+                            : "bg-white border-border";
                         return (
                           <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
                             <div className="space-y-3">
@@ -1044,8 +1044,8 @@ export default function Requisitions() {
                               )}
                               <div className="flex justify-between items-start">
                                 <div>
-                                  <p className="text-sm font-semibold font-mono text-slate-800">{req.requisitionNumber}</p>
-                                  <p className="text-xs text-slate-500 mt-0.5">
+                                  <p className="text-sm font-semibold font-mono text-foreground">{req.requisitionNumber}</p>
+                                  <p className="text-xs text-muted-foreground mt-0.5">
                                     {projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}
                                   </p>
                                 </div>
@@ -1071,20 +1071,20 @@ export default function Requisitions() {
 
                               <div className="grid grid-cols-2 gap-3 text-xs">
                                 <div>
-                                  <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Supplier</p>
-                                  <p className="truncate text-slate-700 mt-0.5">{suppliers.find(s => s.id === req.supplierId)?.name || 'Unknown'}</p>
+                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Supplier</p>
+                                  <p className="truncate text-foreground mt-0.5">{suppliers.find(s => s.id === req.supplierId)?.name || 'Unknown'}</p>
                                 </div>
                                 <div>
-                                  <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Total</p>
-                                  <p className="font-semibold text-slate-800 mt-0.5">{formatCurrency(parseFloat(req.totalAmount.toString()))}</p>
+                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Total</p>
+                                  <p className="font-semibold text-foreground mt-0.5">{formatCurrency(parseFloat(req.totalAmount.toString()))}</p>
                                 </div>
                                 <div>
-                                  <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Date</p>
-                                  <p className="text-slate-600 mt-0.5">{formatDate(req.requestDate)}</p>
+                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Date</p>
+                                  <p className="text-muted-foreground mt-0.5">{formatDate(req.requestDate)}</p>
                                 </div>
                                 {performance && (
                                   <div>
-                                    <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Performance</p>
+                                    <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Performance</p>
                                     <div className="mt-0.5"><PerformanceBadge performance={performance} /></div>
                                   </div>
                                 )}
@@ -1092,7 +1092,7 @@ export default function Requisitions() {
 
                               {/* Quick actions row - hide when approval buttons are shown to avoid clutter */}
                               {!needsAction && (
-                                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                                <div className="flex justify-end gap-2 pt-2 border-t border-border">
                                   <Button 
                                     variant="outline" 
                                     size="sm" 
@@ -1112,7 +1112,7 @@ export default function Requisitions() {
                                     <Button 
                                       variant="outline" 
                                       size="sm" 
-                                      className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
+                                      className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleEditRequisition(req.id);
@@ -1126,7 +1126,7 @@ export default function Requisitions() {
                                     <Button 
                                       variant="outline" 
                                       size="sm" 
-                                      className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
+                                      className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedRequisition(req.id);
@@ -1240,9 +1240,9 @@ export default function Requisitions() {
 
                     {/* Pagination Controls */}
                     {totalPages > 1 && (
-                      <div className="flex items-center justify-between px-5 py-4 border-t border-slate-100 bg-slate-50/50">
-                        <div className="text-sm text-slate-500">
-                          Showing <span className="font-medium text-slate-700">{Math.min((currentPage - 1) * pageSize + 1, totalCount)}</span> to <span className="font-medium text-slate-700">{Math.min(currentPage * pageSize, totalCount)}</span> of <span className="font-medium text-slate-700">{totalCount}</span>
+                      <div className="flex items-center justify-between px-5 py-4 border-t border-border bg-muted/50">
+                        <div className="text-sm text-muted-foreground">
+                          Showing <span className="font-medium text-foreground">{Math.min((currentPage - 1) * pageSize + 1, totalCount)}</span> to <span className="font-medium text-foreground">{Math.min(currentPage * pageSize, totalCount)}</span> of <span className="font-medium text-foreground">{totalCount}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <Button
@@ -1251,11 +1251,11 @@ export default function Requisitions() {
                             onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                             disabled={currentPage === 1}
                             data-testid="button-prev-page"
-                            className="border-slate-200 hover:bg-slate-100"
+                            className="border-border hover:bg-muted"
                           >
                             Previous
                           </Button>
-                          <span className="text-sm text-slate-600 px-2">
+                          <span className="text-sm text-muted-foreground px-2">
                             Page <span className="font-medium">{currentPage}</span> of <span className="font-medium">{totalPages}</span>
                           </span>
                           <Button
@@ -1264,7 +1264,7 @@ export default function Requisitions() {
                             onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                             disabled={currentPage === totalPages}
                             data-testid="button-next-page"
-                            className="border-slate-200 hover:bg-slate-100"
+                            className="border-border hover:bg-muted"
                           >
                             Next
                           </Button>
@@ -1292,8 +1292,8 @@ export default function Requisitions() {
 
                 {/* Results count when showing all on one page */}
                 {totalCount > 0 && totalPages <= 1 && (
-                  <div className="text-sm text-slate-500 px-5 py-3 border-t border-slate-100 bg-slate-50/50">
-                    Showing all <span className="font-medium text-slate-700">{totalCount}</span> requisitions
+                  <div className="text-sm text-muted-foreground px-5 py-3 border-t border-border bg-muted/50">
+                    Showing all <span className="font-medium text-foreground">{totalCount}</span> requisitions
                   </div>
                 )}
               </div>

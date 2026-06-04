@@ -351,7 +351,7 @@ export default function FleetPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600">Total Fleet</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Total Fleet</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold" data-testid="text-total-fleet">{stats.total}</div>
@@ -360,58 +360,58 @@ export default function FleetPage() {
 
         <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50" : ""}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <XCircle className="h-4 w-4 text-red-600" />
               MOT Expired
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600" data-testid="text-mot-expired">{stats.motExpired}</div>
-            <p className="text-xs text-gray-500">Action required</p>
+            <p className="text-xs text-muted-foreground">Action required</p>
           </CardContent>
         </Card>
 
         <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50" : ""}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-orange-500" />
               MOT Due Soon
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-orange-600" data-testid="text-mot-due-soon">{stats.motDueSoon}</div>
-            <p className="text-xs text-gray-500">Within 30 days</p>
+            <p className="text-xs text-muted-foreground">Within 30 days</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-600 flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <Wrench className="h-4 w-4 text-orange-500" />
               Service Actions
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-orange-600" data-testid="text-service-actions">{stats.serviceActions}</div>
-            <p className="text-xs text-gray-500">Due within 30 days</p>
+            <p className="text-xs text-muted-foreground">Due within 30 days</p>
           </CardContent>
         </Card>
       </div>
 
       <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <input
             type="text"
             placeholder="Search registration, make, model or driver..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20"
+            className="w-full pl-9 pr-3 py-2 text-sm border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -567,7 +567,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
     return (
       <ResponsiveTableHeaderCell
         {...rest}
-        className="cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-800"
+        className="cursor-pointer select-none hover:bg-muted dark:hover:bg-muted"
       >
         <div
           className="flex items-center gap-1"
@@ -582,7 +582,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
               <ArrowDown className="h-4 w-4 text-primary" />
             )
           ) : (
-            <ArrowUpDown className="h-4 w-4 text-gray-400" />
+            <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
           )}
         </div>
       </ResponsiveTableHeaderCell>
@@ -609,7 +609,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
             <ResponsiveTableBody>
               {vehicles.length === 0 ? (
                 <ResponsiveTableRow>
-                  <ResponsiveTableCell essential colSpan={7} className="text-center py-8 text-gray-500">
+                  <ResponsiveTableCell essential colSpan={7} className="text-center py-8 text-muted-foreground">
                     No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
                   </ResponsiveTableCell>
                 </ResponsiveTableRow>
@@ -630,7 +630,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                     </ResponsiveTableCell>
                     <ResponsiveTableCell hideOnMobile>
                       <span className="font-medium">{vehicle.make}</span>
-                      <span className="text-gray-500 ml-1">{vehicle.model}</span>
+                      <span className="text-muted-foreground ml-1">{vehicle.model}</span>
                     </ResponsiveTableCell>
                     <ResponsiveTableCell hideOnTablet>{vehicle.driver || "-"}</ResponsiveTableCell>
                     <ResponsiveTableCell hideOnMobile>
@@ -698,7 +698,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
         {/* Mobile Card View */}
         <div className="md:hidden p-3">
           {vehicles.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-muted-foreground">
               No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
             </div>
           ) : (
@@ -710,7 +710,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                   <MobileCardItem
                     key={vehicle.id}
                     onClick={() => onViewDetails(vehicle)}
-                    className="rounded-xl shadow-sm border border-slate-100"
+                    className="rounded-xl shadow-sm border border-border"
                     data-testid={`card-vehicle-${vehicle.id}`}
                   >
                     <div className="space-y-3">
@@ -722,9 +722,9 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                           >
                             {vehicle.registration}
                           </Badge>
-                          <p className="text-sm text-slate-700 mt-1.5">
+                          <p className="text-sm text-foreground mt-1.5">
                             <span className="font-medium">{vehicle.make}</span>
-                            <span className="text-slate-500 ml-1">{vehicle.model}</span>
+                            <span className="text-muted-foreground ml-1">{vehicle.model}</span>
                           </p>
                         </div>
                         <Badge variant={vehicle.status === "active" ? "default" : "secondary"}>
@@ -734,15 +734,15 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
 
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div>
-                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Driver</p>
-                          <p className="text-slate-700 mt-0.5 truncate">{vehicle.driver || "-"}</p>
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Driver</p>
+                          <p className="text-foreground mt-0.5 truncate">{vehicle.driver || "-"}</p>
                         </div>
                         <div>
-                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">MOT Date</p>
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">MOT Date</p>
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <span className={
                               motStatus === "expired" ? "text-red-700 font-bold" :
-                              motStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-slate-700"
+                              motStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-foreground"
                             }>
                               {formatDateDisplay(vehicle.motDate)}
                             </span>
@@ -764,17 +764,17 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                           </div>
                         </div>
                         <div>
-                          <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Tax Date</p>
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Tax Date</p>
                           <p className={`mt-0.5 ${
                             taxStatus === "expired" ? "text-red-700 font-bold" :
-                            taxStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-slate-700"
+                            taxStatus === "expiring-soon" ? "text-orange-600 font-semibold" : "text-foreground"
                           }`}>
                             {formatDateDisplay(vehicle.taxDate)}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex justify-end gap-2 pt-2 border-t border-border">
                         <Button
                           variant="outline"
                           size="sm"
@@ -1178,11 +1178,11 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
       
       {/* Drawer Panel */}
       <div 
-        className={`fixed right-0 top-0 h-screen w-full sm:w-[500px] bg-white dark:bg-gray-900 shadow-xl z-50 transform transition-transform duration-300 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`fixed right-0 top-0 h-screen w-full sm:w-[500px] bg-white dark:bg-muted shadow-xl z-50 transform transition-transform duration-300 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
         data-testid="vehicle-detail-drawer"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-gray-900 border-b px-6 py-4 flex items-center justify-between">
+        <div className="sticky top-0 bg-white dark:bg-muted border-b px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Badge 
               className="font-mono text-lg bg-yellow-400 text-black px-4 py-2 tracking-wider"
@@ -1192,7 +1192,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
             </Badge>
             <div>
               <h2 className="font-semibold text-lg">{motData?.make || vehicle.make}</h2>
-              <p className="text-gray-500 text-sm">{motData?.model || vehicle.model}</p>
+              <p className="text-muted-foreground text-sm">{motData?.model || vehicle.model}</p>
             </div>
           </div>
           <Button 
@@ -1216,7 +1216,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                       <Gauge className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Current Mileage</p>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wide">Current Mileage</p>
                       <p className="font-semibold text-lg" data-testid="text-mileage">
                         {formatMileage(motData?.latestMileage)}
                       </p>
@@ -1230,7 +1230,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                       <Fuel className="h-5 w-5 text-green-600 dark:text-green-400" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Fuel Type</p>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wide">Fuel Type</p>
                       <p className="font-semibold text-lg capitalize" data-testid="text-fuel-type">
                         {motData?.fuelType || '-'}
                       </p>
@@ -1244,7 +1244,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                       <Settings className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Engine Size</p>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wide">Engine Size</p>
                       <p className="font-semibold text-lg" data-testid="text-engine-size">
                         {motData?.engineSize ? `${motData.engineSize} cc` : '-'}
                       </p>
@@ -1258,7 +1258,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                       <Palette className="h-5 w-5 text-pink-600 dark:text-pink-400" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 uppercase tracking-wide">Colour</p>
+                      <p className="text-xs text-muted-foreground uppercase tracking-wide">Colour</p>
                       <p className="font-semibold text-lg capitalize" data-testid="text-colour">
                         {motData?.colour || '-'}
                       </p>
@@ -1270,10 +1270,10 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
               {/* MOT History Section */}
               <div className="mb-6">
                 <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-gray-500" />
+                  <Clock className="h-5 w-5 text-muted-foreground" />
                   MOT History
                   {isLoading && (
-                    <span className="text-xs font-normal text-gray-400 ml-2">Loading...</span>
+                    <span className="text-xs font-normal text-muted-foreground ml-2">Loading...</span>
                   )}
                 </h3>
 
@@ -1284,31 +1284,31 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                   </div>
                 ) : !motData?.motTests || motData.motTests.length === 0 ? (
                   <Card className="p-6 text-center">
-                    <AlertCircle className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                    <p className="text-gray-500">No MOT history available</p>
-                    <p className="text-sm text-gray-400 mt-1">MOT data will appear after a successful lookup</p>
+                    <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
+                    <p className="text-muted-foreground">No MOT history available</p>
+                    <p className="text-sm text-muted-foreground mt-1">MOT data will appear after a successful lookup</p>
                   </Card>
                 ) : (
                   <div className="relative">
                     {/* Timeline line */}
-                    <div className="absolute left-[6px] top-4 bottom-4 w-0.5 bg-gray-200 dark:bg-gray-700" />
+                    <div className="absolute left-[6px] top-4 bottom-4 w-0.5 bg-muted dark:bg-muted" />
                     
                     <div className="space-y-4">
                       {motData.motTests.map((test, index) => (
                         <div key={test.motTestNumber || index} className="relative pl-8" data-testid={`mot-test-${index}`}>
                           {/* Timeline dot */}
-                          <div className={`absolute left-0 top-2 w-3 h-3 rounded-full border-2 border-white dark:border-gray-900 ${
+                          <div className={`absolute left-0 top-2 w-3 h-3 rounded-full border-2 border-white dark:border-border ${
                             test.testResult === 'PASSED' ? 'bg-green-500' : 'bg-red-500'
                           }`} />
                           
                           <Card className="p-4">
                             <div className="flex items-start justify-between mb-2">
                               <div>
-                                <p className="font-medium text-sm text-gray-500">
+                                <p className="font-medium text-sm text-muted-foreground">
                                   {formatDate(test.completedDate)}
                                 </p>
                                 {test.odometerValue && (
-                                  <p className="text-xs text-gray-400">
+                                  <p className="text-xs text-muted-foreground">
                                     {formatMileage(test.odometerValue)}
                                   </p>
                                 )}
@@ -1332,8 +1332,8 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
 
                             {/* Advisories and Defects */}
                             {test.rfrAndComments && test.rfrAndComments.length > 0 && (
-                              <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                                <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">
+                              <div className="mt-3 pt-3 border-t border-border dark:border-border">
+                                <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">
                                   {test.testResult === 'PASSED' ? 'Advisories' : 'Defects & Advisories'}
                                 </p>
                                 <ul className="space-y-1">
@@ -1345,7 +1345,7 @@ function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoading }: V
                                           ? 'text-red-600 dark:text-red-400' 
                                           : item.type === 'FAIL' || item.type === 'MAJOR' || item.type === 'DANGEROUS'
                                             ? 'text-red-600 dark:text-red-400'
-                                            : 'text-gray-500 dark:text-gray-400'
+                                            : 'text-muted-foreground dark:text-muted-foreground'
                                       }`}
                                       data-testid={`advisory-${index}-${itemIndex}`}
                                     >

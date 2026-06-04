@@ -59,7 +59,7 @@ const getTypeColor = (type: string) => {
     case 'improvement': return 'bg-green-100 text-green-800 border-green-200';
     case 'bugfix': return 'bg-orange-100 text-orange-800 border-orange-200';
     case 'security': return 'bg-red-100 text-red-800 border-red-200';
-    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    default: return 'bg-muted text-foreground border-border';
   }
 };
 
@@ -67,8 +67,8 @@ const getImpactColor = (impact: string) => {
   switch (impact) {
     case 'high': return 'bg-red-100 text-red-800 border-red-200';
     case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'low': return 'bg-gray-100 text-gray-800 border-gray-200';
-    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    case 'low': return 'bg-muted text-foreground border-border';
+    default: return 'bg-muted text-foreground border-border';
   }
 };
 
@@ -207,8 +207,8 @@ export default function ChangeLogSection() {
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
               <div key={i} className="animate-pulse">
-                <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
-                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                <div className="h-4 bg-muted rounded w-3/4 mb-2"></div>
+                <div className="h-3 bg-muted rounded w-1/2"></div>
               </div>
             ))}
           </div>
@@ -226,7 +226,7 @@ export default function ChangeLogSection() {
         <CardHeader className="p-6 pb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <CardTitle className="text-sm font-medium text-gray-500">System Updates</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">System Updates</CardTitle>
               {unreadCount > 0 && (
                 <Badge className="bg-blue-600 text-white border-0">
                   {unreadCount} new
@@ -259,7 +259,7 @@ export default function ChangeLogSection() {
                   size="sm"
                   onClick={() => markAllAsReadMutation.mutate()}
                   disabled={markAllAsReadMutation.isPending}
-                  className="text-sm text-gray-600 hover:text-gray-900"
+                  className="text-sm text-muted-foreground hover:text-foreground"
                 >
                   {markAllAsReadMutation.isPending ? (
                     <Clock className="h-4 w-4 animate-spin" />
@@ -285,7 +285,7 @@ export default function ChangeLogSection() {
             {/* Timeline Design */}
             <div className="relative">
               {/* Connecting vertical line */}
-              <div className="absolute left-[11px] top-0 bottom-0 w-[2px] bg-gray-200" />
+              <div className="absolute left-[11px] top-0 bottom-0 w-[2px] bg-muted" />
               
               <div className="space-y-6">
                 {displayedLogs.map((item, index) => (
@@ -311,18 +311,18 @@ export default function ChangeLogSection() {
                     <div 
                       className={`group cursor-pointer bg-white border rounded-xl p-4 
                         hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all duration-200
-                        ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-gray-100'}`}
+                        ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-border'}`}
                       onClick={() => handleItemClick(item)}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="font-semibold text-sm text-gray-900">{item.title}</span>
+                            <span className="font-semibold text-sm text-foreground">{item.title}</span>
                             {!item.isRead && (
                               <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0" />
                             )}
                           </div>
-                          <p className="text-[13px] text-gray-500 line-clamp-2 mb-3">
+                          <p className="text-[13px] text-muted-foreground line-clamp-2 mb-3">
                             {item.description}
                           </p>
                           
@@ -339,7 +339,7 @@ export default function ChangeLogSection() {
                             </Badge>
                             
                             {/* Time ago format */}
-                            <span className="text-xs text-gray-400">
+                            <span className="text-xs text-muted-foreground">
                               {format(new Date(item.releaseDate), 'MMM d')}
                             </span>
                           </div>
@@ -388,7 +388,7 @@ export default function ChangeLogSection() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowAll(false)}
-                    className="text-gray-600 hover:text-gray-900"
+                    className="text-muted-foreground hover:text-foreground"
                   >
                     Show less
                   </Button>
@@ -444,7 +444,7 @@ export default function ChangeLogSection() {
                   What's Changed
                 </h4>
                 <div className="prose prose-sm max-w-none">
-                  <p className="text-gray-700 whitespace-pre-line">{selectedChangeLog.description}</p>
+                  <p className="text-foreground whitespace-pre-line">{selectedChangeLog.description}</p>
                 </div>
               </div>
 
@@ -459,7 +459,7 @@ export default function ChangeLogSection() {
                     </h4>
                     <div className="prose prose-sm max-w-none">
                       <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                        <p className="text-gray-700 whitespace-pre-line mb-0">{selectedChangeLog.howToUse}</p>
+                        <p className="text-foreground whitespace-pre-line mb-0">{selectedChangeLog.howToUse}</p>
                       </div>
                     </div>
                   </div>
@@ -473,11 +473,11 @@ export default function ChangeLogSection() {
                   <AlertCircle className="h-4 w-4" />
                   Impact & Affected Users
                 </h4>
-                <div className="bg-gray-50 border rounded-lg p-4">
-                  <p className="text-sm text-gray-600 mb-2">
+                <div className="bg-muted border rounded-lg p-4">
+                  <p className="text-sm text-muted-foreground mb-2">
                     <strong>Impact Level:</strong> {selectedChangeLog.impact.charAt(0).toUpperCase() + selectedChangeLog.impact.slice(1)}
                   </p>
-                  <p className="text-sm text-gray-600">
+                  <p className="text-sm text-muted-foreground">
                     <strong>Affected Roles:</strong> {selectedChangeLog.affectedRoles.map(role => 
                       role.charAt(0).toUpperCase() + role.slice(1)
                     ).join(', ')}

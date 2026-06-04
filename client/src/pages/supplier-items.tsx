@@ -501,13 +501,13 @@ export default function SupplierItems() {
               <div className="md:hidden">
                 <MobileCardList>
                   {filteredItems.map((item) => (
-                    <MobileCardItem key={item.id} className="bg-white border-slate-100 rounded-xl shadow-sm border">
+                    <MobileCardItem key={item.id} className="bg-white border-border rounded-xl shadow-sm border">
                       <div className="space-y-3">
                         <div className="flex justify-between items-start gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-800 truncate">{item.itemName}</p>
+                            <p className="text-sm font-semibold text-foreground truncate">{item.itemName}</p>
                             {item.description && (
-                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.description}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{item.description}</p>
                             )}
                           </div>
                           <div onClick={(e) => e.stopPropagation()}>
@@ -548,12 +548,12 @@ export default function SupplierItems() {
 
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit Price</p>
-                            <p className="font-semibold text-slate-800 mt-0.5">{formatCurrency(parseFloat(item.unitPrice.toString()))}</p>
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Unit Price</p>
+                            <p className="font-semibold text-foreground mt-0.5">{formatCurrency(parseFloat(item.unitPrice.toString()))}</p>
                           </div>
                           <div>
-                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit</p>
-                            <p className="text-slate-700 mt-0.5">{item.unit}</p>
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Unit</p>
+                            <p className="text-foreground mt-0.5">{item.unit}</p>
                           </div>
                         </div>
                       </div>

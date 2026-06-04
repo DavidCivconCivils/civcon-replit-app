@@ -437,7 +437,7 @@ export default function RequisitionApprovalDialog({
                   disabled={isLoading}
                   rows={4}
                 />
-                <p className="text-xs text-gray-500">This note is required and will be shown to the finance team.</p>
+                <p className="text-xs text-muted-foreground">This note is required and will be shown to the finance team.</p>
               </div>
             )}
             {/* Finance/Admin: show the Financial Controller's allocation note read-only */}
@@ -472,7 +472,7 @@ export default function RequisitionApprovalDialog({
             )}
             {/* Show current status */}
             {requisition && (
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-muted-foreground">
                 <strong>Current Status:</strong> {requisition.status === 'pending' ? 'Pending Contracts Approval' :
                                                  requisition.status === 'contracts_approved' ? 'Awaiting Financial Controller Review' :
                                                  requisition.status === 'financial_controller_approved' ? 'Awaiting Finance Approval' :

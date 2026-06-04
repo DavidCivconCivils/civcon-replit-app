@@ -24,19 +24,19 @@ function SkeletonRow() {
   return (
     <ResponsiveTableRow className="animate-pulse">
       <ResponsiveTableCell essential>
-        <div className="h-4 bg-gray-200 rounded w-32"></div>
+        <div className="h-4 bg-muted rounded w-32"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell essential>
-        <div className="h-6 bg-gray-200 rounded w-24"></div>
+        <div className="h-6 bg-muted rounded w-24"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-gray-200 rounded w-48"></div>
+        <div className="h-4 bg-muted rounded w-48"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-gray-200 rounded w-12"></div>
+        <div className="h-4 bg-muted rounded w-12"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell essential>
-        <div className="h-4 bg-gray-200 rounded w-16"></div>
+        <div className="h-4 bg-muted rounded w-16"></div>
       </ResponsiveTableCell>
     </ResponsiveTableRow>
   );
@@ -48,13 +48,13 @@ function SkeletonCard() {
       <div className="space-y-3">
         <div className="flex items-start justify-between">
           <div className="flex-1">
-            <div className="h-5 bg-gray-200 rounded w-40"></div>
-            <div className="h-4 bg-gray-200 rounded w-16 mt-2"></div>
+            <div className="h-5 bg-muted rounded w-40"></div>
+            <div className="h-4 bg-muted rounded w-16 mt-2"></div>
           </div>
-          <div className="h-5 bg-gray-200 rounded w-20"></div>
+          <div className="h-5 bg-muted rounded w-20"></div>
         </div>
-        <div className="h-6 bg-gray-200 rounded w-24"></div>
-        <div className="h-4 bg-gray-200 rounded w-full"></div>
+        <div className="h-6 bg-muted rounded w-24"></div>
+        <div className="h-4 bg-muted rounded w-full"></div>
       </div>
     </div>
   );

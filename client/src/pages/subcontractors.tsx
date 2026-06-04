@@ -160,7 +160,7 @@ export default function Subcontractors() {
       case 'valid':
         return <CheckCircle className="h-4 w-4 text-green-500" />;
       default:
-        return <AlertTriangle className="h-4 w-4 text-gray-500" />;
+        return <AlertTriangle className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
@@ -192,8 +192,8 @@ export default function Subcontractors() {
     <div className="container mx-auto p-4 sm:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Subcontractors</h1>
-          <p className="text-sm sm:text-base text-gray-600 mt-1">Manage subcontractors, insurance, and certifications</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Subcontractors</h1>
+          <p className="text-sm sm:text-base text-muted-foreground mt-1">Manage subcontractors, insurance, and certifications</p>
         </div>
         <div className="flex gap-2 sm:gap-3">
           {isFinanceOrAdmin && (
@@ -231,7 +231,7 @@ export default function Subcontractors() {
         <Card className="md:col-span-2">
           <CardContent className="p-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
                 placeholder="Search subcontractors..."
                 value={searchQuery}
@@ -247,7 +247,7 @@ export default function Subcontractors() {
             <div className="flex items-center space-x-2">
               <Users className="h-5 w-5 text-blue-500" />
               <div>
-                <p className="text-sm text-gray-600">Total</p>
+                <p className="text-sm text-muted-foreground">Total</p>
                 <p className="text-xl font-bold">{subcontractors?.length || 0}</p>
               </div>
             </div>
@@ -259,7 +259,7 @@ export default function Subcontractors() {
             <div className="flex items-center space-x-2">
               <AlertTriangle className="h-5 w-5 text-red-500" />
               <div>
-                <p className="text-sm text-gray-600">Expiring Soon</p>
+                <p className="text-sm text-muted-foreground">Expiring Soon</p>
                 <p className="text-xl font-bold">
                   {subcontractors?.filter(s => {
                     const publicStatus = getExpiryStatus(s.publicLiabilityExpiryDate ? s.publicLiabilityExpiryDate.toString() : null);
@@ -280,7 +280,7 @@ export default function Subcontractors() {
           {isLoading ? (
             <div className="text-center py-8">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-gray-600">Loading subcontractors...</p>
+              <p className="mt-2 text-muted-foreground">Loading subcontractors...</p>
             </div>
           ) : filteredSubcontractors.length > 0 ? (
             <>
@@ -312,7 +312,7 @@ export default function Subcontractors() {
                         <div>
                           <p className="font-medium text-ellipsis-mobile">{subcontractor.name}</p>
                           {subcontractor.contactPerson && (
-                            <p className="text-responsive-xs text-gray-500 text-ellipsis-mobile">{subcontractor.contactPerson}</p>
+                            <p className="text-responsive-xs text-muted-foreground text-ellipsis-mobile">{subcontractor.contactPerson}</p>
                           )}
                         </div>
                       </ResponsiveTableCell>
@@ -322,7 +322,7 @@ export default function Subcontractors() {
                             <p className="text-responsive-xs text-ellipsis-mobile">{subcontractor.email}</p>
                           )}
                           {subcontractor.phone && (
-                            <p className="text-responsive-xs text-gray-500 text-ellipsis-mobile">{subcontractor.phone}</p>
+                            <p className="text-responsive-xs text-muted-foreground text-ellipsis-mobile">{subcontractor.phone}</p>
                           )}
                         </div>
                       </ResponsiveTableCell>
@@ -559,9 +559,9 @@ export default function Subcontractors() {
             </>
           ) : (
             <div className="text-center py-8">
-              <Users className="mx-auto h-12 w-12 text-gray-400" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900">No subcontractors found</h3>
-              <p className="mt-1 text-sm text-gray-500">
+              <Users className="mx-auto h-12 w-12 text-muted-foreground" />
+              <h3 className="mt-2 text-sm font-medium text-foreground">No subcontractors found</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
                 {searchQuery ? "Try adjusting your search terms." : "Get started by adding a new subcontractor."}
               </p>
             </div>
@@ -600,7 +600,7 @@ export default function Subcontractors() {
           {certificationsLoading ? (
             <div className="text-center py-8">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-gray-600">Loading certifications...</p>
+              <p className="mt-2 text-muted-foreground">Loading certifications...</p>
             </div>
           ) : certifications && certifications.length > 0 ? (
             <div className="overflow-x-auto">
@@ -654,7 +654,7 @@ export default function Subcontractors() {
             </div>
           ) : (
             <div className="text-center py-8">
-              <div className="text-gray-500">No certifications found for this subcontractor.</div>
+              <div className="text-muted-foreground">No certifications found for this subcontractor.</div>
             </div>
           )}
         </DialogContent>

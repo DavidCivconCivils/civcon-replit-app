@@ -1,0 +1,117 @@
+import { createContext, useEffect } from "react";
+import { useQuery, useMutation, } from "@tanstack/react-query";
+import { apiRequest, queryClient, getQueryFn } from "../lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+export const AuthContext = createContext(null);
+export function AuthProvider({ children }) {
+    const { toast } = useToast();
+    const { data: user, isLoading, error } = useQuery({
+        queryKey: ["/api/user"],
+        queryFn: getQueryFn({ on401: "returnNull" }), // Don't throw on 401, just return null
+        retry: false,
+        retryOnMount: false,
+        refetchOnWindowFocus: false,
+        staleTime: 0, // Always check authentication status
+        gcTime: 0, // Don't cache auth data
+    });
+    // Send a heartbeat every 30 seconds while authenticated to maintain online presence
+    useEffect(() => {
+        if (!user)
+            return;
+        const ping = () => apiRequest("POST", "/api/session/heartbeat").catch(() => { });
+        ping(); // fire immediately on mount / login
+        const id = setInterval(ping, 60_000);
+        return () => clearInterval(id);
+    }, [user?.id]);
+    const loginMutation = useMutation({
+        mutationFn: async (credentials) => {
+            const res = await apiRequest("POST", "/api/login", credentials);
+            return await res.json();
+        },
+        onSuccess: (user) => {
+            queryClient.setQueryData(["/api/user"], user);
+            toast({
+                title: "Login successful",
+                description: `Welcome back${user.firstName ? `, ${user.firstName}` : ""}!`,
+            });
+        },
+        onError: (error) => {
+            toast({
+                title: "Login failed",
+                description: error.message || "Invalid email or password",
+                variant: "destructive",
+            });
+        },
+    });
+    const registerMutation = useMutation({
+        mutationFn: async (data) => {
+            const res = await apiRequest("POST", "/api/register", data);
+            return await res.json();
+        },
+        onSuccess: (user) => {
+            queryClient.setQueryData(["/api/user"], user);
+            toast({
+                title: "Registration successful",
+                description: `Welcome, ${user.firstName || user.email}!`,
+            });
+        },
+        onError: (error) => {
+            toast({
+                title: "Registration failed",
+                description: error.message || "Could not create account",
+                variant: "destructive",
+            });
+        },
+    });
+    const logoutMutation = useMutation({
+        mutationFn: async () => {
+            console.log("Starting logout process...");
+            const response = await apiRequest("POST", "/api/logout");
+            const result = await response.json();
+            console.log("Logout API response:", result);
+            return result;
+        },
+        onSuccess: (data) => {
+            console.log("Logout successful, clearing cache and redirecting...");
+            // Clear user data from the client-side cache
+            queryClient.setQueryData(["/api/user"], null);
+            // Force clear all queries in cache
+            queryClient.clear();
+            // Add a small delay to ensure cache clearing completes
+            setTimeout(() => {
+                console.log("Redirecting to login page...");
+                // Force immediate redirect to homepage (login page)
+                window.location.href = "/";
+            }, 100);
+            toast({
+                title: "Logged out",
+                description: "You have been logged out successfully.",
+            });
+        },
+        onError: (error) => {
+            console.error("Logout error:", error);
+            // Even on error, try to clear the user data and redirect
+            queryClient.setQueryData(["/api/user"], null);
+            queryClient.clear();
+            setTimeout(() => {
+                console.log("Redirecting after error...");
+                window.location.href = "/";
+            }, 100);
+            toast({
+                title: "Logout completed",
+                description: "You have been logged out.",
+            });
+        },
+    });
+    return (<AuthContext.Provider value={{
+            user: user ?? null,
+            isLoading,
+            error,
+            isAuthenticated: !!user,
+            loginMutation,
+            registerMutation,
+            logoutMutation,
+        }}>
+      {children}
+    </AuthContext.Provider>);
+}

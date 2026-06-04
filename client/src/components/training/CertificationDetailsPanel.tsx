@@ -161,7 +161,7 @@ export default function CertificationDetailsPanel({
         onClick={onClose}
       />
       
-      <div className="fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-gray-800 shadow-2xl z-50 overflow-y-auto">
+      <div className="fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-muted shadow-2xl z-50 overflow-y-auto">
         <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-800 p-6 z-10">
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-4">
@@ -196,36 +196,36 @@ export default function CertificationDetailsPanel({
 
         <div className="p-6">
           {certificationType.description && (
-            <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-              <p className="text-sm text-gray-700 dark:text-gray-300">{certificationType.description}</p>
+            <div className="mb-6 p-4 bg-muted dark:bg-muted rounded-lg">
+              <p className="text-sm text-foreground dark:text-muted-foreground">{certificationType.description}</p>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-4 mb-6">
             {certificationType.category && (
-              <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Category</p>
-                <p className="font-semibold text-gray-900 dark:text-white">{certificationType.category}</p>
+              <div className="p-4 bg-muted dark:bg-muted rounded-lg">
+                <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">Category</p>
+                <p className="font-semibold text-foreground dark:text-white">{certificationType.category}</p>
               </div>
             )}
             {certificationType.validityPeriodMonths && (
-              <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg">
-                <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Validity Period</p>
-                <p className="font-semibold text-gray-900 dark:text-white">{certificationType.validityPeriodMonths} months</p>
+              <div className="p-4 bg-muted dark:bg-muted rounded-lg">
+                <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">Validity Period</p>
+                <p className="font-semibold text-foreground dark:text-white">{certificationType.validityPeriodMonths} months</p>
               </div>
             )}
           </div>
 
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+            <h3 className="text-lg font-bold text-foreground dark:text-white">
               Employees ({employeeCertifications.length})
             </h3>
           </div>
 
           {employeeCertifications.length === 0 ? (
             <div className="text-center py-12 px-4">
-              <User className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
-              <p className="text-gray-500 dark:text-gray-400 font-medium">
+              <User className="w-16 h-16 text-muted-foreground dark:text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground dark:text-muted-foreground font-medium">
                 No employees have this certification yet
               </p>
             </div>
@@ -234,14 +234,14 @@ export default function CertificationDetailsPanel({
               {employeeCertifications.map((cert) => (
                   <div
                     key={cert.id}
-                    className="bg-white dark:bg-gray-900 border-2 border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+                    className="bg-white dark:bg-muted border-2 border-border dark:border-border rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
                   >
                     <div className="flex justify-between items-start mb-2">
                       <div className="flex-1">
-                        <p className="font-semibold text-gray-900 dark:text-white">
+                        <p className="font-semibold text-foreground dark:text-white">
                           {cert.employee.firstName} {cert.employee.lastName}
                         </p>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                           {cert.employee.role}
                         </p>
                       </div>
@@ -253,23 +253,23 @@ export default function CertificationDetailsPanel({
                           title="Remove certification"
                           data-testid={`button-delete-cert-${cert.id}`}
                         >
-                          <Trash2 className="w-4 h-4 text-gray-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
+                          <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
                         </button>
                       </div>
                     </div>
 
-                  <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                  <div className="grid grid-cols-2 gap-3 mt-3 pt-3 border-t border-border dark:border-border">
                     <div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Issue Date</p>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-1">
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">Issue Date</p>
+                      <p className="text-sm font-medium text-foreground dark:text-white flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
                         {new Date(cert.issueDate).toLocaleDateString()}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Expiry Date</p>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground mb-1">Expiry Date</p>
                       <p className="text-sm font-medium flex items-center gap-1">
-                        <Calendar className="w-3 h-3 text-gray-500" />
+                        <Calendar className="w-3 h-3 text-muted-foreground" />
                         <ExpiryDateDisplay date={cert.expiryDate} />
                       </p>
                     </div>
@@ -277,8 +277,8 @@ export default function CertificationDetailsPanel({
 
                   {cert.certificateNumber && (
                     <div className="mt-2">
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Certificate #</p>
-                      <p className="text-sm font-mono text-gray-900 dark:text-white">{cert.certificateNumber}</p>
+                      <p className="text-xs text-muted-foreground dark:text-muted-foreground">Certificate #</p>
+                      <p className="text-sm font-mono text-foreground dark:text-white">{cert.certificateNumber}</p>
                     </div>
                   )}
                 </div>
@@ -302,7 +302,7 @@ export default function CertificationDetailsPanel({
                     Are you sure you want to remove <strong>{certificationType?.name}</strong> from{" "}
                     <strong>{certToDelete.employee.firstName} {certToDelete.employee.lastName}</strong>?
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                     This action cannot be undone. The certification record will be permanently deleted from the system.
                   </p>
                 </div>

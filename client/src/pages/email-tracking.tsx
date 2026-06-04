@@ -115,7 +115,7 @@ export default function EmailTracking() {
 
   const getEngagementLevel = (opens: number): { level: string; color: string } => {
     const totalEngagement = opens;
-    if (totalEngagement === 0) return { level: "No Activity", color: "bg-gray-100 text-gray-800" };
+    if (totalEngagement === 0) return { level: "No Activity", color: "bg-muted text-foreground" };
     if (totalEngagement >= 5) return { level: "High", color: "bg-green-100 text-green-800" };
     if (totalEngagement >= 2) return { level: "Medium", color: "bg-yellow-100 text-yellow-800" };
     return { level: "Low", color: "bg-red-100 text-red-800" };
@@ -238,7 +238,7 @@ export default function EmailTracking() {
                     <Activity className="h-6 w-6 animate-spin" />
                   </div>
                 ) : filteredTrackingData?.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
+                  <div className="text-center py-8 text-muted-foreground">
                     No email tracking data found
                   </div>
                 ) : (
@@ -263,14 +263,14 @@ export default function EmailTracking() {
                                 <FileText className="h-4 w-4 text-blue-500" />
                                 <div>
                                   <p className="font-medium text-sm">{email.subject}</p>
-                                  <p className="text-xs text-gray-500">{email.recipientEmail}</p>
+                                  <p className="text-xs text-muted-foreground">{email.recipientEmail}</p>
                                 </div>
                               </div>
                               <div className="flex items-center space-x-2">
                                 <Badge className={engagement.color}>
                                   {engagement.level}
                                 </Badge>
-                                <span className="text-xs text-gray-500">
+                                <span className="text-xs text-muted-foreground">
                                   {formatDistanceToNow(new Date(email.sentAt), { addSuffix: true })}
                                 </span>
                               </div>
@@ -282,7 +282,7 @@ export default function EmailTracking() {
                                   <Mail className="h-3 w-3 text-blue-500" />
                                   <span className="text-xs font-medium">Sent</span>
                                 </div>
-                                <p className="text-xs text-gray-600">
+                                <p className="text-xs text-muted-foreground">
                                   {format(new Date(email.sentAt), 'MMM dd, HH:mm')}
                                 </p>
                               </div>
@@ -293,11 +293,11 @@ export default function EmailTracking() {
                                   <span className="text-xs font-medium">Opens ({email.opens.length})</span>
                                 </div>
                                 {email.opens.length > 0 ? (
-                                  <p className="text-xs text-gray-600">
+                                  <p className="text-xs text-muted-foreground">
                                     Last: {format(new Date(email.opens[0].timestamp), 'MMM dd, HH:mm')}
                                   </p>
                                 ) : (
-                                  <p className="text-xs text-gray-500">Not opened</p>
+                                  <p className="text-xs text-muted-foreground">Not opened</p>
                                 )}
                               </div>
 
@@ -306,7 +306,7 @@ export default function EmailTracking() {
                                   <Users className="h-3 w-3 text-purple-500" />
                                   <span className="text-xs font-medium">Unique Readers</span>
                                 </div>
-                                <p className="text-xs text-gray-600">{uniqueRecipients.size}</p>
+                                <p className="text-xs text-muted-foreground">{uniqueRecipients.size}</p>
                               </div>
                             </div>
 
@@ -335,13 +335,13 @@ export default function EmailTracking() {
                                     return (
                                       <div 
                                         key={idx} 
-                                        className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 space-y-2"
+                                        className="bg-muted dark:bg-muted rounded-lg p-3 space-y-2"
                                         data-testid={`open-event-${idx}`}
                                       >
                                         <div className="flex items-center justify-between">
                                           <div className="flex items-center gap-2">
-                                            <Calendar className="h-3 w-3 text-gray-500" />
-                                            <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                                            <Calendar className="h-3 w-3 text-muted-foreground" />
+                                            <span className="text-xs font-medium text-foreground dark:text-muted-foreground">
                                               {format(new Date(open.timestamp), 'MMM dd, yyyy - HH:mm:ss')}
                                             </span>
                                           </div>
@@ -353,26 +353,26 @@ export default function EmailTracking() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                                           <div className="flex items-center gap-2">
                                             <Mail className="h-3 w-3 text-blue-500" />
-                                            <span className="text-gray-600 dark:text-gray-400">Email:</span>
-                                            <span className="font-medium text-gray-900 dark:text-gray-100">{open.recipientEmail}</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground">Email:</span>
+                                            <span className="font-medium text-foreground dark:text-muted-foreground">{open.recipientEmail}</span>
                                           </div>
                                           
                                           <div className="flex items-center gap-2">
                                             <MapPin className="h-3 w-3 text-green-500" />
-                                            <span className="text-gray-600 dark:text-gray-400">IP:</span>
-                                            <span className="font-mono text-gray-900 dark:text-gray-100">{open.ipAddress || 'Unknown'}</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground">IP:</span>
+                                            <span className="font-mono text-foreground dark:text-muted-foreground">{open.ipAddress || 'Unknown'}</span>
                                           </div>
                                           
                                           <div className="flex items-center gap-2">
                                             <Monitor className="h-3 w-3 text-purple-500" />
-                                            <span className="text-gray-600 dark:text-gray-400">Browser:</span>
-                                            <span className="font-medium text-gray-900 dark:text-gray-100">{deviceInfo.browser}</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground">Browser:</span>
+                                            <span className="font-medium text-foreground dark:text-muted-foreground">{deviceInfo.browser}</span>
                                           </div>
                                           
                                           <div className="flex items-center gap-2">
                                             <Monitor className="h-3 w-3 text-orange-500" />
-                                            <span className="text-gray-600 dark:text-gray-400">Device:</span>
-                                            <span className="font-medium text-gray-900 dark:text-gray-100">{deviceInfo.device} - {deviceInfo.os}</span>
+                                            <span className="text-muted-foreground dark:text-muted-foreground">Device:</span>
+                                            <span className="font-medium text-foreground dark:text-muted-foreground">{deviceInfo.device} - {deviceInfo.os}</span>
                                           </div>
                                         </div>
                                       </div>
@@ -412,7 +412,7 @@ export default function EmailTracking() {
                   <div className="grid grid-cols-2 gap-4 text-center">
                     <div>
                       <p className="text-2xl font-bold text-green-600">{overallStats?.uniqueOpens || 0}</p>
-                      <p className="text-xs text-gray-500">Unique Opens</p>
+                      <p className="text-xs text-muted-foreground">Unique Opens</p>
                     </div>
                   </div>
                 </div>
@@ -443,7 +443,7 @@ export default function EmailTracking() {
                   </div>
 
                   <div className="pt-4 border-t">
-                    <p className="text-xs text-gray-500 text-center">
+                    <p className="text-xs text-muted-foreground text-center">
                       Tracking helps improve communication effectiveness with suppliers and stakeholders.
                     </p>
                   </div>

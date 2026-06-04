@@ -32,7 +32,7 @@ export function RecentRequisitions() {
       >
         <CardHeader className="p-6 pb-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-medium text-gray-500">Recent Requisitions</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Recent Requisitions</CardTitle>
             <Link href="/requisitions" className="text-sm text-blue-600 hover:text-blue-800">
               View All
             </Link>
@@ -62,7 +62,7 @@ export function RecentRequisitions() {
     >
       <CardHeader className="p-6 pb-4">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-medium text-gray-500">Recent Requisitions</CardTitle>
+          <CardTitle className="text-sm font-medium text-muted-foreground">Recent Requisitions</CardTitle>
           <Link href="/requisitions" className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors" data-testid="link-view-all-requisitions">
             View All →
           </Link>
@@ -74,16 +74,16 @@ export function RecentRequisitions() {
             requisitions.slice(0, 5).map((req) => {
               return (
                 <Link key={req.id} href={`/requisitions`}>
-                  <div className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer group">
+                  <div className="px-6 py-4 flex items-center justify-between hover:bg-muted transition-colors cursor-pointer group">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
                         <FileText className="w-5 h-5 text-blue-600" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 group-hover:text-blue-600 transition-colors">
+                        <p className="text-sm font-semibold text-foreground group-hover:text-blue-600 transition-colors">
                           {req.requisitionNumber}
                         </p>
-                        <p className="text-[13px] text-gray-400 flex items-center gap-1">
+                        <p className="text-[13px] text-muted-foreground flex items-center gap-1">
                           <CalendarDays className="w-3 h-3" />
                           {formatDate(req.requestDate)}
                         </p>
@@ -91,7 +91,7 @@ export function RecentRequisitions() {
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <StatusBadge status={req.status} variant="compact" />
-                      <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-blue-600 transition-colors" />
+                      <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 transition-colors" />
                     </div>
                   </div>
                 </Link>
@@ -99,8 +99,8 @@ export function RecentRequisitions() {
             })
           ) : (
             <div className="px-6 py-12 text-center">
-              <FileText className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-              <p className="text-sm text-gray-400">No requisitions found</p>
+              <FileText className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
+              <p className="text-sm text-muted-foreground">No requisitions found</p>
             </div>
           )}
         </div>

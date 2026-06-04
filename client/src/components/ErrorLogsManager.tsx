@@ -150,7 +150,7 @@ export function ErrorLogsManager() {
       case 'HTTP_500': return 'bg-red-100 text-red-800';
       case 'APPLICATION_ERROR': return 'bg-red-100 text-red-800';
       case 'DATABASE_ERROR': return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
+      default: return 'bg-muted text-foreground';
     }
   };
 
@@ -277,7 +277,7 @@ export function ErrorLogsManager() {
                   </div>
                 ) : (
                   filteredLogs.map((log: ErrorLog) => (
-                    <div key={log.id} className="border rounded-lg p-4 hover:bg-gray-50">
+                    <div key={log.id} className="border rounded-lg p-4 hover:bg-muted">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-2">
@@ -289,7 +289,7 @@ export function ErrorLogsManager() {
                             </span>
                           </div>
 
-                          <p className="text-sm font-medium text-gray-900 mb-1 truncate">
+                          <p className="text-sm font-medium text-foreground mb-1 truncate">
                             {log.errorMessage}
                           </p>
 
@@ -347,7 +347,7 @@ export function ErrorLogsManager() {
 
                                 <div>
                                   <strong>Error Message:</strong>
-                                  <pre className="mt-2 p-3 bg-gray-100 rounded text-sm whitespace-pre-wrap">
+                                  <pre className="mt-2 p-3 bg-muted rounded text-sm whitespace-pre-wrap">
                                     {log.errorMessage}
                                   </pre>
                                 </div>
@@ -355,7 +355,7 @@ export function ErrorLogsManager() {
                                 {log.errorStack && (
                                   <div>
                                     <strong>Stack Trace:</strong>
-                                    <pre className="mt-2 p-3 bg-gray-100 rounded text-xs whitespace-pre-wrap max-h-40 overflow-y-auto">
+                                    <pre className="mt-2 p-3 bg-muted rounded text-xs whitespace-pre-wrap max-h-40 overflow-y-auto">
                                       {log.errorStack}
                                     </pre>
                                   </div>
@@ -364,7 +364,7 @@ export function ErrorLogsManager() {
                                 {log.errorDetails && (
                                   <div>
                                     <strong>Additional Details:</strong>
-                                    <pre className="mt-2 p-3 bg-gray-100 rounded text-xs whitespace-pre-wrap max-h-40 overflow-y-auto">
+                                    <pre className="mt-2 p-3 bg-muted rounded text-xs whitespace-pre-wrap max-h-40 overflow-y-auto">
                                       {JSON.stringify(log.errorDetails, null, 2)}
                                     </pre>
                                   </div>
@@ -373,7 +373,7 @@ export function ErrorLogsManager() {
                                 {log.userAgent && (
                                   <div>
                                     <strong>User Agent:</strong>
-                                    <pre className="mt-2 p-3 bg-gray-100 rounded text-xs whitespace-pre-wrap">
+                                    <pre className="mt-2 p-3 bg-muted rounded text-xs whitespace-pre-wrap">
                                       {log.userAgent}
                                     </pre>
                                   </div>

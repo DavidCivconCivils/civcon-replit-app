@@ -379,7 +379,7 @@ export default function Suppliers() {
       return { label: 'Added recently', variant: 'outline' as const, className: 'border-blue-200 text-blue-700 bg-blue-50' };
     }
     if (supplier.status === 'inactive') {
-      return { label: 'Archived', variant: 'secondary' as const, className: 'border-gray-200 text-gray-600 bg-gray-50' };
+      return { label: 'Archived', variant: 'secondary' as const, className: 'border-border text-muted-foreground bg-muted' };
     }
     return { label: 'Active', variant: 'default' as const, className: 'border-green-200 text-green-700 bg-green-50' };
   };
@@ -395,12 +395,12 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 md:py-6 px-0 md:px-4 lg:px-6">
+    <div className="min-h-screen bg-muted md:py-6 px-0 md:px-4 lg:px-6">
       {/* Main container with max-width 1200px and 24px side padding (P0) */}
       <div className="max-w-[1200px] mx-auto md:space-y-6">
         {/* Mobile Top Bar (56px height on mobile) */}
-        <div className="md:hidden sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between h-14">
-          <h1 className="text-lg font-semibold text-gray-900">Suppliers</h1>
+        <div className="md:hidden sticky top-0 z-20 bg-white border-b border-border px-4 py-3 flex items-center justify-between h-14">
+          <h1 className="text-lg font-semibold text-foreground">Suppliers</h1>
           <Badge variant="secondary" className="text-xs px-2 py-0.5">
             {suppliers?.length || 0}
           </Badge>
@@ -410,12 +410,12 @@ export default function Suppliers() {
         <div className="hidden md:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
+              <h1 className="text-3xl font-bold text-foreground">Suppliers</h1>
               <Badge variant="secondary" className="text-sm px-2.5 py-1">
                 {suppliers?.length || 0}
               </Badge>
             </div>
-            <p className="text-sm text-gray-600">Manage your supplier network</p>
+            <p className="text-sm text-muted-foreground">Manage your supplier network</p>
           </div>
           
           {/* Desktop Action Buttons */}
@@ -473,9 +473,9 @@ export default function Suppliers() {
         {/* Search and Filters (P1) */}
         <div className="md:space-y-4">
           {/* Search Bar - Sticky on mobile (44px height), normal on desktop */}
-          <div className="sticky md:relative top-14 md:top-0 z-10 bg-gray-50 md:bg-transparent px-4 md:px-0 py-2 md:py-0 md:shadow-none shadow-sm">
+          <div className="sticky md:relative top-14 md:top-0 z-10 bg-muted md:bg-transparent px-4 md:px-0 py-2 md:py-0 md:shadow-none shadow-sm">
             <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input 
                 placeholder="Search by name, ID, or email..." 
                 className="h-11 md:h-12 pl-12 bg-white"
@@ -490,7 +490,7 @@ export default function Suppliers() {
           <div className="px-4 md:px-0 pb-2 md:pb-0">
             {/* Desktop: Wrapped layout */}
             <div className="hidden md:flex flex-wrap items-center gap-2">
-              <span className="text-sm text-gray-600 font-medium">Filters:</span>
+              <span className="text-sm text-muted-foreground font-medium">Filters:</span>
               {['Recently added', 'Active', 'Archived'].map(filter => (
                 <button
                   key={filter}
@@ -498,7 +498,7 @@ export default function Suppliers() {
                   className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
                     activeFilters.includes(filter)
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white border border-gray-300 text-gray-700 hover:border-blue-600 hover:text-blue-600'
+                      : 'bg-white border border-border text-foreground hover:border-blue-600 hover:text-blue-600'
                   }`}
                   data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
                 >
@@ -522,7 +522,7 @@ export default function Suppliers() {
             {/* Mobile: Horizontal snap-scroll (no wrapping, 32px chip height) */}
             <div className="md:hidden">
               <div className="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-                <span className="text-sm text-gray-600 font-medium flex-shrink-0">Filters:</span>
+                <span className="text-sm text-muted-foreground font-medium flex-shrink-0">Filters:</span>
                 {['Recently added', 'Active', 'Archived'].map(filter => (
                   <button
                     key={filter}
@@ -530,7 +530,7 @@ export default function Suppliers() {
                     className={`px-3 py-1.5 text-sm rounded-full transition-all h-8 flex-shrink-0 snap-start ${
                       activeFilters.includes(filter)
                         ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-gray-300 text-gray-700 active:border-blue-600 active:text-blue-600'
+                        : 'bg-white border border-border text-foreground active:border-blue-600 active:text-blue-600'
                     }`}
                     data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}-mobile`}
                   >
@@ -597,9 +597,9 @@ export default function Suppliers() {
           ) : sortedSuppliers.length === 0 ? (
             /* Empty State (P1) */
             <div className="text-center py-16 px-6" data-testid="empty-state">
-              <Package className="h-16 w-16 mx-auto text-gray-400 mb-4" />
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No suppliers yet</h3>
-              <p className="text-sm text-gray-600 mb-6">
+              <Package className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold text-foreground mb-2">No suppliers yet</h3>
+              <p className="text-sm text-muted-foreground mb-6">
                 {searchTerm || activeFilters.length > 0 
                   ? 'No suppliers match your search or filters.'
                   : 'Add your first supplier to get started.'}
@@ -623,16 +623,16 @@ export default function Suppliers() {
                     <MobileCardItem
                       key={supplier.id}
                       onClick={() => handleViewSupplier(supplier)}
-                      className="bg-white rounded-xl border border-gray-200 active:bg-gray-50 transition-colors"
+                      className="bg-white rounded-xl border border-border active:bg-muted transition-colors"
                     >
                       {/* Supplier Name - 16px semibold */}
                       <div className="flex items-start justify-between mb-2" data-testid={`card-supplier-${supplier.id}`}>
                         <div className="flex-1">
-                          <h3 className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
+                          <h3 className="text-base font-semibold text-foreground" data-testid={`text-supplier-name-${supplier.id}`}>
                             {supplier.name}
                           </h3>
                           {/* ID - 12px muted */}
-                          <p className="text-xs text-gray-500 mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
+                          <p className="text-xs text-muted-foreground mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
                             ID {supplier.id}
                           </p>
                         </div>
@@ -694,7 +694,7 @@ export default function Suppliers() {
                                 e.stopPropagation();
                                 handleEmailDoubleClick(supplier);
                               }}
-                              className="flex-shrink-0 h-9 w-9 flex items-center justify-center text-gray-400 hover:text-gray-600 active:text-blue-600 transition-colors rounded-md hover:bg-gray-100 active:bg-blue-50"
+                              className="flex-shrink-0 h-9 w-9 flex items-center justify-center text-muted-foreground hover:text-muted-foreground active:text-blue-600 transition-colors rounded-md hover:bg-muted active:bg-blue-50"
                               aria-label={`Edit email for ${supplier.name}`}
                               data-testid={`button-edit-email-${supplier.id}`}
                             >
@@ -726,14 +726,14 @@ export default function Suppliers() {
               <div className="hidden md:block">
               <ResponsiveTable minWidth={640}>
                 <ResponsiveTableHeader>
-                  <ResponsiveTableRow className="border-b border-gray-200 hover:bg-transparent">
+                  <ResponsiveTableRow className="border-b border-border hover:bg-transparent">
                     {/* Supplier column (left-aligned) - essential */}
                     <ResponsiveTableHeaderCell
                       essential
-                      className="px-6 py-4 text-left cursor-pointer group hover:bg-gray-50 transition-colors"
+                      className="px-6 py-4 text-left cursor-pointer group hover:bg-muted transition-colors"
                     >
                       <div
-                        className="flex items-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide"
+                        className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide"
                         onClick={() => handleSort('name')}
                       >
                         Supplier
@@ -746,7 +746,7 @@ export default function Suppliers() {
                       hideOnMobile
                       className="px-4 py-4 text-left"
                     >
-                      <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                         Email
                       </div>
                     </ResponsiveTableHeaderCell>
@@ -754,10 +754,10 @@ export default function Suppliers() {
                     {/* Status column (center-aligned) - essential */}
                     <ResponsiveTableHeaderCell
                       essential
-                      className="px-4 py-4 text-center cursor-pointer group hover:bg-gray-50 transition-colors"
+                      className="px-4 py-4 text-center cursor-pointer group hover:bg-muted transition-colors"
                     >
                       <div
-                        className="flex items-center justify-center gap-2 text-xs font-semibold text-gray-600 uppercase tracking-wide"
+                        className="flex items-center justify-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide"
                         onClick={() => handleSort('status')}
                       >
                         Status
@@ -770,7 +770,7 @@ export default function Suppliers() {
                       essential
                       className="px-6 py-4 text-right"
                     >
-                      <div className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                         Actions
                       </div>
                     </ResponsiveTableHeaderCell>
@@ -785,15 +785,15 @@ export default function Suppliers() {
                       <ResponsiveTableRow
                         key={supplier.id}
                         /* P1: Row hover with light background and smooth transition */
-                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors duration-200"
+                        className="border-b border-border hover:bg-muted transition-colors duration-200"
                       >
                         {/* Supplier Cell - Name (16px semibold) + ID (12px muted) - essential */}
                         <ResponsiveTableCell essential className="px-6 py-3">
                           <div data-testid={`row-supplier-${supplier.id}`}>
-                            <div className="text-base font-semibold text-gray-900" data-testid={`text-supplier-name-${supplier.id}`}>
+                            <div className="text-base font-semibold text-foreground" data-testid={`text-supplier-name-${supplier.id}`}>
                               {supplier.name}
                             </div>
-                            <div className="text-xs text-gray-500 mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
+                            <div className="text-xs text-muted-foreground mt-0.5" data-testid={`text-supplier-id-${supplier.id}`}>
                               ID {supplier.id}
                             </div>
                           </div>

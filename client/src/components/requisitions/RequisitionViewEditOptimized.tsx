@@ -88,7 +88,7 @@ const ItemRow = React.memo(({
         />
       </TableCell>
       <TableCell>
-        <div className="w-24 px-3 py-2 bg-gray-50 border rounded text-sm">
+        <div className="w-24 px-3 py-2 bg-muted border rounded text-sm">
           £{((item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
         </div>
       </TableCell>

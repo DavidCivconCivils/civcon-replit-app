@@ -231,8 +231,8 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <div className="h-8 w-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
-                              <UserIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                            <div className="h-8 w-8 bg-muted dark:bg-muted rounded-full flex items-center justify-center">
+                              <UserIcon className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
                             </div>
                             <div>
                               <div className="font-medium text-sm">{log.userName || 'Unknown'}</div>
@@ -245,7 +245,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                         </TableCell>
                         <TableCell>
                           {log.entityNumber ? (
-                            <span className="font-mono text-sm bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+                            <span className="font-mono text-sm bg-muted dark:bg-muted px-2 py-1 rounded">
                               {log.entityNumber}
                             </span>
                           ) : (
@@ -266,8 +266,8 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                   <Card key={log.id} className="p-4" data-testid={`card-log-${log.id}`}>
                     <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center shrink-0">
-                          <UserIcon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                        <div className="h-8 w-8 bg-muted dark:bg-muted rounded-full flex items-center justify-center shrink-0">
+                          <UserIcon className="h-4 w-4 text-muted-foreground dark:text-muted-foreground" />
                         </div>
                         <div>
                           <div className="font-medium text-sm">{log.userName || 'Unknown'}</div>
@@ -283,7 +283,7 @@ export default function SystemLogsManager({ className }: SystemLogsManagerProps)
                       </div>
                       {log.entityNumber && (
                         <div>
-                          <span className="font-mono bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded text-sm">
+                          <span className="font-mono bg-muted dark:bg-muted px-2 py-1 rounded text-sm">
                             {log.entityNumber}
                           </span>
                         </div>

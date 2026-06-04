@@ -427,7 +427,7 @@ export default function UsersPage() {
                       </ResponsiveTableRow>
                     ) : (
                       filteredUsers.map((user: User) => (
-                        <ResponsiveTableRow key={user.id} className="hover:bg-slate-50/50">
+                        <ResponsiveTableRow key={user.id} className="hover:bg-muted/50">
                           <ResponsiveTableCell essential>
                             <div className="flex flex-col gap-1">
                               {isUserOnline(user.id) ? (
@@ -788,15 +788,15 @@ export default function UsersPage() {
                             )}
                           </div>
                           <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                            <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.usedThisWeek}</p>
                               <p className="text-xs text-neutral-text">Used</p>
                             </div>
-                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                            <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.emergencyLimit}</p>
                               <p className="text-xs text-neutral-text">Limit</p>
                             </div>
-                            <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-2">
+                            <div className="bg-muted dark:bg-muted rounded-lg p-2">
                               <p className="text-2xl font-bold">{usage.remaining}</p>
                               <p className="text-xs text-neutral-text">Remaining</p>
                             </div>
