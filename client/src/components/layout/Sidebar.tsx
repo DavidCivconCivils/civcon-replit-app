@@ -47,7 +47,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
 
   const [isDevToolsExpanded, setIsDevToolsExpanded] = useState(() => {
     const saved = localStorage.getItem("devToolsExpanded");
-    return saved !== null ? saved === "true" : true; // Default to expanded
+    return saved !== null ? saved === "true" : false; // Advanced section — collapsed by default for first-time users
   });
 
   const [isManagementExpanded, setIsManagementExpanded] = useState(() => {

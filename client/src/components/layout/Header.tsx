@@ -1,4 +1,4 @@
-import { Bell, HelpCircle, LogOut, User as UserIcon, Settings } from "lucide-react";
+import { Bell, HelpCircle, LogOut, User as UserIcon, Settings, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
@@ -16,9 +16,24 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { OnlineIndicator } from "@/components/layout/OnlineIndicator";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
+// Context-aware quick-create: each create-capable list route opens its create
+// form via the shared `?new=true` query param.
+const NEW_ACTIONS: Record<string, { label: string; managementOnly?: boolean }> = {
+  "/requisitions": { label: "New Requisition" },
+  "/projects": { label: "New Project", managementOnly: true },
+  "/suppliers": { label: "New Supplier", managementOnly: true },
+  "/subcontractors": { label: "New Subcontractor", managementOnly: true },
+};
+const MANAGEMENT_ROLES = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager"];
+
 export default function Header() {
   const { user, logoutMutation } = useAuth();
-  const [_, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
+
+  const currentPath = location.split("?")[0];
+  const newAction = NEW_ACTIONS[currentPath];
+  const canQuickCreate =
+    !!newAction && (!newAction.managementOnly || MANAGEMENT_ROLES.includes(user?.role ?? ""));
 
   const handleLogout = () => {
     console.log("handleLogout clicked!");
@@ -37,6 +52,18 @@ export default function Header() {
             <span className="sm:hidden">Civcon</span>
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
+            {canQuickCreate && (
+              <Button
+                size="sm"
+                onClick={() => setLocation(`${currentPath}?new=true`)}
+                className="mr-1"
+                data-testid="button-header-new"
+              >
+                <Plus className="h-4 w-4" />
+                <span className="hidden md:inline">{newAction!.label}</span>
+                <span className="md:hidden">New</span>
+              </Button>
+            )}
             <OnlineIndicator />
             <ThemeToggle />
             <NotificationCenter />
