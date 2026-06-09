@@ -74,7 +74,7 @@ export function ApprovalStepper({ status, className, compact = false }: Approval
           {status === "rejected" ? "Rejected" : "Cancelled"}
         </div>
       )}
-      <ol className="flex items-center">
+      <ol className="flex items-center px-6 sm:px-8">
         {STEPS.map((step, i) => {
           const isComplete = !terminated && i < done;
           const isCurrent = !terminated && i === currentIndex;

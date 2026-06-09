@@ -356,7 +356,7 @@ export default function RequisitionApprovalDialog({
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       {showRejectionForm ? (
-        <DialogContent className="sm:max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reject Requisition</DialogTitle>
             <DialogDescription>
@@ -397,7 +397,7 @@ export default function RequisitionApprovalDialog({
           </DialogFooter>
         </DialogContent>
       ) : (
-        <DialogContent className="sm:max-w-md max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
           {isLoadingRequisition ? (
             <>
               <DialogHeader>
