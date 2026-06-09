@@ -79,6 +79,19 @@ Preferred communication style: Simple, everyday language.
 - **Contextual Help**: Integrated tooltip system for procurement-specific explanations.
 - **Performance Optimizations**: Eliminated CSS animations, transitions, and backdrop blurs. Optimized dialog positioning, page transitions, API polling, and query caching. Implemented server-side pagination with database indexing and debounced search for large datasets.
 
+## Database Environment Mapping
+
+**CRITICAL — Two separate databases, never share them:**
+
+| Environment | Secret to use | Purpose |
+|---|---|---|
+| Development (Replit workspace) | `DEV_DATABASE_URL` | Dev/staging Neon branch — safe for schema changes |
+| Production (deployed app) | `DATABASE_URL` | Live production Neon database — never run db:push here |
+
+- `npm run db:push` always targets `DEV_DATABASE_URL` only. There is **no fallback** to `DATABASE_URL` — this is intentional.
+- To apply schema changes to production: run `bash scripts/migrate-prod.sh` manually. It will ask for confirmation before doing anything.
+- The post-merge script (`scripts/post-merge.sh`) only runs `npm install` — it **never** runs migrations.
+
 ## External Dependencies
 
 - **Database**: Neon (PostgreSQL serverless database).
