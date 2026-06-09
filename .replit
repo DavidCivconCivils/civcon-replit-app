@@ -48,4 +48,3 @@ timeoutMs = 120000
 [userenv]
 
 [userenv.production]
-RUN_PROD_ITEMS_RESTORE = "true"
