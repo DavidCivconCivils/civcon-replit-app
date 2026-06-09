@@ -217,12 +217,12 @@ export default function RequisitionApprovalDialog({
             if (emailResponse.ok) {
               const emailData = await emailResponse.json();
               toast({
-                title: "Email sent successfully",
-                description: `Purchase order has been sent to ${emailData.recipientName || 'supplier'}.`,
+                title: "Email queued",
+                description: `Sending the purchase order to ${emailData.recipientName || 'supplier'} in the background.`,
                 variant: "default",
               });
-              
-              // Invalidate email status to show updated status
+
+              // Invalidate email status so the indicator updates when the queue finishes
               queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
             } else {
               const errorData = await emailResponse.json().catch(() => ({}));

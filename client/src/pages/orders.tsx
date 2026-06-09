@@ -409,12 +409,12 @@ export default function Orders() {
     },
     onSuccess: (data) => {
       toast({
-        title: "Email sent successfully",
-        description: `Purchase order has been sent to ${data.recipientName || 'supplier'}.`,
+        title: "Email queued",
+        description: `Sending the purchase order to ${data.recipientName || 'supplier'} in the background.`,
         variant: "default",
       });
-      
-      // Invalidate email status to show updated status
+
+      // Invalidate email status so the indicator updates when the queue finishes
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
     },
     onError: (error: any) => {

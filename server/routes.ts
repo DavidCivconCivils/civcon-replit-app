@@ -2843,7 +2843,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
 
             const { emailQueueService } = await import('./emailQueue');
-            const requesterEmailResult = await emailQueueService.sendEmailImmediately({
+            const requesterEmailQueueId = await emailQueueService.queueEmail({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
@@ -2866,10 +2866,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               createdBy: req.user.id
             });
 
-            console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!requesterEmailResult.success) {
-              console.error('Failed to email requester:', requesterEmailResult.error);
-            }
+            console.log(`Approval email to requester queued (ID: ${requesterEmailQueueId})`);
           }
         } catch (emailError) {
           console.error('Non-fatal: approval notification email failed:', emailError);
@@ -2933,7 +2930,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
               // Send email notification to procurement about the approval
               const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
-              const procurementEmailResult = await emailQueueService.sendEmailImmediately({
+              const procurementEmailQueueId = await emailQueueService.queueEmail({
                 to: procurementEmail,
                 cc: requester.email,
                 subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
@@ -2964,13 +2961,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Procurement approval notification: ${procurementEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!procurementEmailResult.success) {
-                console.error('Failed to email procurement about approval:', procurementEmailResult.error);
-              }
+              console.log(`Procurement approval notification queued (ID: ${procurementEmailQueueId})`);
 
               // Send email notification to requester about contracts approval
-              const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
+              const contractsApprovalEmailQueueId = await emailQueueService.queueEmail({
                 to: requester.email || 'requester@example.com',
                 subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
                 text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with the Financial Controller for review.`,
@@ -2992,10 +2986,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Contracts approval email to requester: ${contractsApprovalEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!contractsApprovalEmailResult.success) {
-                console.error('Failed to email requester about contracts approval:', contractsApprovalEmailResult.error);
-              }
+              console.log(`Contracts approval email to requester queued (ID: ${contractsApprovalEmailQueueId})`);
             }
           }
         } catch (emailError) {
@@ -3059,7 +3050,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 ? financeRecipients.join(', ')
                 : (process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk');
 
-              const financeEmailResult = await emailQueueService.sendEmailImmediately({
+              const financeEmailQueueId = await emailQueueService.queueEmail({
                 to: toAddress,
                 subject: `Requisition ${requisition.requisitionNumber} ready for PO — approved by ${fcName}`,
                 text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\nAllocation note from the Financial Controller:\n${note}`,
@@ -3092,10 +3083,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Finance notification (FC approval): ${financeEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!financeEmailResult.success) {
-                console.error('Failed to email finance about FC approval:', financeEmailResult.error);
-              }
+              console.log(`Finance notification (FC approval) queued (ID: ${financeEmailQueueId})`);
             }
           }
         } catch (emailError) {
@@ -3125,7 +3113,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
             // Send rejection email to requester with reason immediately
             const { emailQueueService } = await import('./emailQueue');
-            const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
+            const rejectionEmailQueueId = await emailQueueService.queueEmail({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been rejected`,
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
@@ -3148,10 +3136,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               createdBy: req.user.id
             });
 
-            console.log(`Rejection email to requester: ${rejectionEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!rejectionEmailResult.success) {
-              console.error('Failed to email requester about rejection:', rejectionEmailResult.error);
-            }
+            console.log(`Rejection email to requester queued (ID: ${rejectionEmailQueueId})`);
           }
         } catch (emailError) {
           console.error('Non-fatal: rejection notification email failed:', emailError);
@@ -3594,11 +3579,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         });
       }
       
-      console.log(`IMMEDIATE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
-      
-      // Send email immediately using the new email queue service
+      console.log(`QUEUE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
+
+      // Queue the email for background processing so the request returns immediately.
+      // queueEmail stores the PDF attachment (base64) in the email_queue row and
+      // re-attaches it when the background processor sends the email.
       const { emailQueueService } = await import('./emailQueue');
-      console.log('Attempting IMMEDIATE EMAIL SEND with data:', {
+      console.log('Queueing PURCHASE ORDER EMAIL with data:', {
         to: recipientEmail,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -3608,53 +3595,54 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         hasAttachments: !!pdfBuffer,
         recipientType: depot ? 'depot' : 'supplier'
       });
-      
-      const emailResult = await emailQueueService.sendEmailImmediately({
-        to: recipientEmail,
-        cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
-        subject: `Purchase Order: ${purchaseOrder.poNumber}`,
-        text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
-        html: `
-          <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-          <p>Dear ${recipientName},</p>
-          <p>We are pleased to issue the attached purchase order for the following:</p>
-          <ul>
-            <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-            <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-            <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-            ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
-          </ul>
-          <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
-          <p>For any questions, please contact us at ${procurementEmail}.</p>
-          <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-        `,
-        attachments: [
-          {
-            filename: `${purchaseOrder.poNumber}.pdf`,
-            content: pdfBuffer
-          }
-        ],
-        emailType: 'purchase_order',
-        entityId: id,
-        createdBy: req.user.id
-      });
-      
-      if (emailResult.success) {
-        console.log(`✅ PURCHASE ORDER EMAIL SENT - PO: ${purchaseOrder.poNumber}, Message ID: ${emailResult.messageId}, To: ${recipientEmail}`);
+
+      try {
+        const queueId = await emailQueueService.queueEmail({
+          to: recipientEmail,
+          cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
+          subject: `Purchase Order: ${purchaseOrder.poNumber}`,
+          text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
+          html: `
+            <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
+            <p>Dear ${recipientName},</p>
+            <p>We are pleased to issue the attached purchase order for the following:</p>
+            <ul>
+              <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
+              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+              <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+              ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
+            </ul>
+            <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
+            <p>For any questions, please contact us at ${procurementEmail}.</p>
+            <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+          `,
+          attachments: [
+            {
+              filename: `${purchaseOrder.poNumber}.pdf`,
+              content: pdfBuffer
+            }
+          ],
+          emailType: 'purchase_order',
+          entityId: id,
+          createdBy: req.user.id
+        });
+
+        console.log(`✅ PURCHASE ORDER EMAIL QUEUED - PO: ${purchaseOrder.poNumber}, Queue ID: ${queueId}, To: ${recipientEmail}`);
         invalidateCache('/api/purchase-orders/email-status');
-        res.json({ 
-          message: "Purchase order email sent successfully",
+        res.json({
+          message: "Purchase order email queued for sending",
           recipients: [recipientEmail, procurementEmail, requesterEmail].filter(Boolean),
           recipientType: depot ? 'depot' : 'supplier',
           recipientName: recipientName,
-          messageId: emailResult.messageId,
+          recipientEmail: recipientEmail,
+          queued: true,
           success: true
         });
-      } else {
-        // Log detailed error information for debugging
-        console.error(`❌ PURCHASE ORDER EMAIL FAILED - PO: ${purchaseOrder.poNumber}, Error: ${emailResult.error}`);
+      } catch (queueError) {
+        // queueEmail only throws on validation/DB-insert failure (rare).
+        console.error(`❌ PURCHASE ORDER EMAIL QUEUE FAILED - PO: ${purchaseOrder.poNumber}, Error:`, queueError);
         await ErrorLogger.logError(
-          new Error(`Failed to send purchase order email: ${emailResult.error}`),
+          queueError instanceof Error ? queueError : new Error(`Failed to queue purchase order email: ${String(queueError)}`),
           req.user.id,
           req.user.email,
           req.originalUrl,
@@ -3665,14 +3653,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               poNumber: purchaseOrder.poNumber,
               recipientEmail,
               recipientType: depot ? 'depot' : 'supplier',
-              error: emailResult.error
+              error: queueError instanceof Error ? queueError.message : String(queueError)
             }
           }
         );
-        
-        res.status(500).json({ 
-          message: "Failed to send purchase order email. The email service encountered an error. Please try again or contact support.",
-          error: emailResult.error,
+
+        res.status(500).json({
+          message: "Failed to queue purchase order email. Please try again or contact support.",
+          error: queueError instanceof Error ? queueError.message : String(queueError),
           poNumber: purchaseOrder.poNumber,
           success: false
         });
