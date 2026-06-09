@@ -26,7 +26,8 @@ import {
   AlertTriangle,
   Truck,
   ShieldCheck,
-  CalendarDays
+  CalendarDays,
+  ClipboardCheck
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
 
@@ -104,6 +105,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
                   <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
                   <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
+                  {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                    <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={location === "/awaiting-fc"} />
+                  )}
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
                   <NavButtonLink 
                     onClick={() => setIsEmergencyWizardOpen(true)} 

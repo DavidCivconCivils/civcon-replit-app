@@ -16,6 +16,7 @@ import SupplierItems from "@/pages/supplier-items";
 import Catalog from "@/pages/catalog";
 import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
+import AwaitingFC from "@/pages/awaiting-fc";
 import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
 import EmailTracking from "@/pages/email-tracking";
@@ -98,6 +99,12 @@ function Router() {
       <Route path="/requisitions">
         <MainLayout>
           <ProtectedRoute component={Requisitions} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/awaiting-fc">
+        <MainLayout>
+          <ProtectedRoute component={AwaitingFC} />
         </MainLayout>
       </Route>
 

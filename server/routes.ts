@@ -1007,8 +1007,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Supplier audit trail routes
   app.get('/api/suppliers/audit-trail', isAuthenticated, async (req, res) => {
     try {
-      // Check if user is admin or finance
-      if (req.user!.role !== 'admin' && req.user!.role !== 'finance') {
+      // Check if user is admin or finance (FC outranks finance — included)
+      if (req.user!.role !== 'admin' && req.user!.role !== 'finance' && req.user!.role !== 'financial_controller') {
         return res.status(403).json({ message: "Admin or finance access required" });
       }
 
@@ -1853,7 +1853,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Determine userId filter based on role
       let userId: string | undefined;
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager') {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller') {
         // Regular users only see their own requisitions
         userId = req.user.id;
       }
@@ -1889,11 +1889,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-      
+
       // Get related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId!);
@@ -2164,11 +2164,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-      
+
       // Fetch related data
       console.log(`Fetching related data for requisition ${requisition.requisitionNumber}`);
       console.log(`Requisition has supplierDepotId: ${requisition.supplierDepotId}`);
@@ -2291,8 +2291,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
 
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2636,8 +2636,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
       const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
-      const isFinancialController = req.user.role === 'financial_controller'; // FC-only — admin does NOT bypass this gate
-      const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
+      const isFinancialController = req.user.role === 'financial_controller' || req.user.role === 'admin'; // FC step — admin CAN act as FC (segregation-of-duties relaxed per owner)
+      const isFinanceOrAdmin = ['finance', 'admin', 'financial_controller'].includes(req.user.role); // FC outranks finance — can perform final approval too
 
       // New workflow validation:
       // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
@@ -3185,7 +3185,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let filteredOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager') {
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
         filteredOrders = enrichedOrders;
       } else {
         filteredOrders = enrichedOrders.filter((order: any) => {
@@ -3273,7 +3273,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager')) {
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -3335,8 +3335,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager/project_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/project_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
@@ -3924,8 +3924,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is in finance or admin team
-      if (user?.role !== 'finance' && user?.role !== 'admin') {
+      // Check if user is in finance or admin team (FC outranks finance — included)
+      if (user?.role !== 'finance' && user?.role !== 'admin' && user?.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
       
@@ -4104,7 +4104,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin and finance users can issue purchase orders" });
       }
 
@@ -4185,8 +4185,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      // Check if user is finance or admin
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      // Check if user is finance or admin (FC outranks finance — included)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin and finance users can update purchase orders" });
       }
 
@@ -4279,8 +4279,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is admin (only admin can delete purchase orders)
-      if (user?.role !== 'admin') {
+      // Check if user is admin or financial_controller (FC has admin-level delete; finance cannot delete)
+      if (user?.role !== 'admin' && user?.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin users can delete purchase orders" });
       }
 
