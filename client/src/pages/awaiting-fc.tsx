@@ -116,7 +116,7 @@ export default function AwaitingFC() {
       <PageHeader
         icon={<ClipboardCheck className="h-7 w-7 text-indigo-600" />}
         title="Awaiting Financial Controller"
-        subtitle="Review each contracts-approved requisition, add an allocation note for the finance team, then approve. Approving creates a Pending PO for Finance to enter into QuickBooks and issue."
+        subtitle="Review each contracts-approved requisition, add an allocation note for the finance team, then approve. It is then sent to Finance to raise the PO."
       />
 
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">

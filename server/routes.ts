@@ -3897,6 +3897,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "This requisition already has a purchase order" });
       }
 
+      // Enforce the workflow: a PO can only be raised AFTER the Financial Controller has
+      // reviewed and approved. A requisition still awaiting FC (contracts_approved) or earlier
+      // can never have a purchase order.
+      if (requisition.status?.toLowerCase() !== 'financial_controller_approved') {
+        return res.status(400).json({
+          message: "This requisition must be approved by the Financial Controller before a purchase order can be raised.",
+        });
+      }
+
       // Block PO creation if the subcontractor on this requisition has expired compliance items
       if (requisition.subcontractorId) {
         const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
