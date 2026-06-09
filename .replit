@@ -39,6 +39,7 @@ localPort = 5000
 externalPort = 80
 
 [agent]
+integrations = ["outlook:1.0.0"]
 
 [postMerge]
 path = "scripts/post-merge.sh"
