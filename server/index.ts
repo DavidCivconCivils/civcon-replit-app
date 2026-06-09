@@ -61,6 +61,14 @@ app.use((req, res, next) => {
 
 (async () => {
   console.log('[boot] starting application bootstrap');
+
+  // ONE-TIME production line-item restore (guarded). Remove after it runs.
+  if (process.env.RUN_PROD_ITEMS_RESTORE === 'true') {
+    console.log('[boot] RUN_PROD_ITEMS_RESTORE=true — running one-time items restore');
+    const { runProdItemsRestore } = await import('./restoreProdItems');
+    await runProdItemsRestore();
+  }
+
   // Validate all security environment variables first
   console.log('[boot] validating security environment...');
   try {
