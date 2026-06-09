@@ -196,7 +196,7 @@ export default function RequisitionViewEditMinimal({
     if (requisition) {
       setFormData({
         projectId: requisition.projectId,
-        supplierId: requisition.supplierId,
+        supplierId: requisition.supplierId ?? 0,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
         deliveryAddress: requisition.deliveryAddress,

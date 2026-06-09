@@ -24,8 +24,8 @@ export function OrderPerformanceStats() {
     >
       <CardHeader className="p-6 pb-4">
         <div className="flex items-center gap-2">
-          <BarChart2 className="w-5 h-5 text-gray-500" />
-          <CardTitle className="text-sm font-medium text-gray-500">Top Projects by Spend (This Month)</CardTitle>
+          <BarChart2 className="w-5 h-5 text-muted-foreground" />
+          <CardTitle className="text-sm font-medium text-muted-foreground">Top Projects by Spend (This Month)</CardTitle>
         </div>
       </CardHeader>
       <CardContent className="p-6 pt-0">
@@ -33,13 +33,13 @@ export function OrderPerformanceStats() {
           <div className="space-y-3">
             {[1, 2, 3].map((i) => (
               <div key={i} className="space-y-1 animate-pulse">
-                <div className="h-3 bg-gray-100 rounded w-3/4" />
-                <div className="h-2 bg-gray-100 rounded w-full" />
+                <div className="h-3 bg-muted rounded w-3/4" />
+                <div className="h-2 bg-muted rounded w-full" />
               </div>
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">No project spend this month</p>
+          <p className="text-sm text-muted-foreground text-center py-4">No project spend this month</p>
         ) : (
           <div className="space-y-4">
             {projects.map((project) => {
@@ -47,14 +47,14 @@ export function OrderPerformanceStats() {
               return (
                 <div key={project.projectId} className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-800 truncate max-w-[65%]">
+                    <span className="text-sm font-medium text-foreground truncate max-w-[65%]">
                       {project.projectName}
                     </span>
-                    <span className="text-sm font-semibold text-gray-700 ml-2 flex-shrink-0">
+                    <span className="text-sm font-semibold text-foreground ml-2 flex-shrink-0">
                       {formatCurrency(project.totalSpend)}
                     </span>
                   </div>
-                  <div className="w-full bg-gray-100 rounded-full h-2">
+                  <div className="w-full bg-muted rounded-full h-2">
                     <div
                       className="bg-blue-500 h-2 rounded-full transition-all duration-500"
                       style={{ width: `${barWidth}%` }}

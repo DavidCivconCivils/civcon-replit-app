@@ -111,11 +111,11 @@ export function ErrorLogsManager() {
       javascript: 'bg-red-100 text-red-800',
       api: 'bg-orange-100 text-orange-800',
       unhandled_promise: 'bg-purple-100 text-purple-800',
-      manual: 'bg-gray-100 text-gray-800',
+      manual: 'bg-muted text-foreground',
     };
 
     return (
-      <Badge className={colors[type] || 'bg-gray-100 text-gray-800'}>
+      <Badge className={colors[type] || 'bg-muted text-foreground'}>
         {getErrorTypeIcon(type)}
         <span className="ml-1">{type}</span>
       </Badge>

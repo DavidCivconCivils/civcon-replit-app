@@ -4,3 +4,5 @@ dist
 server/public
 vite.config.ts.*
 *.tar.gz
+# Stale compiled JSX duplicates of TSX sources (build artifacts, not source)
+client/src/**/*.jsx

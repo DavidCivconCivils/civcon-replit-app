@@ -155,15 +155,15 @@ export default function Login() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-neutral flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-neutral-text">Loading authentication status...</p>
+        <p className="text-foreground">Loading authentication status...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-neutral flex flex-col items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <SessionExpiredHandler />
       <div className="max-w-md w-full">
         <div className="mb-8 text-center">
@@ -179,8 +179,8 @@ export default function Login() {
               <path d="M103 20C103 15 107 12 112 12C117 12 120 15 120 20C120 25 117 28 112 28C107 28 103 25 103 20ZM115 20C115 18 114 16 112 16C110 16 108 18 108 20C108 22 110 24 112 24C114 24 115 22 115 20Z" fill="currentColor"/>
             </svg>
           </div>
-          <h2 className="text-2xl font-bold text-neutral-text">Welcome to Civcon Office</h2>
-          <p className="text-neutral-textLight mt-2">Procurement management system</p>
+          <h2 className="text-2xl font-bold text-foreground">Welcome to Civcon Office</h2>
+          <p className="text-muted-foreground mt-2">Procurement management system</p>
         </div>
 
         <Card>
@@ -345,7 +345,7 @@ export default function Login() {
             </TabsContent>
           </Tabs>
           <CardFooter className="flex flex-col space-y-4">
-            <div className="bg-neutral-secondary/30 p-4 rounded-md text-sm w-full">
+            <div className="bg-muted/30 p-4 rounded-md text-sm w-full">
               <p>This application allows you to:</p>
               <ul className="list-disc ml-5 mt-2 space-y-1">
                 <li>Manage construction projects</li>
@@ -354,7 +354,7 @@ export default function Login() {
                 <li>Process purchase orders</li>
               </ul>
             </div>
-            <div className="text-center text-sm text-neutral-textLight w-full">
+            <div className="text-center text-sm text-muted-foreground w-full">
               {activeTab === "login" ? (
                 <div className="space-y-2">
                   <div>
@@ -394,7 +394,7 @@ export default function Login() {
           </CardFooter>
         </Card>
 
-        <div className="mt-8 text-center text-sm text-neutral-textLight">
+        <div className="mt-8 text-center text-sm text-muted-foreground">
           <p>
             &copy; {new Date().getFullYear()} Civcon Office. All rights reserved.
           </p>

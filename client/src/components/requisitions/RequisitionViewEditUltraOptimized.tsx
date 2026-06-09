@@ -61,7 +61,7 @@ const ItemRow = React.memo(({
           value={item.description || ""} 
           onChange={(e) => onUpdate(index, 'description', e.target.value)}
           placeholder="Item description"
-          className="border-gray-300 focus:border-blue-500 focus:ring-0"
+          className="border-border focus:border-blue-500 focus:ring-0"
         />
       </TableCell>
       <TableCell>
@@ -70,14 +70,14 @@ const ItemRow = React.memo(({
           step="0.001"
           value={item.quantity || 0}
           onChange={(e) => onUpdate(index, 'quantity', parseFloat(e.target.value) || 0)}
-          className="w-20 border-gray-300 focus:border-blue-500 focus:ring-0"
+          className="w-20 border-border focus:border-blue-500 focus:ring-0"
         />
       </TableCell>
       <TableCell>
         <Input 
           value={item.unit || ""} 
           onChange={(e) => onUpdate(index, 'unit', e.target.value)}
-          className="w-20 border-gray-300 focus:border-blue-500 focus:ring-0" 
+          className="w-20 border-border focus:border-blue-500 focus:ring-0" 
         />
       </TableCell>
       <TableCell>
@@ -86,11 +86,11 @@ const ItemRow = React.memo(({
           step="0.01"
           value={item.unitPrice || 0}
           onChange={(e) => onUpdate(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-          className="w-24 border-gray-300 focus:border-blue-500 focus:ring-0" 
+          className="w-24 border-border focus:border-blue-500 focus:ring-0" 
         />
       </TableCell>
       <TableCell>
-        <div className="w-24 px-3 py-2 bg-gray-50 border border-gray-300 rounded text-sm">
+        <div className="w-24 px-3 py-2 bg-muted border border-border rounded text-sm">
           £{totalPrice.toFixed(2)}
         </div>
       </TableCell>
@@ -206,7 +206,7 @@ export default function RequisitionViewEditUltraOptimized({
     if (requisition && !loadFromCache(requisitionId)) {
       const newFormData = {
         projectId: requisition.projectId,
-        supplierId: requisition.supplierId,
+        supplierId: requisition.supplierId ?? 0,
         requestDate: requisition.requestDate,
         deliveryDate: requisition.deliveryDate,
         deliveryAddress: requisition.deliveryAddress,
@@ -323,7 +323,7 @@ export default function RequisitionViewEditUltraOptimized({
   if (!requisition) {
     return (
       <div className="text-center p-8">
-        <p className="text-neutral-textLight">Requisition not found.</p>
+        <p className="text-muted-foreground">Requisition not found.</p>
       </div>
     );
   }
@@ -335,20 +335,20 @@ export default function RequisitionViewEditUltraOptimized({
         <div>
           <h2 className="text-2xl font-bold">{requisition.requisitionNumber}</h2>
           <div className="flex items-center gap-2">
-            <span className="text-neutral-textLight">Status:</span>
+            <span className="text-muted-foreground">Status:</span>
             <StatusBadge status={requisition.status} variant="detailed" />
           </div>
         </div>
         <div className="flex gap-2">
           {allowEdit && !isEditing && (
-            <Button onClick={() => setIsEditing(true)} variant="outline" className="border-gray-300 text-gray-700">
+            <Button onClick={() => setIsEditing(true)} variant="outline" className="border-border text-foreground">
               <Edit2 className="h-4 w-4 mr-2" />
               Edit
             </Button>
           )}
           {isEditing && (
             <>
-              <Button onClick={() => setIsEditing(false)} variant="outline" className="border-gray-300 text-gray-700">
+              <Button onClick={() => setIsEditing(false)} variant="outline" className="border-border text-foreground">
                 <X className="h-4 w-4 mr-2" />
                 Cancel
               </Button>
@@ -362,7 +362,7 @@ export default function RequisitionViewEditUltraOptimized({
               </Button>
             </>
           )}
-          <Button onClick={onClose} variant="outline" className="border-gray-300 text-gray-700">
+          <Button onClick={onClose} variant="outline" className="border-border text-foreground">
             Close
           </Button>
         </div>

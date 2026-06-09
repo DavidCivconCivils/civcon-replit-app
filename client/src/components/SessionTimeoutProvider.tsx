@@ -331,7 +331,7 @@ export function SessionTimeoutProvider({ children, isAuthenticated }: SessionTim
             <div className="text-5xl font-bold text-orange-600 tabular-nums">
               {formatCountdown(countdown)}
             </div>
-            <p className="text-sm text-neutral-text mt-2">
+            <p className="text-sm text-foreground mt-2">
               until automatic logout
             </p>
           </div>

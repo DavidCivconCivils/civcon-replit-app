@@ -24,7 +24,7 @@ export function ExpiryDateDisplay({ date, className, showDaysRemaining = false }
     if (daysUntilExpiry <= 90) {
       return "text-amber-600 dark:text-amber-500";
     }
-    return "text-gray-600 dark:text-gray-400";
+    return "text-muted-foreground dark:text-muted-foreground";
   };
 
   const formattedDate = format(expiryDate, "MMM d, yyyy");
@@ -68,5 +68,5 @@ export function getExpiryDateStyle(date: string | Date): string {
   if (daysUntilExpiry <= 90) {
     return "text-amber-600 dark:text-amber-500";
   }
-  return "text-gray-600 dark:text-gray-400";
+  return "text-muted-foreground dark:text-muted-foreground";
 }

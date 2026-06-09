@@ -408,14 +408,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div 
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
+          <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Add Certification</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                <h2 className="text-2xl font-bold text-foreground dark:text-white">Add Certification</h2>
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   {isEmployeeLocked 
                     ? `Adding certifications for ${employeeInput}` 
                     : "Assign a UK Construction certification to an employee"
@@ -424,10 +424,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               </div>
               <button
                 onClick={handleClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >
-                <X className="w-6 h-6 text-gray-400" />
+                <X className="w-6 h-6 text-muted-foreground" />
               </button>
             </div>
             
@@ -455,14 +455,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
             <div className="space-y-6">
               {/* Employee Selection */}
               <div className="relative">
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Employee <span className="text-red-500">*</span>
                   {isEmployeeLocked && (
                     <span className="ml-2 text-xs text-blue-600 dark:text-blue-400 font-normal">(locked for batch add)</span>
                   )}
                 </label>
                 {isEmployeeLocked ? (
-                  <div className="w-full px-4 py-3 border-2 border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-gray-900 dark:text-white font-medium">
+                  <div className="w-full px-4 py-3 border-2 border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-foreground dark:text-white font-medium">
                     {employeeInput}
                     <button
                       type="button"
@@ -496,14 +496,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                         onFocus={() => setEmployeeDropdownOpen(true)}
                         placeholder={isLoadingEmployees ? "Loading employees..." : "Search employees..."}
                         disabled={isLoadingEmployees}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
                           errors.employeeId 
                             ? 'border-red-300 focus:border-red-500' 
-                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                            : 'border-border dark:border-border focus:border-blue-500'
                         } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
                         data-testid="input-employee"
                       />
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
                     </div>
 
                     {employeeDropdownOpen && !isLoadingEmployees && (
@@ -519,17 +519,17 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                                 key={employee.id}
                                 type="button"
                                 onClick={() => handleSelectEmployee(employee)}
-                                className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                                className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
                                 data-testid={`option-employee-${employee.id}`}
                               >
                                 <div className="font-medium">{employee.firstName} {employee.lastName}</div>
-                                <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                                <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
                                   {employee.role} • {employee.employeeNumber}
                                 </div>
                               </button>
                             ))
                           ) : (
-                            <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                            <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
                               No employees found
                             </div>
                           )}
@@ -546,7 +546,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
               {/* Scheme Selection */}
               <div className="relative">
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Certification Scheme <span className="text-red-500">*</span>
                 </label>
                 <div className="flex gap-2">
@@ -563,14 +563,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                       }}
                       onFocus={() => setSchemeDropdownOpen(true)}
                       placeholder="Type to search (NPORS, CPCS, CSCS, etc.)"
-                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
                         errors.scheme 
                           ? 'border-red-300 focus:border-red-500' 
-                          : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                          : 'border-border dark:border-border focus:border-blue-500'
                       }`}
                       data-testid="input-scheme"
                     />
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
                   </div>
                   {schemeInput.trim() && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === schemeInput.trim().toLowerCase()) && (
                     <button
@@ -602,14 +602,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                             key={scheme}
                             type="button"
                             onClick={() => handleSelectScheme(scheme)}
-                            className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                            className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
                             data-testid={`option-scheme-${scheme}`}
                           >
                             <div className="font-medium">{scheme}</div>
                           </button>
                         ))
                       ) : (
-                        <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                        <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
                           No matching schemes - click "+ Add" to use this custom scheme.
                         </div>
                       )}
@@ -625,7 +625,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               {/* Category Selection */}
               {formData.scheme && (
                 <div className="relative">
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Category <span className="text-red-500">*</span>
                   </label>
                   <div className="flex gap-2">
@@ -641,15 +641,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                         }}
                         onFocus={() => setCategoryDropdownOpen(true)}
                         placeholder={availableCategories.length > 0 ? "Select or type category..." : "Enter category..."}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white pr-10 ${
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
                           errors.category 
                             ? 'border-red-300 focus:border-red-500' 
-                            : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                            : 'border-border dark:border-border focus:border-blue-500'
                         }`}
                         data-testid="input-category"
                       />
                       {availableCategories.length > 0 && (
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
                       )}
                     </div>
                     {categoryInput.trim() && !availableCategories.some(c => c.toLowerCase() === categoryInput.trim().toLowerCase()) && (
@@ -682,14 +682,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                               key={category}
                               type="button"
                               onClick={() => handleSelectCategory(category)}
-                              className="w-full text-left px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 last:border-0"
+                              className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
                               data-testid={`option-category-${category}`}
                             >
                               <div className="font-medium text-sm">{category}</div>
                             </button>
                           ))
                         ) : (
-                          <div className="px-4 py-3 text-gray-500 dark:text-gray-400 text-sm text-center">
+                          <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
                             No matching categories - click "+ Add" to use this custom category.
                           </div>
                         )}
@@ -706,8 +706,8 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               {/* Variant/Restriction (Optional) */}
               {formData.scheme && formData.category && (
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    Variant/Restriction <span className="text-gray-400 text-xs">(Optional)</span>
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
+                    Variant/Restriction <span className="text-muted-foreground text-xs">(Optional)</span>
                   </label>
                   <input
                     type="text"
@@ -715,10 +715,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                     value={formData.variant}
                     onChange={handleChange}
                     placeholder="e.g., All Sizes, Up to 5 Tonnes, Wheeled Only"
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-variant"
                   />
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
                     Common: {COMMON_VARIANTS.slice(0, 3).join(", ")}
                   </p>
                 </div>
@@ -726,7 +726,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
               {/* Certificate Number */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Certificate Number
                 </label>
                 <input
@@ -735,14 +735,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   value={formData.certificateNumber}
                   onChange={handleChange}
                   placeholder="Enter certificate number"
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="input-certificate-number"
                 />
               </div>
 
               {/* Validity Period */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Validity Period (Months)
                 </label>
                 <input
@@ -751,17 +751,17 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   value={formData.validityPeriodMonths}
                   onChange={handleChange}
                   placeholder="e.g., 12, 36, 60"
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="input-validity-months"
                 />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
                   Will auto-calculate expiry date from issue date
                 </p>
               </div>
 
               {/* Issue Date */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Issue Date <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -769,10 +769,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="issueDate"
                   value={formData.issueDate}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white ${
                     errors.issueDate 
                       ? 'border-red-300 focus:border-red-500' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                      : 'border-border dark:border-border focus:border-blue-500'
                   }`}
                   data-testid="input-issue-date"
                 />
@@ -783,7 +783,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
               {/* Expiry Date */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Expiry Date <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -791,10 +791,10 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   name="expiryDate"
                   value={formData.expiryDate}
                   onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-gray-700 text-gray-900 dark:text-white ${
+                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white ${
                     errors.expiryDate 
                       ? 'border-red-300 focus:border-red-500' 
-                      : 'border-gray-200 dark:border-gray-600 focus:border-blue-500'
+                      : 'border-border dark:border-border focus:border-blue-500'
                   }`}
                   data-testid="input-expiry-date"
                 />
@@ -805,14 +805,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
               {/* Status */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Status
                 </label>
                 <select
                   name="status"
                   value={formData.status}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="select-status"
                 >
                   <option value="Valid">Valid</option>
@@ -824,7 +824,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
 
               {/* Document URL */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Document URL
                 </label>
                 <input
@@ -833,14 +833,14 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   value={formData.documentUrl}
                   onChange={handleChange}
                   placeholder="https://..."
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="input-document-url"
                 />
               </div>
 
               {/* Notes */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Notes
                 </label>
                 <textarea
@@ -849,18 +849,18 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                   onChange={handleChange}
                   rows={3}
                   placeholder="Add any additional notes..."
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="input-notes"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex flex-col gap-3 mt-8 pt-6 border-t border-border dark:border-border">
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="flex-1 px-6 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl font-semibold"
+                  className="flex-1 px-6 py-3 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:bg-muted dark:hover:bg-muted rounded-xl font-semibold"
                   data-testid="button-cancel"
                 >
                   {addedCount > 0 ? "Done" : "Cancel"}
@@ -885,7 +885,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
                 <Plus className="w-5 h-5" />
                 {isSubmitting ? "Adding..." : "Save & Add Another"}
               </button>
-              <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-center text-muted-foreground dark:text-muted-foreground">
                 Use "Save & Add Another" to quickly add multiple certifications for the same employee
               </p>
             </div>

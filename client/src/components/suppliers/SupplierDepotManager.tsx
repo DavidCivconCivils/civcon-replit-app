@@ -176,7 +176,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
     <div className="space-y-4">
       {/* Header with Add Branch button */}
       <section className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+        <h4 className="text-sm font-semibold text-foreground uppercase tracking-wide">
           Additional Branches
         </h4>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -316,7 +316,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
       </section>
 
       {additionalBranches.length === 0 ? (
-        <div className="text-center py-6 text-sm text-gray-500">
+        <div className="text-center py-6 text-sm text-muted-foreground">
           No additional branches.
         </div>
       ) : (
@@ -325,14 +325,14 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
             {additionalBranches.map((depot) => (
               <article 
                 key={depot.id} 
-                className="bg-white border border-gray-200 rounded-[14px] p-4"
+                className="bg-white border border-border rounded-[14px] p-4"
                 data-testid={`branch-card-${depot.id}`}
               >
                 {/* Header: title */}
                 <div className="flex items-baseline gap-2 flex-wrap mb-3">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <h3 className="text-base font-semibold text-gray-900 line-clamp-2 leading-5 break-words">
+                      <h3 className="text-base font-semibold text-foreground line-clamp-2 leading-5 break-words">
                         {depot.name}
                       </h3>
                     </TooltipTrigger>
@@ -378,27 +378,27 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                   {/* Address */}
                   <div className="grid grid-cols-[22px_1fr] gap-2 items-start">
                     <dt className="text-center">
-                      <MapPin className="h-[22px] w-[22px] text-gray-500 inline-block" aria-hidden="true" />
+                      <MapPin className="h-[22px] w-[22px] text-muted-foreground inline-block" aria-hidden="true" />
                     </dt>
-                    <dd className="text-sm text-gray-700 break-words leading-5">{depot.address}</dd>
+                    <dd className="text-sm text-foreground break-words leading-5">{depot.address}</dd>
                   </div>
 
                   {/* Contact Person */}
                   {depot.contactPerson && (
                     <div className="grid grid-cols-[22px_1fr] gap-2 items-start">
                       <dt className="text-center">
-                        <User className="h-[22px] w-[22px] text-gray-500 inline-block" aria-hidden="true" />
+                        <User className="h-[22px] w-[22px] text-muted-foreground inline-block" aria-hidden="true" />
                       </dt>
-                      <dd className="text-sm text-gray-700 break-words leading-5">{depot.contactPerson}</dd>
+                      <dd className="text-sm text-foreground break-words leading-5">{depot.contactPerson}</dd>
                     </div>
                   )}
 
                   {/* Email */}
                   <div className="grid grid-cols-[22px_1fr] gap-2 items-start">
                     <dt className="text-center">
-                      <Mail className="h-[22px] w-[22px] text-gray-500 inline-block" aria-hidden="true" />
+                      <Mail className="h-[22px] w-[22px] text-muted-foreground inline-block" aria-hidden="true" />
                     </dt>
-                    <dd className="text-sm text-gray-700 break-words leading-5">
+                    <dd className="text-sm text-foreground break-words leading-5">
                       <a 
                         href={`mailto:${depot.email}`} 
                         className="text-blue-600 hover:underline focus:underline no-underline"
@@ -412,9 +412,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                   {depot.phone && (
                     <div className="grid grid-cols-[22px_1fr] gap-2 items-start">
                       <dt className="text-center">
-                        <Phone className="h-[22px] w-[22px] text-gray-500 inline-block" aria-hidden="true" />
+                        <Phone className="h-[22px] w-[22px] text-muted-foreground inline-block" aria-hidden="true" />
                       </dt>
-                      <dd className="text-sm text-gray-700 break-words leading-5">
+                      <dd className="text-sm text-foreground break-words leading-5">
                         <a 
                           href={`tel:${depot.phone}`} 
                           className="hover:text-blue-600 focus:text-blue-600"

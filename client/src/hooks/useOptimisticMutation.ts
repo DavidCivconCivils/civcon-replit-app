@@ -1,21 +1,34 @@
 import { useMutation, UseMutationOptions } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 
-interface OptimisticMutationOptions<TData, TError, TVariables> extends UseMutationOptions<TData, TError, TVariables> {
+type OptimisticContext<TUserContext = unknown> = {
+  previousData: unknown;
+} & (TUserContext extends object ? TUserContext : {});
+
+interface OptimisticMutationOptions<TData, TError, TVariables, TContext = unknown>
+  extends UseMutationOptions<TData, TError, TVariables, TContext> {
   queryKey: string | string[];
   optimisticUpdate?: (oldData: any, variables: TVariables) => any;
   rollbackOnError?: boolean;
 }
 
-export function useOptimisticMutation<TData = unknown, TError = Error, TVariables = void>({
+export function useOptimisticMutation<TData = unknown, TError = Error, TVariables = void, TContext = unknown>({
   queryKey,
   optimisticUpdate,
   rollbackOnError = true,
+  onMutate: userOnMutate,
+  onError: userOnError,
+  onSettled: userOnSettled,
+  onSuccess: userOnSuccess,
   ...mutationOptions
-}: OptimisticMutationOptions<TData, TError, TVariables>) {
-  return useMutation({
+}: OptimisticMutationOptions<TData, TError, TVariables, TContext>) {
+  return useMutation<TData, TError, TVariables, OptimisticContext<TContext>>({
     ...mutationOptions,
-    onMutate: async (variables) => {
+    onSuccess: userOnSuccess
+      ? (data, variables, onMutateResult, ...rest) =>
+          (userOnSuccess as (...args: any[]) => unknown)(data, variables, onMutateResult as TContext, ...rest)
+      : undefined,
+    onMutate: async (variables, ...rest) => {
       // Cancel any outgoing refetches
       await queryClient.cancelQueries({ queryKey: Array.isArray(queryKey) ? queryKey : [queryKey] });
 
@@ -25,37 +38,37 @@ export function useOptimisticMutation<TData = unknown, TError = Error, TVariable
       // Optimistically update to the new value
       if (optimisticUpdate && previousData) {
         queryClient.setQueryData(
-          Array.isArray(queryKey) ? queryKey : [queryKey], 
+          Array.isArray(queryKey) ? queryKey : [queryKey],
           optimisticUpdate(previousData, variables)
         );
       }
 
       // Call original onMutate if provided
-      if (mutationOptions.onMutate) {
-        const result = await mutationOptions.onMutate(variables);
-        return { ...result, previousData };
+      if (userOnMutate) {
+        const result = await (userOnMutate as (...args: any[]) => any)(variables, ...rest);
+        return { ...(result as object), previousData } as OptimisticContext<TContext>;
       }
 
-      return { previousData };
+      return { previousData } as OptimisticContext<TContext>;
     },
-    onError: (err, variables, context) => {
+    onError: (err, variables, onMutateResult, ...rest) => {
       // Rollback on error if enabled
-      if (rollbackOnError && context?.previousData) {
+      if (rollbackOnError && onMutateResult?.previousData) {
         queryClient.setQueryData(
           Array.isArray(queryKey) ? queryKey : [queryKey],
-          context.previousData
+          onMutateResult.previousData
         );
       }
 
       // Call original onError if provided
-      mutationOptions.onError?.(err, variables, context);
+      (userOnError as ((...args: any[]) => void) | undefined)?.(err, variables, onMutateResult as TContext, ...rest);
     },
-    onSettled: (data, error, variables, context) => {
+    onSettled: (data, error, variables, onMutateResult, ...rest) => {
       // Always refetch after error or success
       queryClient.invalidateQueries({ queryKey: Array.isArray(queryKey) ? queryKey : [queryKey] });
 
       // Call original onSettled if provided
-      mutationOptions.onSettled?.(data, error, variables, context);
+      (userOnSettled as ((...args: any[]) => void) | undefined)?.(data, error, variables, onMutateResult as TContext, ...rest);
     },
   });
 }

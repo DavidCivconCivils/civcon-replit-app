@@ -82,11 +82,11 @@ export default function Orders() {
   });
 
   // Check if user is finance, admin, or contracts manager (for extended permissions)
-  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager';
-  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager';
-  const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance';
-  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager';
-  const canDeletePurchaseOrders = user?.role === 'admin'; // Only admin can delete
+  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'financial_controller';
+  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager' || user?.role === 'financial_controller';
+  const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'financial_controller';
+  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager' || user?.role === 'financial_controller';
+  const canDeletePurchaseOrders = user?.role === 'admin' || user?.role === 'financial_controller'; // admin + FC (admin-level delete); finance cannot delete
 
   // Check URL for project filter parameter
   useEffect(() => {
@@ -129,8 +129,8 @@ export default function Orders() {
   const requisitions = requisitionsData?.requisitions || [];
 
   // Memoized filtered requisitions to prevent unnecessary recalculations
-  const contractsApprovedRequisitions = useMemo(
-    () => requisitions.filter(req => req.status.toLowerCase() === 'contracts_approved'),
+  const readyForPoRequisitions = useMemo(
+    () => requisitions.filter(req => req.status.toLowerCase() === 'financial_controller_approved'),
     [requisitions]
   );
   
@@ -232,8 +232,8 @@ export default function Orders() {
 
       return true;
     }).sort((a, b) => {
-      // Sort by date (newest first)
-      return new Date(b.issueDate).getTime() - new Date(a.issueDate).getTime();
+      // Sort by date (newest first). Pending POs have no issueDate yet — fall back to createdAt.
+      return new Date(b.issueDate ?? b.createdAt ?? 0).getTime() - new Date(a.issueDate ?? a.createdAt ?? 0).getTime();
     });
   }, [purchaseOrders, debouncedSearchTerm, statusFilter, supplierFilter, projectFilter, approvedByFilter, worksTypeFilter]);
 
@@ -402,12 +402,12 @@ export default function Orders() {
     },
     onSuccess: (data) => {
       toast({
-        title: "Email sent successfully",
-        description: `Purchase order has been sent to ${data.recipientName || 'supplier'}.`,
+        title: "Email queued",
+        description: `Sending the purchase order to ${data.recipientName || 'supplier'} in the background.`,
         variant: "default",
       });
-      
-      // Invalidate email status to show updated status
+
+      // Invalidate email status so the indicator updates when the queue finishes
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
     },
     onError: (error: any) => {
@@ -698,7 +698,7 @@ export default function Orders() {
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-text">Purchase Orders</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Purchase Orders</h1>
           <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -714,7 +714,7 @@ export default function Orders() {
         {canCreatePurchaseOrders && (
           <Button onClick={() => setIsFormOpen(true)} className="w-full sm:w-auto">
             <Plus className="mr-2 h-4 w-4" />
-            Create Purchase Order
+            Raise PO
           </Button>
         )}
       </div>
@@ -750,11 +750,11 @@ export default function Orders() {
               <span className="hidden sm:inline">Ready for PO</span>
               <span className="sm:hidden">Ready for PO</span>
               <span className="ml-1 sm:ml-2 inline-flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-primary text-xs text-white">
-                {contractsApprovedRequisitions.length}
+                {readyForPoRequisitions.length}
               </span>
             </TabsTrigger>
           )}
-          
+
         </TabsList>
 
         {/* Purchase Orders Tab - For Admin/Finance/Operations */}
@@ -792,7 +792,7 @@ export default function Orders() {
                 
                 {isMultiSelectMode && selectedOrders.length > 0 && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm text-neutral-textLight">
+                    <span className="text-xs sm:text-sm text-muted-foreground">
                       {selectedOrders.length} selected
                     </span>
                     <Button 
@@ -843,7 +843,7 @@ export default function Orders() {
               </div>
               
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                   placeholder="Search orders..." 
                   className="pl-10"
@@ -858,7 +858,7 @@ export default function Orders() {
               <div className="border-t pt-4 mt-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Status
                     </label>
                     <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -876,7 +876,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Supplier
                     </label>
                     <Select value={supplierFilter} onValueChange={setSupplierFilter}>
@@ -895,7 +895,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Project
                     </label>
                     <Select value={projectFilter} onValueChange={setProjectFilter}>
@@ -914,7 +914,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Approved By
                     </label>
                     <Select value={approvedByFilter} onValueChange={setApprovedByFilter}>
@@ -933,7 +933,7 @@ export default function Orders() {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-foreground mb-1">
                       Works Type
                     </label>
                     <Select value={worksTypeFilter} onValueChange={setWorksTypeFilter}>
@@ -975,10 +975,10 @@ export default function Orders() {
               className="max-h-[70vh] overflow-y-auto"
               style={{ scrollbarWidth: 'thin' }}
             >
-            <div className="px-4 py-5 sm:px-6 border-b border-neutral-secondary">
+            <div className="px-4 py-5 sm:px-6 border-b border-border">
               <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium text-neutral-text">All Purchase Orders</h3>
-                <div className="flex items-center gap-2 text-sm text-neutral-textLight">
+                <h3 className="text-lg font-medium text-foreground">All Purchase Orders</h3>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
                   {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || worksTypeFilter !== "all" || searchTerm) && (
                     <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
@@ -1060,7 +1060,7 @@ export default function Orders() {
                             <ResponsiveTableCell essential className="font-medium text-truncate-responsive">
                               {order.supplier?.name || 'Unknown'}
                             </ResponsiveTableCell>
-                            <ResponsiveTableCell hideOnMobile onClick={(e) => e.stopPropagation()}>
+                            <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <button className="cursor-pointer hover:opacity-80 transition-opacity">
@@ -1091,7 +1091,7 @@ export default function Orders() {
                               {performance ? (
                                 <PerformanceBadge performance={performance} />
                               ) : (
-                                <span className="text-xs text-gray-400">N/A</span>
+                                <span className="text-xs text-muted-foreground">N/A</span>
                               )}
                             </ResponsiveTableCell>
                             <ResponsiveTableCell essential className="text-right action-column-fixed">
@@ -1323,7 +1323,7 @@ export default function Orders() {
                 <div className="p-4 text-center border-t">
                   <div className="flex items-center justify-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm text-neutral-textLight">Loading more orders...</span>
+                    <span className="text-sm text-muted-foreground">Loading more orders...</span>
                   </div>
                 </div>
               )}
@@ -1344,7 +1344,7 @@ export default function Orders() {
             ) : (
               <div className="p-8 text-center">
                 <h3 className="text-lg font-medium mb-2">No Purchase Orders Found</h3>
-                <p className="text-neutral-textLight mb-4">
+                <p className="text-muted-foreground mb-4">
                   {searchTerm
                     ? "Try adjusting your search terms."
                     : "No purchase orders have been created yet."}
@@ -1360,14 +1360,14 @@ export default function Orders() {
         {isFinanceOrAdmin && (
           <TabsContent value="pending" className="space-y-4">
             <div className="flex justify-between items-center">
-              <h2 className="text-xl font-bold">Contracts Approved - Ready for PO</h2>
+              <h2 className="text-xl font-bold">Approved by Financial Controller — Ready to Raise PO</h2>
             </div>
 
             {isLoadingRequisitions ? (
               <div className="bg-white rounded-lg shadow p-4">
                 <LoadingTableRows rowCount={5} columnCount={6} />
               </div>
-            ) : contractsApprovedRequisitions.length > 0 ? (
+            ) : readyForPoRequisitions.length > 0 ? (
               <div className="bg-white rounded-lg shadow overflow-hidden">
                 <Table>
                   <TableHeader>
@@ -1381,7 +1381,7 @@ export default function Orders() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {contractsApprovedRequisitions.map((req) => (
+                    {readyForPoRequisitions.map((req) => (
                       <TableRow key={req.id}>
                         <TableCell className="font-medium">{req.requisitionNumber}</TableCell>
                         <TableCell>
@@ -1404,22 +1404,13 @@ export default function Orders() {
                               View
                             </Button>
                             <Button
-                              variant="secondary"
+                              variant="default"
                               size="sm"
                               onClick={() => handleApproveRequisition(req.id)}
                               className="flex items-center"
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />
-                              Process
-                            </Button>
-                            <Button
-                              variant="default"
-                              size="sm"
-                              onClick={() => handleApproveRequisitionWithEmail(req.id)}
-                              className="flex items-center"
-                            >
-                              <Send className="h-4 w-4 mr-1" />
-                              Process & Email
+                              Raise PO
                             </Button>
                           </div>
                         </TableCell>
@@ -1430,7 +1421,7 @@ export default function Orders() {
               </div>
             ) : (
               <div className="text-center py-8 border rounded-md bg-white shadow">
-                <p className="text-neutral-textLight">No contracts-approved requisitions ready for PO creation.</p>
+                <p className="text-muted-foreground">No requisitions ready for PO. Items appear here once the Financial Controller has approved them.</p>
               </div>
             )}
           </TabsContent>
@@ -1450,7 +1441,7 @@ export default function Orders() {
           {isLoadingDetails ? (
             <div className="p-8 text-center">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              <p className="mt-2 text-neutral-textLight">Loading details...</p>
+              <p className="mt-2 text-muted-foreground">Loading details...</p>
             </div>
           ) : orderDetails ? (
             <PurchaseOrderPreview 
@@ -1466,7 +1457,7 @@ export default function Orders() {
               } : undefined}
             />
           ) : (
-            <p className="text-neutral-textLight">Could not load purchase order details.</p>
+            <p className="text-muted-foreground">Could not load purchase order details.</p>
           )}
         </DialogContent>
       </Dialog>

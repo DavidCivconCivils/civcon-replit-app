@@ -166,9 +166,13 @@ export const purchaseOrders = pgTable("purchase_orders", {
   requisitionId: integer("requisition_id").references(() => requisitions.id).notNull(),
   approvedById: varchar("approved_by_id").references(() => users.id, { onDelete: 'set null' }),
   approvedByName: varchar("approved_by_name", { length: 255 }), // Stored name for historical purposes
-  issueDate: date("issue_date").notNull(),
+  financialControllerNote: text("financial_controller_note"), // Snapshot of the FC allocation note, copied at PO creation
+  issueDate: date("issue_date"), // Nullable until the PO is issued by Finance
   orderNumber: varchar("order_number", { length: 50 }), // Supplier's order number
-  status: varchar("status", { length: 50 }).notNull().default("issued"),
+  status: varchar("status", { length: 50 }).notNull().default("pending"), // pending (awaiting Finance), issued, cancelled
+  issuedById: varchar("issued_by_id").references(() => users.id, { onDelete: 'set null' }), // Finance user who issued the PO
+  issuedByName: varchar("issued_by_name", { length: 255 }), // Stored name for historical purposes
+  issuedAt: timestamp("issued_at"), // When Finance issued the PO
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -293,6 +297,13 @@ export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", 
 // Valid user roles
 export const USER_ROLES = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager", "requester", "compliance"] as const;
 export type UserRole = typeof USER_ROLES[number];
+
+// Valid purchase order statuses
+// pending  = "Pending PO" auto-created at Financial Controller approval, awaiting Finance
+// issued   = Finance has entered the item into QuickBooks and issued the PO
+// cancelled = the linked requisition was rejected/cancelled before issue (no orphan PO)
+export const PO_STATUS = ["pending", "issued", "cancelled"] as const;
+export type PoStatus = typeof PO_STATUS[number];
 
 // Types and Schemas
 

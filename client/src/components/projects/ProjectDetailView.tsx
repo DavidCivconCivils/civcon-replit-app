@@ -154,7 +154,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
       case 'in progress':
         return 'bg-purple-100 text-purple-800';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-muted text-foreground';
     }
   };
 
@@ -172,8 +172,8 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
             Back to Projects
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-neutral-text">{project.name}</h1>
-            <p className="text-sm text-neutral-textLight">Contract: {project.contractNumber}</p>
+            <h1 className="text-2xl font-bold text-foreground">{project.name}</h1>
+            <p className="text-sm text-muted-foreground">Contract: {project.contractNumber}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -240,11 +240,11 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Contract Number</Label>
-              <p className="text-sm font-mono bg-gray-50 p-2 rounded">{project.contractNumber}</p>
+              <Label className="text-sm font-medium text-muted-foreground">Contract Number</Label>
+              <p className="text-sm font-mono bg-muted p-2 rounded">{project.contractNumber}</p>
             </div>
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Status</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Status</Label>
               <div className="mt-1">
                 <Badge className={getStatusColor(project.status)}>
                   {project.status}
@@ -252,7 +252,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               </div>
             </div>
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Start Date</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Start Date</Label>
               <p className="text-sm flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
                 {format(new Date(project.startDate), 'PPP')}
@@ -260,7 +260,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
             </div>
             {project.endDate && (
               <div>
-                <Label className="text-sm font-medium text-neutral-textLight">End Date</Label>
+                <Label className="text-sm font-medium text-muted-foreground">End Date</Label>
                 <p className="text-sm flex items-center gap-1">
                   <Calendar className="h-4 w-4" />
                   {format(new Date(project.endDate), 'PPP')}
@@ -271,7 +271,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
           {project.address && (
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">Address</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Address</Label>
               <p className="text-sm flex items-start gap-1">
                 <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 {project.address}
@@ -281,8 +281,8 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
 
           {project.what3words && (
             <div>
-              <Label className="text-sm font-medium text-neutral-textLight">What3Words</Label>
-              <p className="text-sm font-mono bg-gray-50 p-2 rounded">{project.what3words}</p>
+              <Label className="text-sm font-medium text-muted-foreground">What3Words</Label>
+              <p className="text-sm font-mono bg-muted p-2 rounded">{project.what3words}</p>
             </div>
           )}
         </CardContent>
@@ -327,18 +327,18 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                   className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-150 ${
                     ps.isEnabled 
                       ? 'border-2 border-green-200 bg-green-50 hover:bg-green-100 shadow-sm' 
-                      : 'border-2 border-gray-200 bg-gray-50 hover:bg-gray-100 opacity-60'
+                      : 'border-2 border-border bg-muted hover:bg-muted opacity-60'
                   } ${updatePreferredSupplierMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
                   onClick={() => !updatePreferredSupplierMutation.isPending && handleToggleSupplier(ps.id, ps.isEnabled)}
                 >
                   <div className="flex-1 min-w-0">
                     <p className={`font-medium text-sm truncate ${
-                      ps.isEnabled ? 'text-green-900' : 'text-gray-600'
+                      ps.isEnabled ? 'text-green-900' : 'text-muted-foreground'
                     }`}>
                       {ps.supplier.name}
                     </p>
                     <p className={`text-xs truncate ${
-                      ps.isEnabled ? 'text-green-700' : 'text-gray-500'
+                      ps.isEnabled ? 'text-green-700' : 'text-muted-foreground'
                     }`}>
                       {ps.supplier.email}
                     </p>
@@ -351,8 +351,8 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                       </div>
                     ) : (
                       <div className="flex items-center gap-1">
-                        <X className="h-4 w-4 text-gray-400" />
-                        <span className="text-xs font-medium text-gray-400">Disabled</span>
+                        <X className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-xs font-medium text-muted-foreground">Disabled</span>
                       </div>
                     )}
                   </div>

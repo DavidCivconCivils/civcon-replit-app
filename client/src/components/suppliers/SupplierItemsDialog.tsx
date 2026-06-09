@@ -362,7 +362,7 @@ export default function SupplierItemsDialog({
               </div>
             ) : (
               <div className="text-center p-8 border rounded-md">
-                <p className="text-neutral-textLight mb-4">No items found for this supplier.</p>
+                <p className="text-muted-foreground mb-4">No items found for this supplier.</p>
                 <Button onClick={handleAddNew}>Add First Item</Button>
               </div>
             )}

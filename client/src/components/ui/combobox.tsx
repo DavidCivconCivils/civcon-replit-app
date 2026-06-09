@@ -80,7 +80,7 @@ export function Combobox({
           aria-expanded={open}
           className={cn(
             "justify-between h-10 rounded-xl px-4 py-2 text-base",
-            "border border-neutral-200 bg-background",
+            "border border-border bg-background",
             "transition-all duration-200 ease-out",
             "focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary focus:ring-offset-1",
             width,
@@ -94,7 +94,7 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent
         className={cn(
-          "p-0 rounded-xl border border-neutral-100",
+          "p-0 rounded-xl border border-border",
           "shadow-[0_8px_30px_rgba(0,0,0,0.08),_0_0_10px_rgba(0,0,0,0.05)]",
           width
         )}
@@ -104,13 +104,13 @@ export function Combobox({
             placeholder={placeholder} 
             value={inputValue}
             onValueChange={setInputValue}
-            className="h-10 rounded-t-xl rounded-b-none border-b border-neutral-100"
+            className="h-10 rounded-t-xl rounded-b-none border-b border-border"
           />
-          <CommandEmpty className="py-3 text-sm text-center text-neutral-500">
+          <CommandEmpty className="py-3 text-sm text-center text-muted-foreground">
             {emptyText}
             {showAddNew && inputValue && inputValue.trim() && (
               <div 
-                className="flex items-center justify-center mt-2 p-2 rounded-lg hover:bg-neutral-50 cursor-pointer transition-colors"
+                className="flex items-center justify-center mt-2 p-2 rounded-lg hover:bg-muted cursor-pointer transition-colors"
                 onClick={() => {
                   if (onAddNew) {
                     onAddNew(inputValue.trim());
@@ -137,7 +137,7 @@ export function Combobox({
                     setInputValue("")
                     setOpen(false)
                   }}
-                  className="rounded-lg py-2 px-3 text-sm hover:bg-neutral-50 cursor-pointer flex items-center"
+                  className="rounded-lg py-2 px-3 text-sm hover:bg-muted cursor-pointer flex items-center"
                 >
                   <Check
                     className={cn(

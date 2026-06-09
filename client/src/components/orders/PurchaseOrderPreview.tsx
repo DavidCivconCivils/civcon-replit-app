@@ -47,18 +47,27 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
       {/* Purchase Order Header - Stacks on mobile */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
         <div className="order-2 sm:order-1">
-          <h2 className="text-lg sm:text-xl font-bold text-neutral-text">Purchase Order</h2>
-          <p className="text-sm text-neutral-textLight font-mono">{data.poNumber}</p>
+          <h2 className="text-lg sm:text-xl font-bold text-foreground">Purchase Order</h2>
+          <p className="text-sm text-muted-foreground font-mono">{data.poNumber}</p>
         </div>
         <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
           <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-full object-contain" />
         </div>
       </div>
       
+      {/* Financial Controller allocation note — shown prominently so Finance keys it into
+          QuickBooks against the correct code before issuing. */}
+      {(data.financialControllerNote || requisition?.financialControllerNote) && (
+        <div className="no-print rounded-md border-l-4 border-primary bg-primary/5 p-3 sm:p-4 mb-6" data-testid="po-fc-note">
+          <p className="text-xs sm:text-sm font-semibold text-primary mb-1">Financial Controller note for Finance</p>
+          <p className="text-sm sm:text-base whitespace-pre-wrap">{data.financialControllerNote || requisition?.financialControllerNote}</p>
+        </div>
+      )}
+
       {/* Project & Date Info - Single column on mobile, 2 columns on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Project:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Project:</p>
           <p className="text-sm sm:text-base font-medium">
             {project && project.name 
               ? `${project.name} (${project.contractNumber || 'No contract'})` 
@@ -66,15 +75,15 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           </p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Date Issued:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Date Issued:</p>
           <p className="text-sm sm:text-base font-medium">{data.issueDate ? formatDate(data.issueDate) : "Not specified"}</p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Purchase Order Number:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Purchase Order Number:</p>
           <p className="text-sm sm:text-base font-medium">{data.poNumber || "Not specified"}</p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Status:</p>
           <div className="flex items-center gap-2 flex-wrap">
             <StatusBadge
               status={data.status || "draft"}
@@ -87,7 +96,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
       </div>
       
       {/* Supplier Info */}
-      <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+      <div className="bg-background p-3 sm:p-4 rounded-md mb-6">
         <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
         {supplier && supplier.name ? (
           <>
@@ -96,7 +105,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
             {supplier.email && <p className="text-xs sm:text-sm text-primary break-all">{supplier.email}</p>}
           </>
         ) : (
-          <p className="text-xs sm:text-sm text-neutral-textLight">No supplier information</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">No supplier information</p>
         )}
       </div>
       
@@ -111,26 +120,26 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           const totalPrice = parseFloat(item.totalPrice || "0") || (quantity * unitPrice);
           
           return (
-            <div key={index} className="bg-white border border-neutral-secondary rounded-lg p-3">
+            <div key={index} className="bg-white border border-border rounded-lg p-3">
               <div className="flex justify-between items-start mb-2">
-                <span className="text-xs text-neutral-textLight">#{index + 1}</span>
+                <span className="text-xs text-muted-foreground">#{index + 1}</span>
                 <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
               </div>
-              <p className="text-sm font-medium text-neutral-text mb-2 line-clamp-2">{item.description}</p>
-              <div className="flex justify-between text-xs text-neutral-textLight">
+              <p className="text-sm font-medium text-foreground mb-2 line-clamp-2">{item.description}</p>
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>{quantity} {item.unit}</span>
                 <span>@ {formatCurrency(unitPrice)} each</span>
               </div>
             </div>
           );
         }) : (
-          <div className="text-center py-4 text-sm text-neutral-textLight">
+          <div className="text-center py-4 text-sm text-muted-foreground">
             No items found in this purchase order.
           </div>
         )}
         
         {/* Mobile Total */}
-        <div className="bg-neutral-secondary/40 rounded-lg p-3 flex justify-between items-center">
+        <div className="bg-muted/40 rounded-lg p-3 flex justify-between items-center">
           <span className="text-sm font-medium">Net Total:</span>
           <span className="text-base font-bold">{formatCurrency(netTotal)}</span>
         </div>
@@ -138,43 +147,43 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
       
       {/* Desktop Table Layout - hidden on small screens */}
       <div className="hidden sm:block overflow-x-auto mb-6">
-        <table className="min-w-full divide-y divide-neutral-secondary border border-neutral-secondary rounded-md">
-          <thead className="bg-neutral-secondary">
+        <table className="min-w-full divide-y divide-border border border-border rounded-md">
+          <thead className="bg-muted">
             <tr>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">#</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">#</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Description</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Quantity</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit Price</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Total</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-neutral-secondary">
+          <tbody className="bg-white divide-y divide-border">
             {items.length > 0 ? (
               items.map((item, index) => (
                 <tr key={index}>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
-                  <td className="px-4 py-2 text-sm text-neutral-text">{item.description}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.quantity}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.unit}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
+                  <td className="px-4 py-2 text-sm text-foreground">{item.description}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{item.quantity}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{item.unit}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
                     {formatCurrency(parseFloat(item.unitPrice || "0"))}
                   </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
                     {formatCurrency(parseFloat(item.totalPrice || "0"))}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={6} className="px-4 py-4 text-center text-sm text-neutral-textLight">
+                <td colSpan={6} className="px-4 py-4 text-center text-sm text-muted-foreground">
                   No items found in this purchase order.
                 </td>
               </tr>
             )}
           </tbody>
-          <tfoot className="bg-neutral-secondary">
-            <tr className="bg-neutral-secondary/40">
+          <tfoot className="bg-muted">
+            <tr className="bg-muted/40">
               <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Net Total:</td>
               <td className="px-4 py-2 text-sm font-bold">
                 {formatCurrency(netTotal)}
@@ -187,28 +196,28 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
       {/* Delivery Info - Single column on mobile, 2 columns on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Address:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
           <p className="text-sm sm:text-base font-medium">{requisition && requisition.deliveryAddress ? requisition.deliveryAddress : "N/A"}</p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Required By:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Required By:</p>
           <p className="text-sm sm:text-base font-medium">
             {requisition && requisition.deliveryDate ? formatDate(requisition.deliveryDate) : "N/A"}
           </p>
         </div>
         {requisition && requisition.deliveryInstructions && (
           <div className="sm:col-span-2">
-            <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Instructions:</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">Delivery Instructions:</p>
             <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
           </div>
         )}
       </div>
       
       {/* Original Requisition Info */}
-      <div className="border-t border-neutral-secondary pt-4 mb-6">
+      <div className="border-t border-border pt-4 mb-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           <div>
-            <p className="text-xs sm:text-sm text-neutral-textLight">Approved By:</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">Approved By:</p>
             <p className="text-sm sm:text-base font-medium">
               {data.user 
                 ? `${data.user.firstName || ''} ${data.user.lastName || ''}`.trim() || data.user.email
@@ -216,15 +225,15 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
                   ? `${data.approvedByName} (removed)`
                   : "Finance Team"}
             </p>
-            <p className="text-xs text-neutral-textLight">Finance Team</p>
-            <p className="text-xs text-neutral-textLight">{data.issueDate ? formatDate(data.issueDate) : "N/A"}</p>
+            <p className="text-xs text-muted-foreground">Finance Team</p>
+            <p className="text-xs text-muted-foreground">{data.issueDate ? formatDate(data.issueDate) : "N/A"}</p>
           </div>
           <div>
-            <p className="text-xs sm:text-sm text-neutral-textLight">Original Requisition:</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">Original Requisition:</p>
             <p className="text-sm sm:text-base font-medium">
               {requisition && requisition.requisitionNumber ? requisition.requisitionNumber : "N/A"}
             </p>
-            <p className="text-xs text-neutral-textLight">
+            <p className="text-xs text-muted-foreground">
               Date: {requisition && requisition.requestDate ? formatDate(requisition.requestDate) : "N/A"}
             </p>
           </div>

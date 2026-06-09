@@ -40,7 +40,7 @@ export default function EmailLogsDialog({ userId, userName, isOpen, onClose }: E
       case 'failed':
         return 'bg-red-100 text-red-800';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-muted text-foreground';
     }
   };
 
@@ -53,7 +53,7 @@ export default function EmailLogsDialog({ userId, userName, isOpen, onClose }: E
       case 'notification':
         return 'bg-yellow-100 text-yellow-800';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-muted text-foreground';
     }
   };
 
@@ -134,9 +134,9 @@ export default function EmailLogsDialog({ userId, userName, isOpen, onClose }: E
             </Table>
           ) : (
             <div className="flex flex-col items-center justify-center h-40 text-center">
-              <Mail className="h-12 w-12 text-gray-400 mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No Email History</h3>
-              <p className="text-gray-500">No emails have been sent by this user yet.</p>
+              <Mail className="h-12 w-12 text-muted-foreground mb-4" />
+              <h3 className="text-lg font-medium text-foreground mb-2">No Email History</h3>
+              <p className="text-muted-foreground">No emails have been sent by this user yet.</p>
             </div>
           )}
         </ScrollArea>

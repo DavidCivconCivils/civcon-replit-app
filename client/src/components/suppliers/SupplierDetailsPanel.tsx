@@ -80,15 +80,15 @@ export function SupplierDetailsPanel({
         aria-labelledby="supplier-details-title"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
-          <h2 id="supplier-details-title" className="text-lg font-semibold text-gray-900">
+        <div className="sticky top-0 bg-white border-b border-border px-6 py-4 flex items-center justify-between z-10">
+          <h2 id="supplier-details-title" className="text-lg font-semibold text-foreground">
             Supplier Details
           </h2>
           <Button
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="h-8 w-8 rounded-lg hover:bg-gray-100"
+            className="h-8 w-8 rounded-lg hover:bg-muted"
             aria-label="Close supplier details"
             data-testid="button-close-details-panel"
           >
@@ -100,8 +100,8 @@ export function SupplierDetailsPanel({
         <div className="px-6 py-6 space-y-6">
           {/* Supplier Name and ID */}
           <div>
-            <h3 className="text-xl font-semibold text-gray-900 mb-1 line-clamp-2">{supplier.name}</h3>
-            <p className="text-sm text-gray-500">ID {supplier.id}</p>
+            <h3 className="text-xl font-semibold text-foreground mb-1 line-clamp-2">{supplier.name}</h3>
+            <p className="text-sm text-muted-foreground">ID {supplier.id}</p>
           </div>
 
           {/* Action Buttons - Priority Plus Pattern */}
@@ -161,7 +161,7 @@ export function SupplierDetailsPanel({
           {supplier.categories && supplier.categories.length > 0 && (
             <>
               <div className="space-y-3">
-                <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
+                <h4 className="text-sm font-semibold text-foreground uppercase tracking-wide flex items-center gap-2">
                   <Tag className="h-4 w-4" />
                   Capabilities
                 </h4>
@@ -170,7 +170,7 @@ export function SupplierDetailsPanel({
                     <Badge 
                       key={category} 
                       variant="secondary" 
-                      className="px-3 py-1.5 text-sm bg-gray-100 text-gray-800 rounded-full"
+                      className="px-3 py-1.5 text-sm bg-muted text-foreground rounded-full"
                       data-testid={`badge-category-${category.replace(/\s+/g, '-').toLowerCase()}`}
                     >
                       {category}
@@ -184,17 +184,17 @@ export function SupplierDetailsPanel({
 
           {/* Contact & Head Office */}
           <div className="space-y-4">
-            <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+            <h4 className="text-sm font-semibold text-foreground uppercase tracking-wide">
               Contact & Head Office
             </h4>
 
             {/* Email */}
             <div className="flex items-start gap-3">
               <div className="mt-0.5">
-                <Mail className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <Mail className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-xs text-gray-500 mb-1">Email</div>
+                <div className="text-xs text-muted-foreground mb-1">Email</div>
                 <a
                   href={`mailto:${supplier.email}`}
                   className="text-sm text-blue-600 hover:underline break-all"
@@ -209,13 +209,13 @@ export function SupplierDetailsPanel({
             {supplier.phone && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <Phone className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <Phone className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Phone</div>
+                  <div className="text-xs text-muted-foreground mb-1">Phone</div>
                   <a
                     href={`tel:${supplier.phone}`}
-                    className="text-sm text-gray-900 hover:text-blue-600"
+                    className="text-sm text-foreground hover:text-blue-600"
                   >
                     {supplier.phone}
                   </a>
@@ -227,11 +227,11 @@ export function SupplierDetailsPanel({
             {supplier.address && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <MapPin className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <MapPin className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Address</div>
-                  <p className="text-sm text-gray-900 whitespace-pre-line">{supplier.address}</p>
+                  <div className="text-xs text-muted-foreground mb-1">Address</div>
+                  <p className="text-sm text-foreground whitespace-pre-line">{supplier.address}</p>
                 </div>
               </div>
             )}
@@ -240,11 +240,11 @@ export function SupplierDetailsPanel({
             {supplier.contactPerson && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <User className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <User className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Contact Person</div>
-                  <p className="text-sm text-gray-900">{supplier.contactPerson}</p>
+                  <div className="text-xs text-muted-foreground mb-1">Contact Person</div>
+                  <p className="text-sm text-foreground">{supplier.contactPerson}</p>
                 </div>
               </div>
             )}
@@ -253,11 +253,11 @@ export function SupplierDetailsPanel({
             {supplier.accountNumber && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <Building2 className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Account Number</div>
-                  <p className="text-sm text-gray-900 font-mono">{supplier.accountNumber}</p>
+                  <div className="text-xs text-muted-foreground mb-1">Account Number</div>
+                  <p className="text-sm text-foreground font-mono">{supplier.accountNumber}</p>
                 </div>
               </div>
             )}
@@ -265,10 +265,10 @@ export function SupplierDetailsPanel({
             {/* Status */}
             <div className="flex items-start gap-3">
               <div className="mt-0.5">
-                <Package className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <Package className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               </div>
               <div className="flex-1">
-                <div className="text-xs text-gray-500 mb-1">Status</div>
+                <div className="text-xs text-muted-foreground mb-1">Status</div>
                 {(() => {
                   const status = supplier.status || 'active';
                   const statusConfig = {
@@ -297,20 +297,20 @@ export function SupplierDetailsPanel({
 
           {/* Audit Trail */}
           <div className="space-y-4">
-            <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
+            <h4 className="text-sm font-semibold text-foreground uppercase tracking-wide">
               Audit Trail
             </h4>
 
             {/* Date Added */}
             <div className="flex items-start gap-3">
               <div className="mt-0.5">
-                <Calendar className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                <Calendar className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               </div>
               <div className="flex-1">
-                <div className="text-xs text-gray-500 mb-1">Date Added</div>
-                <p className="text-sm text-gray-900">
+                <div className="text-xs text-muted-foreground mb-1">Date Added</div>
+                <p className="text-sm text-foreground">
                   {formatDate(supplier.createdAt)}
-                  <span className="text-xs text-gray-500 ml-2">
+                  <span className="text-xs text-muted-foreground ml-2">
                     ({formatRelativeTime(supplier.createdAt)})
                   </span>
                 </p>
@@ -321,14 +321,14 @@ export function SupplierDetailsPanel({
             {supplier.createdBy && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <User className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <User className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Added By</div>
-                  <p className="text-sm text-gray-900">
+                  <div className="text-xs text-muted-foreground mb-1">Added By</div>
+                  <p className="text-sm text-foreground">
                     {supplier.createdBy.firstName} {supplier.createdBy.lastName}
                   </p>
-                  <p className="text-xs text-gray-500">{supplier.createdBy.email}</p>
+                  <p className="text-xs text-muted-foreground">{supplier.createdBy.email}</p>
                 </div>
               </div>
             )}
@@ -337,13 +337,13 @@ export function SupplierDetailsPanel({
             {supplier.updatedAt && (
               <div className="flex items-start gap-3">
                 <div className="mt-0.5">
-                  <Clock className="h-5 w-5 text-gray-400" aria-hidden="true" />
+                  <Clock className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-xs text-gray-500 mb-1">Last Updated</div>
-                  <p className="text-sm text-gray-900">
+                  <div className="text-xs text-muted-foreground mb-1">Last Updated</div>
+                  <p className="text-sm text-foreground">
                     {formatDate(supplier.updatedAt)}
-                    <span className="text-xs text-gray-500 ml-2">
+                    <span className="text-xs text-muted-foreground ml-2">
                       ({formatRelativeTime(supplier.updatedAt)})
                     </span>
                   </p>

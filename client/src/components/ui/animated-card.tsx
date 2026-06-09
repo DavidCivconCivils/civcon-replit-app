@@ -21,13 +21,13 @@ const AnimatedCard = React.forwardRef<HTMLDivElement, AnimatedCardProps>(
     const getVariantStyles = () => {
       switch (variant) {
         case "elevated":
-          return "bg-white border border-neutral-100 shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
+          return "bg-white border border-border shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
         case "outlined":
-          return "bg-white border-2 border-neutral-200 shadow-sm"
+          return "bg-white border-2 border-border shadow-sm"
         case "gradient":
-          return "bg-gradient-to-br from-white via-blue-50/30 to-purple-50/30 border border-neutral-100 shadow-md"
+          return "bg-gradient-to-br from-white via-blue-50/30 to-purple-50/30 border border-border shadow-md"
         default:
-          return "bg-white border border-neutral-100 shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+          return "bg-white border border-border shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
       }
     }
 
@@ -38,7 +38,7 @@ const AnimatedCard = React.forwardRef<HTMLDivElement, AnimatedCardProps>(
           "rounded-xl text-card-foreground transition-all duration-300 ease-out animate-fade-in relative overflow-hidden",
           getVariantStyles(),
           hover && "hover:shadow-[0_8px_30px_rgba(0,0,0,0.12)] hover:-translate-y-2 hover:scale-[1.02]",
-          interactive && "cursor-pointer hover:bg-neutral-50/50 active:scale-[0.98] active:translate-y-0",
+          interactive && "cursor-pointer hover:bg-muted/50 active:scale-[0.98] active:translate-y-0",
           glow && isHovered && "animate-glow",
           loading && "animate-pulse",
           className

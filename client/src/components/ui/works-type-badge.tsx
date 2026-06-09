@@ -9,7 +9,7 @@ export function WorksTypeBadge({ worksType, className }: WorksTypeBadgeProps) {
   if (!worksType) return (
     <span className={cn(
       "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
-      "bg-gray-50 text-gray-500 border-gray-200",
+      "bg-muted text-muted-foreground border-border",
       className
     )}>
       N/A
@@ -32,7 +32,7 @@ export function WorksTypeBadge({ worksType, className }: WorksTypeBadgeProps) {
     return (
       <span className={cn(
         "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
-        "bg-slate-100 text-slate-700 border-slate-200",
+        "bg-muted text-foreground border-border",
         className
       )}>
         Normal Works
@@ -43,7 +43,7 @@ export function WorksTypeBadge({ worksType, className }: WorksTypeBadgeProps) {
   return (
     <span className={cn(
       "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border",
-      "bg-gray-50 text-gray-500 border-gray-200",
+      "bg-muted text-muted-foreground border-border",
       className
     )}>
       N/A

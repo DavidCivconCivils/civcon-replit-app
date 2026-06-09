@@ -57,7 +57,7 @@ export default function SupplierAuditTrail() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
-          <p className="text-gray-500">Access denied. Admin or finance role required.</p>
+          <p className="text-muted-foreground">Access denied. Admin or finance role required.</p>
         </div>
       </div>
     );
@@ -95,7 +95,7 @@ export default function SupplierAuditTrail() {
       case 'updated': return 'bg-blue-100 text-blue-800';
       case 'deleted': return 'bg-red-100 text-red-800';
       case 'merged': return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
+      default: return 'bg-muted text-foreground';
     }
   };
 
@@ -109,7 +109,7 @@ export default function SupplierAuditTrail() {
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-2 text-gray-500">Loading audit trail...</p>
+          <p className="mt-2 text-muted-foreground">Loading audit trail...</p>
         </div>
       </div>
     );
@@ -121,7 +121,7 @@ export default function SupplierAuditTrail() {
         <div className="flex-1">
           <Label htmlFor="search">Search</Label>
           <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               id="search"
               placeholder="Search by supplier, user, field, or value..."
@@ -166,7 +166,7 @@ export default function SupplierAuditTrail() {
         </div>
       </div>
 
-      <div className="text-sm text-gray-600">
+      <div className="text-sm text-muted-foreground">
         Showing {filteredAuditTrail.length} of {auditTrail.length} audit entries
       </div>
 
@@ -187,7 +187,7 @@ export default function SupplierAuditTrail() {
           <TableBody>
             {filteredAuditTrail.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                   No audit entries found matching your criteria
                 </TableCell>
               </TableRow>
@@ -196,7 +196,7 @@ export default function SupplierAuditTrail() {
                 <TableRow key={entry.id}>
                   <TableCell className="font-mono text-sm">
                     <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4 text-gray-400" />
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
                       {formatDate(entry.timestamp)}
                     </div>
                   </TableCell>
@@ -224,10 +224,10 @@ export default function SupplierAuditTrail() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <User className="h-4 w-4 text-gray-400" />
+                      <User className="h-4 w-4 text-muted-foreground" />
                       <div>
                         <div className="font-medium text-sm">{entry.user.name}</div>
-                        <div className="text-xs text-gray-500">{entry.user.email}</div>
+                        <div className="text-xs text-muted-foreground">{entry.user.email}</div>
                       </div>
                     </div>
                   </TableCell>

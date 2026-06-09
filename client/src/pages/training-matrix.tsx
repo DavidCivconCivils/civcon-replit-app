@@ -105,7 +105,7 @@ export default function TrainingMatrix() {
       
       <div className="mt-8">
         {isLoading ? (
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+          <div className="bg-white dark:bg-muted rounded-lg shadow p-6">
             <div className="hidden md:block">
               <LoadingCardGrid cardCount={6} />
             </div>
@@ -236,14 +236,14 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6 md:p-8">
+    <div className="bg-white dark:bg-muted rounded-2xl shadow-sm border border-border dark:border-border p-6 md:p-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-8">
         <div>
-          <h1 className="text-4xl font-black text-gray-900 dark:text-white flex items-center gap-4">
+          <h1 className="text-4xl font-black text-foreground dark:text-white flex items-center gap-4">
             <GraduationCap className="h-12 w-12" />
             Training Matrix
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-3 text-base leading-relaxed">
+          <p className="text-muted-foreground dark:text-muted-foreground mt-3 text-base leading-relaxed">
             Manage employee certifications, track compliance, and schedule renewals
           </p>
         </div>
@@ -258,14 +258,14 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
           </button>
           <button 
             onClick={onAddTraining}
-            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
+            className="px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium"
             data-testid="button-add-training"
           >
             Add Certification
           </button>
           <button 
             onClick={handleGenerateReport}
-            className="px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
+            className="px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium"
             data-testid="button-generate-report"
           >
             Generate Report
@@ -273,7 +273,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-1 border-t border-gray-200 dark:border-gray-700 pt-6">
+      <div className="flex flex-col sm:flex-row gap-1 border-t border-border dark:border-border pt-6">
         <ViewTab
           label="Dashboard"
           icon={<CheckCircle2 className="h-5 w-5" />}
@@ -311,7 +311,7 @@ function ViewTab({ label, icon, active, onClick }: { label: string; icon: React.
         relative px-6 py-3 font-medium flex items-center justify-center gap-2 flex-1 sm:flex-initial
         ${active 
           ? "text-blue-600 dark:text-blue-400" 
-          : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+          : "text-muted-foreground dark:text-muted-foreground hover:text-foreground dark:hover:text-muted-foreground"
         }
       `}
       data-testid={`button-view-${label.toLowerCase().replace(' ', '-')}`}
@@ -375,8 +375,8 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
         />
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-8">
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Certification Overview</h2>
+      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm p-8">
+        <h2 className="text-2xl font-bold text-foreground dark:text-white mb-6">Certification Overview</h2>
         {certificationTypes.length === 0 ? (
           <EmptyState
             icon="🎓"
@@ -386,7 +386,7 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
             onAction={onAddTraining}
           />
         ) : (
-          <div className="text-center py-12 text-gray-600 dark:text-gray-400">
+          <div className="text-center py-12 text-muted-foreground dark:text-muted-foreground">
             <p className="text-lg">Certification breakdown will be displayed here based on {certificationTypes.length} certification types.</p>
           </div>
         )}
@@ -406,11 +406,11 @@ function MetricCard({ title, value, icon, status, subtitle, showAction, onAction
 }) {
   const styles = {
     neutral: {
-      card: 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700',
+      card: 'bg-white dark:bg-muted border-border dark:border-border',
       iconBg: 'bg-blue-500',
       iconRing: 'ring-blue-100 dark:ring-blue-900/50',
       iconShadow: 'shadow-blue-500/30',
-      number: 'text-gray-900 dark:text-white'
+      number: 'text-foreground dark:text-white'
     },
     warning: {
       card: 'bg-gradient-to-br from-orange-50 via-orange-50/50 to-white dark:from-orange-900/20 dark:to-gray-800 border-orange-300 dark:border-orange-700 ring-2 ring-orange-100 dark:ring-orange-900/50',
@@ -441,7 +441,7 @@ function MetricCard({ title, value, icon, status, subtitle, showAction, onAction
         </div>
       </div>
       
-      <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+      <p className="text-xs font-bold text-muted-foreground dark:text-muted-foreground uppercase tracking-wider mb-2">
         {title}
       </p>
       
@@ -449,7 +449,7 @@ function MetricCard({ title, value, icon, status, subtitle, showAction, onAction
         {value}
       </p>
       
-      <p className="text-sm text-gray-600 dark:text-gray-400 font-medium mb-3">
+      <p className="text-sm text-muted-foreground dark:text-muted-foreground font-medium mb-3">
         {subtitle}
       </p>
 
@@ -487,17 +487,17 @@ function EmptyState({
         </div>
       </div>
       
-      <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+      <h3 className="text-2xl font-bold text-foreground dark:text-white mb-3">
         {title}
       </h3>
       
-      <p className="text-base text-gray-600 dark:text-gray-400 text-center max-w-md mb-8 leading-relaxed">
+      <p className="text-base text-muted-foreground dark:text-muted-foreground text-center max-w-md mb-8 leading-relaxed">
         {description}
       </p>
       
       <button 
         onClick={onAction}
-        className="px-8 py-3.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-xl font-semibold text-lg"
+        className="px-8 py-3.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-xl font-semibold text-lg"
       >
         {actionLabel}
       </button>
@@ -550,21 +550,21 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-6">
+      <div className="bg-white dark:bg-muted rounded-2xl border border-border dark:border-border shadow-sm p-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="sm:col-span-2 lg:col-span-3 relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search employee name, role, or ID..."
-              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-gray-700 border-2 border-gray-200 dark:border-gray-600 rounded-xl text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:outline-none font-medium"
+              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-muted border-2 border-border dark:border-border rounded-xl text-foreground dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:outline-none font-medium"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-search-employees"
             />
           </div>
           <select
-            className="px-4 py-3.5 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:border-blue-500 focus:outline-none font-medium"
+            className="px-4 py-3.5 border-2 border-border dark:border-border rounded-xl bg-white dark:bg-muted text-foreground dark:text-white focus:border-blue-500 focus:outline-none font-medium"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             data-testid="select-status-filter"
@@ -576,11 +576,11 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
           </select>
         </div>
         <div className="flex items-center justify-between mt-4">
-          <p className="text-sm text-gray-600 dark:text-gray-400 font-medium">
-            Showing <span className="font-bold text-gray-900 dark:text-white">{filteredEmployees.length}</span> of <span className="font-bold text-gray-900 dark:text-white">{employees.length}</span> employees
+          <p className="text-sm text-muted-foreground dark:text-muted-foreground font-medium">
+            Showing <span className="font-bold text-foreground dark:text-white">{filteredEmployees.length}</span> of <span className="font-bold text-foreground dark:text-white">{employees.length}</span> employees
           </p>
           {employees.length === 0 && (
-            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
               </svg>
@@ -590,7 +590,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm overflow-hidden">
         {filteredEmployees.length === 0 ? (
           <EmptyState
             icon="👥"
@@ -602,12 +602,12 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
         ) : (
           <div className="table-container-responsive overflow-x-auto max-h-[70vh] overflow-y-auto">
             <table className="w-full min-w-[640px]">
-              <thead className="bg-gray-50 dark:bg-gray-900 border-b-2 border-gray-200 dark:border-gray-700">
+              <thead className="bg-muted dark:bg-muted border-b-2 border-border dark:border-border">
                 <tr>
-                  <th className="sticky left-0 top-0 z-20 bg-gray-50 dark:bg-gray-900 text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[200px]">Employee</th>
-                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-left px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Role</th>
-                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[120px]">Status</th>
-                  <th className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-900 text-center px-6 py-4 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Certifications</th>
+                  <th className="sticky left-0 top-0 z-20 bg-muted dark:bg-muted text-left px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[200px]">Employee</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-left px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[140px]">Role</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-center px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[120px]">Status</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-center px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[140px]">Certifications</th>
                 </tr>
               </thead>
               <tbody>
@@ -616,24 +616,24 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
                   return (
                     <tr
                       key={employee.id}
-                      className="group border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+                      className="group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
                       onClick={() => onEmployeeClick(employee)}
                       data-testid={`employee-row-${employee.id}`}
                     >
-                      <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-6 py-4 min-w-[200px]">
+                      <td className="sticky left-0 z-10 bg-white dark:bg-muted group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-6 py-4 min-w-[200px]">
                         <div>
-                          <p className="font-semibold text-gray-900 dark:text-white">{employee.firstName} {employee.lastName}</p>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">{employee.employeeNumber}</p>
+                          <p className="font-semibold text-foreground dark:text-white">{employee.firstName} {employee.lastName}</p>
+                          <p className="text-sm text-muted-foreground dark:text-muted-foreground">{employee.employeeNumber}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-gray-900 dark:text-white font-medium">{employee.role}</td>
+                      <td className="px-6 py-4 text-foreground dark:text-white font-medium">{employee.role}</td>
                       <td className="px-6 py-4 text-center">
                         <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
                           {employee.status}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">
-                        <span className="text-2xl font-black text-gray-900 dark:text-white">{empCerts.length}</span>
+                        <span className="text-2xl font-black text-foreground dark:text-white">{empCerts.length}</span>
                       </td>
                     </tr>
                   );
@@ -719,20 +719,20 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
 
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border-2 border-gray-200 dark:border-gray-700 shadow-sm p-6">
+      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm p-6">
         <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold text-foreground dark:text-white">
             Certification Schemes ({filteredSchemeData.length}{searchTerm && filteredSchemeData.length !== schemeData.length ? ` of ${schemeData.length}` : ''})
           </h2>
           
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search schemes, categories, variants..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-700 dark:text-white"
+              className="w-full pl-10 pr-4 py-2.5 border-2 border-border dark:border-border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-muted dark:text-white"
               data-testid="input-search-certifications"
             />
           </div>
@@ -752,26 +752,26 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
               <AccordionItem
                 key={schemeGroup.scheme}
                 value={schemeGroup.scheme}
-                className="border-2 border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden"
+                className="border-2 border-border dark:border-border rounded-xl overflow-hidden"
                 data-testid={`accordion-scheme-${schemeGroup.scheme}`}
               >
-                <AccordionTrigger className="px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 [&[data-state=open]]:bg-blue-50 dark:[&[data-state=open]]:bg-blue-900/20">
+                <AccordionTrigger className="px-6 py-4 hover:bg-muted dark:hover:bg-muted/50 [&[data-state=open]]:bg-blue-50 dark:[&[data-state=open]]:bg-blue-900/20">
                   <div className="flex items-center justify-between w-full pr-4">
                     <div className="flex items-center gap-4">
                       <Award className="h-6 w-6 text-blue-600 dark:text-blue-400" />
                       <div className="text-left">
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                        <h3 className="text-lg font-bold text-foreground dark:text-white">
                           {schemeGroup.scheme}
                         </h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                        <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                           {schemeGroup.totalTypes} certification type{schemeGroup.totalTypes !== 1 ? 's' : ''}
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-6">
                       <div className="text-right">
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Total Employees</p>
-                        <p className="text-2xl font-black text-gray-900 dark:text-white">
+                        <p className="text-xs text-muted-foreground dark:text-muted-foreground">Total Employees</p>
+                        <p className="text-2xl font-black text-foreground dark:text-white">
                           {schemeGroup.totalEmployees}
                         </p>
                       </div>
@@ -783,38 +783,38 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                     {/* Desktop Table View */}
                     <div className="hidden md:block table-container-responsive overflow-x-auto">
                       <table className="w-full min-w-[640px]">
-                        <thead className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                        <thead className="bg-muted dark:bg-muted border-b border-border dark:border-border">
                           <tr>
-                            <th className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[160px]">Category</th>
-                            <th className="text-left px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[140px]">Variant</th>
-                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[110px]">Validity</th>
-                            <th className="text-center px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[110px]">Employees</th>
-                            <th className="text-right px-4 py-3 text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider min-w-[100px]">Actions</th>
+                            <th className="sticky left-0 z-10 bg-muted dark:bg-muted text-left px-4 py-3 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[160px]">Category</th>
+                            <th className="text-left px-4 py-3 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[140px]">Variant</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[110px]">Validity</th>
+                            <th className="text-center px-4 py-3 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[110px]">Employees</th>
+                            <th className="text-right px-4 py-3 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[100px]">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
                           {schemeGroup.certTypes.map((certType) => (
                             <tr
                               key={certType.id}
-                              className="group border-b border-gray-100 dark:border-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
+                              className="group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
                               onClick={() => onCertTypeClick(certType)}
                               data-testid={`certification-row-${certType.id}`}
                             >
-                              <td className="sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-4 py-3 min-w-[160px]">
-                                <p className="font-semibold text-gray-900 dark:text-white">
+                              <td className="sticky left-0 z-10 bg-white dark:bg-muted group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-4 py-3 min-w-[160px]">
+                                <p className="font-semibold text-foreground dark:text-white">
                                   {certType.category || '-'}
                                 </p>
                               </td>
                               <td className="px-4 py-3">
-                                <p className="text-gray-700 dark:text-gray-300">
+                                <p className="text-foreground dark:text-muted-foreground">
                                   {certType.variant || '-'}
                                 </p>
                               </td>
-                              <td className="px-4 py-3 text-center text-gray-900 dark:text-white font-medium">
+                              <td className="px-4 py-3 text-center text-foreground dark:text-white font-medium">
                                 {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
                               </td>
                               <td className="px-4 py-3 text-center">
-                                <span className="text-xl font-black text-gray-900 dark:text-white">
+                                <span className="text-xl font-black text-foreground dark:text-white">
                                   {certType.employeeCount}
                                 </span>
                               </td>
@@ -832,17 +832,17 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                       {schemeGroup.certTypes.map((certType) => (
                         <div
                           key={certType.id}
-                          className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 cursor-pointer"
+                          className="bg-white dark:bg-muted border border-border dark:border-border rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 cursor-pointer"
                           onClick={() => onCertTypeClick(certType)}
                           data-testid={`certification-card-${certType.id}`}
                         >
                           <div className="flex justify-between items-start mb-2">
                             <div className="flex-1">
-                              <p className="font-semibold text-gray-900 dark:text-white">
+                              <p className="font-semibold text-foreground dark:text-white">
                                 {certType.category || 'Uncategorized'}
                               </p>
                               {certType.variant && (
-                                <p className="text-sm text-gray-600 dark:text-gray-400">
+                                <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                                   {certType.variant}
                                 </p>
                               )}
@@ -851,16 +851,16 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                               <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />
                             </div>
                           </div>
-                          <div className="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
+                          <div className="flex justify-between items-center pt-2 border-t border-border dark:border-border">
                             <div>
-                              <p className="text-xs text-gray-500 dark:text-gray-400">Validity</p>
-                              <p className="font-semibold text-gray-900 dark:text-white">
+                              <p className="text-xs text-muted-foreground dark:text-muted-foreground">Validity</p>
+                              <p className="font-semibold text-foreground dark:text-white">
                                 {certType.validityPeriodMonths ? `${certType.validityPeriodMonths} months` : '-'}
                               </p>
                             </div>
                             <div className="text-right">
-                              <p className="text-xs text-gray-500 dark:text-gray-400">Employees</p>
-                              <p className="text-xl font-black text-gray-900 dark:text-white">
+                              <p className="text-xs text-muted-foreground dark:text-muted-foreground">Employees</p>
+                              <p className="text-xl font-black text-foreground dark:text-white">
                                 {certType.employeeCount}
                               </p>
                             </div>
@@ -977,7 +977,7 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
       onClick={onClose}
     >
       <div 
-        className="bg-white dark:bg-gray-800 rounded-2xl max-w-md w-full p-6 shadow-xl"
+        className="bg-white dark:bg-muted rounded-2xl max-w-md w-full p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-4 mb-4">
@@ -985,10 +985,10 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
             <XCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
           </div>
           <div className="flex-1">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">
+            <h3 className="text-xl font-bold text-foreground dark:text-white mb-1">
               Delete {certType.name}?
             </h3>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-muted-foreground dark:text-muted-foreground">
               This will permanently delete this certification type and remove it from all {certType.employeeCount} employee{certType.employeeCount !== 1 ? 's' : ''}.
             </p>
           </div>
@@ -1004,7 +1004,7 @@ function DeleteCertificationDialog({ certType, isOpen, onClose }: {
           <button
             onClick={onClose}
             disabled={isDeleting}
-            className="flex-1 px-4 py-2.5 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg font-semibold disabled:opacity-50"
+            className="flex-1 px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:bg-muted dark:hover:bg-muted rounded-lg font-semibold disabled:opacity-50"
           >
             Cancel
           </button>

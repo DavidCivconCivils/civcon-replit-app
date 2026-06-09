@@ -327,7 +327,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                           <Badge 
                             key={cat} 
                             variant="secondary" 
-                            className="px-3 py-1.5 text-sm bg-gray-100 hover:bg-gray-200 text-gray-800"
+                            className="px-3 py-1.5 text-sm bg-muted hover:bg-muted text-foreground"
                           >
                             {cat}
                             <button
@@ -375,27 +375,27 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                       </div>
                       
                       {showSuggestions && (
-                        <div className="absolute z-50 w-full max-w-[calc(100vw-2rem)] mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                        <div className="absolute z-50 w-full max-w-[calc(100vw-2rem)] mt-1 bg-white dark:bg-muted border border-border dark:border-border rounded-md shadow-lg max-h-48 overflow-y-auto">
                           {isLoadingSuppliers ? (
-                            <div className="px-3 py-2 text-sm text-gray-500">Loading categories...</div>
+                            <div className="px-3 py-2 text-sm text-muted-foreground">Loading categories...</div>
                           ) : filteredSuggestions.length > 0 ? (
                             filteredSuggestions.map((cat) => (
                               <button
                                 key={cat}
                                 type="button"
                                 onClick={() => addCategory(cat)}
-                                className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 focus:bg-gray-100 dark:focus:bg-gray-700 focus:outline-none"
+                                className="w-full px-3 py-2 text-left text-sm hover:bg-muted dark:hover:bg-muted focus:bg-muted dark:focus:bg-muted focus:outline-none"
                                 data-testid={`suggestion-${cat.replace(/\s+/g, '-').toLowerCase()}`}
                               >
                                 {cat}
                               </button>
                             ))
                           ) : categoryInput.trim() ? (
-                            <div className="px-3 py-2 text-sm text-gray-500">
+                            <div className="px-3 py-2 text-sm text-muted-foreground">
                               No matching categories. Press Enter or click Add to create "{categoryInput.trim()}"
                             </div>
                           ) : (
-                            <div className="px-3 py-2 text-sm text-gray-500">Start typing to search categories</div>
+                            <div className="px-3 py-2 text-sm text-muted-foreground">Start typing to search categories</div>
                           )}
                         </div>
                       )}

@@ -51,7 +51,7 @@ export function StatsCard({
             <div 
               className={cn(
                 "w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center flex-shrink-0",
-                "bg-gray-50"
+                "bg-muted"
               )}
             >
               <Icon className={cn("w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6", getTrendColor())} />
@@ -59,12 +59,12 @@ export function StatsCard({
             
             <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
               {/* Card header - fluid text */}
-              <p className="text-xs sm:text-sm font-medium text-gray-500 truncate">{title}</p>
+              <p className="text-xs sm:text-sm font-medium text-muted-foreground truncate">{title}</p>
               
               {/* Metric number - fluid typography */}
               <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
                 <div 
-                  className="font-bold text-gray-900 truncate" 
+                  className="font-bold text-foreground truncate" 
                   style={{ fontSize: 'clamp(1.125rem, calc(2vw + 0.75rem), 2.25rem)' }}
                 >
                   {value}
@@ -85,7 +85,7 @@ export function StatsCard({
               
               {/* Descriptive text - fluid */}
               {description && (
-                <p className="text-[11px] sm:text-xs md:text-[13px] text-gray-400 truncate">{description}</p>
+                <p className="text-[11px] sm:text-xs md:text-[13px] text-muted-foreground truncate">{description}</p>
               )}
             </div>
           </div>

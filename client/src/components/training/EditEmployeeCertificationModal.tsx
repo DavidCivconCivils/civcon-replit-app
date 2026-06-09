@@ -100,23 +100,23 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div 
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
+          <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Edit Certification</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                <h2 className="text-2xl font-bold text-foreground dark:text-white">Edit Certification</h2>
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   Update {certification.certificationType.name} details
                 </p>
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >
-                <X className="w-6 h-6 text-gray-400" />
+                <X className="w-6 h-6 text-muted-foreground" />
               </button>
             </div>
           </div>
@@ -143,7 +143,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Certificate Number
                 </label>
                 <input
@@ -151,7 +151,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                   name="certificateNumber"
                   value={formData.certificateNumber}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   placeholder="e.g., CERT-12345"
                   data-testid="input-certificate-number"
                 />
@@ -159,7 +159,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Issue Date <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -168,13 +168,13 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                     value={formData.issueDate}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-issue-date"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Expiry Date <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -183,14 +183,14 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                     value={formData.expiryDate}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-expiry-date"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Status <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -198,7 +198,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                   value={formData.status}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="select-status"
                 >
                   <option value="Valid">Valid</option>
@@ -209,7 +209,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Document URL
                 </label>
                 <input
@@ -217,14 +217,14 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                   name="documentUrl"
                   value={formData.documentUrl}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   placeholder="https://example.com/certificate.pdf"
                   data-testid="input-document-url"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Notes
                 </label>
                 <textarea
@@ -232,7 +232,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
                   value={formData.notes}
                   onChange={handleChange}
                   rows={3}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white resize-none"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white resize-none"
                   placeholder="Add any additional notes..."
                   data-testid="textarea-notes"
                 />
@@ -243,7 +243,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-6 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-xl font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                className="flex-1 px-6 py-3 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground rounded-xl font-semibold hover:bg-muted dark:hover:bg-muted transition-colors"
                 data-testid="button-cancel"
               >
                 Cancel

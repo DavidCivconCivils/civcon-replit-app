@@ -134,6 +134,19 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
   const watchedSubcontractorId = form.watch("subcontractorId");
 
+  // Dirty-close guard: warn before the tab is closed/refreshed/navigated away
+  // from with unsaved changes, to prevent silent loss of a part-filled form.
+  const isFormDirty = form.formState.isDirty;
+  useEffect(() => {
+    if (!isFormDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isFormDirty]);
+
   const { data: complianceStatus } = useQuery<{ compliant: boolean; issues: string[] } | null>({
     queryKey: ['/api/subcontractors', watchedSubcontractorId, 'compliance'],
     queryFn: async () => {
@@ -656,7 +669,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Add new supplier item mutation
   const addItemMutation = useMutation({
-    mutationFn: async (data: AddItemFormValues & { supplierId: number }) => {
+    mutationFn: async (data: AddItemFormValues & { supplierId: number; itemName?: string }) => {
       return await apiRequest("POST", `/api/suppliers/${data.supplierId}/items`, data);
     },
     onSuccess: (newItem: any) => {
@@ -683,7 +696,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue(`items.${index}.description`, itemToAdd.description, {
           shouldValidate: true,
         });
-        form.setValue(`items.${index}.unitPrice`, itemToAdd.unitPrice, {
+        form.setValue(`items.${index}.unitPrice`, Number(itemToAdd.unitPrice), {
           shouldValidate: true,
         });
         form.setValue(`items.${index}.unit`, itemToAdd.unit, {
@@ -746,7 +759,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       itemName: itemToAdd.description,
       description: itemToAdd.description,
       unit: itemToAdd.unit,
-      unitPrice: parseFloat(itemToAdd.unitPrice) || 0
+      unitPrice: String(parseFloat(itemToAdd.unitPrice) || 0)
     });
   };
 
@@ -759,7 +772,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   return (
     <div className="space-y-6 w-full">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h2 className="text-xl sm:text-2xl font-bold text-neutral-text">Create Purchase Requisition</h2>
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground">Create Purchase Requisition</h2>
         <Button 
           variant="outline" 
           onClick={() => setPreviewVisible(true)}
@@ -772,7 +785,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="w-full">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="mb-4 bg-neutral-secondary border w-full h-auto">
+            <TabsList className="mb-4 bg-muted border w-full h-auto">
               <TabsTrigger value="basic-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Basic Info</TabsTrigger>
               <TabsTrigger value="items-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Items & Delivery</TabsTrigger>
               <TabsTrigger value="delivery-info" className="text-xs sm:text-sm px-2 py-2 whitespace-nowrap">Review & Submit</TabsTrigger>
@@ -780,11 +793,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
             {/* Basic Info Tab */}
             <TabsContent value="basic-info" className="space-y-4 w-full">
-              <h3 className="text-lg font-medium text-neutral-text">Basic Information</h3>
+              <h3 className="text-lg font-medium text-foreground">Basic Information</h3>
 
               {/* Requisition type toggle */}
-              <div className="flex items-center gap-6 p-3 bg-neutral-secondary rounded-md border">
-                <span className="text-sm font-medium text-neutral-text">Requisition for:</span>
+              <div className="flex items-center gap-6 p-3 bg-muted rounded-md border">
+                <span className="text-sm font-medium text-foreground">Requisition for:</span>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="radio"
@@ -821,7 +834,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Works Type <span className="text-red-500">*</span></FormLabel>
-                    <div className="flex items-center gap-6 p-3 bg-neutral-secondary rounded-md border">
+                    <div className="flex items-center gap-6 p-3 bg-muted rounded-md border">
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="radio"
@@ -840,7 +853,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           onChange={() => field.onChange("ce")}
                           className="w-4 h-4"
                         />
-                        <span className="text-sm font-medium">CE <span className="text-neutral-textLight font-normal">(Compensation Event)</span></span>
+                        <span className="text-sm font-medium">CE <span className="text-muted-foreground font-normal">(Compensation Event)</span></span>
                       </label>
                     </div>
                     <FormMessage />
@@ -1050,31 +1063,31 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
             {/* Items & Delivery Tab */}
             <TabsContent value="items-info" className="space-y-4 w-full">
-              <h3 className="text-lg font-medium text-neutral-text">Items & Delivery Information</h3>
+              <h3 className="text-lg font-medium text-foreground">Items & Delivery Information</h3>
 
               {/* Items Table */}
               <div className="mt-4">
-                <h4 className="text-md font-medium text-neutral-text mb-2">Requisition Items</h4>
+                <h4 className="text-md font-medium text-foreground mb-2">Requisition Items</h4>
 
                 {/* Desktop Table View */}
                 <div className="hidden md:block border rounded-md">
                   <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-neutral-secondary">
-                    <thead className="bg-neutral-secondary">
+                    <table className="min-w-full divide-y divide-border">
+                    <thead className="bg-muted">
                       <tr>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider w-12">#</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
-                        <th className="px-4 py-3 text-center text-xs font-medium text-neutral-textLight tracking-wider w-16">Action</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider w-12">#</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider">Description</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider">Quantity</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider">Unit</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider">Unit Price</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider">Total</th>
+                        <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider w-16">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-neutral-secondary">
+                    <tbody className="bg-white divide-y divide-border">
                       {fields.map((field, index) => (
                         <tr key={field.id}>
-                          <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">{index + 1}</td>
+                          <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground text-center">{index + 1}</td>
                           <td className="px-4 py-2 static">
                             <FormField
                               control={form.control}
@@ -1102,7 +1115,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       setDropdownOpen(index);
                                     }}
                                     placeholder="Type to search items or add new..."
-                                    className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                    className="w-full h-10 px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                   />
 
                                   {dropdownOpen === index && (
@@ -1122,11 +1135,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                               filteredItems.map((item) => (
                                                 <div
                                                   key={item.id}
-                                                  className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0"
+                                                  className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-border last:border-b-0"
                                                   onMouseDown={(e) => {
                                                     e.preventDefault();
                                                     field.onChange(item.itemName);
-                                                    form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", {
+                                                    form.setValue(`items.${index}.unitPrice`, Number(item.unitPrice) || 0, {
                                                       shouldValidate: true,
                                                     });
                                                     form.setValue(`items.${index}.unit`, item.unit || "Each", {
@@ -1136,12 +1149,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                     setDropdownOpen(null);
                                                   }}
                                                 >
-                                                  <div className="font-medium text-neutral-900">{item.itemName}</div>
-                                                  <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
+                                                  <div className="font-medium text-foreground">{item.itemName}</div>
+                                                  <div className="text-xs text-muted-foreground mt-1">£{item.unitPrice} per {item.unit}</div>
                                                 </div>
                                               ))
                                             ) : (
-                                              <div className="px-4 py-3 text-sm text-neutral-500 text-center">
+                                              <div className="px-4 py-3 text-sm text-muted-foreground text-center">
                                                 {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
                                               </div>
                                             )}
@@ -1157,7 +1170,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                     index,
                                                     description: field.value,
                                                     unit: form.getValues(`items.${index}.unit`) || "Each",
-                                                    unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                    unitPrice: String(form.getValues(`items.${index}.unitPrice`) ?? "0")
                                                   });
                                                   setShowAddItemDialog(true);
                                                   setDropdownOpen(null);
@@ -1187,7 +1200,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   type="number" 
                                   min="0.01"
                                   step="0.01"
-                                  className="block w-20 border-0 p-0 focus:ring-0 text-sm text-neutral-text text-center mx-auto" 
+                                  className="block w-20 border-0 p-0 focus:ring-0 text-sm text-foreground text-center mx-auto" 
                                   placeholder="Qty"
                                   onChange={(e) => {
                                     field.onChange(parseFloat(e.target.value) || 0);
@@ -1223,7 +1236,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       setDropdownOpen(`unit-${index}`);
                                     }}
                                     placeholder="Select or search unit..."
-                                    className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
+                                    className="w-full h-10 px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-center"
                                   />
 
                                   <DropdownPortal
@@ -1244,7 +1257,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                       .map((unit) => (
                                         <div
                                           key={unit}
-                                          className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0 text-center"
+                                          className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-border last:border-b-0 text-center"
                                           onMouseDown={(e) => {
                                             e.preventDefault();
                                             field.onChange(unit);
@@ -1288,7 +1301,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   type="number"
                                   step="0.01"
                                   min="0" 
-                                  className="block w-24 border-0 p-0 focus:ring-0 text-sm text-neutral-text text-center mx-auto" 
+                                  className="block w-24 border-0 p-0 focus:ring-0 text-sm text-foreground text-center mx-auto" 
                                   placeholder="0.00"
                                   onChange={(e) => {
                                     field.onChange(e);
@@ -1298,8 +1311,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                               )}
                             />
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text text-center">
-                            {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
+                          <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground text-center">
+                            {formatCurrency(Number(watchedItems[index]?.totalPrice || 0))}
                           </td>
                           <td className="px-4 py-2 whitespace-nowrap text-center">
                             <Button 
@@ -1341,9 +1354,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 {/* Mobile Card View */}
                 <div className="md:hidden space-y-4">
                   {fields.map((field, index) => (
-                    <div key={field.id} className="bg-white border border-neutral-200 rounded-lg p-4">
+                    <div key={field.id} className="bg-white border border-border rounded-lg p-4">
                       <div className="flex justify-between items-start mb-3">
-                        <span className="text-sm font-medium text-neutral-500">Item #{index + 1}</span>
+                        <span className="text-sm font-medium text-muted-foreground">Item #{index + 1}</span>
                         {fields.length > 1 && (
                           <Button
                             type="button"
@@ -1364,7 +1377,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           name={`items.${index}.description`}
                           render={({ field }) => (
                             <div>
-                              <label className="text-sm font-medium text-neutral-700 mb-1 block">Description</label>
+                              <label className="text-sm font-medium text-foreground mb-1 block">Description</label>
                               <div>
                                 <input
                                   ref={(el) => {
@@ -1382,7 +1395,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                   }}
                                   onFocus={() => setDropdownOpen(`mobile-${index}`)}
                                   placeholder="Type to search items or add new..."
-                                  className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                  className="w-full h-10 px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
 
                                 {dropdownOpen === `mobile-${index}` && (
@@ -1402,22 +1415,22 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                             filteredItems.map((item) => (
                                         <div
                                           key={item.id}
-                                          className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-neutral-100 last:border-b-0"
+                                          className="px-4 py-3 text-sm cursor-pointer hover:bg-blue-50 border-b border-border last:border-b-0"
                                           onMouseDown={(e) => {
                                             e.preventDefault();
                                             field.onChange(item.itemName);
-                                            form.setValue(`items.${index}.unitPrice`, item.unitPrice?.toString() || "0", { shouldValidate: true });
+                                            form.setValue(`items.${index}.unitPrice`, Number(item.unitPrice) || 0, { shouldValidate: true });
                                             form.setValue(`items.${index}.unit`, item.unit || "Each", { shouldValidate: true });
                                             calculateTotals();
                                             setDropdownOpen(null);
                                           }}
                                         >
-                                          <div className="font-medium text-neutral-900">{item.itemName}</div>
-                                          <div className="text-xs text-neutral-500 mt-1">£{item.unitPrice} per {item.unit}</div>
+                                          <div className="font-medium text-foreground">{item.itemName}</div>
+                                          <div className="text-xs text-muted-foreground mt-1">£{item.unitPrice} per {item.unit}</div>
                                         </div>
                                       ))
                                   ) : (
-                                    <div className="px-4 py-3 text-sm text-neutral-500 text-center">
+                                    <div className="px-4 py-3 text-sm text-muted-foreground text-center">
                                       {supplierItems === undefined ? 'Loading items...' : 'No items found in catalog'}
                                     </div>
                                   )}
@@ -1433,7 +1446,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                                   index,
                                                   description: field.value,
                                                   unit: form.getValues(`items.${index}.unit`) || "Each",
-                                                  unitPrice: form.getValues(`items.${index}.unitPrice`) || "0"
+                                                  unitPrice: String(form.getValues(`items.${index}.unitPrice`) ?? "0")
                                                 });
                                                 setShowAddItemDialog(true);
                                                 setDropdownOpen(null);
@@ -1460,7 +1473,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             name={`items.${index}.quantity`}
                             render={({ field }) => (
                               <div>
-                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Quantity</label>
+                                <label className="text-sm font-medium text-foreground mb-1 block">Quantity</label>
                                 <Input 
                                   {...field} 
                                   type="number" 
@@ -1482,13 +1495,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             name={`items.${index}.unit`}
                             render={({ field }) => (
                               <div>
-                                <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit</label>
+                                <label className="text-sm font-medium text-foreground mb-1 block">Unit</label>
                                 <input
                                   type="text"
                                   value={field.value || ""}
                                   onChange={(e) => field.onChange(e.target.value)}
                                   placeholder="Unit"
-                                  className="w-full h-10 px-3 py-2 text-sm border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                                  className="w-full h-10 px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                                 />
                               </div>
                             )}
@@ -1501,7 +1514,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           name={`items.${index}.unitPrice`}
                           render={({ field }) => (
                             <div>
-                              <label className="text-sm font-medium text-neutral-700 mb-1 block">Unit Price</label>
+                              <label className="text-sm font-medium text-foreground mb-1 block">Unit Price</label>
                               <Input 
                                 {...field} 
                                 type="number" 
@@ -1519,11 +1532,11 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         />
 
                         {/* Total Price Display */}
-                        <div className="pt-2 border-t border-neutral-100">
+                        <div className="pt-2 border-t border-border">
                           <div className="flex justify-between items-center text-sm">
-                            <span className="font-medium text-neutral-700">Item Total:</span>
-                            <span className="font-medium text-neutral-900">
-                              {formatCurrency(parseFloat(watchedItems[index]?.totalPrice || "0"))}
+                            <span className="font-medium text-foreground">Item Total:</span>
+                            <span className="font-medium text-foreground">
+                              {formatCurrency(Number(watchedItems[index]?.totalPrice || 0))}
                             </span>
                           </div>
                         </div>
@@ -1532,10 +1545,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                   ))}
 
                   {/* Total for Mobile */}
-                  <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
+                  <div className="bg-muted border border-border rounded-lg p-4">
                     <div className="flex justify-between items-center">
-                      <span className="text-lg font-semibold text-neutral-900">Total:</span>
-                      <span className="text-lg font-semibold text-neutral-900">
+                      <span className="text-lg font-semibold text-foreground">Total:</span>
+                      <span className="text-lg font-semibold text-foreground">
                         {formatCurrency(parseFloat(form.watch("totalAmount")))}
                       </span>
                     </div>
@@ -1553,7 +1566,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               </div>
 
               <div className="mt-6">
-                <h4 className="text-md font-medium text-neutral-text mb-2">Delivery Information</h4>
+                <h4 className="text-md font-medium text-foreground mb-2">Delivery Information</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -1726,7 +1739,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                           <Input 
                             {...field} 
                             readOnly={watchedDeliveryMethod === "collected"}
-                            className={watchedDeliveryMethod === "collected" ? "bg-neutral-100" : ""}
+                            className={watchedDeliveryMethod === "collected" ? "bg-muted" : ""}
                             placeholder={watchedDeliveryMethod === "delivered" ? "Project address will be prefilled, but you can edit it" : "Collection address"}
                           />
                         </FormControl>
@@ -1745,7 +1758,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                             {watchedDeliveryMethod === "collected" ? "Collection Instructions" : "Delivery Instructions"}
                           </FormLabel>
                           <FormControl>
-                            <Textarea rows={3} {...field} />
+                            <Textarea rows={3} {...field} value={field.value ?? ""} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -1781,9 +1794,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
             {/* Review & Submit Tab */}
             <TabsContent value="delivery-info" className="space-y-6 w-full">
-              <h3 className="text-lg font-medium text-neutral-text">Review & Submit</h3>
+              <h3 className="text-lg font-medium text-foreground">Review & Submit</h3>
 
-              <div className="bg-neutral-background p-4 rounded-md shadow-sm border">
+              <div className="bg-background p-4 rounded-md shadow-sm border">
                 <h4 className="text-md font-medium mb-2">Requisition Summary</h4>
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1833,8 +1846,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
                     {/* Desktop Table View */}
                     <div className="hidden sm:block overflow-x-auto">
-                      <table className="min-w-full border border-neutral-secondary">
-                        <thead className="bg-neutral-secondary">
+                      <table className="min-w-full border border-border">
+                        <thead className="bg-muted">
                           <tr>
                             <th className="px-2 py-1 text-left text-xs">#</th>
                             <th className="px-2 py-1 text-left text-xs">Description</th>
@@ -1846,13 +1859,13 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         </thead>
                         <tbody>
                           {form.getValues("items").map((item, idx) => (
-                            <tr key={idx} className="border-b border-neutral-secondary">
+                            <tr key={idx} className="border-b border-border">
                               <td className="px-2 py-1 text-xs">{idx + 1}</td>
                               <td className="px-2 py-1 text-xs">{item.description}</td>
                               <td className="px-2 py-1 text-xs">{item.quantity}</td>
                               <td className="px-2 py-1 text-xs">{item.unit}</td>
-                              <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.unitPrice))}</td>
-                              <td className="px-2 py-1 text-xs">{formatCurrency(parseFloat(item.totalPrice))}</td>
+                              <td className="px-2 py-1 text-xs">{formatCurrency(Number(item.unitPrice))}</td>
+                              <td className="px-2 py-1 text-xs">{formatCurrency(Number(item.totalPrice))}</td>
                             </tr>
                           ))}
                           <tr>
@@ -1868,26 +1881,26 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     {/* Mobile Card View */}
                     <div className="sm:hidden space-y-3">
                       {form.getValues("items").map((item, idx) => (
-                        <div key={idx} className="bg-white border border-neutral-200 rounded-lg p-3">
+                        <div key={idx} className="bg-white border border-border rounded-lg p-3">
                           <div className="flex justify-between items-start mb-2">
-                            <span className="text-sm font-medium text-neutral-500">Item #{idx + 1}</span>
-                            <span className="text-sm font-medium text-neutral-900">
-                              {formatCurrency(parseFloat(item.totalPrice))}
+                            <span className="text-sm font-medium text-muted-foreground">Item #{idx + 1}</span>
+                            <span className="text-sm font-medium text-foreground">
+                              {formatCurrency(Number(item.totalPrice))}
                             </span>
                           </div>
                           <div className="space-y-1">
-                            <div className="text-sm font-medium text-neutral-900">{item.description}</div>
-                            <div className="text-xs text-neutral-600">
-                              {item.quantity} × {item.unit} @ {formatCurrency(parseFloat(item.unitPrice))}
+                            <div className="text-sm font-medium text-foreground">{item.description}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {item.quantity} × {item.unit} @ {formatCurrency(Number(item.unitPrice))}
                             </div>
                           </div>
                         </div>
                       ))}
 
-                      <div className="bg-neutral-100 border border-neutral-200 rounded-lg p-3">
+                      <div className="bg-muted border border-border rounded-lg p-3">
                         <div className="flex justify-between items-center">
-                          <span className="text-sm font-semibold text-neutral-900">Total:</span>
-                          <span className="text-sm font-semibold text-neutral-900">
+                          <span className="text-sm font-semibold text-foreground">Total:</span>
+                          <span className="text-sm font-semibold text-foreground">
                             {formatCurrency(parseFloat(form.getValues("totalAmount")))}
                           </span>
                         </div>
@@ -1912,7 +1925,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                       <FormLabel>
                         I agree to the terms and conditions <span className="text-red-500">*</span>
                       </FormLabel>
-                      <p className="text-sm text-neutral-textLight">
+                      <p className="text-sm text-muted-foreground">
                         By submitting this requisition, I confirm that all details are accurate and the items are required for the specified project.
                       </p>
                     </div>
@@ -1984,8 +1997,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 requestDate: form.getValues("requestDate"),
                 deliveryDate: form.getValues("deliveryDate"),
                 deliveryAddress: form.getValues("deliveryAddress"),
-                deliveryInstructions: form.getValues("deliveryInstructions"),
-                items: form.getValues("items"),
+                deliveryInstructions: form.getValues("deliveryInstructions") ?? "",
+                items: form.getValues("items").map((item) => ({
+                  ...item,
+                  unitPrice: String(item.unitPrice),
+                  totalPrice: String(item.totalPrice),
+                })),
                 totalAmount: form.getValues("totalAmount"),
                 status: "Draft",
                 requestedById: user?.id || "",

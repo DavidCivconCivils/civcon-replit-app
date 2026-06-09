@@ -4,6 +4,7 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ThemeProvider } from "@/components/theme-provider";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useDeploymentReload } from "@/hooks/useDeploymentReload";
 import { clientErrorLogger } from "@/lib/errorLogger";
@@ -15,6 +16,7 @@ import SupplierItems from "@/pages/supplier-items";
 import Catalog from "@/pages/catalog";
 import Subcontractors from "@/pages/subcontractors";
 import Requisitions from "@/pages/requisitions";
+import AwaitingFC from "@/pages/awaiting-fc";
 import Orders from "@/pages/orders";
 import Reports from "@/pages/reports";
 import EmailTracking from "@/pages/email-tracking";
@@ -100,6 +102,12 @@ function Router() {
         </MainLayout>
       </Route>
 
+      <Route path="/awaiting-fc">
+        <MainLayout>
+          <ProtectedRoute component={AwaitingFC} />
+        </MainLayout>
+      </Route>
+
       <Route path="/orders">
         <MainLayout>
           <ProtectedRoute component={Orders} />
@@ -167,17 +175,19 @@ function SessionTimeoutWrapper({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <SessionTimeoutWrapper>
-          <TooltipProvider>
-            <WebSocketProvider />
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </SessionTimeoutWrapper>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <SessionTimeoutWrapper>
+            <TooltipProvider>
+              <WebSocketProvider />
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </SessionTimeoutWrapper>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

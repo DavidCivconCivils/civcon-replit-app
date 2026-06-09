@@ -1,3 +1,4 @@
+// @ts-expect-error - no types for intuit-oauth
 import OAuthClient from 'intuit-oauth';
 import { storage } from './storage';
 

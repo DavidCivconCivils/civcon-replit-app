@@ -1,6 +1,11 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { initTheme, ThemeProvider } from "./components/theme-provider";
+
+// Apply the persisted theme before React renders to avoid a flash of the
+// wrong color scheme.
+initTheme();
 
 const rootElement = document.getElementById("root")!;
 rootElement.classList.remove("loading-fallback");
@@ -20,4 +25,8 @@ ogType.setAttribute('property', 'og:type');
 ogType.content = 'website';
 document.head.appendChild(ogType);
 
-createRoot(rootElement).render(<App />);
+createRoot(rootElement).render(
+  <ThemeProvider>
+    <App />
+  </ThemeProvider>,
+);

@@ -34,7 +34,7 @@ const LoadingSkeleton = React.forwardRef<HTMLDivElement, LoadingSkeletonProps>(
             <div
               key={index}
               className={cn(
-                "bg-gray-200 animate-pulse",
+                "bg-muted animate-pulse",
                 getVariantStyles(),
                 animate && "shimmer-effect",
                 index === lines - 1 && "w-3/4" // Last line is shorter
@@ -50,7 +50,7 @@ const LoadingSkeleton = React.forwardRef<HTMLDivElement, LoadingSkeletonProps>(
       <div
         ref={ref}
         className={cn(
-          "bg-gray-200 animate-pulse",
+          "bg-muted animate-pulse",
           getVariantStyles(),
           animate && "shimmer-effect",
           className

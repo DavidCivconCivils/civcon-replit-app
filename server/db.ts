@@ -21,9 +21,20 @@ if (!process.env.DATABASE_URL) {
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined,
+  // Fail fast instead of hanging forever if Postgres is unreachable/asleep.
+  // Without this, a stuck connection silently stalls boot and the Replit
+  // workflow times out waiting for port 5000 ("artifact encountered an error").
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
 });
 
 export const db = drizzle(pool, { schema });
 
 // Startup banner so it's obvious which driver the running process uses.
 console.log('[db] Connected via node-postgres (pg) driver — neon-http disabled');
+
+// Non-blocking connectivity check so a DB problem surfaces as a clear log line
+// at boot rather than a silent hang on the first query.
+pool.query('SELECT 1')
+  .then(() => console.log('[db] connectivity check OK'))
+  .catch((err) => console.error('[db] CONNECTIVITY CHECK FAILED:', err?.message || err));

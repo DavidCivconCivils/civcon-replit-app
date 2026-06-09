@@ -214,7 +214,7 @@ export default function CompliancePage() {
           <ShieldCheck className="h-8 w-8 text-primary" />
           <div>
             <h1 className="text-2xl font-bold">Compliance Management</h1>
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-muted-foreground">
               Track insurance documents and receive expiry reminders
             </p>
           </div>
@@ -262,8 +262,8 @@ export default function CompliancePage() {
           </CardHeader>
           <CardContent>
             {documents.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <ShieldCheck className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <div className="text-center py-12 text-muted-foreground">
+                <ShieldCheck className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-sm">No insurance documents found.</p>
                 {canWrite && (
                   <Button
@@ -337,41 +337,41 @@ export default function CompliancePage() {
                 <div className="md:hidden">
                   <MobileCardList>
                     {documents.map((doc) => (
-                      <MobileCardItem key={doc.id} className="bg-white border border-slate-100 rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
+                      <MobileCardItem key={doc.id} className="bg-white border border-border rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
                         <div className="space-y-3">
                           <div className="flex justify-between items-start gap-3">
                             <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-800 truncate">{doc.name}</p>
-                              <p className="text-xs text-slate-500 mt-0.5">{doc.type}</p>
+                              <p className="text-sm font-semibold text-foreground truncate">{doc.name}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5">{doc.type}</p>
                             </div>
                             <DaysRemainingBadge expiryDate={doc.expiryDate} />
                           </div>
 
                           <div className="grid grid-cols-2 gap-3 text-xs">
                             <div>
-                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Expiry Date</p>
-                              <p className="text-slate-700 mt-0.5">{formatDate(doc.expiryDate)}</p>
+                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Expiry Date</p>
+                              <p className="text-foreground mt-0.5">{formatDate(doc.expiryDate)}</p>
                             </div>
                             <div>
-                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Start Date</p>
-                              <p className="text-slate-700 mt-0.5">{formatDate(doc.startDate)}</p>
+                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Start Date</p>
+                              <p className="text-foreground mt-0.5">{formatDate(doc.startDate)}</p>
                             </div>
                             <div>
-                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Policy Number</p>
-                              <p className="text-slate-700 mt-0.5 truncate">{doc.policyNumber || "-"}</p>
+                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Policy Number</p>
+                              <p className="text-foreground mt-0.5 truncate">{doc.policyNumber || "-"}</p>
                             </div>
                             <div>
-                              <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Insurer</p>
-                              <p className="text-slate-700 mt-0.5 truncate">{doc.insurer || "-"}</p>
+                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Insurer</p>
+                              <p className="text-foreground mt-0.5 truncate">{doc.insurer || "-"}</p>
                             </div>
                           </div>
 
                           {canWrite && (
-                            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                            <div className="flex justify-end gap-2 pt-2 border-t border-border">
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-10 px-3 text-slate-600 border-slate-200 hover:bg-slate-50 rounded-lg font-medium"
+                                className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
                                 onClick={() => setEditingDocument(doc)}
                                 data-testid={`button-mobile-edit-${doc.id}`}
                               >

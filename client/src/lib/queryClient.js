@@ -1,0 +1,70 @@
+import { QueryClient } from "@tanstack/react-query";
+async function throwIfResNotOk(res) {
+    if (!res.ok) {
+        const text = (await res.text()) || res.statusText;
+        // Handle 401 specifically - likely session expired after deployment
+        if (res.status === 401) {
+            console.log('Session expired, clearing cache and redirecting to login');
+            // Clear all cached data
+            queryClient.clear();
+            // Force a hard refresh to login page with session expired flag
+            window.location.href = '/login?session_expired=true';
+            return;
+        }
+        throw new Error(`${res.status}: ${text}`);
+    }
+}
+export async function apiRequest(method, url, data) {
+    const res = await fetch(url, {
+        method,
+        headers: data ? { "Content-Type": "application/json" } : {},
+        body: data ? JSON.stringify(data) : undefined,
+        credentials: "include",
+    });
+    // Handle 401 errors (session expired after deployment)
+    if (res.status === 401) {
+        console.log('API request failed: Session expired after deployment');
+        // Clear all cached data
+        queryClient.clear();
+        // Force redirect to login with session expired flag
+        window.location.href = '/login?session_expired=true';
+        throw new Error('Session expired');
+    }
+    await throwIfResNotOk(res);
+    return res;
+}
+export const getQueryFn = ({ on401: unauthorizedBehavior }) => async ({ queryKey }) => {
+    const res = await fetch(queryKey[0], {
+        credentials: "include",
+    });
+    if (res.status === 401) {
+        if (unauthorizedBehavior === "returnNull") {
+            return null;
+        }
+        // Handle session expiry after deployment
+        console.log('Query failed: Session expired after deployment');
+        queryClient.clear();
+        window.location.href = '/login?session_expired=true';
+        throw new Error('Session expired');
+    }
+    await throwIfResNotOk(res);
+    return await res.json();
+};
+export const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            queryFn: getQueryFn({ on401: "throw" }),
+            refetchInterval: false,
+            refetchOnWindowFocus: false, // Disabled - show cached data instantly
+            staleTime: 5 * 60 * 1000, // 5 minutes - data is fresh for 5 minutes
+            gcTime: 30 * 60 * 1000, // 30 minutes - keep in memory for fast navigation
+            retry: 1,
+            retryDelay: 1000,
+            refetchOnMount: false, // Disabled - use cached data for instant page loads
+            refetchOnReconnect: true, // Refetch when connection is restored
+        },
+        mutations: {
+            retry: false,
+        },
+    },
+});

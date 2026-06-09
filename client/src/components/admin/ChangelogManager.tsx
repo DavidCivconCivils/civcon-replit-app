@@ -123,7 +123,7 @@ export default function ChangelogManager() {
       case 'improvement': return 'bg-green-100 text-green-800 border-green-200';
       case 'bugfix': return 'bg-orange-100 text-orange-800 border-orange-200';
       case 'security': return 'bg-red-100 text-red-800 border-red-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+      default: return 'bg-muted text-foreground border-border';
     }
   };
 
@@ -132,7 +132,7 @@ export default function ChangelogManager() {
       case 'high': return 'bg-red-100 text-red-800 border-red-200';
       case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
       case 'low': return 'bg-green-100 text-green-800 border-green-200';
-      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+      default: return 'bg-muted text-foreground border-border';
     }
   };
 
@@ -140,8 +140,8 @@ export default function ChangelogManager() {
     return (
       <div className="space-y-6">
         <div className="animate-pulse">
-          <div className="h-8 bg-gray-200 rounded w-1/3 mb-4"></div>
-          <div className="h-32 bg-gray-200 rounded"></div>
+          <div className="h-8 bg-muted rounded w-1/3 mb-4"></div>
+          <div className="h-32 bg-muted rounded"></div>
         </div>
       </div>
     );
@@ -152,7 +152,7 @@ export default function ChangelogManager() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Changelog Management</h2>
-          <p className="text-gray-600">Track changes and manage system update communications</p>
+          <p className="text-muted-foreground">Track changes and manage system update communications</p>
         </div>
         <Button
           onClick={() => {
@@ -183,7 +183,7 @@ export default function ChangelogManager() {
         </CardHeader>
         <CardContent>
           {!pendingChanges ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-muted-foreground">
               <GitCommit className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>No pending changes to track</p>
               <p className="text-sm mt-2">Changes will automatically appear here as you work</p>
@@ -202,8 +202,8 @@ export default function ChangelogManager() {
                       </Badge>
                     </div>
                     <h4 className="font-medium mb-1">{pendingChanges.title}</h4>
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap">{pendingChanges.description}</p>
-                    <div className="flex items-center gap-1 text-xs text-gray-500 mt-2">
+                    <p className="text-sm text-foreground whitespace-pre-wrap">{pendingChanges.description}</p>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
                       <Users className="h-3 w-3" />
                       Affects: {pendingChanges.affectedRoles?.join(', ') || 'All users'}
                     </div>
@@ -214,7 +214,7 @@ export default function ChangelogManager() {
               <Separator />
 
               <div className="space-y-4">
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted-foreground">
                   Release these pending changes and notify all users about the system updates.
                 </p>
                 
@@ -233,7 +233,7 @@ export default function ChangelogManager() {
                   {isSending || sendEmailToAll.isPending ? 'Releasing & Sending...' : 'Release & Email All Users'}
                 </Button>
                 
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-muted-foreground">
                   This will convert pending changes to a versioned release and email all affected users
                 </p>
               </div>
@@ -260,8 +260,8 @@ export default function ChangelogManager() {
                       <span className="font-medium">{log.title}</span>
                       <Badge variant="outline">{log.version}</Badge>
                     </div>
-                    <p className="text-sm text-gray-600 mb-2">{log.description}</p>
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <p className="text-sm text-muted-foreground mb-2">{log.description}</p>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Calendar className="h-3 w-3" />
                       {new Date(log.releaseDate).toLocaleDateString()}
                       <Badge className={getTypeColor(log.type)} variant="outline">

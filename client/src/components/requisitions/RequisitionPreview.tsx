@@ -79,9 +79,9 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       {/* Requisition Header - Stacks on mobile */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
         <div className="order-2 sm:order-1">
-          <h2 className="text-lg sm:text-xl font-bold text-neutral-text">Purchase Requisition</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-foreground">Purchase Requisition</h2>
           {requisition.requisitionNumber && (
-            <p className="text-sm text-neutral-textLight font-mono">{requisition.requisitionNumber}</p>
+            <p className="text-sm text-muted-foreground font-mono">{requisition.requisitionNumber}</p>
           )}
         </div>
         <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
@@ -92,7 +92,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       {/* Project & Date Info - Single column on mobile, 2 columns on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Project:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Project:</p>
           <p className="text-sm sm:text-base font-medium">
             {requisition.project 
               ? `${requisition.project.name} (${requisition.project.contractNumber})` 
@@ -100,11 +100,11 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           </p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Date:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Date:</p>
           <p className="text-sm sm:text-base font-medium">{formatDate(requisition.requestDate)}</p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Status:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Status:</p>
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm sm:text-base font-medium">
               {requisition.status === "pending" ? "Sent for Approval" :
@@ -115,13 +115,13 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           </div>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Required By:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Required By:</p>
           <p className="text-sm sm:text-base font-medium">{formatDate(requisition.deliveryDate)}</p>
         </div>
       </div>
       
       {/* Supplier Info */}
-      <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+      <div className="bg-background p-3 sm:p-4 rounded-md mb-6">
         <h4 className="text-sm sm:text-base font-medium mb-2">Supplier Information</h4>
         {requisition.supplier ? (
           <>
@@ -143,7 +143,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
             )}
           </>
         ) : (
-          <p className="text-xs sm:text-sm text-neutral-textLight">No supplier selected</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">No supplier selected</p>
         )}
       </div>
       
@@ -158,26 +158,26 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           const totalPrice = quantity * unitPrice;
           
           return (
-            <div key={index} className="bg-white border border-neutral-secondary rounded-lg p-3">
+            <div key={index} className="bg-white border border-border rounded-lg p-3">
               <div className="flex justify-between items-start mb-2">
-                <span className="text-xs text-neutral-textLight">#{index + 1}</span>
+                <span className="text-xs text-muted-foreground">#{index + 1}</span>
                 <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
               </div>
-              <p className="text-sm font-medium text-neutral-text mb-2 line-clamp-2">{item.description}</p>
-              <div className="flex justify-between text-xs text-neutral-textLight">
+              <p className="text-sm font-medium text-foreground mb-2 line-clamp-2">{item.description}</p>
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>{quantity} {item.unit}</span>
                 <span>@ {formatCurrency(unitPrice)} each</span>
               </div>
             </div>
           );
         }) : (
-          <div className="text-center py-4 text-sm text-neutral-textLight">
+          <div className="text-center py-4 text-sm text-muted-foreground">
             No items found in this requisition.
           </div>
         )}
         
         {/* Mobile Total */}
-        <div className="bg-neutral-secondary/40 rounded-lg p-3 flex justify-between items-center">
+        <div className="bg-muted/40 rounded-lg p-3 flex justify-between items-center">
           <span className="text-sm font-medium">Total Amount:</span>
           <span className="text-base font-bold">{formatCurrency(total)}</span>
         </div>
@@ -185,18 +185,18 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       
       {/* Desktop Table Layout - hidden on small screens */}
       <div className="hidden sm:block overflow-x-auto mb-6">
-        <table className="min-w-full divide-y divide-neutral-secondary border border-neutral-secondary rounded-md">
-          <thead className="bg-neutral-secondary">
+        <table className="min-w-full divide-y divide-border border border-border rounded-md">
+          <thead className="bg-muted">
             <tr>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">#</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Description</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Quantity</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Unit Price</th>
-              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-neutral-textLight tracking-wider">Total</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">#</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Description</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Quantity</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit Price</th>
+              <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Total</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-neutral-secondary">
+          <tbody className="bg-white divide-y divide-border">
             {items.length > 0 ? items.map((item, index) => {
               const quantity = Number(item.quantity) || 0;
               const unitPrice = parseFloat(item.unitPrice?.toString()) || 0;
@@ -204,28 +204,28 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
               
               return (
                 <tr key={index}>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{index + 1}</td>
-                  <td className="px-4 py-2 text-sm text-neutral-text">{item.description}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{quantity}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">{item.unit}</td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
+                  <td className="px-4 py-2 text-sm text-foreground">{item.description}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{quantity}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{item.unit}</td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
                     {formatCurrency(unitPrice)}
                   </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-neutral-text">
+                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
                     {formatCurrency(totalPrice)}
                   </td>
                 </tr>
               );
             }) : (
               <tr>
-                <td colSpan={6} className="px-4 py-4 text-center text-sm text-neutral-textLight">
+                <td colSpan={6} className="px-4 py-4 text-center text-sm text-muted-foreground">
                   No items found in this requisition.
                 </td>
               </tr>
             )}
           </tbody>
-          <tfoot className="bg-neutral-secondary">
-            <tr className="bg-neutral-secondary/40">
+          <tfoot className="bg-muted">
+            <tr className="bg-muted/40">
               <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
               <td className="px-4 py-2 text-sm font-bold">
                 {formatCurrency(total)}
@@ -238,16 +238,16 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       {/* Delivery Info */}
       <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Address:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
           <p className="text-sm sm:text-base font-medium">{requisition.deliveryAddress || "N/A"}</p>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Date:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Date:</p>
           <p className="text-sm sm:text-base font-medium">{formatDate(requisition.deliveryDate)}</p>
         </div>
         {requisition.deliveryInstructions && (
           <div>
-            <p className="text-xs sm:text-sm text-neutral-textLight">Delivery Instructions:</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">Delivery Instructions:</p>
             <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
           </div>
         )}
@@ -279,16 +279,16 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       
       {/* Terms and Conditions */}
       {requisition.terms && (
-        <div className="bg-neutral p-3 sm:p-4 rounded-md mb-6">
+        <div className="bg-background p-3 sm:p-4 rounded-md mb-6">
           <h4 className="text-sm sm:text-base font-medium mb-2">Terms and Conditions</h4>
           <p className="text-xs sm:text-sm">By submitting this requisition, I confirm that all information is accurate and approve the purchase of items listed above.</p>
         </div>
       )}
       
       {/* Signature Section */}
-      <div className="border-t border-neutral-secondary pt-4 mb-6">
+      <div className="border-t border-border pt-4 mb-6">
         <div>
-          <p className="text-xs sm:text-sm text-neutral-textLight">Requested By:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">Requested By:</p>
           <p className="text-sm sm:text-base font-medium">
             {requisition.user 
               ? `${requisition.user.firstName || ''} ${requisition.user.lastName || ''}`.trim() || requisition.user.email
@@ -296,10 +296,10 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
                 ? `${requisition.requestedByName} (removed)`
                 : "Unknown User"}
           </p>
-          <p className="text-xs text-neutral-textLight">
+          <p className="text-xs text-muted-foreground">
             {requisition.user?.role === 'finance' ? 'Finance Team' : 'Project Manager'}
           </p>
-          <p className="text-xs text-neutral-textLight">{formatDate(requisition.requestDate)}</p>
+          <p className="text-xs text-muted-foreground">{formatDate(requisition.requestDate)}</p>
         </div>
       </div>
       

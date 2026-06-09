@@ -24,10 +24,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-neutral">
+      <div className="min-h-screen w-full flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <div className="h-16 w-16 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
-          <p className="text-neutral-text">Loading...</p>
+          <p className="text-muted-foreground">Loading...</p>
         </div>
       </div>
     );
@@ -63,7 +63,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
         <Header />
         
         {/* Main content container with responsive padding */}
-        <main className="flex-1 overflow-y-auto bg-neutral p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 safe-area-bottom safe-area-x">
+        <main className="flex-1 overflow-y-auto bg-background p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 safe-area-bottom safe-area-x">
           <div className="max-w-full mx-auto">
             <PageTransition>
               {children}

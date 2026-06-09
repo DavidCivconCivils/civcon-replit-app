@@ -41,7 +41,12 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
   const transferSupplier = suppliers.find(s => s.id.toString() === supplierToTransfer);
 
   // Get counts for transfer preview
-  const { data: transferCounts } = useQuery({
+  const { data: transferCounts } = useQuery<{
+    requisitions: number;
+    purchaseOrders: number;
+    items: number;
+    depots: number;
+  }>({
     queryKey: [`/api/suppliers/${supplierToTransfer}/merge-preview`],
     enabled: !!supplierToTransfer,
   });

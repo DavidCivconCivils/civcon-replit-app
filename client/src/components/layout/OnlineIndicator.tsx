@@ -52,12 +52,12 @@ export function OnlineIndicator() {
         </div>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-48 p-2">
-        <p className="text-xs font-semibold text-gray-500 mb-2 px-1">Online now</p>
+        <p className="text-xs font-semibold text-muted-foreground mb-2 px-1">Online now</p>
         <ul className="space-y-1">
           {data.users.map((u) => (
             <li key={u.id} className="flex items-center gap-2 px-1 py-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
-              <span className="text-sm text-gray-800 truncate">{u.name}</span>
+              <span className="text-sm text-foreground truncate">{u.name}</span>
             </li>
           ))}
         </ul>

@@ -110,23 +110,23 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
       
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div 
-          className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+          className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-8 py-6 rounded-t-2xl">
+          <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Edit Employee</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                <h2 className="text-2xl font-bold text-foreground dark:text-white">Edit Employee</h2>
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   Update employee information
                 </p>
               </div>
               <button
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
+                className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >
-                <X className="w-6 h-6 text-gray-400" />
+                <X className="w-6 h-6 text-muted-foreground" />
               </button>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     First Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -144,13 +144,13 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                     value={formData.firstName}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-first-name"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Last Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -159,14 +159,14 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                     value={formData.lastName}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-last-name"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Email
                 </label>
                 <input
@@ -174,14 +174,14 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                   name="email"
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   placeholder="employee@example.com"
                   data-testid="input-email"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Phone
                 </label>
                 <input
@@ -189,21 +189,21 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   placeholder="+44 1234 567890"
                   data-testid="input-phone"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Job Role
                 </label>
                 <select
                   name="jobRoleId"
                   value={formData.jobRoleId}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   data-testid="select-job-role"
                 >
                   <option value="">Select a role...</option>
@@ -216,7 +216,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                   Department
                 </label>
                 <input
@@ -224,7 +224,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                   name="department"
                   value={formData.department}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                   placeholder="Operations"
                   data-testid="input-department"
                 />
@@ -232,7 +232,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Start Date
                   </label>
                   <input
@@ -240,13 +240,13 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                     name="startDate"
                     value={formData.startDate}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="input-start-date"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
                     Status <span className="text-red-500">*</span>
                   </label>
                   <select
@@ -254,7 +254,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                     value={formData.status}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
                     data-testid="select-status"
                   >
                     <option value="active">Active</option>
@@ -264,11 +264,11 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
               </div>
             </div>
 
-            <div className="flex gap-3 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div className="flex gap-3 mt-8 pt-6 border-t border-border dark:border-border">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 px-4 py-3 border-2 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-500 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-lg font-medium"
+                className="flex-1 px-4 py-3 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium"
                 data-testid="button-cancel"
               >
                 Cancel
@@ -276,7 +276,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
               <button
                 type="submit"
                 disabled={updateMutation.isPending}
-                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg font-semibold shadow-md disabled:cursor-not-allowed"
+                className="flex-1 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-muted text-white rounded-lg font-semibold shadow-md disabled:cursor-not-allowed"
                 data-testid="button-submit"
               >
                 {updateMutation.isPending ? "Updating..." : "Update Employee"}

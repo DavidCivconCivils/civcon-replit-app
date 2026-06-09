@@ -166,7 +166,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
             <div className="text-4xl font-bold text-red-600 mb-2">
               {quota.used}/{quota.limit}
             </div>
-            <p className="text-gray-600 mb-4">Emergency POs used this week</p>
+            <p className="text-muted-foreground mb-4">Emergency POs used this week</p>
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
               <p className="text-yellow-800 font-medium">
                 Please call HQ to authorize additional emergency POs.
@@ -194,8 +194,8 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
 
         {/* Quota Display */}
         {quota && (
-          <div className="flex items-center justify-between bg-gray-50 rounded-lg p-3 mb-4">
-            <span className="text-sm text-gray-600">Weekly Allowance</span>
+          <div className="flex items-center justify-between bg-muted rounded-lg p-3 mb-4">
+            <span className="text-sm text-muted-foreground">Weekly Allowance</span>
             <Badge variant={quota.remaining <= 1 ? "destructive" : "outline"}>
               {quota.remaining} of {quota.limit} remaining
             </Badge>
@@ -211,12 +211,12 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
                   ? 'bg-red-600 text-white' 
                   : step > s 
                     ? 'bg-green-500 text-white' 
-                    : 'bg-gray-200 text-gray-500'
+                    : 'bg-muted text-muted-foreground'
               }`}>
                 {step > s ? <CheckCircle className="h-5 w-5" /> : s}
               </div>
               {s < 4 && (
-                <div className={`w-8 sm:w-12 h-1 mx-1 ${step > s ? 'bg-green-500' : 'bg-gray-200'}`} />
+                <div className={`w-8 sm:w-12 h-1 mx-1 ${step > s ? 'bg-green-500' : 'bg-muted'}`} />
               )}
             </div>
           ))}
@@ -269,7 +269,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
 
             <div className="space-y-2">
               <Label htmlFor="supplier">Supplier *</Label>
-              <p className="text-xs text-gray-500 mb-1">Only suppliers with "Plant Maintenance" category are shown</p>
+              <p className="text-xs text-muted-foreground mb-1">Only suppliers with "Plant Maintenance" category are shown</p>
               {plantMaintenanceSuppliers.length === 0 ? (
                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
                   <p className="font-medium mb-1">No Plant Maintenance suppliers found</p>
@@ -310,10 +310,10 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
             )}
 
             {selectedSupplier && (
-              <div className="bg-gray-50 rounded-lg p-3 text-sm">
+              <div className="bg-muted rounded-lg p-3 text-sm">
                 <p className="font-medium">{selectedSupplier.name}</p>
-                <p className="text-gray-600">{selectedSupplier.email}</p>
-                {selectedSupplier.phone && <p className="text-gray-600">{selectedSupplier.phone}</p>}
+                <p className="text-muted-foreground">{selectedSupplier.email}</p>
+                {selectedSupplier.phone && <p className="text-muted-foreground">{selectedSupplier.phone}</p>}
               </div>
             )}
           </div>
@@ -341,7 +341,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
             <div className="space-y-2">
               <Label htmlFor="cost">Estimated Cost (Not-To-Exceed) *</Label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">£</span>
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">£</span>
                 <Input
                   id="cost"
                   type="number"
@@ -377,26 +377,26 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
               <h3 className="font-semibold text-lg">Confirm & Execute</h3>
             </div>
 
-            <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+            <div className="bg-muted rounded-lg p-4 space-y-3">
               <div className="flex justify-between">
-                <span className="text-gray-600">Project:</span>
+                <span className="text-muted-foreground">Project:</span>
                 <span className="font-medium">{selectedProject?.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Plant Asset:</span>
+                <span className="text-muted-foreground">Plant Asset:</span>
                 <span className="font-medium">{plantAsset}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Supplier:</span>
+                <span className="text-muted-foreground">Supplier:</span>
                 <span className="font-medium">{selectedSupplier?.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-600">Estimated Cost:</span>
+                <span className="text-muted-foreground">Estimated Cost:</span>
                 <span className="font-medium">£{parseFloat(estimatedCost || '0').toFixed(2)}</span>
               </div>
             </div>
 
-            <div className="text-sm text-gray-600 space-y-2">
+            <div className="text-sm text-muted-foreground space-y-2">
               <p>• A PDF confirmation order will be generated</p>
               <p>• Email will be sent to {selectedSupplier?.email}</p>
               <p>• Finance will be notified to raise in QuickBooks</p>

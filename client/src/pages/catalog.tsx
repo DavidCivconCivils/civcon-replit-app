@@ -24,19 +24,19 @@ function SkeletonRow() {
   return (
     <ResponsiveTableRow className="animate-pulse">
       <ResponsiveTableCell essential>
-        <div className="h-4 bg-gray-200 rounded w-32"></div>
+        <div className="h-4 bg-muted rounded w-32"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell essential>
-        <div className="h-6 bg-gray-200 rounded w-24"></div>
+        <div className="h-6 bg-muted rounded w-24"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-gray-200 rounded w-48"></div>
+        <div className="h-4 bg-muted rounded w-48"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-gray-200 rounded w-12"></div>
+        <div className="h-4 bg-muted rounded w-12"></div>
       </ResponsiveTableCell>
       <ResponsiveTableCell essential>
-        <div className="h-4 bg-gray-200 rounded w-16"></div>
+        <div className="h-4 bg-muted rounded w-16"></div>
       </ResponsiveTableCell>
     </ResponsiveTableRow>
   );
@@ -48,13 +48,13 @@ function SkeletonCard() {
       <div className="space-y-3">
         <div className="flex items-start justify-between">
           <div className="flex-1">
-            <div className="h-5 bg-gray-200 rounded w-40"></div>
-            <div className="h-4 bg-gray-200 rounded w-16 mt-2"></div>
+            <div className="h-5 bg-muted rounded w-40"></div>
+            <div className="h-4 bg-muted rounded w-16 mt-2"></div>
           </div>
-          <div className="h-5 bg-gray-200 rounded w-20"></div>
+          <div className="h-5 bg-muted rounded w-20"></div>
         </div>
-        <div className="h-6 bg-gray-200 rounded w-24"></div>
-        <div className="h-4 bg-gray-200 rounded w-full"></div>
+        <div className="h-6 bg-muted rounded w-24"></div>
+        <div className="h-4 bg-muted rounded w-full"></div>
       </div>
     </div>
   );
@@ -140,10 +140,10 @@ export default function Catalog() {
             <Package className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-neutral-text">
+            <h1 className="text-2xl font-bold text-foreground">
               Product Catalog
             </h1>
-            <p className="text-neutral-textLight">
+            <p className="text-muted-foreground">
               Browse all products from all suppliers
             </p>
           </div>
@@ -152,7 +152,7 @@ export default function Catalog() {
 
       {/* Search */}
       <div className="relative w-full sm:max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input 
           placeholder="Search by product, supplier..." 
           className="pl-10"
@@ -168,7 +168,7 @@ export default function Catalog() {
           <CardTitle className="flex items-center justify-between">
             <span>
               {isLoading ? (
-                <span className="text-neutral-textLight">Loading...</span>
+                <span className="text-muted-foreground">Loading...</span>
               ) : (
                 <>
                   {allItems.length} of {totalItems} {totalItems === 1 ? "Product" : "Products"}
@@ -230,7 +230,7 @@ export default function Catalog() {
                     {allItems.map((item) => (
                       <ResponsiveTableRow 
                         key={item.id}
-                        className="cursor-pointer hover:bg-neutral-hover"
+                        className="cursor-pointer hover:bg-muted"
                         onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
                         data-testid={`row-catalog-item-${item.id}`}
                       >
@@ -268,15 +268,15 @@ export default function Catalog() {
                       <div className="space-y-3">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
-                            <h3 className="font-semibold text-neutral-text" data-testid={`text-product-name-${item.id}`}>
+                            <h3 className="font-semibold text-foreground" data-testid={`text-product-name-${item.id}`}>
                               {item.itemName}
                             </h3>
-                            <p className="text-sm text-neutral-textLight mt-1">
+                            <p className="text-sm text-muted-foreground mt-1">
                               {item.unit}
                             </p>
                           </div>
                           <div className="text-right">
-                            <p className="font-semibold text-neutral-text" data-testid={`text-price-${item.id}`}>
+                            <p className="font-semibold text-foreground" data-testid={`text-price-${item.id}`}>
                               {formatCurrency(parseFloat(item.unitPrice.toString()))}
                             </p>
                           </div>
@@ -289,7 +289,7 @@ export default function Catalog() {
                         </div>
 
                         {item.description && (
-                          <p className="text-sm text-neutral-textLight line-clamp-2">
+                          <p className="text-sm text-muted-foreground line-clamp-2">
                             {item.description}
                           </p>
                         )}
@@ -318,15 +318,15 @@ export default function Catalog() {
               
               {/* End of list indicator */}
               {!hasNextPage && allItems.length > 0 && (
-                <div className="text-center py-4 text-sm text-neutral-textLight">
+                <div className="text-center py-4 text-sm text-muted-foreground">
                   Showing all {totalItems} products
                 </div>
               )}
             </>
           ) : (
             <div className="text-center p-8">
-              <Package className="h-12 w-12 mx-auto text-neutral-textLight mb-4" />
-              <p className="text-neutral-textLight">
+              <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-muted-foreground">
                 {debouncedSearchTerm ? "No products found matching your search." : "No products in catalog yet."}
               </p>
             </div>

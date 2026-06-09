@@ -111,7 +111,7 @@ export function NotificationCenter() {
       case 'normal':
         return 'bg-blue-100 border-blue-200 text-blue-800';
       case 'low':
-        return 'bg-gray-100 border-gray-200 text-gray-800';
+        return 'bg-muted border-border text-foreground';
       default:
         return 'bg-blue-100 border-blue-200 text-blue-800';
     }
@@ -176,11 +176,11 @@ export function NotificationCenter() {
           <CardContent className="p-0">
             <ScrollArea className="h-96">
               {isLoading ? (
-                <div className="p-4 text-center text-sm text-gray-500">
+                <div className="p-4 text-center text-sm text-muted-foreground">
                   Loading notifications...
                 </div>
               ) : notifications.length === 0 ? (
-                <div className="p-4 text-center text-sm text-gray-500">
+                <div className="p-4 text-center text-sm text-muted-foreground">
                   No notifications yet
                 </div>
               ) : (
@@ -188,9 +188,9 @@ export function NotificationCenter() {
                   {notifications.map((notification, index) => (
                     <div
                       key={notification.id}
-                      className={`p-3 hover:bg-gray-50 cursor-pointer border-l-4 transition-all duration-200 hover:translate-x-1 animate-slide-up ${
+                      className={`p-3 hover:bg-muted cursor-pointer border-l-4 transition-all duration-200 hover:translate-x-1 animate-slide-up ${
                         notification.isRead 
-                          ? 'border-gray-200 opacity-75' 
+                          ? 'border-border opacity-75' 
                           : 'border-blue-500 bg-blue-50/30'
                       }`}
                       style={{ animationDelay: `${index * 50}ms` }}
@@ -207,13 +207,13 @@ export function NotificationCenter() {
                               <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                             )}
                           </div>
-                          <h4 className="text-sm font-medium text-gray-900 truncate">
+                          <h4 className="text-sm font-medium text-foreground truncate">
                             {notification.title}
                           </h4>
-                          <p className="text-xs text-gray-600 mt-1 line-clamp-2">
+                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
                             {notification.message}
                           </p>
-                          <p className="text-xs text-gray-400 mt-2">
+                          <p className="text-xs text-muted-foreground mt-2">
                             {notification.createdAt ? formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true }) : 'Just now'}
                           </p>
                         </div>

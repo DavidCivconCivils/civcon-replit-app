@@ -278,7 +278,7 @@ export default function SupplierItems() {
           </Button>
         </div>
         <div className="text-center p-8">
-          <p className="text-neutral-textLight">No supplier selected.</p>
+          <p className="text-muted-foreground">No supplier selected.</p>
         </div>
       </div>
     );
@@ -294,10 +294,10 @@ export default function SupplierItems() {
             Back to Suppliers
           </Button>
           <div>
-            <h1 className="text-2xl font-bold text-neutral-text">
+            <h1 className="text-2xl font-bold text-foreground">
               Items for {supplier?.name}
             </h1>
-            <p className="text-neutral-textLight">
+            <p className="text-muted-foreground">
               Manage catalog items for this supplier
             </p>
           </div>
@@ -307,7 +307,7 @@ export default function SupplierItems() {
       {/* Search and Add */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-textLight" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
             placeholder="Search by name or description..." 
             className="pl-10"
@@ -501,13 +501,13 @@ export default function SupplierItems() {
               <div className="md:hidden">
                 <MobileCardList>
                   {filteredItems.map((item) => (
-                    <MobileCardItem key={item.id} className="bg-white border-slate-100 rounded-xl shadow-sm border">
+                    <MobileCardItem key={item.id} className="bg-white border-border rounded-xl shadow-sm border">
                       <div className="space-y-3">
                         <div className="flex justify-between items-start gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-800 truncate">{item.itemName}</p>
+                            <p className="text-sm font-semibold text-foreground truncate">{item.itemName}</p>
                             {item.description && (
-                              <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{item.description}</p>
+                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{item.description}</p>
                             )}
                           </div>
                           <div onClick={(e) => e.stopPropagation()}>
@@ -548,12 +548,12 @@ export default function SupplierItems() {
 
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit Price</p>
-                            <p className="font-semibold text-slate-800 mt-0.5">{formatCurrency(parseFloat(item.unitPrice.toString()))}</p>
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Unit Price</p>
+                            <p className="font-semibold text-foreground mt-0.5">{formatCurrency(parseFloat(item.unitPrice.toString()))}</p>
                           </div>
                           <div>
-                            <p className="text-slate-400 text-[11px] uppercase tracking-wide font-medium">Unit</p>
-                            <p className="text-slate-700 mt-0.5">{item.unit}</p>
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Unit</p>
+                            <p className="text-foreground mt-0.5">{item.unit}</p>
                           </div>
                         </div>
                       </div>
@@ -564,7 +564,7 @@ export default function SupplierItems() {
             </>
           ) : (
             <div className="text-center p-8">
-              <p className="text-neutral-textLight mb-4">
+              <p className="text-muted-foreground mb-4">
                 {searchTerm 
                   ? "No items found matching your search." 
                   : "No items found for this supplier."

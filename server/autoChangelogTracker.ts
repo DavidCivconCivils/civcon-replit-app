@@ -73,7 +73,16 @@ class AutoChangelogTracker {
     };
 
     const validatedData = insertChangeLogSchema.parse(changelogData);
-    const [newChangeLog] = await db.insert(changeLogs).values(validatedData).returning();
+    const [newChangeLog] = await db
+      .insert(changeLogs)
+      .values({
+        ...validatedData,
+        releaseDate:
+          validatedData.releaseDate instanceof Date
+            ? validatedData.releaseDate.toISOString().split('T')[0]
+            : validatedData.releaseDate,
+      })
+      .returning();
 
     this.clearChanges();
     return newChangeLog;

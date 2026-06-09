@@ -1007,8 +1007,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Supplier audit trail routes
   app.get('/api/suppliers/audit-trail', isAuthenticated, async (req, res) => {
     try {
-      // Check if user is admin or finance
-      if (req.user!.role !== 'admin' && req.user!.role !== 'finance') {
+      // Check if user is admin or finance (FC outranks finance — included)
+      if (req.user!.role !== 'admin' && req.user!.role !== 'finance' && req.user!.role !== 'financial_controller') {
         return res.status(403).json({ message: "Admin or finance access required" });
       }
 
@@ -1853,7 +1853,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Determine userId filter based on role
       let userId: string | undefined;
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager') {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller') {
         // Regular users only see their own requisitions
         userId = req.user.id;
       }
@@ -1889,11 +1889,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-      
+
       // Get related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId!);
@@ -2164,11 +2164,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
-      
+
       // Fetch related data
       console.log(`Fetching related data for requisition ${requisition.requisitionNumber}`);
       console.log(`Requisition has supplierDepotId: ${requisition.supplierDepotId}`);
@@ -2291,8 +2291,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
 
-      // Check user permission (admin/finance/operations/contracts_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2552,10 +2552,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           if (existingItems.length > 0) {
             await storage.createRequisitionItems(id, existingItems.map(i => ({
               description: i.description,
-              quantity: i.quantity,
+              quantity: Number(i.quantity),
               unit: i.unit,
-              unitPrice: i.unitPrice,
-              totalPrice: i.totalPrice,
+              unitPrice: Number(i.unitPrice),
+              totalPrice: Number(i.totalPrice),
             })));
           }
           throw itemError;
@@ -2615,10 +2615,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid status value" });
       }
 
-      // If approving, require a PO number
-      if (status === 'approved' && !poNumber) {
-        return res.status(400).json({ message: "Purchase Order number is required for approval" });
-      }
+      // PO numbers are now auto-generated when the Pending PO is created at Financial
+      // Controller approval, so the final-approval transition no longer requires one.
 
       // Financial Controller approval requires an allocation note for the finance team
       if (status === 'financial_controller_approved' && !financialControllerNote?.trim()) {
@@ -2638,8 +2636,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
       const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
-      const isFinancialController = req.user.role === 'financial_controller'; // FC-only — admin does NOT bypass this gate
-      const isFinanceOrAdmin = ['finance', 'admin'].includes(req.user.role);
+      const isFinancialController = req.user.role === 'financial_controller' || req.user.role === 'admin'; // FC step — admin CAN act as FC (segregation-of-duties relaxed per owner)
+      const isFinanceOrAdmin = ['finance', 'admin', 'financial_controller'].includes(req.user.role); // FC outranks finance — can perform final approval too
 
       // New workflow validation:
       // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
@@ -2696,19 +2694,49 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
-      // CRITICAL FIX: If approving to final status, check for duplicate PO number BEFORE updating requisition
-      if (status === 'approved' && poNumber) {
-        const existingPOByNumber = await storage.getPurchaseOrderByNumber(poNumber);
-        if (existingPOByNumber) {
-          return res.status(400).json({ 
-            message: `Purchase Order number ${poNumber} already exists. Please use a different PO number.`,
-            error: 'DUPLICATE_PO_NUMBER'
-          });
+      const updatedRequisition = await storage.updateRequisition(id, updateData);
+
+      // FC approval no longer auto-creates a Purchase Order. The FC allocation note is
+      // persisted on the requisition (above); Finance later creates the PO MANUALLY via the
+      // "Create Purchase Order" form, entering the real PO number themselves, then chooses
+      // "Submit PO" or "Submit & send to supplier".
+
+      // Rollback: if a requisition is rejected/cancelled while it still has a Pending PO,
+      // cancel that PO so no orphan remains in the Finance queue.
+      if (status === 'rejected' || status === 'cancelled') {
+        try {
+          const existingPO = await storage.getPurchaseOrderByRequisition(id);
+          if (existingPO && existingPO.status === 'pending') {
+            await storage.updatePurchaseOrder(existingPO.id, { status: 'cancelled' });
+            try {
+              const project = await storage.getProject(requisition.projectId);
+              await storage.createSystemLog({
+                userId: req.user.id,
+                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+                userEmail: req.user.email,
+                action: 'purchase_order_cancelled',
+                entityType: 'purchase_order',
+                entityId: existingPO.id,
+                entityNumber: existingPO.poNumber,
+                details: {
+                  requisitionNumber: requisition.requisitionNumber,
+                  projectName: project?.name,
+                  reason: status === 'rejected' ? (rejectionReason || 'Requisition rejected') : 'Requisition cancelled',
+                  requisitionStatus: status
+                },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.headers['user-agent'] || undefined
+              });
+            } catch (logError) {
+              console.error("Error logging PO cancellation:", logError);
+            }
+            invalidateCache('/api/purchase-orders');
+          }
+        } catch (cancelError) {
+          console.error('Failed to cancel Pending PO on rollback:', cancelError);
         }
       }
-      
-      const updatedRequisition = await storage.updateRequisition(id, updateData);
-      
+
       // Log the status change to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
@@ -2745,67 +2773,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         console.error("Error logging requisition status change:", logError);
       }
       
-      // If approved, create a purchase order
+      // Final approval no longer creates a PO — the Pending PO already exists from FC
+      // approval, and Finance completes the requisition via the issue endpoint. This
+      // legacy branch is retained only for its requester notification email.
       if (status === 'approved') {
-        // Get user ID properly
         const userId = req.user.id;
-        console.log('Approving requisition with user:', userId);
         const user = await storage.getUser(userId);
 
-        // Generate purchase order only if it doesn't exist already
-        const existingPO = await storage.getPurchaseOrderByRequisition(id);
-        let purchaseOrder: any = existingPO ?? null;
-
-        if (!existingPO) {
-          // Store approver name for historical purposes
-          const approverName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : '';
-
-          // Create purchase order with the provided PO number
-          const purchaseOrderData = {
-            requisitionId: id,
-            approvedById: userId,
-            approvedByName: approverName,
-            issueDate: new Date().toISOString().split('T')[0],
-            status: 'issued',
-            totalAmount: requisition.totalAmount,
-            poNumber // Use the provided PO number instead of generating one
-          };
-
-          try {
-            purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-
-            // Log the PO creation to system logs
-            try {
-              const project = await storage.getProject(requisition.projectId);
-              const supplier = await storage.getSupplier(requisition.supplierId!);
-              await storage.createSystemLog({
-                userId: userId,
-                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
-                userEmail: req.user.email,
-                action: 'po_created',
-                entityType: 'purchase_order',
-                entityId: purchaseOrder.id,
-                entityNumber: purchaseOrder.poNumber,
-                details: {
-                  requisitionNumber: requisition.requisitionNumber,
-                  projectName: project?.name,
-                  supplierName: supplier?.name,
-                  totalAmount: purchaseOrder.totalAmount
-                },
-                ipAddress: req.ip || 'unknown',
-                userAgent: req.headers['user-agent'] || undefined
-              });
-            } catch (logError) {
-              console.error("Error logging PO creation:", logError);
-            }
-          } catch (error: any) {
-            console.error('Unexpected error creating PO:', error);
-            throw error;
-          }
-        }
-
-        // Always flip to 'processed' once a PO is associated — idempotent on retry
-        await storage.updateRequisition(id, { status: 'processed' });
+        // The Pending PO was created at FC approval; reuse it for the notification.
+        const purchaseOrder: any = await storage.getPurchaseOrderByRequisition(id);
 
         // Send approval notification — all prep + send steps are best-effort
         try {
@@ -2821,7 +2797,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
 
             const { emailQueueService } = await import('./emailQueue');
-            const requesterEmailResult = await emailQueueService.sendEmailImmediately({
+            const requesterEmailQueueId = await emailQueueService.queueEmail({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
@@ -2844,10 +2820,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               createdBy: req.user.id
             });
 
-            console.log(`Approval email to requester: ${requesterEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!requesterEmailResult.success) {
-              console.error('Failed to email requester:', requesterEmailResult.error);
-            }
+            console.log(`Approval email to requester queued (ID: ${requesterEmailQueueId})`);
           }
         } catch (emailError) {
           console.error('Non-fatal: approval notification email failed:', emailError);
@@ -2911,7 +2884,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
               // Send email notification to procurement about the approval
               const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
-              const procurementEmailResult = await emailQueueService.sendEmailImmediately({
+              const procurementEmailQueueId = await emailQueueService.queueEmail({
                 to: procurementEmail,
                 cc: requester.email,
                 subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
@@ -2942,13 +2915,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Procurement approval notification: ${procurementEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!procurementEmailResult.success) {
-                console.error('Failed to email procurement about approval:', procurementEmailResult.error);
-              }
+              console.log(`Procurement approval notification queued (ID: ${procurementEmailQueueId})`);
 
               // Send email notification to requester about contracts approval
-              const contractsApprovalEmailResult = await emailQueueService.sendEmailImmediately({
+              const contractsApprovalEmailQueueId = await emailQueueService.queueEmail({
                 to: requester.email || 'requester@example.com',
                 subject: `Your Requisition ${requisition.requisitionNumber} approved by ${approverName}`,
                 text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with the Financial Controller for review.`,
@@ -2970,10 +2940,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Contracts approval email to requester: ${contractsApprovalEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!contractsApprovalEmailResult.success) {
-                console.error('Failed to email requester about contracts approval:', contractsApprovalEmailResult.error);
-              }
+              console.log(`Contracts approval email to requester queued (ID: ${contractsApprovalEmailQueueId})`);
             }
           }
         } catch (emailError) {
@@ -3037,7 +3004,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 ? financeRecipients.join(', ')
                 : (process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk');
 
-              const financeEmailResult = await emailQueueService.sendEmailImmediately({
+              const financeEmailQueueId = await emailQueueService.queueEmail({
                 to: toAddress,
                 subject: `Requisition ${requisition.requisitionNumber} ready for PO — approved by ${fcName}`,
                 text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\nAllocation note from the Financial Controller:\n${note}`,
@@ -3070,10 +3037,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 createdBy: req.user.id
               });
 
-              console.log(`Finance notification (FC approval): ${financeEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-              if (!financeEmailResult.success) {
-                console.error('Failed to email finance about FC approval:', financeEmailResult.error);
-              }
+              console.log(`Finance notification (FC approval) queued (ID: ${financeEmailQueueId})`);
             }
           }
         } catch (emailError) {
@@ -3103,7 +3067,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
             // Send rejection email to requester with reason immediately
             const { emailQueueService } = await import('./emailQueue');
-            const rejectionEmailResult = await emailQueueService.sendEmailImmediately({
+            const rejectionEmailQueueId = await emailQueueService.queueEmail({
               to: requester.email || 'requester@example.com',
               subject: `Your Requisition ${requisition.requisitionNumber} has been rejected`,
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
@@ -3126,10 +3090,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               createdBy: req.user.id
             });
 
-            console.log(`Rejection email to requester: ${rejectionEmailResult.success ? 'SUCCESS' : 'FAILED'}`);
-            if (!rejectionEmailResult.success) {
-              console.error('Failed to email requester about rejection:', rejectionEmailResult.error);
-            }
+            console.log(`Rejection email to requester queued (ID: ${rejectionEmailQueueId})`);
           }
         } catch (emailError) {
           console.error('Non-fatal: rejection notification email failed:', emailError);
@@ -3163,7 +3124,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let filteredOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager') {
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
         filteredOrders = enrichedOrders;
       } else {
         filteredOrders = enrichedOrders.filter((order: any) => {
@@ -3251,7 +3212,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager')) {
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -3313,8 +3274,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager/project_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/project_manager/financial_controller see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
@@ -3572,11 +3533,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         });
       }
       
-      console.log(`IMMEDIATE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
-      
-      // Send email immediately using the new email queue service
+      console.log(`QUEUE SEND: Purchase order email to: ${recipientEmail} (${depot ? 'depot' : 'supplier'}), ${procurementEmail}, ${requesterEmail}`);
+
+      // Queue the email for background processing so the request returns immediately.
+      // queueEmail stores the PDF attachment (base64) in the email_queue row and
+      // re-attaches it when the background processor sends the email.
       const { emailQueueService } = await import('./emailQueue');
-      console.log('Attempting IMMEDIATE EMAIL SEND with data:', {
+      console.log('Queueing PURCHASE ORDER EMAIL with data:', {
         to: recipientEmail,
         cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
         subject: `Purchase Order: ${purchaseOrder.poNumber}`,
@@ -3586,80 +3549,83 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         hasAttachments: !!pdfBuffer,
         recipientType: depot ? 'depot' : 'supplier'
       });
-      
-      const emailResult = await emailQueueService.sendEmailImmediately({
-        to: recipientEmail,
-        cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
-        subject: `Purchase Order: ${purchaseOrder.poNumber}`,
-        text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
-        html: `
-          <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-          <p>Dear ${recipientName},</p>
-          <p>We are pleased to issue the attached purchase order for the following:</p>
-          <ul>
-            <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-            <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-            <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-            ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
-          </ul>
-          <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
-          <p>For any questions, please contact us at ${procurementEmail}.</p>
-          <p>Regards,<br>Civcon Civil Engineering Ltd</p>
-        `,
-        attachments: [
-          {
-            filename: `${purchaseOrder.poNumber}.pdf`,
-            content: pdfBuffer
-          }
-        ],
-        emailType: 'purchase_order',
-        entityId: id,
-        createdBy: req.user.id
-      });
-      
-      if (emailResult.success) {
-        console.log(`✅ PURCHASE ORDER EMAIL SENT - PO: ${purchaseOrder.poNumber}, Message ID: ${emailResult.messageId}, To: ${recipientEmail}`);
+
+      try {
+        const queueId = await emailQueueService.queueEmail({
+          to: recipientEmail,
+          cc: [procurementEmail, requesterEmail].filter(Boolean).join(','),
+          subject: `Purchase Order: ${purchaseOrder.poNumber}`,
+          text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
+          html: `
+            <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
+            <p>Dear ${recipientName},</p>
+            <p>We are pleased to issue the attached purchase order for the following:</p>
+            <ul>
+              <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
+              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
+              <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+              ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
+            </ul>
+            <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
+            <p>For any questions, please contact us at ${procurementEmail}.</p>
+            <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+          `,
+          attachments: [
+            {
+              filename: `${purchaseOrder.poNumber}.pdf`,
+              content: pdfBuffer
+            }
+          ],
+          emailType: 'purchase_order',
+          entityId: id,
+          createdBy: req.user.id
+        });
+
+        console.log(`✅ PURCHASE ORDER EMAIL QUEUED - PO: ${purchaseOrder.poNumber}, Queue ID: ${queueId}, To: ${recipientEmail}`);
         invalidateCache('/api/purchase-orders/email-status');
-        res.json({ 
-          message: "Purchase order email sent successfully",
+        res.json({
+          message: "Purchase order email queued for sending",
           recipients: [recipientEmail, procurementEmail, requesterEmail].filter(Boolean),
           recipientType: depot ? 'depot' : 'supplier',
           recipientName: recipientName,
-          messageId: emailResult.messageId,
+          recipientEmail: recipientEmail,
+          queued: true,
           success: true
         });
-      } else {
-        // Log detailed error information for debugging
-        console.error(`❌ PURCHASE ORDER EMAIL FAILED - PO: ${purchaseOrder.poNumber}, Error: ${emailResult.error}`);
+      } catch (queueError) {
+        // queueEmail only throws on validation/DB-insert failure (rare).
+        console.error(`❌ PURCHASE ORDER EMAIL QUEUE FAILED - PO: ${purchaseOrder.poNumber}, Error:`, queueError);
         await ErrorLogger.logError(
-          new Error(`Failed to send purchase order email: ${emailResult.error}`),
+          queueError instanceof Error ? queueError : new Error(`Failed to queue purchase order email: ${String(queueError)}`),
           req.user.id,
           req.user.email,
           req.originalUrl,
           {
             endpoint: '/api/purchase-orders/:id/email',
             method: 'POST',
-            poNumber: purchaseOrder.poNumber,
-            recipientEmail,
-            recipientType: depot ? 'depot' : 'supplier',
-            error: emailResult.error
+            requestBody: {
+              poNumber: purchaseOrder.poNumber,
+              recipientEmail,
+              recipientType: depot ? 'depot' : 'supplier',
+              error: queueError instanceof Error ? queueError.message : String(queueError)
+            }
           }
         );
-        
-        res.status(500).json({ 
-          message: "Failed to send purchase order email. The email service encountered an error. Please try again or contact support.",
-          error: emailResult.error,
+
+        res.status(500).json({
+          message: "Failed to queue purchase order email. Please try again or contact support.",
+          error: queueError instanceof Error ? queueError.message : String(queueError),
           poNumber: purchaseOrder.poNumber,
           success: false
         });
       }
     } catch (error) {
       console.error("Error emailing purchase order:", error);
-      console.error("Error details:", error.message);
-      console.error("Error stack:", error.stack);
-      res.status(500).json({ 
-        message: "Failed to email purchase order", 
-        error: error.message 
+      console.error("Error details:", error instanceof Error ? error.message : String(error));
+      console.error("Error stack:", error instanceof Error ? error.stack : undefined);
+      res.status(500).json({
+        message: "Failed to email purchase order",
+        error: error instanceof Error ? error.message : String(error)
       });
     }
   });
@@ -3687,7 +3653,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const parsed = typeof req.body.body === 'string' ? JSON.parse(req.body.body) : req.body.body;
           orderIds = parsed.orderIds;
         } catch (e) {
-          console.log('Failed to parse nested body:', e.message);
+          console.log('Failed to parse nested body:', e instanceof Error ? e.message : String(e));
         }
       }
       
@@ -3814,7 +3780,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               <ul>
                 <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                 <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate))}</li>
+                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate ?? Date.now()))}</li>
                 <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
               </ul>
@@ -3900,26 +3866,44 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is in finance or admin team
-      if (user?.role !== 'finance' && user?.role !== 'admin') {
+      // Check if user is in finance or admin team (FC outranks finance — included)
+      if (user?.role !== 'finance' && user?.role !== 'admin' && user?.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
       
+      // "Submit & send to supplier" sets this true; plain "Submit PO" sends false so no
+      // email goes to the supplier. Defaults to true to preserve older callers.
+      const sendToSupplier = req.body?.sendToSupplier !== false;
+
       const purchaseOrderData = insertPurchaseOrderSchema.parse({
         ...req.body,
         approvedById: userId
       });
-      
+
       // Check if requisition exists
       const requisition = await storage.getRequisition(purchaseOrderData.requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
+      }
+
+      // Snapshot the Financial Controller's allocation note onto the PO if not supplied.
+      if (!purchaseOrderData.financialControllerNote && requisition.financialControllerNote) {
+        purchaseOrderData.financialControllerNote = requisition.financialControllerNote;
       }
       
       // Check if requisition already has a purchase order
       const existingPO = await storage.getPurchaseOrderByRequisition(purchaseOrderData.requisitionId);
       if (existingPO) {
         return res.status(400).json({ message: "This requisition already has a purchase order" });
+      }
+
+      // Enforce the workflow: a PO can only be raised AFTER the Financial Controller has
+      // reviewed and approved. A requisition still awaiting FC (contracts_approved) or earlier
+      // can never have a purchase order.
+      if (requisition.status?.toLowerCase() !== 'financial_controller_approved') {
+        return res.status(400).json({
+          message: "This requisition must be approved by the Financial Controller before a purchase order can be raised.",
+        });
       }
 
       // Block PO creation if the subcontractor on this requisition has expired compliance items
@@ -3953,7 +3937,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Only proceed with email and requisition update if PO was successfully created
       // Update requisition status to 'processed' since PO has been created
       await storage.updateRequisition(requisition.id, { status: 'processed' });
-      
+
+      // Respond immediately — the UI must never wait on PDF generation or email delivery.
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/dashboard');
+      invalidateCache('/api/requisitions');
+      res.status(201).json(purchaseOrder);
+
+      // Everything below runs in the background (fire-and-forget). Failures are logged only.
+      void (async () => {
+       try {
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId!);
@@ -3970,7 +3963,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const recipientEmail = depot?.email || supplier?.email;
       const recipientName = depot?.name || supplier?.name;
       
-      if (project && supplier && requester && recipientEmail) {
+      if (sendToSupplier && project && supplier && requester && recipientEmail) {
         // Generate PDF with depot info
         const pdfBuffer = await generatePDF('purchaseOrder', {
           purchaseOrder,
@@ -4054,23 +4047,107 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }
         }
       } else if (!recipientEmail) {
-        console.warn(`⚠️ AUTO-SEND PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
+        console.warn(`⚠️ PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
       }
-      
-      invalidateCache('/api/purchase-orders');
-      invalidateCache('/api/dashboard');
-      invalidateCache('/api/requisitions');
-      res.status(201).json(purchaseOrder);
+       } catch (bgErr) {
+         console.error(`Background PO email failed for ${purchaseOrder.poNumber}:`, bgErr);
+       }
+      })();
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
       }
       console.error("Error creating purchase order:", error);
-      res.status(500).json({ message: "Failed to create purchase order" });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to create purchase order" });
+      }
     }
   });
 
   // Update purchase order
+  // Issue a Pending PO (finance/admin): Finance has keyed the item into QuickBooks and is
+  // now issuing the PO. pending → issued, and the linked requisition is completed.
+  app.post('/api/purchase-orders/:id/issue', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+        return res.status(403).json({ message: "Only admin and finance users can issue purchase orders" });
+      }
+
+      const purchaseOrder = await storage.getPurchaseOrder(id);
+      if (!purchaseOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      if (purchaseOrder.status !== 'pending') {
+        return res.status(400).json({
+          message: `Only pending purchase orders can be issued (current status: ${purchaseOrder.status}).`
+        });
+      }
+
+      const issuer = await storage.getUser(req.user.id);
+      const issuerName = issuer
+        ? `${issuer.firstName || ''} ${issuer.lastName || ''}`.trim() || issuer.email
+        : `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
+      const now = new Date();
+
+      const updatedOrder = await storage.updatePurchaseOrder(id, {
+        status: 'issued',
+        issuedById: req.user.id,
+        issuedByName: issuerName,
+        issuedAt: now,
+        issueDate: now.toISOString().split('T')[0],
+      } as any);
+
+      if (!updatedOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      // Complete the linked requisition.
+      const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+      if (requisition) {
+        await storage.updateRequisition(requisition.id, { status: 'processed' });
+      }
+
+      // Log the issue event.
+      try {
+        const project = requisition ? await storage.getProject(requisition.projectId) : undefined;
+        const supplier = requisition?.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: issuerName,
+          userEmail: req.user.email,
+          action: 'purchase_order_issued',
+          entityType: 'purchase_order',
+          entityId: updatedOrder.id,
+          entityNumber: updatedOrder.poNumber,
+          details: {
+            requisitionNumber: requisition?.requisitionNumber,
+            projectName: project?.name,
+            supplierName: supplier?.name,
+            totalAmount: updatedOrder.totalAmount
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (logError) {
+        console.error("Error logging PO issue:", logError);
+      }
+
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/dashboard');
+      res.json(updatedOrder);
+    } catch (error) {
+      console.error("Error issuing purchase order:", error);
+      res.status(500).json({ message: "Failed to issue purchase order" });
+    }
+  });
+
   app.put('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -4078,8 +4155,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      // Check if user is finance or admin
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      // Check if user is finance or admin (FC outranks finance — included)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin and finance users can update purchase orders" });
       }
 
@@ -4121,8 +4198,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           description: item.description,
           quantity: item.quantity,
           unit: item.unit,
-          unitPrice: item.unitPrice.toString(),
-          totalPrice: (item.quantity * item.unitPrice).toFixed(2),
+          unitPrice: item.unitPrice,
+          totalPrice: Number((item.quantity * item.unitPrice).toFixed(2)),
         }));
         await storage.createRequisitionItems(purchaseOrder.requisitionId, itemsForRequisition);
 
@@ -4172,8 +4249,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
       
-      // Check if user is admin (only admin can delete purchase orders)
-      if (user?.role !== 'admin') {
+      // Check if user is admin or financial_controller (FC has admin-level delete; finance cannot delete)
+      if (user?.role !== 'admin' && user?.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin users can delete purchase orders" });
       }
 
@@ -4293,7 +4370,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const results = [];
       for (const { name, config } of configs) {
         try {
-          const transporter = nodemailer.createTransporter(config);
+          const transporter = nodemailer.createTransport(config);
           await transporter.verify();
           results.push({ name, success: true, message: 'Connection successful' });
         } catch (error) {
@@ -4468,7 +4545,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       const [newChangeLog] = await db
         .insert(changeLogs)
-        .values(validatedData)
+        .values({
+          ...validatedData,
+          releaseDate: validatedData.releaseDate.toISOString().split('T')[0],
+        })
         .returning();
 
       res.status(201).json({ success: true, changeLog: newChangeLog });
@@ -4772,7 +4852,7 @@ This update is now active in your Civcon Office system.
           return { success: true, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog email to ${user.email}:`, error);
-          return { success: false, email: user.email, error: error.message };
+          return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
         }
       });
 
@@ -5039,7 +5119,7 @@ All updates are now active in your Civcon Office system.
           return { success: true, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog summary to ${user.email}:`, error);
-          return { success: false, email: user.email, error: error.message };
+          return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
         }
       });
 
@@ -5911,8 +5991,8 @@ All updates are now active in your Civcon Office system.
       }
       
       const { emailQueueService } = await import('./emailQueue');
-      // Trigger immediate processing
-      setImmediate(() => emailQueueService.processQueue());
+      // Trigger immediate processing (processQueue is internal; invoke via dynamic access)
+      setImmediate(() => (emailQueueService as any).processQueue());
       
       res.json({ message: "Manual queue processing triggered" });
     } catch (error) {
@@ -6119,12 +6199,8 @@ All updates are now active in your Civcon Office system.
         return res.status(403).json({ message: "Only admin users can clear error logs" });
       }
 
-      const success = await storage.clearErrorLogs();
-      if (success) {
-        res.json({ message: "Error logs cleared successfully" });
-      } else {
-        res.status(500).json({ message: "Failed to clear error logs" });
-      }
+      await storage.clearErrorLogs();
+      res.json({ message: "Error logs cleared successfully" });
     } catch (error) {
       console.error("Error clearing error logs:", error);
       res.status(500).json({ message: "Failed to clear error logs" });
@@ -6218,7 +6294,7 @@ All updates are now active in your Civcon Office system.
       
       const usersWithUsage = allUsers.map(user => ({
         userId: user.id,
-        username: user.username,
+        email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
@@ -6353,8 +6429,8 @@ All updates are now active in your Civcon Office system.
             type: 'emergency_po_created',
             title: 'Emergency PO Created',
             message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
-            link: `/orders?tab=emergency&id=${emergencyPo.id}`,
-            read: false
+            actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
+            isRead: false
           });
         }
       } catch (notifError) {
@@ -6364,9 +6440,14 @@ All updates are now active in your Civcon Office system.
       // Send email to supplier
       if (supplier?.email) {
         try {
+          const { emailQueueService } = await import('./emailQueue');
           await emailQueueService.sendEmailImmediately({
             to: supplier.email,
+            emailType: 'emergency_po',
+            entityId: emergencyPo.id,
+            createdBy: req.user.id,
             subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+            text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
             html: `
               <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
                 <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
@@ -6424,10 +6505,12 @@ All updates are now active in your Civcon Office system.
 
       // Broadcast WebSocket update
       try {
-        broadcastUpdate({
-          type: 'EMERGENCY_PO_CREATED',
-          data: emergencyPo
-        });
+        if ((global as any).broadcast) {
+          (global as any).broadcast({
+            type: 'EMERGENCY_PO_CREATED',
+            data: emergencyPo
+          });
+        }
       } catch (wsError) {
         console.error("Error broadcasting WebSocket update:", wsError);
       }
@@ -6637,8 +6720,8 @@ All updates are now active in your Civcon Office system.
           await TrackingService.logTrackingEvent({
             trackingToken: token,
             eventType: 'opened',
-            entityType: log.entityType,
-            entityId: log.entityId,
+            entityType: log.entityType ?? '',
+            entityId: log.entityId ?? 0,
             recipientEmail: log.recipientEmail,
             userAgent,
             ipAddress

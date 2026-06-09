@@ -43,7 +43,7 @@ const FloatingActionButton = React.forwardRef<HTMLButtonElement, FloatingActionB
     const getVariantStyles = () => {
       switch (variant) {
         case "secondary":
-          return "bg-gray-600 hover:bg-gray-700 text-white"
+          return "bg-muted hover:bg-muted text-white"
         case "success":
           return "bg-green-500 hover:bg-green-600 text-white"
         case "danger":
@@ -103,7 +103,7 @@ const FloatingActionButton = React.forwardRef<HTMLButtonElement, FloatingActionB
           {/* Label tooltip */}
           {label && (
             <div className={cn(
-              "absolute right-full mr-3 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg",
+              "absolute right-full mr-3 px-3 py-2 bg-muted text-white text-sm rounded-lg",
               "opacity-0 invisible transform translate-x-2 transition-all duration-200",
               "group-hover:opacity-100 group-hover:visible group-hover:translate-x-0",
               "whitespace-nowrap shadow-lg",

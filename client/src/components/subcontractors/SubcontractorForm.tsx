@@ -255,7 +255,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary contact person at the subcontractor company" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter contact person name" {...field} />
+                        <Input placeholder="Enter contact person name" {...field} value={field.value ?? ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -272,7 +272,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary email address for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter email address" type="email" {...field} />
+                        <Input placeholder="Enter email address" type="email" {...field} value={field.value ?? ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -289,7 +289,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                         <HelpTooltip content="Primary phone number for communication" />
                       </FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter phone number" {...field} />
+                        <Input placeholder="Enter phone number" {...field} value={field.value ?? ""} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -307,7 +307,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                       <HelpTooltip content="Full business address of the subcontractor" />
                     </FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Enter full address" {...field} />
+                      <Textarea placeholder="Enter full address" {...field} value={field.value ?? ""} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -402,7 +402,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                           <HelpTooltip content="The coverage amount (e.g., £2,000,000)" />
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., £2,000,000" {...field} />
+                          <Input placeholder="e.g., £2,000,000" {...field} value={field.value ?? ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -474,7 +474,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
                           <HelpTooltip content="The coverage amount (e.g., £10,000,000)" />
                         </FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., £10,000,000" {...field} />
+                          <Input placeholder="e.g., £10,000,000" {...field} value={field.value ?? ""} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

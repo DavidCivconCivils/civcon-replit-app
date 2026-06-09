@@ -56,7 +56,7 @@ function categoryBadgeClass(category: string): string {
     case "fleet": return "bg-blue-100 text-blue-800";
     case "training": return "bg-purple-100 text-purple-800";
     case "compliance": return "bg-green-100 text-green-800";
-    default: return "bg-gray-100 text-gray-800";
+    default: return "bg-muted text-foreground";
   }
 }
 
@@ -101,7 +101,7 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
 
   return (
     <div className="overflow-x-auto">
-      <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500 mb-1 min-w-[420px]">
+      <div className="grid grid-cols-7 text-center text-xs font-semibold text-muted-foreground mb-1 min-w-[420px]">
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
           <div key={d} className="py-1">{d}</div>
         ))}
@@ -114,12 +114,12 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
             <div
               key={i}
               className={`min-h-[60px] p-1 rounded text-xs border ${
-                day ? "bg-white border-gray-100" : "bg-transparent border-transparent"
+                day ? "bg-white border-border" : "bg-transparent border-transparent"
               } ${isToday ? "ring-2 ring-primary" : ""}`}
             >
               {day && (
                 <>
-                  <div className={`font-medium mb-0.5 ${isToday ? "text-primary" : "text-gray-700"}`}>{day}</div>
+                  <div className={`font-medium mb-0.5 ${isToday ? "text-primary" : "text-foreground"}`}>{day}</div>
                   <div className="space-y-0.5">
                     {dayEvents.slice(0, 3).map((ev) => (
                       <div
@@ -131,7 +131,7 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
                       </div>
                     ))}
                     {dayEvents.length > 3 && (
-                      <div className="text-gray-400 text-[10px]">+{dayEvents.length - 3} more</div>
+                      <div className="text-muted-foreground text-[10px]">+{dayEvents.length - 3} more</div>
                     )}
                   </div>
                 </>
@@ -197,7 +197,7 @@ export default function ManagementCalendarPage() {
           <Calendar className="h-8 w-8 text-primary" />
           <div>
             <h1 className="text-2xl font-bold">Management Calendar</h1>
-            <p className="text-sm text-gray-500">MOT, training, and compliance expiry dates</p>
+            <p className="text-sm text-muted-foreground">MOT, training, and compliance expiry dates</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -287,7 +287,7 @@ export default function ManagementCalendarPage() {
             variant="ghost"
             size="sm"
             onClick={() => setUrgencyFilter("all")}
-            className="text-gray-500"
+            className="text-muted-foreground"
           >
             Clear urgency filter ×
           </Button>
@@ -303,7 +303,7 @@ export default function ManagementCalendarPage() {
         </div>
       ) : filtered.length === 0 ? (
         <Card>
-          <CardContent className="p-8 text-center text-gray-500">
+          <CardContent className="p-8 text-center text-muted-foreground">
             No expiry dates found for the selected filter.
           </CardContent>
         </Card>
@@ -356,7 +356,7 @@ export default function ManagementCalendarPage() {
         <div className="space-y-6">
           {Object.entries(grouped).map(([month, monthEvents]) => (
             <div key={month}>
-              <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">{month}</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">{month}</h2>
               <div className="space-y-2">
                 {monthEvents.map((event) => (
                   <Card key={event.id} className="hover:shadow-sm transition-shadow">
@@ -364,7 +364,7 @@ export default function ManagementCalendarPage() {
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="flex flex-col gap-1 min-w-0">
                           <span className="font-medium text-sm truncate">{event.title}</span>
-                          <span className="text-xs text-gray-500">{formatDate(event.date)}</span>
+                          <span className="text-xs text-muted-foreground">{formatDate(event.date)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">

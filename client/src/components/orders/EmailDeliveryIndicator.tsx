@@ -42,8 +42,8 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-gray-50 border border-gray-200 cursor-help", className)}>
-              <Mail className="h-4 w-4 text-gray-400" />
+            <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-muted border border-border cursor-help", className)}>
+              <Mail className="h-4 w-4 text-muted-foreground" />
             </div>
           </TooltipTrigger>
           <TooltipContent>
@@ -100,10 +100,10 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
         return {
           icon: <Mail className="h-3.5 w-3.5" />,
           text: 'Unknown',
-          bgColor: 'bg-gray-50',
-          textColor: 'text-gray-700',
-          borderColor: 'border-gray-200',
-          iconColor: 'text-gray-600'
+          bgColor: 'bg-muted',
+          textColor: 'text-foreground',
+          borderColor: 'border-border',
+          iconColor: 'text-muted-foreground'
         };
     }
   };

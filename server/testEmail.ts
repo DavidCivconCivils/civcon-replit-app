@@ -57,7 +57,7 @@ export async function testEmailConfiguration() {
   for (const { name, config } of configurations) {
     try {
       console.log(`\nTesting ${name} configuration...`);
-      const transporter = nodemailer.createTransporter(config);
+      const transporter = nodemailer.createTransport(config);
       
       // Verify connection
       await transporter.verify();

@@ -27,6 +27,7 @@ import {
   vehicles,
   systemLogs,
   insuranceDocuments,
+  quickbooksTokens,
   type User,
   type Project, 
   type ProjectDeliveryAddress,
@@ -342,6 +343,18 @@ export interface IStorage {
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
   getAllUserEmails(): Promise<string[]>;
   getUsersByRole(role: string): Promise<User[]>;
+
+  // QuickBooks token persistence
+  saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]>;
+  updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void>;
+}
+
+// Shape used by the QuickBooks OAuth flow (snake_case to match the OAuth client)
+export interface QuickBooksTokenInput {
+  access_token: string;
+  refresh_token: string;
+  realmId: string;
+  expires_at: Date;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2942,6 +2955,38 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByRole(role: string): Promise<User[]> {
     return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
+  }
+
+  // QuickBooks token persistence
+  async saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]> {
+    // Only one active QuickBooks connection is supported; replace any existing tokens
+    await db.delete(quickbooksTokens);
+
+    const inserted = await db
+      .insert(quickbooksTokens)
+      .values({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        realmId: tokens.realmId,
+        expiresAt: tokens.expires_at,
+        updatedAt: new Date(),
+      })
+      .returning({ id: quickbooksTokens.id });
+
+    return inserted;
+  }
+
+  async updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void> {
+    await db
+      .update(quickbooksTokens)
+      .set({
+        accessToken: tokens.access_token,
+        refreshToken: tokens.refresh_token,
+        realmId: tokens.realmId,
+        expiresAt: tokens.expires_at,
+        updatedAt: new Date(),
+      })
+      .where(eq(quickbooksTokens.realmId, tokens.realmId));
   }
 }
 

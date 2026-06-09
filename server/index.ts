@@ -8,6 +8,16 @@ import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
+// Global safety nets: any unhandled rejection/exception during the async boot
+// IIFE would otherwise produce no visible log, leaving the Replit workflow to
+// time out silently ("artifact encountered an error"). Make them loud.
+process.on('unhandledRejection', (reason) => {
+  console.error('FATAL unhandledRejection during boot:', reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('FATAL uncaughtException during boot:', err);
+});
+
 const app = express();
 
 // Configure Express to trust the first proxy (Replit's infrastructure)
@@ -50,7 +60,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  console.log('[boot] starting application bootstrap');
   // Validate all security environment variables first
+  console.log('[boot] validating security environment...');
   try {
     validateSecurityEnvironment();
   } catch (error) {
@@ -59,6 +71,7 @@ app.use((req, res, next) => {
   }
 
   // Initialize encryption service for security
+  console.log('[boot] initializing encryption service...');
   try {
     EncryptionService.initialize();
     console.log("Encryption service initialized successfully");
@@ -87,10 +100,13 @@ app.use((req, res, next) => {
   });
   
   // Initialize email queue service
+  console.log('[boot] importing email queue service...');
   await import("./emailQueue");
   console.log("Email queue service initialized");
-  
+
+  console.log('[boot] registering routes...');
   const server = await registerRoutes(app);
+  console.log('[boot] routes registered');
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -108,8 +124,11 @@ app.use((req, res, next) => {
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
   if (app.get("env") === "development") {
+    console.log('[boot] setting up Vite dev server...');
     await setupVite(app, server);
+    console.log('[boot] Vite dev server ready');
   } else {
+    console.log('[boot] serving static client build...');
     serveStatic(app);
   }
 
@@ -117,6 +136,7 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = 5000;
+  console.log('[boot] binding HTTP server to port 5000...');
   server.listen({
     port,
     host: "0.0.0.0",
