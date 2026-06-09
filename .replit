@@ -44,3 +44,8 @@ integrations = ["outlook:1.0.0"]
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 120000
+
+[userenv]
+
+[userenv.production]
+RUN_PROD_RESTORE = "true"
