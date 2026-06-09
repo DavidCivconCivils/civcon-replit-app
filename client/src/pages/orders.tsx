@@ -1464,7 +1464,7 @@ export default function Orders() {
               </div>
             ) : (
               <div className="bg-white rounded-lg shadow p-8 text-center text-muted-foreground">
-                No pending purchase orders. New Pending POs appear here automatically when a Financial Controller approves a requisition.
+                No pending purchase orders. Purchase orders are now raised manually from the "Create Purchase Order" button once a requisition is Financial-Controller-approved.
               </div>
             )}
           </TabsContent>

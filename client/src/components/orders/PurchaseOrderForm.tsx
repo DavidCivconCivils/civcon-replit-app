@@ -15,7 +15,10 @@ import { Input } from "@/components/ui/input";
 import { format } from "date-fns";
 import PurchaseOrderPreview from "./PurchaseOrderPreview";
 
-const formSchema = insertPurchaseOrderSchema;
+// PO number is entered manually by Finance, so require it on the form.
+const formSchema = insertPurchaseOrderSchema.extend({
+  poNumber: z.string().trim().min(1, "Please enter the PO number"),
+});
 type FormValues = z.infer<typeof formSchema>;
 
 interface PurchaseOrderFormProps {
@@ -28,16 +31,17 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
   const { user } = useAuth();
   const [previewMode, setPreviewMode] = useState(false);
 
-  // Fetch contracts-approved requisitions (ready for PO creation by finance)
+  // Fetch financial-controller-approved requisitions (ready for Finance to raise the PO)
   const { data: requisitions, isLoading } = useQuery<any[]>({
     queryKey: ['/api/requisitions'],
-    select: (data) => data.filter((req: any) => req.status?.toLowerCase() === 'contracts_approved'),
+    select: (data) => data.filter((req: any) => req.status?.toLowerCase() === 'financial_controller_approved'),
   });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       requisitionId: undefined,
+      poNumber: "",
       issueDate: format(new Date(), 'yyyy-MM-dd'),
       status: "issued",
       totalAmount: "0",
@@ -59,18 +63,21 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
   }, [requisitionDetails, form]);
 
   const createMutation = useMutation({
-    mutationFn: async (data: FormValues) => {
-      const res = await apiRequest("POST", "/api/purchase-orders", data);
+    mutationFn: async ({ data, sendToSupplier }: { data: FormValues; sendToSupplier: boolean }) => {
+      const res = await apiRequest("POST", "/api/purchase-orders", { ...data, sendToSupplier });
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/requisitions"] });
       toast({
         title: "Success",
-        description: "Purchase order created successfully",
+        description: variables.sendToSupplier
+          ? "Purchase order created and sent to the supplier"
+          : "Purchase order created",
       });
       form.reset();
+      setPreviewMode(false);
       onClose();
     },
     onError: (error) => {
@@ -82,11 +89,13 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
     },
   });
 
-  const onSubmit = (data: FormValues) => {
-    createMutation.mutate(data);
+  const submit = (sendToSupplier: boolean) => {
+    form.handleSubmit((data) => createMutation.mutate({ data, sendToSupplier }))();
   };
 
-  if (!user || user.role !== 'finance') {
+  const canCreate = user && (user.role === 'finance' || user.role === 'admin' || user.role === 'financial_controller');
+
+  if (!canCreate) {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent>
@@ -110,12 +119,12 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
         <DialogHeader>
           <DialogTitle>Create Purchase Order</DialogTitle>
         </DialogHeader>
-        
+
         {previewMode && requisitionDetails ? (
           <>
-            <PurchaseOrderPreview 
+            <PurchaseOrderPreview
               data={{
-                poNumber: 'PO-XXXX-XXXXX', // Will be generated on server
+                poNumber: form.getValues("poNumber"),
                 issueDate: form.getValues("issueDate"),
                 status: form.getValues("status") ?? "",
                 totalAmount: form.getValues("totalAmount"),
@@ -130,21 +139,26 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
               <Button variant="outline" onClick={() => setPreviewMode(false)}>
                 Back to Edit
               </Button>
-              <Button onClick={() => form.handleSubmit(onSubmit)()}>
-                {createMutation.isPending ? "Creating..." : "Issue Purchase Order"}
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button variant="secondary" disabled={createMutation.isPending} onClick={() => submit(false)}>
+                  {createMutation.isPending ? "Submitting..." : "Submit PO"}
+                </Button>
+                <Button disabled={createMutation.isPending} onClick={() => submit(true)}>
+                  {createMutation.isPending ? "Submitting..." : "Submit & send to supplier"}
+                </Button>
+              </div>
             </DialogFooter>
           </>
         ) : (
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
               <FormField
                 control={form.control}
                 name="requisitionId"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Select Requisition</FormLabel>
-                    <Select 
+                    <Select
                       onValueChange={(value) => field.onChange(parseInt(value))}
                       value={field.value?.toString()}
                     >
@@ -171,7 +185,21 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                   </FormItem>
                 )}
               />
-              
+
+              <FormField
+                control={form.control}
+                name="poNumber"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>PO Number</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Enter the PO number" {...field} value={field.value ?? ''} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <FormField
                 control={form.control}
                 name="issueDate"
@@ -185,34 +213,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                   </FormItem>
                 )}
               />
-              
-              <FormField
-                control={form.control}
-                name="status"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select 
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent className="max-w-[calc(100vw-2rem)] max-h-[40vh] overflow-y-auto">
-                        <SelectItem value="issued">Issued</SelectItem>
-                        <SelectItem value="in progress">In Progress</SelectItem>
-                        <SelectItem value="delivered">Delivered</SelectItem>
-                        <SelectItem value="completed">Completed</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
+
               {requisitionDetails && (
                 <div className="border rounded-md p-4 bg-background/20">
                   <h4 className="font-medium mb-2">Requisition Details</h4>
@@ -234,20 +235,44 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                       <p className="font-medium">£{parseFloat(requisitionDetails.totalAmount || "0").toFixed(2)}</p>
                     </div>
                   </div>
+                  {requisitionDetails.financialControllerNote && (
+                    <div className="mt-3 border-t pt-3">
+                      <span className="text-muted-foreground text-sm">Financial Controller Note:</span>
+                      <p className="text-sm whitespace-pre-wrap mt-1">{requisitionDetails.financialControllerNote}</p>
+                    </div>
+                  )}
                 </div>
               )}
-              
-              <DialogFooter className="pt-4">
+
+              <DialogFooter className="flex flex-col gap-2 pt-4 sm:flex-row sm:justify-between">
                 <Button type="button" variant="outline" onClick={onClose}>
                   Cancel
                 </Button>
-                <Button 
-                  type="button" 
-                  disabled={!form.formState.isValid || !requisitionId} 
-                  onClick={() => setPreviewMode(true)}
-                >
-                  Preview
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={!requisitionId}
+                    onClick={() => setPreviewMode(true)}
+                  >
+                    Preview
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={createMutation.isPending || !requisitionId}
+                    onClick={() => submit(false)}
+                  >
+                    {createMutation.isPending ? "Submitting..." : "Submit PO"}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={createMutation.isPending || !requisitionId}
+                    onClick={() => submit(true)}
+                  >
+                    {createMutation.isPending ? "Submitting..." : "Submit & send to supplier"}
+                  </Button>
+                </div>
               </DialogFooter>
             </form>
           </Form>

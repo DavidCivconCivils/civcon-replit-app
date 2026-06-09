@@ -2696,56 +2696,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       const updatedRequisition = await storage.updateRequisition(id, updateData);
 
-      // On Financial Controller approval, auto-create a "Pending PO" carrying a snapshot of
-      // the FC allocation note. It sits in the Purchase Orders queue awaiting Finance, who
-      // reads the note, keys the item into QuickBooks correctly, then issues it.
-      let pendingPurchaseOrder: any = null;
-      if (status === 'financial_controller_approved' && isFinancialController) {
-        // Idempotency guard: never create a second PO for the same requisition.
-        const existingPO = await storage.getPurchaseOrderByRequisition(id);
-        if (existingPO) {
-          pendingPurchaseOrder = existingPO;
-        } else {
-          try {
-            pendingPurchaseOrder = await storage.createPurchaseOrder({
-              requisitionId: id,
-              status: 'pending',
-              // poNumber omitted → auto-generated (PO-YYYY-XXXXX) by storage layer
-              financialControllerNote: updateData.financialControllerNote,
-              totalAmount: requisition.totalAmount,
-            } as any);
-
-            try {
-              const project = await storage.getProject(requisition.projectId);
-              const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
-              await storage.createSystemLog({
-                userId: req.user.id,
-                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
-                userEmail: req.user.email,
-                action: 'purchase_order_pending_created',
-                entityType: 'purchase_order',
-                entityId: pendingPurchaseOrder.id,
-                entityNumber: pendingPurchaseOrder.poNumber,
-                details: {
-                  requisitionNumber: requisition.requisitionNumber,
-                  projectName: project?.name,
-                  supplierName: supplier?.name,
-                  totalAmount: pendingPurchaseOrder.totalAmount,
-                  financialControllerNote: updateData.financialControllerNote
-                },
-                ipAddress: req.ip || 'unknown',
-                userAgent: req.headers['user-agent'] || undefined
-              });
-            } catch (logError) {
-              console.error("Error logging pending PO creation:", logError);
-            }
-          } catch (poError) {
-            console.error('Failed to create Pending PO on FC approval:', poError);
-            throw poError;
-          }
-        }
-        invalidateCache('/api/purchase-orders');
-      }
+      // FC approval no longer auto-creates a Purchase Order. The FC allocation note is
+      // persisted on the requisition (above); Finance later creates the PO MANUALLY via the
+      // "Create Purchase Order" form, entering the real PO number themselves, then chooses
+      // "Submit PO" or "Submit & send to supplier".
 
       // Rollback: if a requisition is rejected/cancelled while it still has a Pending PO,
       // cancel that PO so no orphan remains in the Finance queue.
@@ -3917,15 +3871,24 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
       
+      // "Submit & send to supplier" sets this true; plain "Submit PO" sends false so no
+      // email goes to the supplier. Defaults to true to preserve older callers.
+      const sendToSupplier = req.body?.sendToSupplier !== false;
+
       const purchaseOrderData = insertPurchaseOrderSchema.parse({
         ...req.body,
         approvedById: userId
       });
-      
+
       // Check if requisition exists
       const requisition = await storage.getRequisition(purchaseOrderData.requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
+      }
+
+      // Snapshot the Financial Controller's allocation note onto the PO if not supplied.
+      if (!purchaseOrderData.financialControllerNote && requisition.financialControllerNote) {
+        purchaseOrderData.financialControllerNote = requisition.financialControllerNote;
       }
       
       // Check if requisition already has a purchase order
@@ -3982,7 +3945,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const recipientEmail = depot?.email || supplier?.email;
       const recipientName = depot?.name || supplier?.name;
       
-      if (project && supplier && requester && recipientEmail) {
+      if (sendToSupplier && project && supplier && requester && recipientEmail) {
         // Generate PDF with depot info
         const pdfBuffer = await generatePDF('purchaseOrder', {
           purchaseOrder,
