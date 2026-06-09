@@ -117,7 +117,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Purchase Order</DialogTitle>
+          <DialogTitle>Raise Purchase Order</DialogTitle>
         </DialogHeader>
 
         {previewMode && requisitionDetails ? (
@@ -141,10 +141,10 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
               </Button>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button variant="secondary" disabled={createMutation.isPending} onClick={() => submit(false)}>
-                  {createMutation.isPending ? "Submitting..." : "Submit PO"}
+                  {createMutation.isPending ? "Raising..." : "Raise PO"}
                 </Button>
                 <Button disabled={createMutation.isPending} onClick={() => submit(true)}>
-                  {createMutation.isPending ? "Submitting..." : "Submit & send to supplier"}
+                  {createMutation.isPending ? "Raising..." : "Raise & send to supplier"}
                 </Button>
               </div>
             </DialogFooter>
@@ -263,14 +263,14 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
                     disabled={createMutation.isPending || !requisitionId}
                     onClick={() => submit(false)}
                   >
-                    {createMutation.isPending ? "Submitting..." : "Submit PO"}
+                    {createMutation.isPending ? "Raising..." : "Raise PO"}
                   </Button>
                   <Button
                     type="button"
                     disabled={createMutation.isPending || !requisitionId}
                     onClick={() => submit(true)}
                   >
-                    {createMutation.isPending ? "Submitting..." : "Submit & send to supplier"}
+                    {createMutation.isPending ? "Raising..." : "Raise & send to supplier"}
                   </Button>
                 </div>
               </DialogFooter>

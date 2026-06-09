@@ -3928,7 +3928,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Only proceed with email and requisition update if PO was successfully created
       // Update requisition status to 'processed' since PO has been created
       await storage.updateRequisition(requisition.id, { status: 'processed' });
-      
+
+      // Respond immediately — the UI must never wait on PDF generation or email delivery.
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/dashboard');
+      invalidateCache('/api/requisitions');
+      res.status(201).json(purchaseOrder);
+
+      // Everything below runs in the background (fire-and-forget). Failures are logged only.
+      void (async () => {
+       try {
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
       const supplier = await storage.getSupplier(requisition.supplierId!);
@@ -4029,19 +4038,20 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }
         }
       } else if (!recipientEmail) {
-        console.warn(`⚠️ AUTO-SEND PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
+        console.warn(`⚠️ PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
       }
-      
-      invalidateCache('/api/purchase-orders');
-      invalidateCache('/api/dashboard');
-      invalidateCache('/api/requisitions');
-      res.status(201).json(purchaseOrder);
+       } catch (bgErr) {
+         console.error(`Background PO email failed for ${purchaseOrder.poNumber}:`, bgErr);
+       }
+      })();
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
       }
       console.error("Error creating purchase order:", error);
-      res.status(500).json({ message: "Failed to create purchase order" });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to create purchase order" });
+      }
     }
   });
 
