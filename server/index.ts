@@ -104,24 +104,6 @@ app.use((req, res, next) => {
   await import("./emailQueue");
   console.log("Email queue service initialized");
 
-  // One-time production data restoration (runs when RUN_PROD_RESTORE=true)
-  if (process.env.RUN_PROD_RESTORE === 'true') {
-    console.log('[boot] RUN_PROD_RESTORE=true — running production data restoration...');
-    try {
-      const connStr = process.env.NODE_ENV === 'production'
-        ? process.env.DATABASE_URL
-        : process.env.DEV_DATABASE_URL;
-      if (connStr) {
-        const { runProdRestore } = await import('./restoreProdRecords');
-        await runProdRestore(connStr);
-      } else {
-        console.error('[restore] No database connection string available');
-      }
-    } catch (e: any) {
-      console.error('[restore] FAILED:', e.message);
-    }
-  }
-
   console.log('[boot] registering routes...');
   const server = await registerRoutes(app);
   console.log('[boot] routes registered');
