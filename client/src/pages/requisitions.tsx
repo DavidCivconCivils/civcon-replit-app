@@ -34,7 +34,7 @@ const statusTabLabels: Record<string, string> = {
   all: "All",
   pending: "Pending",
   awaiting_fc: "Awaiting FC",
-  ready_for_po: "Ready for PO",
+  ready_for_po: "Awaiting Finance",
   approved: "Processed",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -507,7 +507,7 @@ export default function Requisitions() {
                       data-testid="tab-ready-for-po"
                       className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
-                      Ready for PO
+                      Awaiting Finance
                       {statusCounts.financial_controller_approved > 0 && (
                         <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 px-1.5">
                           {statusCounts.financial_controller_approved}
@@ -654,7 +654,7 @@ export default function Requisitions() {
                               onClick={() => { setActiveTab('ready_for_po'); setMobileFiltersOpen(false); }}
                               data-testid="button-filter-ready-for-po"
                             >
-                              <span className="font-medium">Ready for PO</span>
+                              <span className="font-medium">Awaiting Finance</span>
                               {statusCounts.financial_controller_approved > 0 && (
                                 <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'}`}>
                                   {statusCounts.financial_controller_approved}

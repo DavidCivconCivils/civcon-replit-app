@@ -55,6 +55,15 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         </div>
       </div>
       
+      {/* Financial Controller allocation note — shown prominently so Finance keys it into
+          QuickBooks against the correct code before issuing. */}
+      {(data.financialControllerNote || requisition?.financialControllerNote) && (
+        <div className="no-print rounded-md border-l-4 border-primary bg-primary/5 p-3 sm:p-4 mb-6" data-testid="po-fc-note">
+          <p className="text-xs sm:text-sm font-semibold text-primary mb-1">Financial Controller note for Finance</p>
+          <p className="text-sm sm:text-base whitespace-pre-wrap">{data.financialControllerNote || requisition?.financialControllerNote}</p>
+        </div>
+      )}
+
       {/* Project & Date Info - Single column on mobile, 2 columns on desktop */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>

@@ -100,7 +100,7 @@ export default function RequisitionApprovalDialog({
       const roleText = user?.role === 'admin' ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
       return `As ${roleText}, approve this requisition to send it to the Financial Controller for review.`;
     } else if (isFinancialController && requisition?.status?.toLowerCase() === 'contracts_approved') {
-      return `As Financial Controller, add a note for the finance team explaining how to allocate this, then approve to send it to Finance.`;
+      return `As Financial Controller, add a note for the finance team explaining how to allocate this, then approve. A Pending PO is created automatically for Finance to enter into QuickBooks and issue.`;
     } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'financial_controller_approved') {
       const roleText = user?.role === 'admin' ? 'Administrator' : 'Finance';
       if (shouldSendEmail) {
@@ -186,7 +186,7 @@ export default function RequisitionApprovalDialog({
       const description = isContractsApproval
         ? "Requisition approved by Contracts and sent to the Financial Controller for review."
         : isFcApproval
-          ? "Requisition approved with your note and sent to Finance for final approval."
+          ? "Requisition approved. A Pending PO with your note has been created for Finance to enter into QuickBooks and issue."
           : "Purchase order has been created successfully.";
 
       toast({ title, description, variant: "default" });
@@ -437,7 +437,7 @@ export default function RequisitionApprovalDialog({
                   disabled={isLoading}
                   rows={4}
                 />
-                <p className="text-xs text-muted-foreground">This note is required and will be shown to the finance team.</p>
+                <p className="text-xs text-muted-foreground">This note is required. Approving creates a Pending PO carrying this note, which Finance reads before entering the item into QuickBooks and issuing the PO.</p>
               </div>
             )}
             {/* Finance/Admin: show the Financial Controller's allocation note read-only */}

@@ -2615,10 +2615,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid status value" });
       }
 
-      // If approving, require a PO number
-      if (status === 'approved' && !poNumber) {
-        return res.status(400).json({ message: "Purchase Order number is required for approval" });
-      }
+      // PO numbers are now auto-generated when the Pending PO is created at Financial
+      // Controller approval, so the final-approval transition no longer requires one.
 
       // Financial Controller approval requires an allocation note for the finance team
       if (status === 'financial_controller_approved' && !financialControllerNote?.trim()) {
@@ -2696,19 +2694,95 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
       
-      // CRITICAL FIX: If approving to final status, check for duplicate PO number BEFORE updating requisition
-      if (status === 'approved' && poNumber) {
-        const existingPOByNumber = await storage.getPurchaseOrderByNumber(poNumber);
-        if (existingPOByNumber) {
-          return res.status(400).json({ 
-            message: `Purchase Order number ${poNumber} already exists. Please use a different PO number.`,
-            error: 'DUPLICATE_PO_NUMBER'
-          });
+      const updatedRequisition = await storage.updateRequisition(id, updateData);
+
+      // On Financial Controller approval, auto-create a "Pending PO" carrying a snapshot of
+      // the FC allocation note. It sits in the Purchase Orders queue awaiting Finance, who
+      // reads the note, keys the item into QuickBooks correctly, then issues it.
+      let pendingPurchaseOrder: any = null;
+      if (status === 'financial_controller_approved' && isFinancialController) {
+        // Idempotency guard: never create a second PO for the same requisition.
+        const existingPO = await storage.getPurchaseOrderByRequisition(id);
+        if (existingPO) {
+          pendingPurchaseOrder = existingPO;
+        } else {
+          try {
+            pendingPurchaseOrder = await storage.createPurchaseOrder({
+              requisitionId: id,
+              status: 'pending',
+              // poNumber omitted → auto-generated (PO-YYYY-XXXXX) by storage layer
+              financialControllerNote: updateData.financialControllerNote,
+              totalAmount: requisition.totalAmount,
+            } as any);
+
+            try {
+              const project = await storage.getProject(requisition.projectId);
+              const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
+              await storage.createSystemLog({
+                userId: req.user.id,
+                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+                userEmail: req.user.email,
+                action: 'purchase_order_pending_created',
+                entityType: 'purchase_order',
+                entityId: pendingPurchaseOrder.id,
+                entityNumber: pendingPurchaseOrder.poNumber,
+                details: {
+                  requisitionNumber: requisition.requisitionNumber,
+                  projectName: project?.name,
+                  supplierName: supplier?.name,
+                  totalAmount: pendingPurchaseOrder.totalAmount,
+                  financialControllerNote: updateData.financialControllerNote
+                },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.headers['user-agent'] || undefined
+              });
+            } catch (logError) {
+              console.error("Error logging pending PO creation:", logError);
+            }
+          } catch (poError) {
+            console.error('Failed to create Pending PO on FC approval:', poError);
+            throw poError;
+          }
+        }
+        invalidateCache('/api/purchase-orders');
+      }
+
+      // Rollback: if a requisition is rejected/cancelled while it still has a Pending PO,
+      // cancel that PO so no orphan remains in the Finance queue.
+      if (status === 'rejected' || status === 'cancelled') {
+        try {
+          const existingPO = await storage.getPurchaseOrderByRequisition(id);
+          if (existingPO && existingPO.status === 'pending') {
+            await storage.updatePurchaseOrder(existingPO.id, { status: 'cancelled' });
+            try {
+              const project = await storage.getProject(requisition.projectId);
+              await storage.createSystemLog({
+                userId: req.user.id,
+                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+                userEmail: req.user.email,
+                action: 'purchase_order_cancelled',
+                entityType: 'purchase_order',
+                entityId: existingPO.id,
+                entityNumber: existingPO.poNumber,
+                details: {
+                  requisitionNumber: requisition.requisitionNumber,
+                  projectName: project?.name,
+                  reason: status === 'rejected' ? (rejectionReason || 'Requisition rejected') : 'Requisition cancelled',
+                  requisitionStatus: status
+                },
+                ipAddress: req.ip || 'unknown',
+                userAgent: req.headers['user-agent'] || undefined
+              });
+            } catch (logError) {
+              console.error("Error logging PO cancellation:", logError);
+            }
+            invalidateCache('/api/purchase-orders');
+          }
+        } catch (cancelError) {
+          console.error('Failed to cancel Pending PO on rollback:', cancelError);
         }
       }
-      
-      const updatedRequisition = await storage.updateRequisition(id, updateData);
-      
+
       // Log the status change to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
@@ -2745,67 +2819,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         console.error("Error logging requisition status change:", logError);
       }
       
-      // If approved, create a purchase order
+      // Final approval no longer creates a PO — the Pending PO already exists from FC
+      // approval, and Finance completes the requisition via the issue endpoint. This
+      // legacy branch is retained only for its requester notification email.
       if (status === 'approved') {
-        // Get user ID properly
         const userId = req.user.id;
-        console.log('Approving requisition with user:', userId);
         const user = await storage.getUser(userId);
 
-        // Generate purchase order only if it doesn't exist already
-        const existingPO = await storage.getPurchaseOrderByRequisition(id);
-        let purchaseOrder: any = existingPO ?? null;
-
-        if (!existingPO) {
-          // Store approver name for historical purposes
-          const approverName = user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email : '';
-
-          // Create purchase order with the provided PO number
-          const purchaseOrderData = {
-            requisitionId: id,
-            approvedById: userId,
-            approvedByName: approverName,
-            issueDate: new Date().toISOString().split('T')[0],
-            status: 'issued',
-            totalAmount: requisition.totalAmount,
-            poNumber // Use the provided PO number instead of generating one
-          };
-
-          try {
-            purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-
-            // Log the PO creation to system logs
-            try {
-              const project = await storage.getProject(requisition.projectId);
-              const supplier = await storage.getSupplier(requisition.supplierId!);
-              await storage.createSystemLog({
-                userId: userId,
-                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
-                userEmail: req.user.email,
-                action: 'po_created',
-                entityType: 'purchase_order',
-                entityId: purchaseOrder.id,
-                entityNumber: purchaseOrder.poNumber,
-                details: {
-                  requisitionNumber: requisition.requisitionNumber,
-                  projectName: project?.name,
-                  supplierName: supplier?.name,
-                  totalAmount: purchaseOrder.totalAmount
-                },
-                ipAddress: req.ip || 'unknown',
-                userAgent: req.headers['user-agent'] || undefined
-              });
-            } catch (logError) {
-              console.error("Error logging PO creation:", logError);
-            }
-          } catch (error: any) {
-            console.error('Unexpected error creating PO:', error);
-            throw error;
-          }
-        }
-
-        // Always flip to 'processed' once a PO is associated — idempotent on retry
-        await storage.updateRequisition(id, { status: 'processed' });
+        // The Pending PO was created at FC approval; reuse it for the notification.
+        const purchaseOrder: any = await storage.getPurchaseOrderByRequisition(id);
 
         // Send approval notification — all prep + send steps are best-effort
         try {
@@ -3816,7 +3838,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               <ul>
                 <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
                 <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate))}</li>
+                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate ?? Date.now()))}</li>
                 <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
               </ul>
@@ -4073,6 +4095,89 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Update purchase order
+  // Issue a Pending PO (finance/admin): Finance has keyed the item into QuickBooks and is
+  // now issuing the PO. pending → issued, and the linked requisition is completed.
+  app.post('/api/purchase-orders/:id/issue', isAuthenticated, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid purchase order ID" });
+      }
+
+      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+        return res.status(403).json({ message: "Only admin and finance users can issue purchase orders" });
+      }
+
+      const purchaseOrder = await storage.getPurchaseOrder(id);
+      if (!purchaseOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      if (purchaseOrder.status !== 'pending') {
+        return res.status(400).json({
+          message: `Only pending purchase orders can be issued (current status: ${purchaseOrder.status}).`
+        });
+      }
+
+      const issuer = await storage.getUser(req.user.id);
+      const issuerName = issuer
+        ? `${issuer.firstName || ''} ${issuer.lastName || ''}`.trim() || issuer.email
+        : `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
+      const now = new Date();
+
+      const updatedOrder = await storage.updatePurchaseOrder(id, {
+        status: 'issued',
+        issuedById: req.user.id,
+        issuedByName: issuerName,
+        issuedAt: now,
+        issueDate: now.toISOString().split('T')[0],
+      } as any);
+
+      if (!updatedOrder) {
+        return res.status(404).json({ message: "Purchase order not found" });
+      }
+
+      // Complete the linked requisition.
+      const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+      if (requisition) {
+        await storage.updateRequisition(requisition.id, { status: 'processed' });
+      }
+
+      // Log the issue event.
+      try {
+        const project = requisition ? await storage.getProject(requisition.projectId) : undefined;
+        const supplier = requisition?.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: issuerName,
+          userEmail: req.user.email,
+          action: 'purchase_order_issued',
+          entityType: 'purchase_order',
+          entityId: updatedOrder.id,
+          entityNumber: updatedOrder.poNumber,
+          details: {
+            requisitionNumber: requisition?.requisitionNumber,
+            projectName: project?.name,
+            supplierName: supplier?.name,
+            totalAmount: updatedOrder.totalAmount
+          },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined
+        });
+      } catch (logError) {
+        console.error("Error logging PO issue:", logError);
+      }
+
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/dashboard');
+      res.json(updatedOrder);
+    } catch (error) {
+      console.error("Error issuing purchase order:", error);
+      res.status(500).json({ message: "Failed to issue purchase order" });
+    }
+  });
+
   app.put('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);

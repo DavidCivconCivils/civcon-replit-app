@@ -263,7 +263,7 @@ export async function generatePDF(
   doc.setFont('helvetica', 'bold');
   const date = type === 'requisition' 
     ? format(new Date((data as RequisitionData).requisition.requestDate), 'MMM dd, yyyy')
-    : format(new Date((data as PurchaseOrderData).purchaseOrder.issueDate), 'MMM dd, yyyy');
+    : format(new Date((data as PurchaseOrderData).purchaseOrder.issueDate ?? Date.now()), 'MMM dd, yyyy');
   doc.text(date, margin + 22, currentY);
   doc.setFont('helvetica', 'normal');
   currentY += 5;
@@ -749,7 +749,7 @@ export async function generatePDF(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7);
     doc.text(poData.approver.role || 'Finance Team', margin, currentY + 8);
-    doc.text(format(new Date(poData.purchaseOrder.issueDate), 'MMM dd, yyyy'), margin, currentY + 12);
+    doc.text(format(new Date(poData.purchaseOrder.issueDate ?? Date.now()), 'MMM dd, yyyy'), margin, currentY + 12);
 
     // Right side - Original Requisition
     doc.setFontSize(9);
