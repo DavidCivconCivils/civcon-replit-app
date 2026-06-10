@@ -6,3 +6,18 @@ vite.config.ts.*
 *.tar.gz
 # Stale compiled JSX duplicates of TSX sources (build artifacts, not source)
 client/src/**/*.jsx
+
+# Secrets — never commit
+.env
+.env.*
+secrets.env
+*.env
+
+# Removed tooling artifacts (claude-flow / ruflo / hive-mind)
+.claude-flow/
+.hive-mind/
+.swarm/
+ruvector.db
+.mcp.json
+.hive-*.log
+.hive-objective-*.md
