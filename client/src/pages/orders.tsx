@@ -720,17 +720,17 @@ export default function Orders() {
       </div>
       
       {/* Procurement Process Overview */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 sm:p-4">
+      <div className="surface-soft-info border border-primary/25 rounded-lg p-3 sm:p-4">
         <div className="flex items-start gap-2">
           <div className="flex-shrink-0">
-            <HelpTooltip 
+            <HelpTooltip
               content={HELP_CONTENT.processes.approvalWorkflow}
               side="right"
             />
           </div>
           <div>
-            <h3 className="text-xs sm:text-sm font-medium text-blue-900 mb-1">Procurement Process Overview</h3>
-            <p className="text-xs sm:text-sm text-blue-800">
+            <h3 className="text-xs sm:text-sm font-medium text-primary mb-1">Procurement Process Overview</h3>
+            <p className="text-xs sm:text-sm text-foreground/80">
               {HELP_CONTENT.processes.requisitionFlow}
             </p>
           </div>
@@ -761,7 +761,7 @@ export default function Orders() {
         {canViewPurchaseOrders && (
           <TabsContent value="orders" className="space-y-3 sm:space-y-4">
           {/* Purchase Orders Filters */}
-          <div className="bg-white rounded-lg shadow p-3 sm:p-4">
+          <div className="bg-card rounded-lg shadow p-3 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Button 
@@ -969,7 +969,7 @@ export default function Orders() {
           </div>
           
           {/* Purchase Orders Table */}
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="bg-card rounded-lg shadow overflow-hidden">
             <div 
               ref={tableContainerRef} 
               className="max-h-[70vh] overflow-y-auto"
@@ -981,7 +981,7 @@ export default function Orders() {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <span>Showing {displayedOrders.length} of {filteredOrders.length} orders</span>
                   {(statusFilter !== "all" || supplierFilter !== "all" || projectFilter !== "all" || approvedByFilter !== "all" || worksTypeFilter !== "all" || searchTerm) && (
-                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs">
+                    <span className="badge-soft-info px-2 py-1 rounded-full text-xs">
                       Filtered
                     </span>
                   )}
@@ -1364,11 +1364,11 @@ export default function Orders() {
             </div>
 
             {isLoadingRequisitions ? (
-              <div className="bg-white rounded-lg shadow p-4">
+              <div className="bg-card rounded-lg shadow p-4">
                 <LoadingTableRows rowCount={5} columnCount={6} />
               </div>
             ) : readyForPoRequisitions.length > 0 ? (
-              <div className="bg-white rounded-lg shadow overflow-hidden">
+              <div className="bg-card rounded-lg shadow overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1420,7 +1420,7 @@ export default function Orders() {
                 </Table>
               </div>
             ) : (
-              <div className="text-center py-8 border rounded-md bg-white shadow">
+              <div className="text-center py-8 border rounded-md bg-card shadow">
                 <p className="text-muted-foreground">No requisitions ready for PO. Items appear here once the Financial Controller has approved them.</p>
               </div>
             )}

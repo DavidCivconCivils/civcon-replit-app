@@ -497,8 +497,8 @@ export default function Suppliers() {
                   onClick={() => handleFilterToggle(filter)}
                   className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
                     activeFilters.includes(filter)
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-white border border-border text-foreground hover:border-blue-600 hover:text-blue-600'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-card border border-border text-foreground hover:border-primary hover:text-primary'
                   }`}
                   data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
                 >
@@ -511,7 +511,7 @@ export default function Suppliers() {
               {activeFilters.length > 0 && (
                 <button
                   onClick={() => setActiveFilters([])}
-                  className="text-sm text-blue-600 hover:text-blue-800 font-medium ml-2"
+                  className="text-sm text-primary hover:text-primary/80 font-medium ml-2"
                   data-testid="button-clear-filters"
                 >
                   Clear all
@@ -529,8 +529,8 @@ export default function Suppliers() {
                     onClick={() => handleFilterToggle(filter)}
                     className={`px-3 py-1.5 text-sm rounded-full transition-all h-8 flex-shrink-0 snap-start ${
                       activeFilters.includes(filter)
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-border text-foreground active:border-blue-600 active:text-blue-600'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-card border border-border text-foreground active:border-primary active:text-primary'
                     }`}
                     data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}-mobile`}
                   >

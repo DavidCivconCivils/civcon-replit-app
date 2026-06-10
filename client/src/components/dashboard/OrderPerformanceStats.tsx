@@ -19,7 +19,7 @@ export function OrderPerformanceStats() {
 
   return (
     <Card
-      className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="bg-card border-0 shadow-sm"
       style={{ borderRadius: '12px' }}
     >
       <CardHeader className="p-6 pb-4">
@@ -56,7 +56,7 @@ export function OrderPerformanceStats() {
                   </div>
                   <div className="w-full bg-muted rounded-full h-2">
                     <div
-                      className="bg-blue-500 h-2 rounded-full transition-all duration-500"
+                      className="bg-primary h-2 rounded-full transition-all duration-500"
                       style={{ width: `${barWidth}%` }}
                     />
                   </div>

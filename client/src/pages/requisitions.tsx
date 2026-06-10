@@ -458,13 +458,13 @@ export default function Requisitions() {
           {/* Tabs for filtering by status */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             {/* Desktop Filters - Refined Design */}
-            <div className="hidden md:block bg-white rounded-xl shadow-sm border border-border p-5">
+            <div className="hidden md:block bg-card rounded-xl shadow-sm border border-border p-5">
               <div className="flex justify-between items-center gap-6">
                 <TabsList className="bg-muted/80 p-1 rounded-lg gap-1">
                   <TabsTrigger 
                     value="all" 
                     data-testid="tab-all"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     All
                     {statusCounts.all > 0 && (
@@ -477,11 +477,11 @@ export default function Requisitions() {
                     <TabsTrigger 
                       value="pending" 
                       data-testid="tab-pending"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Pending
                       {statusCounts.pending > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-700 px-1.5">
+                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full badge-soft-warning text-xs font-semibold px-1.5">
                           {statusCounts.pending}
                         </span>
                       )}
@@ -491,11 +491,11 @@ export default function Requisitions() {
                     <TabsTrigger
                       value="awaiting_fc"
                       data-testid="tab-awaiting-fc"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Awaiting FC
                       {statusCounts.contracts_approved > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700 px-1.5">
+                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full badge-soft-info text-xs font-semibold px-1.5">
                           {statusCounts.contracts_approved}
                         </span>
                       )}
@@ -505,11 +505,11 @@ export default function Requisitions() {
                     <TabsTrigger
                       value="ready_for_po"
                       data-testid="tab-ready-for-po"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Awaiting Finance
                       {statusCounts.financial_controller_approved > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 px-1.5">
+                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full badge-soft-accent text-xs font-semibold px-1.5">
                           {statusCounts.financial_controller_approved}
                         </span>
                       )}
@@ -518,11 +518,11 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="approved" 
                     data-testid="tab-approved"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Processed
                     {statusCounts.approved > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700 px-1.5">
+                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full badge-soft-success text-xs font-semibold px-1.5">
                         {statusCounts.approved}
                       </span>
                     )}
@@ -530,11 +530,11 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="rejected" 
                     data-testid="tab-rejected"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Rejected
                     {statusCounts.rejected > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-100 text-xs font-semibold text-red-700 px-1.5">
+                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full badge-soft-danger text-xs font-semibold px-1.5">
                         {statusCounts.rejected}
                       </span>
                     )}
@@ -542,7 +542,7 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="cancelled" 
                     data-testid="tab-cancelled"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-background data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Cancelled
                     {statusCounts.cancelled > 0 && (
@@ -558,7 +558,7 @@ export default function Requisitions() {
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Search by REQ number, project..."
-                      className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
+                      className="pl-10 bg-muted border-border focus:bg-background focus:border-primary rounded-lg"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       data-testid="input-search-requisitions"
@@ -567,7 +567,7 @@ export default function Requisitions() {
                   <select
                     value={worksTypeFilter}
                     onChange={(e) => setWorksTypeFilter(e.target.value)}
-                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-white focus:border-blue-300 focus:outline-none"
+                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-background focus:border-primary focus:outline-none"
                   >
                     <option value="all">All Works Types</option>
                     <option value="normal_works">Normal Works</option>
@@ -578,7 +578,7 @@ export default function Requisitions() {
             </div>
 
             {/* Mobile Filters - Button with Sheet */}
-            <div className="md:hidden bg-white rounded-xl shadow-sm border border-border p-4">
+            <div className="md:hidden bg-card rounded-xl shadow-sm border border-border p-4">
               <div className="flex items-center justify-between gap-3">
                 <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                   <SheetTrigger asChild>
@@ -626,7 +626,7 @@ export default function Requisitions() {
                             >
                               <span className="font-medium">Pending</span>
                               {statusCounts.pending > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
+                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'pending' ? 'bg-white/20 text-white' : 'badge-soft-warning'}`}>
                                   {statusCounts.pending}
                                 </span>
                               )}
@@ -641,7 +641,7 @@ export default function Requisitions() {
                             >
                               <span className="font-medium">Awaiting FC</span>
                               {statusCounts.contracts_approved > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'awaiting_fc' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
+                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'awaiting_fc' ? 'bg-white/20 text-white' : 'badge-soft-info'}`}>
                                   {statusCounts.contracts_approved}
                                 </span>
                               )}
@@ -656,7 +656,7 @@ export default function Requisitions() {
                             >
                               <span className="font-medium">Awaiting Finance</span>
                               {statusCounts.financial_controller_approved > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'}`}>
+                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'badge-soft-accent'}`}>
                                   {statusCounts.financial_controller_approved}
                                 </span>
                               )}
@@ -670,7 +670,7 @@ export default function Requisitions() {
                           >
                             <span className="font-medium">Processed</span>
                             {statusCounts.approved > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'approved' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'}`}>
+                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'approved' ? 'bg-white/20 text-white' : 'badge-soft-success'}`}>
                                 {statusCounts.approved}
                               </span>
                             )}
@@ -683,7 +683,7 @@ export default function Requisitions() {
                           >
                             <span className="font-medium">Rejected</span>
                             {statusCounts.rejected > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'rejected' ? 'bg-white/20 text-white' : 'bg-red-100 text-red-700'}`}>
+                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'rejected' ? 'bg-white/20 text-white' : 'badge-soft-danger'}`}>
                                 {statusCounts.rejected}
                               </span>
                             )}
@@ -711,7 +711,7 @@ export default function Requisitions() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Search REQ#..." 
-                    className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
+                    className="pl-10 bg-muted border-border focus:bg-background focus:border-primary rounded-lg"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     data-testid="input-search-mobile"
@@ -1031,7 +1031,7 @@ export default function Requisitions() {
                             ? "ring-2 ring-indigo-400 border-indigo-300 bg-indigo-50/30"
                             : needsFinanceApproval
                             ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30"
-                            : "bg-white border-border";
+                            : "bg-card border-border";
                         return (
                           <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
                             <div className="space-y-3">
