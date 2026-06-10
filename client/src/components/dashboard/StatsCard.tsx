@@ -37,8 +37,8 @@ export function StatsCard({
   return (
     <Card 
       className={cn(
-        "bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]",
-        "hover:shadow-[0_4px_12px_rgba(0,0,0,0.12)] transition-shadow duration-200",
+        "bg-card border-0 shadow-sm",
+        "hover:shadow-md transition-shadow duration-200",
         "overflow-hidden",
         className
       )}

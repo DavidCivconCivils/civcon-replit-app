@@ -27,13 +27,13 @@ export function RecentRequisitions() {
   if (isLoading) {
     return (
       <Card 
-        className="lg:col-span-2 bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        className="lg:col-span-2 bg-card border-0 shadow-sm"
         style={{ borderRadius: '12px' }}
       >
         <CardHeader className="p-6 pb-4">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-medium text-muted-foreground">Recent Requisitions</CardTitle>
-            <Link href="/requisitions" className="text-sm text-blue-600 hover:text-blue-800">
+            <Link href="/requisitions" className="text-sm text-primary hover:text-primary/80">
               View All
             </Link>
           </div>
@@ -63,7 +63,7 @@ export function RecentRequisitions() {
       <CardHeader className="p-6 pb-4">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium text-muted-foreground">Recent Requisitions</CardTitle>
-          <Link href="/requisitions" className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors" data-testid="link-view-all-requisitions">
+          <Link href="/requisitions" className="text-sm font-medium text-primary hover:text-primary/80 transition-colors" data-testid="link-view-all-requisitions">
             View All →
           </Link>
         </div>
@@ -76,11 +76,11 @@ export function RecentRequisitions() {
                 <Link key={req.id} href={`/requisitions`}>
                   <div className="px-6 py-4 flex items-center justify-between hover:bg-muted transition-colors cursor-pointer group">
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
-                        <FileText className="w-5 h-5 text-blue-600" />
+                      <div className="w-10 h-10 rounded-lg surface-soft-info flex items-center justify-center flex-shrink-0">
+                        <FileText className="w-5 h-5 text-primary" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-foreground group-hover:text-blue-600 transition-colors">
+                        <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
                           {req.requisitionNumber}
                         </p>
                         <p className="text-[13px] text-muted-foreground flex items-center gap-1">
@@ -91,7 +91,7 @@ export function RecentRequisitions() {
                     </div>
                     <div className="flex items-center gap-3 flex-shrink-0">
                       <StatusBadge status={req.status} variant="compact" />
-                      <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+                      <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
                     </div>
                   </div>
                 </Link>

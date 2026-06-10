@@ -55,20 +55,20 @@ const getTypeIcon = (type: string) => {
 
 const getTypeColor = (type: string) => {
   switch (type) {
-    case 'feature': return 'bg-blue-100 text-blue-800 border-blue-200';
-    case 'improvement': return 'bg-green-100 text-green-800 border-green-200';
-    case 'bugfix': return 'bg-orange-100 text-orange-800 border-orange-200';
-    case 'security': return 'bg-red-100 text-red-800 border-red-200';
-    default: return 'bg-muted text-foreground border-border';
+    case 'feature': return 'badge-soft-info';
+    case 'improvement': return 'badge-soft-success';
+    case 'bugfix': return 'badge-soft-warning';
+    case 'security': return 'badge-soft-danger';
+    default: return 'badge-soft-neutral';
   }
 };
 
 const getImpactColor = (impact: string) => {
   switch (impact) {
-    case 'high': return 'bg-red-100 text-red-800 border-red-200';
-    case 'medium': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'low': return 'bg-muted text-foreground border-border';
-    default: return 'bg-muted text-foreground border-border';
+    case 'high': return 'badge-soft-danger';
+    case 'medium': return 'badge-soft-warning';
+    case 'low': return 'badge-soft-neutral';
+    default: return 'badge-soft-neutral';
   }
 };
 
@@ -220,7 +220,7 @@ export default function ChangeLogSection() {
   return (
     <>
       <Card 
-        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        className="bg-card border-0 shadow-sm"
         style={{ borderRadius: '12px' }}
       >
         <CardHeader className="p-6 pb-4">
@@ -228,7 +228,7 @@ export default function ChangeLogSection() {
             <div className="flex items-center gap-3">
               <CardTitle className="text-sm font-medium text-muted-foreground">System Updates</CardTitle>
               {unreadCount > 0 && (
-                <Badge className="bg-blue-600 text-white border-0">
+                <Badge className="bg-primary text-primary-foreground border-0">
                   {unreadCount} new
                 </Badge>
               )}
@@ -240,7 +240,7 @@ export default function ChangeLogSection() {
                   size="sm"
                   onClick={() => emailAllChangeLogsMutation.mutate()}
                   disabled={emailAllChangeLogsMutation.isPending}
-                  className="text-sm text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                  className="text-sm text-primary hover:text-primary/80 hover:bg-primary/10"
                   data-testid="button-email-all-changelogs"
                 >
                   {emailAllChangeLogsMutation.isPending ? (
@@ -293,10 +293,10 @@ export default function ChangeLogSection() {
                     {/* Timeline dot with colored background based on type */}
                     <div 
                       className={`absolute left-0 top-1 w-6 h-6 rounded-full border-2 flex items-center justify-center z-10
-                        ${item.type === 'feature' ? 'bg-blue-50 border-blue-500' : 
-                          item.type === 'improvement' ? 'bg-green-50 border-green-500' : 
-                          item.type === 'bugfix' ? 'bg-orange-50 border-orange-500' : 
-                          'bg-red-50 border-red-500'}`}
+                        ${item.type === 'feature' ? 'bg-background border-blue-500' :
+                          item.type === 'improvement' ? 'bg-background border-green-500' :
+                          item.type === 'bugfix' ? 'bg-background border-orange-500' :
+                          'bg-background border-red-500'}`}
                     >
                       <div 
                         className={`w-2 h-2 rounded-full
@@ -309,9 +309,9 @@ export default function ChangeLogSection() {
                     
                     {/* Content card */}
                     <div 
-                      className={`group cursor-pointer bg-white border rounded-xl p-4 
-                        hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all duration-200
-                        ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-border'}`}
+                      className={`group cursor-pointer bg-card border rounded-xl p-4
+                        hover:shadow-md transition-all duration-200
+                        ${!item.isRead ? 'border-primary/40 bg-primary/10' : 'border-border'}`}
                       onClick={() => handleItemClick(item)}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -319,7 +319,7 @@ export default function ChangeLogSection() {
                           <div className="flex items-center gap-2 mb-1">
                             <span className="font-semibold text-sm text-foreground">{item.title}</span>
                             {!item.isRead && (
-                              <div className="w-2 h-2 bg-blue-600 rounded-full flex-shrink-0" />
+                              <div className="w-2 h-2 bg-primary rounded-full flex-shrink-0" />
                             )}
                           </div>
                           <p className="text-[13px] text-muted-foreground line-clamp-2 mb-3">
@@ -330,10 +330,10 @@ export default function ChangeLogSection() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <Badge 
                               className={`text-xs px-2 py-0.5 border-0
-                                ${item.type === 'feature' ? 'bg-blue-100 text-blue-700' : 
-                                  item.type === 'improvement' ? 'bg-green-100 text-green-700' : 
-                                  item.type === 'bugfix' ? 'bg-orange-100 text-orange-700' : 
-                                  'bg-red-100 text-red-700'}`}
+                                ${item.type === 'feature' ? 'badge-soft-info' :
+                                  item.type === 'improvement' ? 'badge-soft-success' :
+                                  item.type === 'bugfix' ? 'badge-soft-warning' :
+                                  'badge-soft-danger'}`}
                             >
                               {item.type}
                             </Badge>
@@ -375,7 +375,7 @@ export default function ChangeLogSection() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowAll(true)}
-                    className="text-blue-600 hover:text-blue-800"
+                    className="text-primary hover:text-primary/80"
                   >
                     View {changeLogs.length - 3} more updates...
                   </Button>
@@ -458,7 +458,7 @@ export default function ChangeLogSection() {
                       How to Use This Feature
                     </h4>
                     <div className="prose prose-sm max-w-none">
-                      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                      <div className="surface-soft-info border border-primary/25 rounded-lg p-4">
                         <p className="text-foreground whitespace-pre-line mb-0">{selectedChangeLog.howToUse}</p>
                       </div>
                     </div>
