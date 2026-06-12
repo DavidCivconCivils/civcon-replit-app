@@ -15,7 +15,6 @@ import {
   Users,
   Mail,
   UserCheck,
-  BarChart3,
   ScrollText,
   Activity,
   Settings,
@@ -38,8 +37,6 @@ interface SidebarProps {
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
-  // Reports is an analytics surface — show it to management-level roles.
-  const canViewReports = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager"].includes(user?.role ?? "");
   const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
   const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
     const saved = localStorage.getItem("procurementExpanded");
@@ -139,9 +136,6 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
                   <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
                   <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={location === "/management-calendar"} />
-                  {canViewReports && (
-                    <NavLink href="/reports" icon={<BarChart3 className="icon-responsive-sm" />} text="Reports" active={location === "/reports"} />
-                  )}
                 </>
               )}
             </div>
