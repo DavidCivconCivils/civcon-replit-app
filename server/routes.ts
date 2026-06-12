@@ -1853,7 +1853,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Determine userId filter based on role
       let userId: string | undefined;
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller') {
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager') {
         // Regular users only see their own requisitions
         userId = req.user.id;
       }
@@ -1889,8 +1889,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2164,8 +2164,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2291,8 +2291,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Requisition not found" });
       }
 
-      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
+      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2582,7 +2582,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
       const userRole = req.user.role;
-      if (!['admin', 'finance', 'project_manager'].includes(userRole)) {
+      if (!['admin', 'finance'].includes(userRole)) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
       const { worksType } = req.body;
