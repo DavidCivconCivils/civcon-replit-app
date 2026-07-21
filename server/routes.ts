@@ -3145,7 +3145,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let authorizedOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager' || req.user.role === 'project_manager') {
+      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
         authorizedOrders = enrichedOrders;
       } else {
         authorizedOrders = enrichedOrders.filter((order: any) => {
