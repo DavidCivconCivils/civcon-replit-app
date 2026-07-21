@@ -224,6 +224,16 @@ export const quickbooksTokens = pgTable("quickbooks_tokens", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Self-service password reset — stores only a SHA-256 hash of the token, never the raw token
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const quickbooksSync = pgTable("quickbooks_sync", {
   id: serial("id").primaryKey(),
   entityType: varchar("entity_type", { length: 50 }).notNull(), // 'supplier', 'purchase_order', 'requisition'

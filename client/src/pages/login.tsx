@@ -53,11 +53,6 @@ const registerSchema = z.object({
 
 const resetPasswordSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
-  newPassword: z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
-}).refine((data) => data.newPassword === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -103,8 +98,6 @@ export default function Login() {
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
       email: "",
-      newPassword: "",
-      confirmPassword: "",
     },
   });
 
@@ -122,34 +115,26 @@ export default function Login() {
   const handleResetPassword = async (data: ResetPasswordFormValues) => {
     try {
       setResetPasswordStatus("pending");
-      const response = await apiRequest("POST", "/api/reset-password", {
+      const response = await apiRequest("POST", "/api/forgot-password", {
         email: data.email,
-        newPassword: data.newPassword,
       });
-      
+
       if (response.ok) {
+        // Always treated as success — the server responds generically so we don't leak which emails exist
         setResetPasswordStatus("success");
         resetPasswordForm.reset();
-        toast({
-          title: "Password reset successful",
-          description: "Your password has been changed. You can now log in with your new password.",
-        });
-        setTimeout(() => {
-          setResetPasswordModalOpen(false);
-          setResetPasswordStatus("idle");
-        }, 2000);
       } else {
         const error = await response.json();
-        throw new Error(error.message || "Failed to reset password");
+        throw new Error(error.message || "Failed to send reset link");
       }
     } catch (error: any) {
       setResetPasswordStatus("error");
       toast({
-        title: "Password reset failed",
-        description: error.message || "An error occurred while resetting your password",
+        title: "Couldn't send reset link",
+        description: error.message || "An error occurred. Please try again.",
         variant: "destructive",
       });
-      console.error("Password reset error:", error);
+      console.error("Forgot password error:", error);
     }
   };
 
@@ -407,19 +392,29 @@ export default function Login() {
           <DialogHeader>
             <DialogTitle>Reset Password</DialogTitle>
             <DialogDescription>
-              Enter your email and new password to reset your account password.
+              Enter your account email and we'll send you a secure link to set a new password.
             </DialogDescription>
           </DialogHeader>
-          
+
           {resetPasswordStatus === "success" ? (
             <div className="py-4">
               <Alert className="bg-green-50 border-green-500">
                 <CheckCircle2 className="h-4 w-4 text-green-500" />
-                <AlertTitle className="text-green-700">Success!</AlertTitle>
+                <AlertTitle className="text-green-700">Check your email</AlertTitle>
                 <AlertDescription className="text-green-700">
-                  Your password has been reset successfully. You can now log in with your new password.
+                  If that email is registered, a password reset link is on its way. The link expires in 1 hour.
                 </AlertDescription>
               </Alert>
+              <Button
+                className="w-full mt-4"
+                variant="outline"
+                onClick={() => {
+                  setResetPasswordModalOpen(false);
+                  setResetPasswordStatus("idle");
+                }}
+              >
+                Close
+              </Button>
             </div>
           ) : resetPasswordStatus === "error" ? (
             <div className="py-4">
@@ -427,13 +422,20 @@ export default function Login() {
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Error</AlertTitle>
                 <AlertDescription>
-                  Failed to reset password. Please check your email and try again.
+                  Something went wrong sending the reset link. Please try again.
                 </AlertDescription>
               </Alert>
+              <Button
+                className="w-full mt-4"
+                variant="outline"
+                onClick={() => setResetPasswordStatus("idle")}
+              >
+                Try again
+              </Button>
             </div>
           ) : (
             <Form {...resetPasswordForm}>
-              <form 
+              <form
                 onSubmit={resetPasswordForm.handleSubmit(handleResetPassword)}
                 className="space-y-4 py-4"
               >
@@ -453,40 +455,6 @@ export default function Login() {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={resetPasswordForm.control}
-                  name="newPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>New Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="••••••••"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={resetPasswordForm.control}
-                  name="confirmPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirm Password</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="password"
-                          placeholder="••••••••"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 <DialogFooter className="pt-4">
                   <Button
                     type="submit"
@@ -496,10 +464,10 @@ export default function Login() {
                     {resetPasswordStatus === "pending" ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Resetting...
+                        Sending...
                       </>
                     ) : (
-                      "Reset Password"
+                      "Send reset link"
                     )}
                   </Button>
                 </DialogFooter>

@@ -10,6 +10,7 @@ import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
 import rateLimit from "express-rate-limit";
+import { sendEmail } from "./email";
 
 declare global {
   namespace Express {
@@ -117,7 +118,7 @@ export function setupAuth(app: Express) {
     legacyHeaders: false,
     message: { message: "Too many attempts, please try again later." },
   });
-  app.use(["/api/login", "/api/register", "/api/reset-password"], authRateLimit);
+  app.use(["/api/login", "/api/register", "/api/reset-password", "/api/forgot-password", "/api/reset-password/confirm"], authRateLimit);
 
   app.post("/api/register", async (req, res, next) => {
     try {
@@ -294,6 +295,95 @@ export function setupAuth(app: Express) {
     } catch (error) {
       console.error("Password reset error:", error);
       res.status(500).json({ message: "Password reset failed" });
+    }
+  });
+
+  // ===== Self-service password reset (email link) =====
+  const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
+  const hashResetToken = (raw: string) => crypto.createHash("sha256").update(raw).digest("hex");
+
+  // Step 1: request a reset link. Always responds 200 so we never reveal whether an email exists.
+  app.post("/api/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      const genericResponse = { message: "If that email is registered, a reset link has been sent." };
+
+      if (!email || typeof email !== "string") {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email.trim().toLowerCase());
+      // Only send to active accounts; silently no-op otherwise
+      if (!user || user.isActive === false) {
+        return res.status(200).json(genericResponse);
+      }
+
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      const tokenHash = hashResetToken(rawToken);
+      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+      await storage.createPasswordResetToken(user.id, tokenHash, expiresAt);
+
+      const baseUrl = `${req.protocol}://${req.get("host")}`;
+      const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
+
+      // Fire-and-forget via the email queue so the API responds immediately
+      sendEmail({
+        to: user.email!,
+        subject: "Reset your Civcon Office password",
+        text: `Hello ${user.firstName || ""},\n\nWe received a request to reset your password. Use the link below within 1 hour:\n\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email — your password won't change.\n\nCivcon Office`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; color: #1f2937;">
+            <h2 style="color: #111827;">Reset your password</h2>
+            <p>Hello ${user.firstName ? String(user.firstName).replace(/[<>]/g, "") : "there"},</p>
+            <p>We received a request to reset your Civcon Office password. Click the button below to choose a new one. This link expires in <strong>1 hour</strong>.</p>
+            <p style="text-align: center; margin: 28px 0;">
+              <a href="${resetUrl}" style="background: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; display: inline-block;">Reset Password</a>
+            </p>
+            <p style="font-size: 13px; color: #6b7280;">If the button doesn't work, paste this link into your browser:<br><a href="${resetUrl}">${resetUrl}</a></p>
+            <p style="font-size: 13px; color: #6b7280;">If you didn't request this, you can safely ignore this email — your password won't change.</p>
+          </div>`,
+        emailType: "password_reset",
+      }).catch((err) => console.error("Failed to queue password reset email:", err));
+
+      return res.status(200).json(genericResponse);
+    } catch (error) {
+      console.error("Forgot-password error:", error);
+      // Still return generic success to avoid leaking internal state
+      return res.status(200).json({ message: "If that email is registered, a reset link has been sent." });
+    }
+  });
+
+  // Step 2: confirm the reset with the token from the email and set a new password.
+  app.post("/api/reset-password/confirm", async (req, res) => {
+    try {
+      const { token, newPassword } = req.body;
+
+      if (!token || typeof token !== "string" || !newPassword || typeof newPassword !== "string") {
+        return res.status(400).json({ message: "Token and new password are required" });
+      }
+      if (newPassword.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+      }
+
+      const record = await storage.getPasswordResetToken(hashResetToken(token));
+      if (!record || record.usedAt || new Date(record.expiresAt) < new Date()) {
+        return res.status(400).json({ message: "This reset link is invalid or has expired. Please request a new one." });
+      }
+
+      const hashedPassword = await hashPassword(newPassword);
+      const updated = await storage.updateUserPassword(record.userId, hashedPassword);
+      if (!updated) {
+        return res.status(500).json({ message: "Failed to update password" });
+      }
+
+      // One-time use: mark used and clear any remaining tokens for this user
+      await storage.markPasswordResetTokenUsed(record.id);
+      await storage.deletePasswordResetTokensForUser(record.userId);
+
+      return res.status(200).json({ message: "Password reset successful. You can now log in." });
+    } catch (error) {
+      console.error("Reset-password confirm error:", error);
+      return res.status(500).json({ message: "Password reset failed" });
     }
   });
 }
