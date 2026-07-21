@@ -161,6 +161,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                     {user?.role === "admin" && (
                       <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
                     )}
+                    {user?.role === "admin" && (
+                      <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={location === "/settings"} />
+                    )}
                   </>
                 )}
               </div>
