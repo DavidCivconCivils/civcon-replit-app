@@ -312,11 +312,17 @@ export function setupAuth(app: Express) {
         return res.status(400).json({ message: "Email is required" });
       }
 
-      const user = await storage.getUserByEmail(email.trim().toLowerCase());
+      const user = await storage.getUserByEmailCaseInsensitive(email.trim());
       // Only send to active accounts; silently no-op otherwise
       if (!user || user.isActive === false) {
+        console.log(`[forgot-password] no active account for "${email.trim()}" — no email sent`);
         return res.status(200).json(genericResponse);
       }
+      if (!user.email) {
+        console.log(`[forgot-password] user ${user.id} has no email on file — no email sent`);
+        return res.status(200).json(genericResponse);
+      }
+      console.log(`[forgot-password] queuing reset email for ${user.email}`);
 
       const rawToken = crypto.randomBytes(32).toString("hex");
       const tokenHash = hashResetToken(rawToken);
@@ -343,7 +349,9 @@ export function setupAuth(app: Express) {
             <p style="font-size: 13px; color: #6b7280;">If you didn't request this, you can safely ignore this email — your password won't change.</p>
           </div>`,
         emailType: "password_reset",
-      }).catch((err) => console.error("Failed to queue password reset email:", err));
+      })
+        .then((r) => console.log(`[forgot-password] email queue result:`, r?.success ? `queued (id ${r.queueId})` : `FAILED`, r?.error || ""))
+        .catch((err) => console.error("[forgot-password] Failed to queue reset email:", err));
 
       return res.status(200).json(genericResponse);
     } catch (error) {

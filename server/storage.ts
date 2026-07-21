@@ -346,6 +346,7 @@ export interface IStorage {
   getUsersByRole(role: string): Promise<User[]>;
 
   // Password reset tokens (self-service)
+  getUserByEmailCaseInsensitive(email: string): Promise<User | undefined>;
   createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   getPasswordResetToken(tokenHash: string): Promise<typeof passwordResetTokens.$inferSelect | undefined>;
   markPasswordResetTokenUsed(id: number): Promise<void>;
@@ -2964,6 +2965,12 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByRole(role: string): Promise<User[]> {
     return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
+  }
+
+  // Case-insensitive email lookup (emails are stored as-entered, so casing may vary)
+  async getUserByEmailCaseInsensitive(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(ilike(users.email, email)).limit(1);
+    return user;
   }
 
   // Password reset tokens (self-service)
