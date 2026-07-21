@@ -40,6 +40,10 @@ export default function ResetPassword() {
         token,
         newPassword: data.newPassword,
       });
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("The reset service isn't available right now. Please try again later.");
+      }
       if (res.ok) {
         setStatus("success");
         setTimeout(() => setLocation("/login"), 2500);

@@ -119,8 +119,15 @@ export default function Login() {
         email: data.email,
       });
 
+      // Guard against the SPA catch-all returning index.html with a 200 when the
+      // API route isn't registered (e.g. server not redeployed). A real reply is JSON.
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("The reset service isn't available right now. Please try again later.");
+      }
+
       if (response.ok) {
-        // Always treated as success — the server responds generically so we don't leak which emails exist
+        // Server responds generically so we don't leak which emails exist
         setResetPasswordStatus("success");
         resetPasswordForm.reset();
       } else {
