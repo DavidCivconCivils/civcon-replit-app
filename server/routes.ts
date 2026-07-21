@@ -30,6 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -7503,6 +7504,76 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error('Error fetching calendar events:', error);
       res.status(500).json({ message: 'Failed to fetch calendar events' });
+    }
+  });
+
+  // ===== QuickBooks OAuth =====
+  // Start the OAuth flow — redirects the admin to Intuit's consent screen.
+  app.get('/api/quickbooks/connect', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: "Only admins can connect QuickBooks" });
+    }
+    try {
+      const authUri = getQuickBooksAuthUri();
+      res.redirect(authUri);
+    } catch (error) {
+      console.error('Error starting QuickBooks OAuth:', error);
+      res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to start QuickBooks connection' });
+    }
+  });
+
+  // OAuth callback — Intuit redirects here (QB_REDIRECT_URI) with the auth code.
+  app.get('/api/quickbooks/callback', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: "Only admins can connect QuickBooks" });
+    }
+    try {
+      // intuit-oauth expects the full callback URL (query string included)
+      const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+      await createQuickBooksToken(fullUrl);
+      // Send the admin back into the app with a success flag
+      res.redirect('/settings?quickbooks=connected');
+    } catch (error) {
+      console.error('Error completing QuickBooks OAuth:', error);
+      res.redirect('/settings?quickbooks=error');
+    }
+  });
+
+  // Connection status — does a valid token exist?
+  app.get('/api/quickbooks/status', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    try {
+      const tokens = await storage.getQuickBooksTokens();
+      if (!tokens) {
+        return res.json({ connected: false });
+      }
+      res.json({
+        connected: true,
+        realmId: tokens.realmId,
+        environment: process.env.QB_ENVIRONMENT || 'sandbox',
+        expiresAt: tokens.expiresAt,
+        expired: tokens.expiresAt ? new Date(tokens.expiresAt) < new Date() : true,
+        updatedAt: tokens.updatedAt,
+      });
+    } catch (error) {
+      console.error('Error fetching QuickBooks status:', error);
+      res.status(500).json({ message: 'Failed to fetch QuickBooks status' });
+    }
+  });
+
+  // Disconnect — remove the stored connection.
+  app.delete('/api/quickbooks/disconnect', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: "Only admins can disconnect QuickBooks" });
+    }
+    try {
+      await storage.clearQuickBooksTokens();
+      res.json({ message: 'QuickBooks disconnected' });
+    } catch (error) {
+      console.error('Error disconnecting QuickBooks:', error);
+      res.status(500).json({ message: 'Failed to disconnect QuickBooks' });
     }
   });
 

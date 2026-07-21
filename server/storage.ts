@@ -345,8 +345,10 @@ export interface IStorage {
   getUsersByRole(role: string): Promise<User[]>;
 
   // QuickBooks token persistence
+  getQuickBooksTokens(): Promise<typeof quickbooksTokens.$inferSelect | undefined>;
   saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]>;
   updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void>;
+  clearQuickBooksTokens(): Promise<void>;
 }
 
 // Shape used by the QuickBooks OAuth flow (snake_case to match the OAuth client)
@@ -2958,6 +2960,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // QuickBooks token persistence
+  async getQuickBooksTokens(): Promise<typeof quickbooksTokens.$inferSelect | undefined> {
+    const [row] = await db.select().from(quickbooksTokens).limit(1);
+    return row;
+  }
+
+  async clearQuickBooksTokens(): Promise<void> {
+    await db.delete(quickbooksTokens);
+  }
+
   async saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]> {
     // Only one active QuickBooks connection is supported; replace any existing tokens
     await db.delete(quickbooksTokens);
