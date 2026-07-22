@@ -26,6 +26,8 @@ import TrainingMatrix from "@/pages/training-matrix";
 import FleetPage from "@/pages/fleet";
 import Compliance from "@/pages/compliance";
 import ManagementCalendar from "@/pages/management-calendar";
+import Settings from "@/pages/settings";
+import ResetPassword from "@/pages/reset-password";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
@@ -52,6 +54,7 @@ function Router() {
       {/* Public routes */}
       <Route path="/" component={Login} />
       <Route path="/login" component={Login} />
+      <Route path="/reset-password" component={ResetPassword} />
 
       {/* Protected routes */}
       <Route path="/dashboard">
@@ -153,6 +156,12 @@ function Router() {
       <Route path="/management-calendar">
         <MainLayout>
           <ProtectedRoute component={ManagementCalendar} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/settings">
+        <MainLayout>
+          <ProtectedRoute component={Settings} />
         </MainLayout>
       </Route>
 

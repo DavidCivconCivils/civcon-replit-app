@@ -28,6 +28,7 @@ import {
   systemLogs,
   insuranceDocuments,
   quickbooksTokens,
+  passwordResetTokens,
   type User,
   type Project, 
   type ProjectDeliveryAddress,
@@ -343,6 +344,13 @@ export interface IStorage {
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
   getAllUserEmails(): Promise<string[]>;
   getUsersByRole(role: string): Promise<User[]>;
+
+  // Password reset tokens (self-service)
+  getUserByEmailCaseInsensitive(email: string): Promise<User | undefined>;
+  createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
+  getPasswordResetToken(tokenHash: string): Promise<typeof passwordResetTokens.$inferSelect | undefined>;
+  markPasswordResetTokenUsed(id: number): Promise<void>;
+  deletePasswordResetTokensForUser(userId: string): Promise<void>;
 
   // QuickBooks token persistence
   getQuickBooksTokens(): Promise<typeof quickbooksTokens.$inferSelect | undefined>;
@@ -2957,6 +2965,32 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByRole(role: string): Promise<User[]> {
     return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
+  }
+
+  // Case-insensitive email lookup (emails are stored as-entered, so casing may vary)
+  async getUserByEmailCaseInsensitive(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(ilike(users.email, email)).limit(1);
+    return user;
+  }
+
+  // Password reset tokens (self-service)
+  async createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
+    // Invalidate any outstanding tokens for this user, then store the new one
+    await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
+    await db.insert(passwordResetTokens).values({ userId, tokenHash, expiresAt });
+  }
+
+  async getPasswordResetToken(tokenHash: string): Promise<typeof passwordResetTokens.$inferSelect | undefined> {
+    const [row] = await db.select().from(passwordResetTokens).where(eq(passwordResetTokens.tokenHash, tokenHash)).limit(1);
+    return row;
+  }
+
+  async markPasswordResetTokenUsed(id: number): Promise<void> {
+    await db.update(passwordResetTokens).set({ usedAt: new Date() }).where(eq(passwordResetTokens.id, id));
+  }
+
+  async deletePasswordResetTokensForUser(userId: string): Promise<void> {
+    await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
   }
 
   // QuickBooks token persistence

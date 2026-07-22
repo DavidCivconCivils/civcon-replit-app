@@ -52,23 +52,25 @@ export async function createToken(url: string) {
     console.log('Creating QuickBooks token from URL:', url);
 
     const authResponse = await oauthClient.createToken(url);
+    const token = authResponse.getToken();
+    // intuit-oauth sets realmId on the token object (this.getToken().realmId), not on
+    // the AuthResponse itself — authResponse.realmId is always undefined. See
+    // node_modules/intuit-oauth/src/OAuthClient.js createToken().
     console.log('OAuth response received:', {
-      realmId: authResponse.realmId,
-      hasToken: !!authResponse.getToken(),
-      tokenType: authResponse.getToken()?.token_type
+      realmId: token?.realmId,
+      hasToken: !!token,
+      tokenType: token?.token_type
     });
 
-    const token = authResponse.getToken();
-
     // Validate token data
-    if (!token.access_token || !token.refresh_token || !authResponse.realmId) {
+    if (!token.access_token || !token.refresh_token || !token.realmId) {
       throw new Error('Invalid token response: missing access_token, refresh_token, or realmId');
     }
 
     const tokens: QBTokens = {
       access_token: token.access_token,
       refresh_token: token.refresh_token,
-      realmId: authResponse.realmId,
+      realmId: token.realmId,
       expires_at: new Date(Date.now() + (token.expires_in * 1000))
     };
 
@@ -99,16 +101,17 @@ export async function createToken(url: string) {
 export async function refreshToken() {
   try {
     const authResponse = await oauthClient.refresh();
+    const token = authResponse.getToken();
 
     // Update tokens in database
     await storage.updateQuickBooksTokens({
-      access_token: authResponse.getToken().access_token,
-      refresh_token: authResponse.getToken().refresh_token,
-      realmId: authResponse.realmId,
-      expires_at: new Date(Date.now() + (authResponse.getToken().expires_in * 1000))
+      access_token: token.access_token,
+      refresh_token: token.refresh_token,
+      realmId: token.realmId,
+      expires_at: new Date(Date.now() + (token.expires_in * 1000))
     });
 
-    return authResponse.getToken();
+    return token;
   } catch (error) {
     console.error('Error refreshing QB token:', error);
     throw error;
