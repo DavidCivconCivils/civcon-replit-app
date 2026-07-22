@@ -7630,6 +7630,19 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // Intuit "Disconnect URL" — the browser is redirected here (no session context
+  // guaranteed) when a user disconnects the app from inside QuickBooks itself.
+  // Unauthenticated by design (matches Intuit's requirement); it only clears our
+  // own stored tokens, nothing sensitive is read or exposed.
+  app.get('/api/quickbooks/disconnect-callback', async (_req, res) => {
+    try {
+      await storage.clearQuickBooksTokens();
+    } catch (error) {
+      console.error('Error handling QuickBooks disconnect callback:', error);
+    }
+    res.redirect('/settings?quickbooks=disconnected');
+  });
+
   const httpServer = createServer(app);
 
   // Add WebSocket server for real-time updates

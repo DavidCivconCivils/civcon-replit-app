@@ -41,6 +41,10 @@ export default function Settings() {
     } else if (qb === "error") {
       toast({ title: "QuickBooks connection failed", description: "Something went wrong during authorisation. Please try again.", variant: "destructive" });
       window.history.replaceState({}, "", "/settings");
+    } else if (qb === "disconnected") {
+      toast({ title: "QuickBooks disconnected", description: "The connection was removed from QuickBooks." });
+      queryClient.invalidateQueries({ queryKey: ["/api/quickbooks/status"] });
+      window.history.replaceState({}, "", "/settings");
     }
   }, [location, toast]);
 
