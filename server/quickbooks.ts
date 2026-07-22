@@ -117,3 +117,41 @@ export async function refreshToken() {
     throw error;
   }
 }
+
+// Keep the connection alive indefinitely. Intended to be called from a
+// periodic external cron trigger (see /api/internal/cron/quickbooks-refresh),
+// not an in-process timer — matches the rest of this app's "no standing
+// poller" pattern so Replit Autoscale can still idle the container.
+//
+// QuickBooks access tokens expire hourly; refresh tokens are valid 100 days
+// but get a fresh 100-day window every time they're used to refresh. Calling
+// this on any reasonably regular cadence (hourly to daily) keeps the
+// connection alive forever without ever prompting the admin to reconnect.
+//
+// Hydrates the OAuth client from the DB on every call rather than relying on
+// in-memory state, because Replit Autoscale can spin up a fresh process for
+// any given request/cron tick.
+export async function ensureQuickBooksTokenFresh(): Promise<
+  { connected: false } | { connected: true; refreshed: boolean }
+> {
+  const stored = await storage.getQuickBooksTokens();
+  if (!stored) {
+    return { connected: false };
+  }
+
+  oauthClient.setToken({
+    access_token: stored.accessToken,
+    refresh_token: stored.refreshToken,
+    realmId: stored.realmId,
+    token_type: 'bearer',
+  });
+
+  const REFRESH_BUFFER_MS = 6 * 60 * 60 * 1000; // refresh once under 6h of life remains
+  const expiresAt = new Date(stored.expiresAt).getTime();
+  if (expiresAt - Date.now() > REFRESH_BUFFER_MS) {
+    return { connected: true, refreshed: false };
+  }
+
+  await refreshToken();
+  return { connected: true, refreshed: true };
+}

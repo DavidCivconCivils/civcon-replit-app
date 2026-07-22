@@ -30,7 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken } from "./quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -212,6 +212,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ ok: true });
     } catch (err) {
       console.error('[cron] dvsa refresh failed:', err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  // Keeps the QuickBooks connection alive indefinitely — refreshes the OAuth
+  // token before it expires so admin/finance never see a disconnected state.
+  // No-ops if QuickBooks was never connected. Schedule this on the same
+  // external cron as the endpoints above; hourly or daily is both safe.
+  app.post('/api/internal/cron/quickbooks-refresh', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const result = await ensureQuickBooksTokenFresh();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('[cron] quickbooks refresh failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });
@@ -7598,6 +7613,15 @@ All updates are now active in your Civcon Office system.
       return res.status(403).json({ message: "Access denied" });
     }
     try {
+      // Opportunistic self-heal: if the token is due for refresh and the
+      // scheduled cron happened to be missed, refresh it right here so the
+      // page never shows a stale/expired connection to admin or finance.
+      try {
+        await ensureQuickBooksTokenFresh();
+      } catch (refreshErr) {
+        console.error('QuickBooks opportunistic refresh failed (will still report current status):', refreshErr);
+      }
+
       const tokens = await storage.getQuickBooksTokens();
       if (!tokens) {
         return res.json({ connected: false });
