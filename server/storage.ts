@@ -702,8 +702,11 @@ export class DatabaseStorage implements IStorage {
       })
       .from(suppliers)
       .leftJoin(users, eq(suppliers.createdBy, users.id))
-      .orderBy(desc(suppliers.createdAt))
-      .limit(100);
+      .orderBy(desc(suppliers.createdAt));
+      // No limit: this powers supplier dropdowns (requisitions, POs) and the
+      // project preferred-supplier auto-association. A previous LIMIT 100 with
+      // ORDER BY created_at DESC silently hid older suppliers from those lists
+      // even when they were active and enabled for the project.
       
     return results.map(r => ({
       ...r.supplier,
@@ -764,8 +767,8 @@ export class DatabaseStorage implements IStorage {
           )
         )
       )
-      .orderBy(desc(suppliers.createdAt))
-      .limit(100);
+      .orderBy(desc(suppliers.createdAt));
+      // No limit — see getSuppliers() above.
       
     return results.map(r => ({
       ...r.supplier,
