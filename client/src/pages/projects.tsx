@@ -37,8 +37,16 @@ export default function Projects() {
     queryKey: ['/api/projects'],
   });
 
+  // Sort numerically by project (contract) number so 2 comes before 10
+  const sortedProjects = projects ? [...projects].sort((a, b) => {
+    const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
+    const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
+    if (aNum !== bNum) return aNum - bNum;
+    return (a.contractNumber || '').localeCompare(b.contractNumber || '');
+  }) : undefined;
+
   // Filter projects based on status and search term
-  const filteredProjects = projects?.filter(project => {
+  const filteredProjects = sortedProjects?.filter(project => {
     // Filter by status
     if (statusFilter !== "all" && project.status !== statusFilter) {
       return false;

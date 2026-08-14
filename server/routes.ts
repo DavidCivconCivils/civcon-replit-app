@@ -53,6 +53,12 @@ function getClientIp(req: Request): string {
   return req.ip || 'unknown';
 }
 
+// Project status is a controlled field: only administrators and financial
+// controllers may set or change it (all other roles create/edit active projects).
+function canControlProjectStatus(user?: { role?: string | null } | null): boolean {
+  return user?.role === 'admin' || user?.role === 'financial_controller';
+}
+
 // Generate WCS Excel export for purchase orders
 async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   // Extract data from the purchase order object
@@ -554,9 +560,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       console.log('POST /api/projects - Request body:', req.body);
       console.log('User ID:', req.user?.id);
-      
+
       // Projects should not be tied to users, just create them in the system
       const projectData = insertProjectSchema.parse(req.body);
+
+      // Only admins and financial controllers may set a non-active status
+      if (!canControlProjectStatus(req.user) && projectData.status && projectData.status !== 'active') {
+        return res.status(403).json({
+          message: "Only administrators and financial controllers can set a project status other than active",
+        });
+      }
       console.log('Parsed project data:', projectData);
       
       const project = await storage.createProject(projectData);
@@ -595,8 +608,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const projectData = insertProjectSchema.partial().parse(req.body);
+
+      // Only admins and financial controllers can change a project's status
+      if (projectData.status !== undefined && !canControlProjectStatus((req as any).user)) {
+        const existing = await storage.getProject(id);
+        if (!existing) {
+          return res.status(404).json({ message: "Project not found" });
+        }
+        if (existing.status !== projectData.status) {
+          return res.status(403).json({
+            message: "Only administrators and financial controllers can change the project status",
+          });
+        }
+      }
+
       const updatedProject = await storage.updateProject(id, projectData);
-      
+
       if (!updatedProject) {
         return res.status(404).json({ message: "Project not found" });
       }

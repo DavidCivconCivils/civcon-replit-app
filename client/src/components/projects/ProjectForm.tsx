@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertProjectSchema, Project } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,10 @@ interface ProjectFormProps {
 
 export default function ProjectForm({ project, isOpen, onClose }: ProjectFormProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const isEditing = !!project;
+  // Only administrators and financial controllers can control project status
+  const canControlStatus = user?.role === "admin" || user?.role === "financial_controller";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -230,6 +234,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
+                    disabled={!canControlStatus}
                   >
                     <FormControl>
                       <SelectTrigger>
@@ -243,6 +248,11 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                       <SelectItem value="on hold">On Hold</SelectItem>
                     </SelectContent>
                   </Select>
+                  {!canControlStatus && (
+                    <p className="text-xs text-muted-foreground">
+                      Only administrators and financial controllers can change the project status.
+                    </p>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
