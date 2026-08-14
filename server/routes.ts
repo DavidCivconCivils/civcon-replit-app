@@ -235,7 +235,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // A refresh *error* already 500s, but a revoked or never-established
         // connection would otherwise return success every day forever and the
         // breakage would only surface when a user opened the project form.
-        return res.status(503).json({
+        //
+        // 409 rather than 503: this needs an admin to reconnect, so it is not
+        // worth a cron runner retrying. It also matches the 409 that
+        // /api/quickbooks/customers returns for the same condition, and keeps
+        // this distinct from the 503 requireCronSecret uses for a missing
+        // CRON_SECRET.
+        return res.status(409).json({
           ok: false,
           connected: false,
           error: 'QuickBooks is not connected — an admin needs to reconnect it in Settings',
