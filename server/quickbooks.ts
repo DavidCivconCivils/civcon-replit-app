@@ -1,5 +1,6 @@
 // @ts-expect-error - no types for intuit-oauth
 import OAuthClient from 'intuit-oauth';
+import * as crypto from 'crypto';
 import { storage } from './storage';
 
 // QuickBooks OAuth configuration
@@ -31,8 +32,61 @@ export interface QBTokens {
   expires_at: Date;
 }
 
+// ===== OAuth `state` =====
+// Intuit redirects the browser back to /api/quickbooks/callback cross-site, so the
+// session cookie (secure + sameSite=lax) is not guaranteed to arrive. The callback
+// therefore cannot rely on the session; instead it trusts this signed state token,
+// minted at /connect where the admin IS authenticated, and carried through Intuit.
+// Stateless HMAC rather than server-side storage because Replit Autoscale can serve
+// the callback from a freshly-started process with no shared in-memory state.
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // consent must be completed within 10 minutes
+
+function getStateSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is required to sign the QuickBooks OAuth state');
+  }
+  return secret;
+}
+
+function signState(payload: string): string {
+  return crypto.createHmac('sha256', getStateSecret()).update(payload).digest('base64url');
+}
+
+export function createOAuthState(userId: string): string {
+  const payload = Buffer.from(JSON.stringify({
+    userId,
+    exp: Date.now() + OAUTH_STATE_TTL_MS,
+    nonce: crypto.randomBytes(16).toString('hex'),
+  })).toString('base64url');
+  return `${payload}.${signState(payload)}`;
+}
+
+// Returns the initiating user id, or null if the state is missing, tampered with or expired.
+export function verifyOAuthState(state: unknown): { userId: string } | null {
+  if (typeof state !== 'string') return null;
+
+  const [payload, signature] = state.split('.');
+  if (!payload || !signature) return null;
+
+  const expected = Buffer.from(signState(payload));
+  const provided = Buffer.from(signature);
+  if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (typeof decoded.userId !== 'string' || typeof decoded.exp !== 'number') return null;
+    if (Date.now() > decoded.exp) return null;
+    return { userId: decoded.userId };
+  } catch {
+    return null;
+  }
+}
+
 // Helper functions for OAuth flow
-export function getAuthUri() {
+export function getAuthUri(state: string) {
   // Validate required environment variables
   if (!process.env.QB_CLIENT_ID || !process.env.QB_CLIENT_SECRET) {
     throw new Error('QuickBooks Client ID and Client Secret must be configured in environment variables');
@@ -42,7 +96,7 @@ export function getAuthUri() {
 
   return oauthClient.authorizeUri({
     scope: [OAuthClient.scopes.Accounting],
-    state: 'testState'
+    state
   });
 }
 

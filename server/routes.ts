@@ -30,7 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh } from "./quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -7609,7 +7609,9 @@ All updates are now active in your Civcon Office system.
       return res.status(403).json({ message: "Only admins can connect QuickBooks" });
     }
     try {
-      const authUri = getQuickBooksAuthUri();
+      // The signed state carries this admin's authorisation through Intuit and back
+      // to the callback, which cannot see the session cookie (see below).
+      const authUri = getQuickBooksAuthUri(createQuickBooksOAuthState(req.user.id));
       res.redirect(authUri);
     } catch (error) {
       console.error('Error starting QuickBooks OAuth:', error);
@@ -7618,11 +7620,27 @@ All updates are now active in your Civcon Office system.
   });
 
   // OAuth callback — Intuit redirects here (QB_REDIRECT_URI) with the auth code.
-  app.get('/api/quickbooks/callback', isAuthenticated, async (req: any, res) => {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ message: "Only admins can connect QuickBooks" });
-    }
+  //
+  // Deliberately NOT behind isAuthenticated: this is a cross-site top-level redirect
+  // from Intuit, so the session cookie (secure + sameSite=lax) may not be sent and the
+  // admin would get a 401 instead of a completed connection. Authorisation comes from
+  // the HMAC-signed `state` minted at /connect, re-checked against the user's current
+  // role below.
+  app.get('/api/quickbooks/callback', async (req, res) => {
     try {
+      const verified = verifyQuickBooksOAuthState(req.query.state);
+      if (!verified) {
+        console.warn('QuickBooks callback rejected: missing, tampered or expired state');
+        return res.redirect('/settings?quickbooks=error');
+      }
+
+      // Re-check the role at callback time — the state only proves who started the flow.
+      const initiator = await storage.getUser(verified.userId);
+      if (!initiator || initiator.role !== 'admin') {
+        console.warn('QuickBooks callback rejected: initiator is no longer an admin');
+        return res.redirect('/settings?quickbooks=error');
+      }
+
       // intuit-oauth expects the full callback URL (query string included)
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
       await createQuickBooksToken(fullUrl);
