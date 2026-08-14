@@ -30,7 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState } from "./quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -7682,6 +7682,27 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error('Error fetching QuickBooks status:', error);
       res.status(500).json({ message: 'Failed to fetch QuickBooks status' });
+    }
+  });
+
+  // QuickBooks projects/customers, for picking a project's QB Project Ref.
+  // Any authenticated user, because anyone who can edit a project needs the list —
+  // it exposes only project/customer names, no financial data.
+  app.get('/api/quickbooks/customers', isAuthenticated, async (_req, res) => {
+    try {
+      const customers = await fetchQuickBooksCustomers();
+      // Projects first, then plain customers; alphabetical within each group.
+      customers.sort((a, b) => {
+        if (a.isProject !== b.isProject) return a.isProject ? -1 : 1;
+        return a.fullName.localeCompare(b.fullName);
+      });
+      res.json(customers);
+    } catch (error) {
+      if (error instanceof QuickBooksNotConnectedError) {
+        return res.status(409).json({ message: 'QuickBooks is not connected', connected: false });
+      }
+      console.error('Error fetching QuickBooks customers:', error);
+      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks' });
     }
   });
 

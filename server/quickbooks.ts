@@ -172,6 +172,88 @@ export async function refreshToken() {
   }
 }
 
+// ===== Reading data out of QuickBooks =====
+const QB_MINOR_VERSION = '75';
+
+export class QuickBooksNotConnectedError extends Error {
+  constructor() {
+    super('QuickBooks is not connected');
+    this.name = 'QuickBooksNotConnectedError';
+  }
+}
+
+function getApiBaseUrl(): string {
+  return (process.env.QB_ENVIRONMENT || 'sandbox') === 'production'
+    ? 'https://quickbooks.api.intuit.com'
+    : 'https://sandbox-quickbooks.api.intuit.com';
+}
+
+// Runs a QBO SQL query, refreshing the access token first if it is close to expiry.
+async function runQuery(query: string): Promise<any> {
+  const status = await ensureQuickBooksTokenFresh();
+  if (!status.connected) {
+    throw new QuickBooksNotConnectedError();
+  }
+
+  const stored = await storage.getQuickBooksTokens();
+  if (!stored) {
+    throw new QuickBooksNotConnectedError();
+  }
+
+  const url = `${getApiBaseUrl()}/v3/company/${stored.realmId}/query`
+    + `?query=${encodeURIComponent(query)}&minorversion=${QB_MINOR_VERSION}`;
+
+  // NOTE: makeApiCall spreads the AuthResponse, so prototype helpers like getJson()
+  // are not available on the result — the parsed body is the `json` own-property.
+  const response: any = await oauthClient.makeApiCall({ url });
+  return response?.json ?? null;
+}
+
+export interface QuickBooksCustomer {
+  id: string;
+  /** The project/customer's own name, e.g. "Site 42" */
+  name: string;
+  /** Includes the parent for sub-customers, e.g. "Acme Ltd:Site 42" */
+  fullName: string;
+  parentName: string | null;
+  /** QuickBooks Projects are Customer records flagged IsProject */
+  isProject: boolean;
+}
+
+// QuickBooks Projects are modelled as Customer records with IsProject = true, so a
+// single Customer query returns both. Both are returned (tagged) because a company
+// that doesn't use the Projects feature would otherwise get an empty picker.
+export async function fetchQuickBooksCustomers(): Promise<QuickBooksCustomer[]> {
+  const collected: any[] = [];
+  const pageSize = 500;
+  let startPosition = 1;
+
+  // QBO caps a single query at 1000 rows, so page until a short page comes back.
+  for (;;) {
+    const data = await runQuery(
+      `SELECT * FROM Customer STARTPOSITION ${startPosition} MAXRESULTS ${pageSize}`
+    );
+    const batch: any[] = data?.QueryResponse?.Customer ?? [];
+    collected.push(...batch);
+
+    if (batch.length < pageSize) break;
+    startPosition += pageSize;
+
+    if (collected.length >= 5000) {
+      console.warn('QuickBooks customer list truncated at 5000 records');
+      break;
+    }
+  }
+
+  return collected.map((c) => ({
+    id: String(c.Id),
+    name: c.DisplayName ?? c.FullyQualifiedName ?? '',
+    fullName: c.FullyQualifiedName ?? c.DisplayName ?? '',
+    parentName: c.ParentRef?.name ?? null,
+    isProject: c.IsProject === true,
+  }));
+}
+
 // Keep the connection alive indefinitely. Intended to be called from a
 // periodic external cron trigger (see /api/internal/cron/quickbooks-refresh),
 // not an in-process timer — matches the rest of this app's "no standing

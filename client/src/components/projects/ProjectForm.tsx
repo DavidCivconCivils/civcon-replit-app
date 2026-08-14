@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertProjectSchema, Project } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -11,7 +11,16 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { format } from "date-fns";
+
+interface QuickBooksCustomer {
+  id: string;
+  name: string;
+  fullName: string;
+  parentName: string | null;
+  isProject: boolean;
+}
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
@@ -36,6 +45,29 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
   const isEditing = !!project;
   // Only administrators and financial controllers can control project status
   const canControlStatus = user?.role === "admin" || user?.role === "financial_controller";
+
+  // QuickBooks projects/customers for the QB Project Ref picker
+  const { data: qbCustomers, isLoading: isLoadingQb, isError: qbError } = useQuery<QuickBooksCustomer[]>({
+    queryKey: ["/api/quickbooks/customers"],
+    enabled: isOpen,
+    retry: false,
+    staleTime: 5 * 60 * 1000, // the QB list changes rarely; don't refetch on every open
+  });
+
+  // If QuickBooks isn't connected (409) or is unreachable, fall back to free text
+  const qbUnavailable = qbError;
+
+  const qbOptions: ComboboxOption[] = (qbCustomers ?? []).map((c) => ({
+    // Store the fully-qualified name, matching what this free-text field has always held
+    value: c.fullName,
+    label: c.isProject ? c.fullName : `${c.fullName} (customer)`,
+  }));
+
+  // Keep an existing hand-typed value selectable even if it isn't in the QB list
+  const currentRef = project?.qbprojref;
+  if (currentRef && !qbOptions.some((o) => o.value === currentRef)) {
+    qbOptions.unshift({ value: currentRef, label: `${currentRef} (current)` });
+  }
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -264,8 +296,29 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                 <FormItem>
                   <FormLabel>QB Project Ref</FormLabel>
                   <FormControl>
-                    <Input placeholder="QuickBooks project reference" {...field} />
+                    {qbUnavailable ? (
+                      // QuickBooks not connected or unreachable — fall back to free text
+                      // so the field is never blocked by the integration being down.
+                      <Input placeholder="QuickBooks project reference" {...field} />
+                    ) : (
+                      <Combobox
+                        options={qbOptions}
+                        value={field.value || ""}
+                        onChange={field.onChange}
+                        showAddNew
+                        onAddNew={field.onChange}
+                        width="w-full"
+                        disabled={isLoadingQb}
+                        placeholder={isLoadingQb ? "Loading from QuickBooks..." : "Select a QuickBooks project"}
+                        emptyText="No matching QuickBooks project"
+                      />
+                    )}
                   </FormControl>
+                  {!qbUnavailable && !isLoadingQb && qbOptions.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      No projects or customers found in the connected QuickBooks company.
+                    </p>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
