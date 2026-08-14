@@ -325,7 +325,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
             {additionalBranches.map((depot) => (
               <article 
                 key={depot.id} 
-                className="bg-white border border-border rounded-[14px] p-4"
+                className="bg-card border border-border rounded-[14px] p-4"
                 data-testid={`branch-card-${depot.id}`}
               >
                 {/* Header: title */}

@@ -72,7 +72,7 @@ export function SupplierDetailsPanel({
 
       {/* Panel */}
       <div
-        className={`fixed top-0 right-0 h-full w-full sm:w-[480px] bg-white shadow-2xl z-50 overflow-y-auto transition-transform duration-200 ease-out ${
+        className={`fixed top-0 right-0 h-full w-full sm:w-[480px] bg-card shadow-2xl z-50 overflow-y-auto transition-transform duration-200 ease-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
         role="dialog"
@@ -80,7 +80,7 @@ export function SupplierDetailsPanel({
         aria-labelledby="supplier-details-title"
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-border px-6 py-4 flex items-center justify-between z-10">
+        <div className="sticky top-0 bg-card border-b border-border px-6 py-4 flex items-center justify-between z-10">
           <h2 id="supplier-details-title" className="text-lg font-semibold text-foreground">
             Supplier Details
           </h2>
