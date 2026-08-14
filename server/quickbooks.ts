@@ -217,28 +217,38 @@ export function describeQuickBooksError(error: any): {
   fault?: string;
   message: string;
 } {
-  const authResponse = error?.authResponse;
-  const status = authResponse?.response?.status;
-  const body = authResponse?.body;
+  // axios rejects before intuit-oauth populates authResponse.body, so the fault
+  // payload lives on error.response.data — fall back to authResponse for the
+  // cases where the library did get to parse it.
+  const status = error?.response?.status ?? error?.authResponse?.response?.status;
+  const intuitTid = error?.response?.headers?.intuit_tid || error?.intuit_tid || undefined;
+  const raw = error?.response?.data || error?.authResponse?.body;
 
   let fault: string | undefined;
-  if (body) {
+  if (raw) {
     try {
-      const parsed = typeof body === 'string' ? JSON.parse(body) : body;
-      const errors = parsed?.Fault?.Error;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      // Intuit uses both `Fault.Error` and, via their gateway, lowercase `fault.error`
+      const errors = parsed?.Fault?.Error ?? parsed?.fault?.error ?? parsed?.fault?.Error;
       if (Array.isArray(errors)) {
         fault = errors
-          .map((e: any) => [e.code, e.Message, e.Detail].filter(Boolean).join(': '))
+          .map((e: any) =>
+            [e.code ?? e.Code, e.Message ?? e.message, e.Detail ?? e.detail]
+              .filter(Boolean)
+              .join(': ')
+          )
           .join(' | ');
+      } else {
+        fault = JSON.stringify(parsed?.Fault ?? parsed?.fault ?? parsed).slice(0, 500);
       }
     } catch {
-      fault = typeof body === 'string' ? body.slice(0, 500) : undefined;
+      fault = typeof raw === 'string' ? raw.slice(0, 500) : undefined;
     }
   }
 
   return {
     status,
-    intuitTid: error?.intuit_tid || undefined,
+    intuitTid,
     fault,
     message: error instanceof Error ? error.message : String(error),
   };

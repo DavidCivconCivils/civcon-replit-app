@@ -296,24 +296,27 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                 <FormItem>
                   <FormLabel>QB Project Ref</FormLabel>
                   <FormControl>
-                    {qbUnavailable ? (
-                      // QuickBooks not connected or unreachable — fall back to free text
-                      // so the field is never blocked by the integration being down.
-                      <Input placeholder="QuickBooks project reference" {...field} />
-                    ) : (
-                      <Combobox
-                        options={qbOptions}
-                        value={field.value || ""}
-                        onChange={field.onChange}
-                        showAddNew
-                        onAddNew={field.onChange}
-                        width="w-full"
-                        disabled={isLoadingQb}
-                        placeholder={isLoadingQb ? "Loading from QuickBooks..." : "Select a QuickBooks project"}
-                        emptyText="No matching QuickBooks project"
-                      />
-                    )}
+                    <Combobox
+                      options={qbOptions}
+                      value={field.value || ""}
+                      onChange={field.onChange}
+                      width="w-full"
+                      disabled={isLoadingQb || qbUnavailable}
+                      placeholder={
+                        isLoadingQb
+                          ? "Loading from QuickBooks..."
+                          : qbUnavailable
+                            ? "Unavailable — couldn't reach QuickBooks"
+                            : "Select a QuickBooks project"
+                      }
+                      emptyText="No matching QuickBooks project"
+                    />
                   </FormControl>
+                  {qbUnavailable && (
+                    <p className="text-xs text-destructive">
+                      Couldn't load projects from QuickBooks. Check the connection in Settings.
+                    </p>
+                  )}
                   {!qbUnavailable && !isLoadingQb && qbOptions.length === 0 && (
                     <p className="text-xs text-muted-foreground">
                       No projects or customers found in the connected QuickBooks company.

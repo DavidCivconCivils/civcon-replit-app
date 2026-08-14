@@ -7701,8 +7701,10 @@ All updates are now active in your Civcon Office system.
       if (error instanceof QuickBooksNotConnectedError) {
         return res.status(409).json({ message: 'QuickBooks is not connected', connected: false });
       }
+      // Log only the extracted detail — the raw axios error carries the bearer and
+      // refresh tokens in its config/headers and must never reach the logs.
       const detail = describeQuickBooksError(error);
-      console.error('Error fetching QuickBooks customers:', detail, error);
+      console.error('Error fetching QuickBooks customers:', detail);
       res.status(502).json({ message: 'Failed to fetch projects from QuickBooks', detail });
     }
   });
