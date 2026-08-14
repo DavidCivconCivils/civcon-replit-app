@@ -224,12 +224,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Keeps the QuickBooks connection alive indefinitely — refreshes the OAuth
   // token before it expires so admin/finance never see a disconnected state.
-  // No-ops if QuickBooks was never connected. Schedule this on the same
-  // external cron as the endpoints above; hourly or daily is both safe.
+  // Schedule this on the same external cron as the endpoints above; daily is
+  // ample, because each refresh renews the 100-day refresh token window.
   app.post('/api/internal/cron/quickbooks-refresh', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
       const result = await ensureQuickBooksTokenFresh();
+      if (!result.connected) {
+        // Report a missing connection as a failure so the scheduler alerts on it.
+        // A refresh *error* already 500s, but a revoked or never-established
+        // connection would otherwise return success every day forever and the
+        // breakage would only surface when a user opened the project form.
+        return res.status(503).json({
+          ok: false,
+          connected: false,
+          error: 'QuickBooks is not connected — an admin needs to reconnect it in Settings',
+        });
+      }
       res.json({ ok: true, ...result });
     } catch (err) {
       console.error('[cron] quickbooks refresh failed:', err);
