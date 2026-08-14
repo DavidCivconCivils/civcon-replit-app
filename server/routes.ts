@@ -30,7 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError } from "./quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -7701,8 +7701,9 @@ All updates are now active in your Civcon Office system.
       if (error instanceof QuickBooksNotConnectedError) {
         return res.status(409).json({ message: 'QuickBooks is not connected', connected: false });
       }
-      console.error('Error fetching QuickBooks customers:', error);
-      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks' });
+      const detail = describeQuickBooksError(error);
+      console.error('Error fetching QuickBooks customers:', detail, error);
+      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks', detail });
     }
   });
 

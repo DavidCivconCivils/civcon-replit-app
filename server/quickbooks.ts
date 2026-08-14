@@ -209,6 +209,41 @@ async function runQuery(query: string): Promise<any> {
   return response?.json ?? null;
 }
 
+// intuit-oauth throws a bare "Response has an Error" and hides Intuit's actual
+// fault on error.authResponse — pull it out so failures are diagnosable.
+export function describeQuickBooksError(error: any): {
+  status?: number;
+  intuitTid?: string;
+  fault?: string;
+  message: string;
+} {
+  const authResponse = error?.authResponse;
+  const status = authResponse?.response?.status;
+  const body = authResponse?.body;
+
+  let fault: string | undefined;
+  if (body) {
+    try {
+      const parsed = typeof body === 'string' ? JSON.parse(body) : body;
+      const errors = parsed?.Fault?.Error;
+      if (Array.isArray(errors)) {
+        fault = errors
+          .map((e: any) => [e.code, e.Message, e.Detail].filter(Boolean).join(': '))
+          .join(' | ');
+      }
+    } catch {
+      fault = typeof body === 'string' ? body.slice(0, 500) : undefined;
+    }
+  }
+
+  return {
+    status,
+    intuitTid: error?.intuit_tid || undefined,
+    fault,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
 export interface QuickBooksCustomer {
   id: string;
   /** The project/customer's own name, e.g. "Site 42" */
