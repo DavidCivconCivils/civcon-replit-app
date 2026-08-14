@@ -215,6 +215,7 @@ export function describeQuickBooksError(error: any): {
   status?: number;
   intuitTid?: string;
   fault?: string;
+  hint?: string;
   message: string;
 } {
   // axios rejects before intuit-oauth populates authResponse.body, so the fault
@@ -246,10 +247,25 @@ export function describeQuickBooksError(error: any): {
     }
   }
 
+  // errorCode 003100 (ApplicationAuthorizationFailed) means these app keys are not
+  // valid for this company on this API host. In practice that is almost always
+  // QB_ENVIRONMENT pointing at the wrong environment for the connected realm —
+  // the OAuth token endpoint is shared between sandbox and production, so the
+  // connection appears to succeed and only API calls fail.
+  let hint: string | undefined;
+  if (fault && /003100|ApplicationAuthorizationFailed/i.test(fault)) {
+    const env = process.env.QB_ENVIRONMENT || 'sandbox';
+    hint =
+      `QuickBooks rejected these credentials for this company on the '${env}' API. ` +
+      `The connected company most likely belongs to the other environment — ` +
+      `check that QB_ENVIRONMENT matches the company that was authorised.`;
+  }
+
   return {
     status,
     intuitTid,
     fault,
+    hint,
     message: error instanceof Error ? error.message : String(error),
   };
 }
