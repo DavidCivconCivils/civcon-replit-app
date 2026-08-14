@@ -317,7 +317,12 @@ export async function ensureQuickBooksTokenFresh(): Promise<
     token_type: 'bearer',
   });
 
-  const REFRESH_BUFFER_MS = 6 * 60 * 60 * 1000; // refresh once under 6h of life remains
+  // Access tokens live ~1 hour, so a buffer wider than that would refresh on every
+  // single call — burning a refresh-token rotation each time and risking races
+  // between concurrent callers. Refresh only when the access token is nearly spent;
+  // a regularly-scheduled cron tick will always land inside this window anyway, so
+  // the 100-day refresh token still gets renewed and the connection stays alive.
+  const REFRESH_BUFFER_MS = 5 * 60 * 1000;
   const expiresAt = new Date(stored.expiresAt).getTime();
   if (expiresAt - Date.now() > REFRESH_BUFFER_MS) {
     return { connected: true, refreshed: false };
