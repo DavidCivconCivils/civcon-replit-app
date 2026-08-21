@@ -24,7 +24,7 @@ import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
+import { supplierDepots, emailLogs, emailTracking, changeLogs, isProjectClosedForOrdering } from "@shared/schema";
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
@@ -111,6 +111,23 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   });
   
   return excelBuffer;
+}
+
+/**
+ * Load the project delivery location selected on a requisition, if any.
+ * The PDF reads the site contact off this record, falling back to the project
+ * default only when the selected location has no contact of its own.
+ */
+async function loadDeliveryAddressRecord(
+  requisition: { projectDeliveryAddressId?: number | null } | null | undefined
+) {
+  if (!requisition?.projectDeliveryAddressId) return null;
+  try {
+    return (await storage.getProjectDeliveryAddress(requisition.projectDeliveryAddressId)) || null;
+  } catch (error) {
+    console.error('Error loading project delivery address for PDF:', error);
+    return null;
+  }
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -2066,6 +2083,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Generate the PDF
       const pdfBuffer = await generatePDF('requisition', {
         requisition,
+        deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
         items,
         project,
         supplier,
@@ -2141,6 +2159,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Generate PDF
       const pdfBuffer = await generatePDF('requisition', {
         requisition,
+        deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
         items,
         project,
         supplier,
@@ -2436,6 +2455,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         requestedById: userId
       });
 
+      // Block requisition creation against a completed project
+      const targetProject = await storage.getProject(requisitionData.projectId);
+      if (!targetProject) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      if (isProjectClosedForOrdering(targetProject.status)) {
+        return res.status(400).json({
+          message: `Cannot raise a requisition: project "${targetProject.name}" is completed.`
+        });
+      }
+
       // Block requisition creation if subcontractor has expired compliance items
       if (requisitionData.subcontractorId) {
         const compliance = await storage.getSubcontractorComplianceStatus(requisitionData.subcontractorId);
@@ -2494,6 +2524,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           // Generate PDF for attachment
           const pdfBuffer = await generatePDF('requisition', {
             requisition,
+            deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
             items,
             project,
             supplier,
@@ -2545,6 +2576,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             // Generate PDF for attachment
             const pdfBuffer = await generatePDF('requisition', {
               requisition,
+              deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
               items,
               project,
               supplier,
@@ -2986,6 +3018,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               const requisitionItems = await storage.getRequisitionItems(requisition.id);
               const pdfBuffer = await generatePDF('requisition', {
                 requisition,
+                deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
                 items: requisitionItems,
                 project,
                 supplier,
@@ -3102,6 +3135,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               const requisitionItems = await storage.getRequisitionItems(requisition.id);
               const pdfBuffer = await generatePDF('requisition', {
                 requisition,
+                deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
                 items: requisitionItems,
                 project,
                 supplier,
@@ -3488,6 +3522,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const pdfBuffer = await generatePDF('purchaseOrder', {
         purchaseOrder,
         requisition,
+        deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
         items,
         project,
         supplier,
@@ -3621,6 +3656,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const pdfBuffer = await generatePDF('purchaseOrder', {
         purchaseOrder,
         requisition,
+        deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
         items,
         project,
         supplier,
@@ -3848,6 +3884,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           const pdfBuffer = await generatePDF('purchaseOrder', {
             purchaseOrder,
             requisition,
+            deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
             items,
             project,
             supplier,
@@ -4019,6 +4056,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         });
       }
 
+      // Block PO creation against a completed project. This also catches requisitions
+      // that were raised before the project was closed.
+      const orderProject = await storage.getProject(requisition.projectId);
+      if (!orderProject) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      if (isProjectClosedForOrdering(orderProject.status)) {
+        return res.status(400).json({
+          message: `Cannot raise a purchase order: project "${orderProject.name}" is completed.`
+        });
+      }
+
       // Block PO creation if the subcontractor on this requisition has expired compliance items
       if (requisition.subcontractorId) {
         const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
@@ -4081,6 +4130,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         const pdfBuffer = await generatePDF('purchaseOrder', {
           purchaseOrder,
           requisition,
+          deliveryAddressRecord: await loadDeliveryAddressRecord(requisition),
           items,
           project,
           supplier,
