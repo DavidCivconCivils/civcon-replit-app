@@ -76,7 +76,7 @@ export default function Reports() {
       </div>
       
       {/* Report Filters */}
-      <div className="bg-white rounded-lg shadow p-4">
+      <div className="bg-card rounded-lg shadow p-4">
         <h3 className="text-lg font-medium text-foreground mb-4">Generate Report</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>

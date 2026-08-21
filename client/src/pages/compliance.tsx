@@ -337,7 +337,7 @@ export default function CompliancePage() {
                 <div className="md:hidden">
                   <MobileCardList>
                     {documents.map((doc) => (
-                      <MobileCardItem key={doc.id} className="bg-white border border-border rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
+                      <MobileCardItem key={doc.id} className="bg-card border border-border rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
                         <div className="space-y-3">
                           <div className="flex justify-between items-start gap-3">
                             <div className="min-w-0">

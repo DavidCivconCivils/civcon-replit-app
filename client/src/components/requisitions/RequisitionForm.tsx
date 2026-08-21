@@ -1084,7 +1084,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                         <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground tracking-wider w-16">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-border">
+                    <tbody className="bg-card divide-y divide-border">
                       {fields.map((field, index) => (
                         <tr key={field.id}>
                           <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground text-center">{index + 1}</td>
@@ -1354,7 +1354,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                 {/* Mobile Card View */}
                 <div className="md:hidden space-y-4">
                   {fields.map((field, index) => (
-                    <div key={field.id} className="bg-white border border-border rounded-lg p-4">
+                    <div key={field.id} className="bg-card border border-border rounded-lg p-4">
                       <div className="flex justify-between items-start mb-3">
                         <span className="text-sm font-medium text-muted-foreground">Item #{index + 1}</span>
                         {fields.length > 1 && (
@@ -1881,7 +1881,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                     {/* Mobile Card View */}
                     <div className="sm:hidden space-y-3">
                       {form.getValues("items").map((item, idx) => (
-                        <div key={idx} className="bg-white border border-border rounded-lg p-3">
+                        <div key={idx} className="bg-card border border-border rounded-lg p-3">
                           <div className="flex justify-between items-start mb-2">
                             <span className="text-sm font-medium text-muted-foreground">Item #{idx + 1}</span>
                             <span className="text-sm font-medium text-foreground">

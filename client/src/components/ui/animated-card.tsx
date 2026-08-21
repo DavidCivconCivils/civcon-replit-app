@@ -21,13 +21,13 @@ const AnimatedCard = React.forwardRef<HTMLDivElement, AnimatedCardProps>(
     const getVariantStyles = () => {
       switch (variant) {
         case "elevated":
-          return "bg-white border border-border shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
+          return "bg-card border border-border shadow-[0_4px_20px_rgba(0,0,0,0.08)]"
         case "outlined":
-          return "bg-white border-2 border-border shadow-sm"
+          return "bg-card border-2 border-border shadow-sm"
         case "gradient":
           return "bg-gradient-to-br from-white via-blue-50/30 to-purple-50/30 border border-border shadow-md"
         default:
-          return "bg-white border border-border shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
+          return "bg-card border border-border shadow-[0_2px_10px_rgba(0,0,0,0.04)]"
       }
     }
 

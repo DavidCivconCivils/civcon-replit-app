@@ -114,7 +114,7 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
             <div
               key={i}
               className={`min-h-[60px] p-1 rounded text-xs border ${
-                day ? "bg-white border-border" : "bg-transparent border-transparent"
+                day ? "bg-card border-border" : "bg-transparent border-transparent"
               } ${isToday ? "ring-2 ring-primary" : ""}`}
             >
               {day && (

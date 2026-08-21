@@ -1,5 +1,6 @@
 // @ts-expect-error - no types for intuit-oauth
 import OAuthClient from 'intuit-oauth';
+import * as crypto from 'crypto';
 import { storage } from './storage';
 
 // QuickBooks OAuth configuration
@@ -31,8 +32,61 @@ export interface QBTokens {
   expires_at: Date;
 }
 
+// ===== OAuth `state` =====
+// Intuit redirects the browser back to /api/quickbooks/callback cross-site, so the
+// session cookie (secure + sameSite=lax) is not guaranteed to arrive. The callback
+// therefore cannot rely on the session; instead it trusts this signed state token,
+// minted at /connect where the admin IS authenticated, and carried through Intuit.
+// Stateless HMAC rather than server-side storage because Replit Autoscale can serve
+// the callback from a freshly-started process with no shared in-memory state.
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // consent must be completed within 10 minutes
+
+function getStateSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('JWT_SECRET is required to sign the QuickBooks OAuth state');
+  }
+  return secret;
+}
+
+function signState(payload: string): string {
+  return crypto.createHmac('sha256', getStateSecret()).update(payload).digest('base64url');
+}
+
+export function createOAuthState(userId: string): string {
+  const payload = Buffer.from(JSON.stringify({
+    userId,
+    exp: Date.now() + OAUTH_STATE_TTL_MS,
+    nonce: crypto.randomBytes(16).toString('hex'),
+  })).toString('base64url');
+  return `${payload}.${signState(payload)}`;
+}
+
+// Returns the initiating user id, or null if the state is missing, tampered with or expired.
+export function verifyOAuthState(state: unknown): { userId: string } | null {
+  if (typeof state !== 'string') return null;
+
+  const [payload, signature] = state.split('.');
+  if (!payload || !signature) return null;
+
+  const expected = Buffer.from(signState(payload));
+  const provided = Buffer.from(signature);
+  if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+    return null;
+  }
+
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (typeof decoded.userId !== 'string' || typeof decoded.exp !== 'number') return null;
+    if (Date.now() > decoded.exp) return null;
+    return { userId: decoded.userId };
+  } catch {
+    return null;
+  }
+}
+
 // Helper functions for OAuth flow
-export function getAuthUri() {
+export function getAuthUri(state: string) {
   // Validate required environment variables
   if (!process.env.QB_CLIENT_ID || !process.env.QB_CLIENT_SECRET) {
     throw new Error('QuickBooks Client ID and Client Secret must be configured in environment variables');
@@ -42,7 +96,7 @@ export function getAuthUri() {
 
   return oauthClient.authorizeUri({
     scope: [OAuthClient.scopes.Accounting],
-    state: 'testState'
+    state
   });
 }
 
@@ -118,6 +172,149 @@ export async function refreshToken() {
   }
 }
 
+// ===== Reading data out of QuickBooks =====
+const QB_MINOR_VERSION = '75';
+
+export class QuickBooksNotConnectedError extends Error {
+  constructor() {
+    super('QuickBooks is not connected');
+    this.name = 'QuickBooksNotConnectedError';
+  }
+}
+
+function getApiBaseUrl(): string {
+  return (process.env.QB_ENVIRONMENT || 'sandbox') === 'production'
+    ? 'https://quickbooks.api.intuit.com'
+    : 'https://sandbox-quickbooks.api.intuit.com';
+}
+
+// Runs a QBO SQL query, refreshing the access token first if it is close to expiry.
+async function runQuery(query: string): Promise<any> {
+  const status = await ensureQuickBooksTokenFresh();
+  if (!status.connected) {
+    throw new QuickBooksNotConnectedError();
+  }
+
+  const stored = await storage.getQuickBooksTokens();
+  if (!stored) {
+    throw new QuickBooksNotConnectedError();
+  }
+
+  const url = `${getApiBaseUrl()}/v3/company/${stored.realmId}/query`
+    + `?query=${encodeURIComponent(query)}&minorversion=${QB_MINOR_VERSION}`;
+
+  // NOTE: makeApiCall spreads the AuthResponse, so prototype helpers like getJson()
+  // are not available on the result — the parsed body is the `json` own-property.
+  const response: any = await oauthClient.makeApiCall({ url });
+  return response?.json ?? null;
+}
+
+// intuit-oauth throws a bare "Response has an Error" and hides Intuit's actual
+// fault on error.authResponse — pull it out so failures are diagnosable.
+export function describeQuickBooksError(error: any): {
+  status?: number;
+  intuitTid?: string;
+  fault?: string;
+  hint?: string;
+  message: string;
+} {
+  // axios rejects before intuit-oauth populates authResponse.body, so the fault
+  // payload lives on error.response.data — fall back to authResponse for the
+  // cases where the library did get to parse it.
+  const status = error?.response?.status ?? error?.authResponse?.response?.status;
+  const intuitTid = error?.response?.headers?.intuit_tid || error?.intuit_tid || undefined;
+  const raw = error?.response?.data || error?.authResponse?.body;
+
+  let fault: string | undefined;
+  if (raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      // Intuit uses both `Fault.Error` and, via their gateway, lowercase `fault.error`
+      const errors = parsed?.Fault?.Error ?? parsed?.fault?.error ?? parsed?.fault?.Error;
+      if (Array.isArray(errors)) {
+        fault = errors
+          .map((e: any) =>
+            [e.code ?? e.Code, e.Message ?? e.message, e.Detail ?? e.detail]
+              .filter(Boolean)
+              .join(': ')
+          )
+          .join(' | ');
+      } else {
+        fault = JSON.stringify(parsed?.Fault ?? parsed?.fault ?? parsed).slice(0, 500);
+      }
+    } catch {
+      fault = typeof raw === 'string' ? raw.slice(0, 500) : undefined;
+    }
+  }
+
+  // errorCode 003100 (ApplicationAuthorizationFailed) means these app keys are not
+  // valid for this company on this API host. In practice that is almost always
+  // QB_ENVIRONMENT pointing at the wrong environment for the connected realm —
+  // the OAuth token endpoint is shared between sandbox and production, so the
+  // connection appears to succeed and only API calls fail.
+  let hint: string | undefined;
+  if (fault && /003100|ApplicationAuthorizationFailed/i.test(fault)) {
+    const env = process.env.QB_ENVIRONMENT || 'sandbox';
+    hint =
+      `QuickBooks rejected these credentials for this company on the '${env}' API. ` +
+      `The connected company most likely belongs to the other environment — ` +
+      `check that QB_ENVIRONMENT matches the company that was authorised.`;
+  }
+
+  return {
+    status,
+    intuitTid,
+    fault,
+    hint,
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+export interface QuickBooksCustomer {
+  id: string;
+  /** The project/customer's own name, e.g. "Site 42" */
+  name: string;
+  /** Includes the parent for sub-customers, e.g. "Acme Ltd:Site 42" */
+  fullName: string;
+  parentName: string | null;
+  /** QuickBooks Projects are Customer records flagged IsProject */
+  isProject: boolean;
+}
+
+// QuickBooks Projects are modelled as Customer records with IsProject = true, so a
+// single Customer query returns both. Both are returned (tagged) because a company
+// that doesn't use the Projects feature would otherwise get an empty picker.
+export async function fetchQuickBooksCustomers(): Promise<QuickBooksCustomer[]> {
+  const collected: any[] = [];
+  const pageSize = 500;
+  let startPosition = 1;
+
+  // QBO caps a single query at 1000 rows, so page until a short page comes back.
+  for (;;) {
+    const data = await runQuery(
+      `SELECT * FROM Customer STARTPOSITION ${startPosition} MAXRESULTS ${pageSize}`
+    );
+    const batch: any[] = data?.QueryResponse?.Customer ?? [];
+    collected.push(...batch);
+
+    if (batch.length < pageSize) break;
+    startPosition += pageSize;
+
+    if (collected.length >= 5000) {
+      console.warn('QuickBooks customer list truncated at 5000 records');
+      break;
+    }
+  }
+
+  return collected.map((c) => ({
+    id: String(c.Id),
+    name: c.DisplayName ?? c.FullyQualifiedName ?? '',
+    fullName: c.FullyQualifiedName ?? c.DisplayName ?? '',
+    parentName: c.ParentRef?.name ?? null,
+    isProject: c.IsProject === true,
+  }));
+}
+
 // Keep the connection alive indefinitely. Intended to be called from a
 // periodic external cron trigger (see /api/internal/cron/quickbooks-refresh),
 // not an in-process timer — matches the rest of this app's "no standing
@@ -146,7 +343,12 @@ export async function ensureQuickBooksTokenFresh(): Promise<
     token_type: 'bearer',
   });
 
-  const REFRESH_BUFFER_MS = 6 * 60 * 60 * 1000; // refresh once under 6h of life remains
+  // Access tokens live ~1 hour, so a buffer wider than that would refresh on every
+  // single call — burning a refresh-token rotation each time and risking races
+  // between concurrent callers. Refresh only when the access token is nearly spent;
+  // a regularly-scheduled cron tick will always land inside this window anyway, so
+  // the 100-day refresh token still gets renewed and the connection stays alive.
+  const REFRESH_BUFFER_MS = 5 * 60 * 1000;
   const expiresAt = new Date(stored.expiresAt).getTime();
   if (expiresAt - Date.now() > REFRESH_BUFFER_MS) {
     return { connected: true, refreshed: false };

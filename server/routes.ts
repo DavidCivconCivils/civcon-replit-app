@@ -30,7 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh } from "./quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -51,6 +51,12 @@ function getClientIp(req: Request): string {
   // Express's req.ip respects trust proxy settings and validates X-Forwarded-For
   // Only returns IPs from trusted proxies, preventing client IP spoofing
   return req.ip || 'unknown';
+}
+
+// Project status is a controlled field: only administrators and financial
+// controllers may set or change it (all other roles create/edit active projects).
+function canControlProjectStatus(user?: { role?: string | null } | null): boolean {
+  return user?.role === 'admin' || user?.role === 'financial_controller';
 }
 
 // Generate WCS Excel export for purchase orders
@@ -218,12 +224,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Keeps the QuickBooks connection alive indefinitely — refreshes the OAuth
   // token before it expires so admin/finance never see a disconnected state.
-  // No-ops if QuickBooks was never connected. Schedule this on the same
-  // external cron as the endpoints above; hourly or daily is both safe.
+  // Schedule this on the same external cron as the endpoints above; daily is
+  // ample, because each refresh renews the 100-day refresh token window.
   app.post('/api/internal/cron/quickbooks-refresh', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
       const result = await ensureQuickBooksTokenFresh();
+      if (!result.connected) {
+        // Report a missing connection as a failure so the scheduler alerts on it.
+        // A refresh *error* already 500s, but a revoked or never-established
+        // connection would otherwise return success every day forever and the
+        // breakage would only surface when a user opened the project form.
+        //
+        // 409 rather than 503: this needs an admin to reconnect, so it is not
+        // worth a cron runner retrying. It also matches the 409 that
+        // /api/quickbooks/customers returns for the same condition, and keeps
+        // this distinct from the 503 requireCronSecret uses for a missing
+        // CRON_SECRET.
+        return res.status(409).json({
+          ok: false,
+          connected: false,
+          error: 'QuickBooks is not connected — an admin needs to reconnect it in Settings',
+        });
+      }
       res.json({ ok: true, ...result });
     } catch (err) {
       console.error('[cron] quickbooks refresh failed:', err);
@@ -554,9 +577,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       console.log('POST /api/projects - Request body:', req.body);
       console.log('User ID:', req.user?.id);
-      
+
       // Projects should not be tied to users, just create them in the system
       const projectData = insertProjectSchema.parse(req.body);
+
+      // Only admins and financial controllers may set a non-active status
+      if (!canControlProjectStatus(req.user) && projectData.status && projectData.status !== 'active') {
+        return res.status(403).json({
+          message: "Only administrators and financial controllers can set a project status other than active",
+        });
+      }
       console.log('Parsed project data:', projectData);
       
       const project = await storage.createProject(projectData);
@@ -595,8 +625,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const projectData = insertProjectSchema.partial().parse(req.body);
+
+      // Only admins and financial controllers can change a project's status
+      if (projectData.status !== undefined && !canControlProjectStatus((req as any).user)) {
+        const existing = await storage.getProject(id);
+        if (!existing) {
+          return res.status(404).json({ message: "Project not found" });
+        }
+        if (existing.status !== projectData.status) {
+          return res.status(403).json({
+            message: "Only administrators and financial controllers can change the project status",
+          });
+        }
+      }
+
       const updatedProject = await storage.updateProject(id, projectData);
-      
+
       if (!updatedProject) {
         return res.status(404).json({ message: "Project not found" });
       }
@@ -7582,7 +7626,9 @@ All updates are now active in your Civcon Office system.
       return res.status(403).json({ message: "Only admins can connect QuickBooks" });
     }
     try {
-      const authUri = getQuickBooksAuthUri();
+      // The signed state carries this admin's authorisation through Intuit and back
+      // to the callback, which cannot see the session cookie (see below).
+      const authUri = getQuickBooksAuthUri(createQuickBooksOAuthState(req.user.id));
       res.redirect(authUri);
     } catch (error) {
       console.error('Error starting QuickBooks OAuth:', error);
@@ -7591,11 +7637,27 @@ All updates are now active in your Civcon Office system.
   });
 
   // OAuth callback — Intuit redirects here (QB_REDIRECT_URI) with the auth code.
-  app.get('/api/quickbooks/callback', isAuthenticated, async (req: any, res) => {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ message: "Only admins can connect QuickBooks" });
-    }
+  //
+  // Deliberately NOT behind isAuthenticated: this is a cross-site top-level redirect
+  // from Intuit, so the session cookie (secure + sameSite=lax) may not be sent and the
+  // admin would get a 401 instead of a completed connection. Authorisation comes from
+  // the HMAC-signed `state` minted at /connect, re-checked against the user's current
+  // role below.
+  app.get('/api/quickbooks/callback', async (req, res) => {
     try {
+      const verified = verifyQuickBooksOAuthState(req.query.state);
+      if (!verified) {
+        console.warn('QuickBooks callback rejected: missing, tampered or expired state');
+        return res.redirect('/settings?quickbooks=error');
+      }
+
+      // Re-check the role at callback time — the state only proves who started the flow.
+      const initiator = await storage.getUser(verified.userId);
+      if (!initiator || initiator.role !== 'admin') {
+        console.warn('QuickBooks callback rejected: initiator is no longer an admin');
+        return res.redirect('/settings?quickbooks=error');
+      }
+
       // intuit-oauth expects the full callback URL (query string included)
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
       await createQuickBooksToken(fullUrl);
@@ -7637,6 +7699,30 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error('Error fetching QuickBooks status:', error);
       res.status(500).json({ message: 'Failed to fetch QuickBooks status' });
+    }
+  });
+
+  // QuickBooks projects/customers, for picking a project's QB Project Ref.
+  // Any authenticated user, because anyone who can edit a project needs the list —
+  // it exposes only project/customer names, no financial data.
+  app.get('/api/quickbooks/customers', isAuthenticated, async (_req, res) => {
+    try {
+      const customers = await fetchQuickBooksCustomers();
+      // Projects first, then plain customers; alphabetical within each group.
+      customers.sort((a, b) => {
+        if (a.isProject !== b.isProject) return a.isProject ? -1 : 1;
+        return a.fullName.localeCompare(b.fullName);
+      });
+      res.json(customers);
+    } catch (error) {
+      if (error instanceof QuickBooksNotConnectedError) {
+        return res.status(409).json({ message: 'QuickBooks is not connected', connected: false });
+      }
+      // Log only the extracted detail — the raw axios error carries the bearer and
+      // refresh tokens in its config/headers and must never reach the logs.
+      const detail = describeQuickBooksError(error);
+      console.error('Error fetching QuickBooks customers:', detail);
+      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks', detail });
     }
   });
 

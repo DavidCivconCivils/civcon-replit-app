@@ -491,7 +491,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                 const totalPrice = quantity * unitPrice;
                 
                 return (
-                  <div key={item.id || (item as any).tempId || `item-${index}`} className="bg-white border border-border rounded-lg p-3">
+                  <div key={item.id || (item as any).tempId || `item-${index}`} className="bg-card border border-border rounded-lg p-3">
                     <div className="flex justify-between items-start mb-2">
                       <span className="text-xs text-muted-foreground">#{index + 1}</span>
                       <div className="flex items-center gap-2">
@@ -583,7 +583,7 @@ export default function RequisitionViewEdit({ requisitionId, onClose, allowEdit 
                     <th scope="col" className="px-2 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-10"></th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-border">
+                <tbody className="bg-card divide-y divide-border">
                   {form.watch("items").map((item, index) => {
                     const quantity = Number(item.quantity) || 0;
                     const unitPrice = Number(item.unitPrice) || 0;

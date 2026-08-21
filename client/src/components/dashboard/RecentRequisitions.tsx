@@ -57,7 +57,7 @@ export function RecentRequisitions() {
 
   return (
     <Card 
-      className="lg:col-span-2 bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="lg:col-span-2 bg-card border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
       style={{ borderRadius: '12px' }}
     >
       <CardHeader className="p-6 pb-4">

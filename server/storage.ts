@@ -561,9 +561,14 @@ export class DatabaseStorage implements IStorage {
 
   // Project operations
   async getProjects(): Promise<Project[]> {
+    // Sort numerically by project (contract) number so 2 comes before 10.
+    // Non-numeric contract numbers fall to the end, then sort alphabetically.
+    // No LIMIT — every project must appear in lists and dropdowns.
     return db.select().from(projects)
-      .orderBy(desc(projects.createdAt))
-      .limit(50); // Limit to 50 most recent projects for performance
+      .orderBy(
+        sql`NULLIF(REGEXP_REPLACE(${projects.contractNumber}, '\\D', '', 'g'), '')::numeric NULLS LAST`,
+        projects.contractNumber
+      );
   }
 
   async getProject(id: number): Promise<Project | undefined> {
