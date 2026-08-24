@@ -27,6 +27,14 @@ import { BasicDropdown } from "@/components/ui/basic-dropdown";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
 
+// Project statuses that block new orders. Mirrors isProjectClosedForOrdering() in
+// shared/schema.ts — kept local because a stale compiled shared/schema.js shadows
+// the .ts source in the Vite build, so new shared exports aren't visible here.
+// The server-side checks in POST /api/requisitions and POST /api/purchase-orders
+// are the real enforcement; this only tidies the dropdown.
+const isProjectClosedForOrdering = (status?: string | null): boolean =>
+  !!status && status.toLowerCase().trim() === "completed";
+
 // Combine the schemas for form validation
 // Use the base schema (without refinement) so we can extend it
 const requisitionItemSchema = requisitionItemBaseSchema.extend({
@@ -133,6 +141,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedDeliveryMethod = form.watch("deliveryMethod");
   const watchedProjectId = form.watch("projectId"); // Watch project ID for delivery address updates
   const watchedSubcontractorId = form.watch("subcontractorId");
+  // -1 means "Main Project Address"; a positive id means a specific phase/location
+  // was picked, and the project-level prefill must not overwrite it.
+  const watchedProjectDeliveryAddressId = form.watch("projectDeliveryAddressId");
 
   // Dirty-close guard: warn before the tab is closed/refreshed/navigated away
   // from with unsaved changes, to prevent silent loss of a part-filled form.
@@ -223,12 +234,16 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   // Create filtered suppliers list - only show preferred suppliers for selected project
   // Sort projects numerically by contract number
   const sortedProjects = React.useMemo(() => {
-    return [...projects].sort((a, b) => {
-      const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
-      const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
-      return aNum - bNum;
-    });
-  }, [projects]);
+    return [...projects]
+      // Completed projects can't be ordered against. Keep an already-selected one
+      // visible so editing an existing requisition doesn't blank the field.
+      .filter(p => !isProjectClosedForOrdering(p.status) || p.id === watchedProjectId)
+      .sort((a, b) => {
+        const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
+        const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
+        return aNum - bNum;
+      });
+  }, [projects, watchedProjectId]);
 
   const filteredSuppliers = React.useMemo(() => {
     let suppliersToShow = suppliers;
@@ -597,7 +612,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   useEffect(() => {
     if (watchedDeliveryMethod === "collected") {
       form.setValue("deliveryAddress", "Collection");
-    } else if (watchedDeliveryMethod === "delivered" && watchedProjectId) {
+    } else if (
+      watchedDeliveryMethod === "delivered" &&
+      watchedProjectId &&
+      // Don't clobber a phase/location the user explicitly picked
+      !(watchedProjectDeliveryAddressId && watchedProjectDeliveryAddressId > 0)
+    ) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
         const addressParts = [];
@@ -621,7 +641,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         form.setValue("deliveryAddress", addressParts.join(", ") || "");
       }
     }
-  }, [watchedProjectId, watchedDeliveryMethod, projects, form]);
+  }, [watchedProjectId, watchedDeliveryMethod, watchedProjectDeliveryAddressId, projects, form]);
 
   // Clear supplier selection if current supplier is not in preferred list when project changes
   useEffect(() => {
@@ -638,7 +658,12 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Prefill delivery address when project changes (even if delivery method is not yet set)
   useEffect(() => {
-    if (watchedProjectId && watchedDeliveryMethod !== "collected") {
+    if (
+      watchedProjectId &&
+      watchedDeliveryMethod !== "collected" &&
+      // Don't clobber a phase/location the user explicitly picked
+      !(watchedProjectDeliveryAddressId && watchedProjectDeliveryAddressId > 0)
+    ) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
         const addressParts = [];
@@ -665,7 +690,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         }
       }
     }
-  }, [watchedProjectId, projects, form]);
+  }, [watchedProjectId, watchedDeliveryMethod, watchedProjectDeliveryAddressId, projects, form]);
 
   // Add new supplier item mutation
   const addItemMutation = useMutation({
@@ -1668,6 +1693,20 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                     }
                                     if (selectedAddress.what3words) {
                                       addressParts.push(`What3Words: ${selectedAddress.what3words}`);
+                                    }
+                                    // Carry this location's own site contact, mirroring the
+                                    // main-project branch above. The PDF reads the contact off
+                                    // the delivery-location record, but this keeps the address
+                                    // shown on screen and in emails consistent with it.
+                                    if (selectedAddress.siteContactName || selectedAddress.siteContactPhone) {
+                                      const contactParts = [];
+                                      if (selectedAddress.siteContactName) {
+                                        contactParts.push(`Contact: ${selectedAddress.siteContactName}`);
+                                      }
+                                      if (selectedAddress.siteContactPhone) {
+                                        contactParts.push(`Phone: ${selectedAddress.siteContactPhone}`);
+                                      }
+                                      addressParts.push(contactParts.join(", "));
                                     }
                                     form.setValue("deliveryAddress", addressParts.join(", "));
 

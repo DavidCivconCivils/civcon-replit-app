@@ -64,6 +64,16 @@ export const projects = pgTable("projects", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Project statuses that block new requisitions and purchase orders. A completed
+// project must be reopened (set back to Active) before anything can be ordered
+// against it; "on hold" is deliberately still orderable.
+export const ORDERING_BLOCKED_PROJECT_STATUSES: string[] = ['completed'];
+
+export function isProjectClosedForOrdering(status?: string | null): boolean {
+  if (!status) return false;
+  return ORDERING_BLOCKED_PROJECT_STATUSES.includes(status.toLowerCase().trim());
+}
+
 // Project Delivery Addresses table
 export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
   id: serial("id").primaryKey(),
