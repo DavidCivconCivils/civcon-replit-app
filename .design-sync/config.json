@@ -1,0 +1,212 @@
+{
+  "projectId": "3610d02f-3bfd-4fd9-88e8-43c0dc3d648d",
+  "pkg": "civcon-ui",
+  "globalName": "CivconUI",
+  "shape": "package",
+  "entry": ".design-sync/entry.ts",
+  "tsconfig": "tsconfig.json",
+  "srcDir": "client/src/components/ui",
+  "cssEntry": ".design-sync/.cache/compiled.css",
+  "docsDir": ".design-sync/docs",
+  "guidelinesGlob": [
+    "docs/design.md"
+  ],
+  "componentSrcMap": {
+    "Button": "client/src/components/ui/button.tsx",
+    "AnimatedButton": "client/src/components/ui/animated-button.tsx",
+    "FloatingActionButton": "client/src/components/ui/floating-action-button.tsx",
+    "Toggle": "client/src/components/ui/toggle.tsx",
+    "ToggleGroup": "client/src/components/ui/toggle-group.tsx",
+    "BulkActionBar": "client/src/components/ui/bulk-action-bar.tsx",
+    "Input": "client/src/components/ui/input.tsx",
+    "Textarea": "client/src/components/ui/textarea.tsx",
+    "Label": "client/src/components/ui/label.tsx",
+    "Checkbox": "client/src/components/ui/checkbox.tsx",
+    "RadioGroup": "client/src/components/ui/radio-group.tsx",
+    "Select": "client/src/components/ui/select.tsx",
+    "Switch": "client/src/components/ui/switch.tsx",
+    "Slider": "client/src/components/ui/slider.tsx",
+    "Form": "client/src/components/ui/form.tsx",
+    "Combobox": "client/src/components/ui/combobox.tsx",
+    "InputOTP": "client/src/components/ui/input-otp.tsx",
+    "Calendar": "client/src/components/ui/calendar.tsx",
+    "Table": "client/src/components/ui/table.tsx",
+    "ResponsiveTable": "client/src/components/ui/responsive-table.tsx",
+    "MobileCardList": "client/src/components/ui/responsive-table.tsx",
+    "Card": "client/src/components/ui/card.tsx",
+    "AnimatedCard": "client/src/components/ui/animated-card.tsx",
+    "Avatar": "client/src/components/ui/avatar.tsx",
+    "Badge": "client/src/components/ui/badge.tsx",
+    "StatusBadge": "client/src/components/ui/status-badge.tsx",
+    "StatusBadgeWithHelp": "client/src/components/ui/status-badge-with-help.tsx",
+    "WorksTypeBadge": "client/src/components/ui/works-type-badge.tsx",
+    "PerformanceBadge": "client/src/components/ui/performance-badge.tsx",
+    "ChartContainer": "client/src/components/ui/chart.tsx",
+    "AspectRatio": "client/src/components/ui/aspect-ratio.tsx",
+    "Separator": "client/src/components/ui/separator.tsx",
+    "Progress": "client/src/components/ui/progress.tsx",
+    "CircularProgress": "client/src/components/ui/circular-progress.tsx",
+    "Alert": "client/src/components/ui/alert.tsx",
+    "Toast": "client/src/components/ui/toast.tsx",
+    "Toaster": "client/src/components/ui/toaster.tsx",
+    "Skeleton": "client/src/components/ui/skeleton.tsx",
+    "LoadingSkeleton": "client/src/components/ui/loading-skeleton.tsx",
+    "LoadingCardGrid": "client/src/components/ui/loading-skeletons.tsx",
+    "LoadingCommandList": "client/src/components/ui/loading-skeletons.tsx",
+    "LoadingMenuList": "client/src/components/ui/loading-skeletons.tsx",
+    "LoadingSelectTrigger": "client/src/components/ui/loading-skeletons.tsx",
+    "LoadingTableRows": "client/src/components/ui/loading-skeletons.tsx",
+    "EmptyState": "client/src/components/ui/empty-state.tsx",
+    "ApprovalStepper": "client/src/components/ui/approval-stepper.tsx",
+    "Dialog": "client/src/components/ui/dialog.tsx",
+    "AlertDialog": "client/src/components/ui/alert-dialog.tsx",
+    "Sheet": "client/src/components/ui/sheet.tsx",
+    "Drawer": "client/src/components/ui/drawer.tsx",
+    "Popover": "client/src/components/ui/popover.tsx",
+    "HoverCard": "client/src/components/ui/hover-card.tsx",
+    "Tooltip": "client/src/components/ui/tooltip.tsx",
+    "HelpTooltip": "client/src/components/ui/help-tooltip.tsx",
+    "ContextMenu": "client/src/components/ui/context-menu.tsx",
+    "DropdownMenu": "client/src/components/ui/dropdown-menu.tsx",
+    "BasicDropdown": "client/src/components/ui/basic-dropdown.tsx",
+    "DropdownPortal": "client/src/components/ui/dropdown-portal.tsx",
+    "Command": "client/src/components/ui/command.tsx",
+    "Menubar": "client/src/components/ui/menubar.tsx",
+    "Tabs": "client/src/components/ui/tabs.tsx",
+    "Breadcrumb": "client/src/components/ui/breadcrumb.tsx",
+    "Pagination": "client/src/components/ui/pagination.tsx",
+    "NavigationMenu": "client/src/components/ui/navigation-menu.tsx",
+    "Sidebar": "client/src/components/ui/sidebar.tsx",
+    "PageHeader": "client/src/components/ui/page-header.tsx",
+    "ThemeToggle": "client/src/components/ui/theme-toggle.tsx",
+    "Accordion": "client/src/components/ui/accordion.tsx",
+    "Collapsible": "client/src/components/ui/collapsible.tsx",
+    "ScrollArea": "client/src/components/ui/scroll-area.tsx",
+    "ResizablePanelGroup": "client/src/components/ui/resizable.tsx",
+    "Carousel": "client/src/components/ui/carousel.tsx"
+  },
+  "provider": {
+    "component": "ThemeProvider",
+    "inner": {
+      "component": "TooltipProvider"
+    }
+  },
+  "overrides": {
+    "Dialog": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "AlertDialog": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Sheet": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Drawer": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Popover": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "HoverCard": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Tooltip": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "HelpTooltip": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "ContextMenu": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "DropdownMenu": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "BasicDropdown": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "DropdownPortal": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Command": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Menubar": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "NavigationMenu": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Toast": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Toaster": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Sidebar": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Carousel": {
+      "cardMode": "single",
+      "viewport": "760x560"
+    },
+    "Table": {
+      "cardMode": "column"
+    },
+    "ResponsiveTable": {
+      "cardMode": "column"
+    },
+    "MobileCardList": {
+      "cardMode": "column"
+    },
+    "ChartContainer": {
+      "cardMode": "column"
+    },
+    "PageHeader": {
+      "cardMode": "column"
+    },
+    "BulkActionBar": {
+      "cardMode": "column"
+    },
+    "ApprovalStepper": {
+      "cardMode": "column"
+    },
+    "LoadingTableRows": {
+      "cardMode": "column"
+    },
+    "LoadingCardGrid": {
+      "cardMode": "column"
+    },
+    "Pagination": {
+      "cardMode": "column"
+    },
+    "Breadcrumb": {
+      "cardMode": "column"
+    },
+    "ResizablePanelGroup": {
+      "cardMode": "column"
+    },
+    "Form": {
+      "cardMode": "column"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}
