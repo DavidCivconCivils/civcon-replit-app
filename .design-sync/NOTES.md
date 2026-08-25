@@ -46,8 +46,16 @@ Anything tooltip-based renders blank without the inner `TooltipProvider`.
 ## Fonts
 
 No webfonts — the DS uses the Tailwind default `font-sans` system stack (`index.css`
-sets `-webkit-font-smoothing` only). `[FONT_MISSING]` is not expected; if it appears,
-something new was added to `index.css`.
+sets `-webkit-font-smoothing` only).
+
+- **`[FONT_MISSING] "Cambria"` is expected and benign.** It comes from Tailwind's default
+  `font-serif` stack (`ui-serif, Georgia, Cambria, "Times New Roman", Times, serif`), which
+  the vocabulary pre-warm compiles into the shipped CSS even though nothing in the app uses
+  `font-serif`. Cambria is a system font, so there is no woff2 to ship and `cfg.extraFonts`
+  is not the answer — the DS pane substituting a system serif is correct. (An earlier note
+  here said `[FONT_MISSING]` was not expected; that predated the vocabulary file.)
+- A `[FONT_MISSING]` naming anything *other* than a system-stack fallback IS new — that
+  would mean a real webfont was added to `index.css`.
 
 ## Known render warns
 
@@ -216,6 +224,25 @@ faithfully rather than masking them, so the cards stay honest.
   observable in a still.
 - `ChartContainer` has **no usages anywhere in `client/src/`** — its stories are authored
   from scratch (committed/invoiced spend, requisitions raised, budget drawdown).
+
+## Known gaps in the shipped artifacts
+
+- **Every `.d.ts` is a stub.** All 72 emit `export interface <Name>Props { [key: string]: unknown }`
+  — the interface name is right, the prop contract is empty. This repo is an app with no built
+  library `dist/`, so the converter has no real declaration tree to derive from and falls back to
+  the permissive shape. Consequence: the design agent gets **no** prop types from `.d.ts`; every
+  API fact it has comes from `<Name>.prompt.md`, the preview `.jsx`, and `conventions.md`. Those
+  three are therefore load-bearing — keep the variant/prop enumerations in `conventions.md`
+  accurate. The lever if this is ever worth fixing is `cfg.dtsPropsFor` (per-component prop
+  shapes in the config); a real `tsc --emitDeclarationOnly` pass over `client/src/components/ui`
+  would be the thorough version.
+- **Checking whether a class shipped: use `includes`, not a naive regex.** Tailwind writes a
+  LITERAL backslash into class selectors (`.md\:grid-cols-2`, `.space-y-1\.5`). A regex built by
+  escaping only regex metacharacters reports every responsive and fractional utility as missing.
+  `.ds-sync/check-resp.mjs` does it correctly (`n.replace(/([:.])/g, '\\$1')` + `includes`);
+  `.ds-sync/check-conventions.mjs` has the naive-regex flaw and false-positives on
+  `space-y-1.5` / `md:grid-cols-2` — trust the former. As of this sync the CSS ships 48
+  `@media (min-width` blocks and every class named in `conventions.md` verifies.
 
 ## Re-sync risks
 
