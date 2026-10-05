@@ -29,6 +29,7 @@ import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
+import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
 
@@ -221,6 +222,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ ok: true, ...result });
     } catch (err) {
       console.error('[cron] compliance reminders failed:', err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  app.post('/api/internal/cron/subcontractor-expiry-reminders', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const result = await checkAndSendSubcontractorExpiryReminders();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('[cron] subcontractor expiry reminders failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });
