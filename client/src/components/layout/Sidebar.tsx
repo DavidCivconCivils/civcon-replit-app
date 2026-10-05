@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { queryClient } from "@/lib/queryClient";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -38,6 +39,18 @@ export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
   const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
+
+  // Warm the cache so the Emergency Breakdown form opens already populated.
+  // Projects and suppliers are shared with other pages; quota is refreshed every time (staleTime 0 in the form).
+  const prefetchEmergencyData = () => {
+    queryClient.prefetchQuery({ queryKey: ["/api/projects"] });
+    queryClient.prefetchQuery({ queryKey: ["/api/suppliers"] });
+    queryClient.prefetchQuery({ queryKey: ["/api/emergency-pos/quota"], staleTime: 0 });
+  };
+  useEffect(() => {
+    if (user) prefetchEmergencyData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
   const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
     const saved = localStorage.getItem("procurementExpanded");
     return saved !== null ? saved === "true" : true; // Default to expanded
@@ -108,6 +121,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
                   <NavButtonLink 
                     onClick={() => setIsEmergencyWizardOpen(true)} 
+                    onPointerEnter={prefetchEmergencyData}
+                    onFocus={prefetchEmergencyData}
                     icon={<AlertTriangle className="icon-responsive-sm" />} 
                     text="Emergency Breakdown" 
                   />
@@ -220,6 +235,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       <EmergencyBreakdownWizard 
         isOpen={isEmergencyWizardOpen} 
         onClose={() => setIsEmergencyWizardOpen(false)} 
+        onReopen={() => setIsEmergencyWizardOpen(true)}
       />
     </div>
   );
@@ -255,14 +271,18 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
 
 interface NavButtonLinkProps {
   onClick: () => void;
+  onPointerEnter?: () => void;
+  onFocus?: () => void;
   icon: React.ReactNode;
   text: string;
 }
 
-function NavButtonLink({ onClick, icon, text }: NavButtonLinkProps) {
+function NavButtonLink({ onClick, onPointerEnter, onFocus, icon, text }: NavButtonLinkProps) {
   return (
     <button
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
+      onFocus={onFocus}
       className="flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative hover:bg-white/10 text-sidebar-foreground hover:text-white border-l-4 border-transparent transition-colors"
       data-testid="button-emergency-breakdown"
     >

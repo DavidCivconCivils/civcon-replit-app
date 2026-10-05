@@ -16,6 +16,8 @@ import type { Project, Supplier, SupplierDepot } from "@shared/schema";
 interface EmergencyBreakdownWizardProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Re-open the dialog (form intact) when an optimistic submit is rejected. */
+  onReopen?: () => void;
 }
 
 interface QuotaInfo {
@@ -55,7 +57,7 @@ const writeStored = (key: string, value: string) => {
   }
 };
 
-export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyBreakdownWizardProps) {
+export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: EmergencyBreakdownWizardProps) {
   const { toast } = useToast();
 
   // Form state
@@ -71,6 +73,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
   const { data: quota } = useQuery<QuotaInfo>({
     queryKey: ['/api/emergency-pos/quota'],
     enabled: isOpen,
+    staleTime: 0, // cached value shows instantly, then is re-checked in the background
   });
 
   // Fetch active projects
@@ -111,7 +114,10 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
       const response = await apiRequest('POST', '/api/emergency-pos', data);
       return response.json();
     },
-    onSuccess: (data, variables) => {
+    // Optimistic: the dialog has already closed; a short-lived toast covers the round-trip.
+    onMutate: () => toast({ title: "Sending emergency PO…" }),
+    onSuccess: (data, variables, sendingToast) => {
+      sendingToast?.dismiss();
       writeStored(LAST_PROJECT_KEY, String(variables.projectId));
       writeStored(LAST_SUPPLIER_KEY, String(variables.supplierId));
       queryClient.invalidateQueries({ queryKey: ['/api/emergency-pos'] });
@@ -120,9 +126,11 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
         title: "Emergency PO Created",
         description: `${data.epoNumber} has been generated and sent to the supplier.`,
       });
-      handleClose();
+      resetForm();
     },
-    onError: (error: any) => {
+    onError: (error: any, _variables, sendingToast) => {
+      sendingToast?.dismiss();
+      onReopen?.(); // form state is untouched, so the user can fix it and resend
       toast({
         title: "Error",
         description: error.message || "Failed to create emergency PO",
@@ -157,7 +165,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, projects, suppliers]);
 
-  const handleClose = () => {
+  const resetForm = () => {
     setProjectId("");
     setPlantAsset("");
     setSupplierId("");
@@ -165,6 +173,10 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
     setBreakdownDescription("");
     setEstimatedCost("");
     setConfirmationChecked(false);
+  };
+
+  const handleClose = () => {
+    resetForm();
     onClose();
   };
 
@@ -201,6 +213,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
       estimatedCost,
       confirmationChecked,
     });
+    onClose(); // close at once; the form is kept until the server confirms
   };
 
   // Check if quota exceeded

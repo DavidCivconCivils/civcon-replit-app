@@ -6506,22 +6506,9 @@ All updates are now active in your Civcon Office system.
   app.post('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const user = await storage.getUser(userId);
-      
-      // Check quota
-      const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
-      const limit = user?.emergencyLimit || 3;
-      
-      if (usedThisWeek >= limit) {
-        return res.status(403).json({ 
-          message: "Weekly Emergency Limit Reached. Call HQ.",
-          code: "QUOTA_EXCEEDED"
-        });
-      }
-
       const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
 
-      // Validate required fields
+      // Cheap validation first: reject bad input without touching the database.
       if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
         return res.status(400).json({ message: "Missing required fields" });
       }
@@ -6542,9 +6529,22 @@ All updates are now active in your Civcon Office system.
         });
       }
 
-      // Get project and supplier details
-      const project = await storage.getProject(projectId);
-      const supplier = await storage.getSupplier(supplierId);
+      // The four lookups are independent, so run them together (one round-trip instead of four).
+      const [user, usedThisWeek, project, supplier] = await Promise.all([
+        storage.getUser(userId),
+        storage.getUserEmergencyPoCountThisWeek(userId),
+        storage.getProject(projectId),
+        storage.getSupplier(supplierId),
+      ]);
+
+      // Check quota
+      const limit = user?.emergencyLimit || 3;
+      if (usedThisWeek >= limit) {
+        return res.status(403).json({
+          message: "Weekly Emergency Limit Reached. Call HQ.",
+          code: "QUOTA_EXCEEDED"
+        });
+      }
 
       // Server-side validation: supplier must have Plant Maintenance category
       if (!supplier) {
