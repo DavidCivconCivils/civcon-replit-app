@@ -234,6 +234,21 @@ export const quickbooksTokens = pgTable("quickbooks_tokens", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Administrator overrides to the default role permissions (see shared/permissions.ts).
+// A row means "this role is explicitly granted / denied this permission"; no row = use the default.
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    role: varchar("role", { length: 50 }).notNull(),
+    permission: varchar("permission", { length: 100 }).notNull(),
+    granted: boolean("granted").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+    updatedByName: varchar("updated_by_name", { length: 255 }),
+  },
+  (table) => [primaryKey({ columns: [table.role, table.permission] })],
+);
+export type RolePermission = typeof rolePermissions.$inferSelect;
+
 // Company details printed on requisition and purchase order PDFs. Single-row table (id = 1).
 export const companySettings = pgTable("company_settings", {
   id: integer("id").primaryKey().default(1),

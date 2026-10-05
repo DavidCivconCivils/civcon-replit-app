@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,12 +34,13 @@ interface SupplierAuditEntry {
 
 export default function SupplierAuditTrail() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSupplier, setSelectedSupplier] = useState<string>("all");
   const [selectedAction, setSelectedAction] = useState<string>("all");
 
   // Check if user has access (admin or finance)
-  const hasAccess = user?.role === 'admin' || user?.role === 'finance';
+  const hasAccess = can('suppliers.audit_trail');
 
   const { data: auditTrail = [], isLoading } = useQuery<SupplierAuditEntry[]>({
     queryKey: ['/api/suppliers/audit-trail'],

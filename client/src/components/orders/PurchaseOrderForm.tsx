@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -29,6 +30,7 @@ interface PurchaseOrderFormProps {
 export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderFormProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [previewMode, setPreviewMode] = useState(false);
 
   // Fetch financial-controller-approved requisitions (ready for Finance to raise the PO)
@@ -93,7 +95,7 @@ export default function PurchaseOrderForm({ isOpen, onClose }: PurchaseOrderForm
     form.handleSubmit((data) => createMutation.mutate({ data, sendToSupplier }))();
   };
 
-  const canCreate = user && (user.role === 'finance' || user.role === 'admin' || user.role === 'financial_controller');
+  const canCreate = !!user && can('purchase_orders.create');
 
   if (!canCreate) {
     return (

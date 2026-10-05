@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
   Dialog, 
@@ -44,11 +45,12 @@ export default function RequisitionApprovalDialog({
     shouldSendEmailRef.current = shouldSendEmail;
   }, [shouldSendEmail]);
   const { user } = useAuth();
+  const { can } = usePermissions();
   
   // Check user permissions for the new workflow
-  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'financial_controller'; // FC outranks finance — can do final approval
-  const isContractsManager = user?.role === 'contracts_manager' || user?.role === 'admin'; // Admin can see everything contracts manager sees
-  const isFinancialController = user?.role === 'financial_controller' || user?.role === 'admin'; // FC step — admin can also act as FC (per owner)
+  const isFinanceOrAdmin = can('requisitions.raise_po'); // final approval / raise PO
+  const isContractsManager = can('requisitions.approve_contracts'); // contracts step
+  const isFinancialController = can('requisitions.approve_financial'); // financial controller step
   const canApprove = isFinanceOrAdmin || isContractsManager || isFinancialController;
   
   // Fetch requisition data to check if current user is the requester

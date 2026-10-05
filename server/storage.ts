@@ -29,6 +29,8 @@ import {
   insuranceDocuments,
   quickbooksTokens,
   companySettings,
+  rolePermissions,
+  type RolePermission,
   type CompanySettings,
   type CompanySettingsUpdate,
   passwordResetTokens,
@@ -358,6 +360,9 @@ export interface IStorage {
   // QuickBooks token persistence
   getQuickBooksTokens(): Promise<typeof quickbooksTokens.$inferSelect | undefined>;
   getCompanySettings(): Promise<CompanySettings>;
+  getRolePermissionOverrides(): Promise<RolePermission[]>;
+  setRolePermissions(changes: { role: string; permission: string; granted: boolean }[], updatedByName: string): Promise<void>;
+  resetRolePermissions(role: string): Promise<void>;
   updateCompanySettings(data: CompanySettingsUpdate, updatedByName: string): Promise<CompanySettings>;
   saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]>;
   updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void>;
@@ -3004,6 +3009,30 @@ export class DatabaseStorage implements IStorage {
 
   async deletePasswordResetTokensForUser(userId: string): Promise<void> {
     await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
+  }
+
+  // Role permission overrides (defaults live in shared/permissions.ts)
+  async getRolePermissionOverrides(): Promise<RolePermission[]> {
+    return db.select().from(rolePermissions);
+  }
+
+  async setRolePermissions(changes: { role: string; permission: string; granted: boolean }[], updatedByName: string): Promise<void> {
+    if (changes.length === 0) return;
+    await db.transaction(async (tx) => {
+      for (const change of changes) {
+        await tx
+          .insert(rolePermissions)
+          .values({ ...change, updatedAt: new Date(), updatedByName })
+          .onConflictDoUpdate({
+            target: [rolePermissions.role, rolePermissions.permission],
+            set: { granted: change.granted, updatedAt: new Date(), updatedByName },
+          });
+      }
+    });
+  }
+
+  async resetRolePermissions(role: string): Promise<void> {
+    await db.delete(rolePermissions).where(eq(rolePermissions.role, role));
   }
 
   // Company details printed on requisition / PO PDFs (single row, id = 1)

@@ -6,6 +6,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import * as crypto from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
+import { can } from "./permissions";
 import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
@@ -265,7 +266,7 @@ export function setupAuth(app: Express) {
   // Password reset — requires admin authentication
   app.post("/api/reset-password", isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.manage'))) {
         return res.status(403).json({ message: "Only admins can reset passwords" });
       }
 

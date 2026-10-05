@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 
 const statusTabLabels: Record<string, string> = {
   all: "All",
@@ -77,6 +78,7 @@ export default function Requisitions() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+  const { can } = usePermissions();
 
   // Active-filter awareness for the "clear filters" affordances + chips.
   const hasActiveFilters =
@@ -197,7 +199,13 @@ export default function Requisitions() {
   });
 
   // Only admin/finance may classify works type; everyone else (incl. project_manager) sees a static badge.
-  const canTagWorksType = user?.role === 'admin' || user?.role === 'finance';
+  // What this user may do with requisitions (managed in Settings > Roles & permissions)
+  const canTagWorksType = can('requisitions.tag_works_type');
+  const canEditAny = can('requisitions.edit');
+  const canApproveContracts = can('requisitions.approve_contracts');
+  const canApproveFinancial = can('requisitions.approve_financial');
+  const canRaisePo = can('requisitions.raise_po');
+  const canViewAllRequisitions = can('requisitions.view_all');
 
   const allRequisitions = requisitionsData?.requisitions || [];
   const requisitions = worksTypeFilter === "all"
@@ -444,6 +452,7 @@ export default function Requisitions() {
             )}
           </div>
         </div>
+        {can('requisitions.create') && (
         <Button 
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg px-5 py-2.5 font-medium" 
           onClick={handleShowForm}
@@ -452,6 +461,7 @@ export default function Requisitions() {
           <span className="hidden sm:inline">New Requisition</span>
           <span className="sm:hidden">New</span>
         </Button>
+        )}
       </div>
       
       {showForm ? (
@@ -476,7 +486,7 @@ export default function Requisitions() {
                       </span>
                     )}
                   </TabsTrigger>
-                  {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
+                  {canApproveContracts && (
                     <TabsTrigger 
                       value="pending" 
                       data-testid="tab-pending"
@@ -490,7 +500,7 @@ export default function Requisitions() {
                       )}
                     </TabsTrigger>
                   )}
-                  {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                  {canApproveFinancial && (
                     <TabsTrigger
                       value="awaiting_fc"
                       data-testid="tab-awaiting-fc"
@@ -504,7 +514,7 @@ export default function Requisitions() {
                       )}
                     </TabsTrigger>
                   )}
-                  {(user?.role === 'admin' || user?.role === 'finance') && (
+                  {canRaisePo && (
                     <TabsTrigger
                       value="ready_for_po"
                       data-testid="tab-ready-for-po"
@@ -620,7 +630,7 @@ export default function Requisitions() {
                               </span>
                             )}
                           </Button>
-                          {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
+                          {canApproveContracts && (
                             <Button
                               variant={activeTab === 'pending' ? 'default' : 'outline'}
                               className={`w-full justify-between h-12 ${activeTab === 'pending' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
@@ -635,7 +645,7 @@ export default function Requisitions() {
                               )}
                             </Button>
                           )}
-                          {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                          {canApproveFinancial && (
                             <Button
                               variant={activeTab === 'awaiting_fc' ? 'default' : 'outline'}
                               className={`w-full justify-between h-12 ${activeTab === 'awaiting_fc' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
@@ -650,7 +660,7 @@ export default function Requisitions() {
                               )}
                             </Button>
                           )}
-                          {(user?.role === 'admin' || user?.role === 'finance') && (
+                          {canRaisePo && (
                             <Button
                               variant={activeTab === 'ready_for_po' ? 'default' : 'outline'}
                               className={`w-full justify-between h-12 ${activeTab === 'ready_for_po' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
@@ -850,7 +860,7 @@ export default function Requisitions() {
                                       </Tooltip>
 
                                       {/* Context-aware approval actions (visible for pending items) */}
-                                      {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                      {req.status.toLowerCase() === "pending" && canApproveContracts && (
                                         <>
                                           <Tooltip>
                                             <TooltipTrigger asChild>
@@ -870,7 +880,7 @@ export default function Requisitions() {
                                       )}
 
                                       {/* Financial Controller review for contracts_approved items */}
-                                      {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
+                                      {req.status.toLowerCase() === "contracts_approved" && canApproveFinancial && (
                                         <Tooltip>
                                           <TooltipTrigger asChild>
                                             <Button
@@ -888,7 +898,7 @@ export default function Requisitions() {
                                       )}
 
                                       {/* Finance approval for financial_controller_approved items */}
-                                      {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                      {req.status.toLowerCase() === "financial_controller_approved" && canRaisePo && (
                                         <Tooltip>
                                           <TooltipTrigger asChild>
                                             <Button
@@ -925,8 +935,8 @@ export default function Requisitions() {
                                         <DropdownMenuContent align="end" className="w-48">
                                           {/* Edit action */}
                                           {(
-                                            user?.role === "admin" || 
-                                            (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance"))
+                                            canEditAny || 
+                                            (req.status.toLowerCase() === "pending" && req.requestedById === user?.id)
                                           ) && (
                                             <DropdownMenuItem onClick={() => handleEditRequisition(req.id)}>
                                               <Edit size={14} className="mr-2" />
@@ -935,7 +945,7 @@ export default function Requisitions() {
                                           )}
 
                                           {/* Email action */}
-                                          {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
+                                          {(req.requestedById === user?.id || canViewAllRequisitions) && (
                                             <DropdownMenuItem onClick={() => {
                                               setSelectedRequisition(req.id);
                                               emailRequisitionMutation.mutate(req.id);
@@ -946,15 +956,15 @@ export default function Requisitions() {
                                           )}
 
                                           {/* Separator before destructive actions */}
-                                          {((req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin")) ||
-                                            (req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin")) ||
-                                            (req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller") ||
-                                            (req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin"))) && (
+                                          {((req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || canEditAny)) ||
+                                            (req.status.toLowerCase() === "pending" && canApproveContracts) ||
+                                            (req.status.toLowerCase() === "contracts_approved" && canApproveFinancial) ||
+                                            (req.status.toLowerCase() === "financial_controller_approved" && canRaisePo)) && (
                                             <DropdownMenuSeparator />
                                           )}
 
                                           {/* Deny/Reject actions */}
-                                          {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                                          {req.status.toLowerCase() === "pending" && canApproveContracts && (
                                             <DropdownMenuItem 
                                               className="text-destructive focus:text-destructive"
                                               onClick={() => {
@@ -968,7 +978,7 @@ export default function Requisitions() {
                                             </DropdownMenuItem>
                                           )}
 
-                                          {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
+                                          {req.status.toLowerCase() === "contracts_approved" && canApproveFinancial && (
                                             <DropdownMenuItem
                                               className="text-destructive focus:text-destructive"
                                               onClick={() => {
@@ -982,7 +992,7 @@ export default function Requisitions() {
                                             </DropdownMenuItem>
                                           )}
 
-                                          {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                                          {req.status.toLowerCase() === "financial_controller_approved" && canRaisePo && (
                                             <DropdownMenuItem
                                               className="text-destructive focus:text-destructive"
                                               onClick={() => {
@@ -998,7 +1008,7 @@ export default function Requisitions() {
 
                                           {/* Cancel action */}
                                           {req.status.toLowerCase() === "pending" && (
-                                            req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
+                                            req.requestedById === user?.id || canEditAny
                                           ) && (
                                             <DropdownMenuItem 
                                               className="text-destructive focus:text-destructive"
@@ -1028,9 +1038,9 @@ export default function Requisitions() {
                       {requisitions.map((req) => {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
                         const borderClass = getStatusBorderClass(req.status);
-                        const needsContractsApproval = req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin");
-                        const needsFcApproval = req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller";
-                        const needsFinanceApproval = req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin");
+                        const needsContractsApproval = req.status.toLowerCase() === "pending" && canApproveContracts;
+                        const needsFcApproval = req.status.toLowerCase() === "contracts_approved" && canApproveFinancial;
+                        const needsFinanceApproval = req.status.toLowerCase() === "financial_controller_approved" && canRaisePo;
                         const needsAction = needsContractsApproval || needsFcApproval || needsFinanceApproval;
                         const actionCardClass = needsContractsApproval
                           ? "ring-2 ring-amber-400 border-amber-300 bg-amber-50/30"
@@ -1117,8 +1127,8 @@ export default function Requisitions() {
                                     View
                                   </Button>
                                   {(
-                                    user?.role === "admin" || 
-                                    (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "contracts_manager"))
+                                    canEditAny || 
+                                    (req.status.toLowerCase() === "pending" && req.requestedById === user?.id)
                                   ) && (
                                     <Button 
                                       variant="outline" 
@@ -1133,7 +1143,7 @@ export default function Requisitions() {
                                       Edit
                                     </Button>
                                   )}
-                                  {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
+                                  {(req.requestedById === user?.id || canViewAllRequisitions) && (
                                     <Button 
                                       variant="outline" 
                                       size="sm" 
@@ -1152,7 +1162,7 @@ export default function Requisitions() {
                               )}
                               
                               {/* Prominent approval actions for pending requisitions - Contracts Manager / Admin */}
-                              {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
+                              {req.status.toLowerCase() === "pending" && canApproveContracts && (
                                 <div className="flex gap-3 pt-3 border-t border-amber-200 mt-2">
                                   <Button 
                                     variant="default"
@@ -1183,7 +1193,7 @@ export default function Requisitions() {
                               )}
                               
                               {/* Prominent review actions for contracts_approved requisitions - Financial Controller (note + send to finance) */}
-                              {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
+                              {req.status.toLowerCase() === "contracts_approved" && canApproveFinancial && (
                                 <div className="flex gap-3 pt-3 border-t border-indigo-200 mt-2">
                                   <Button
                                     variant="default"
@@ -1214,7 +1224,7 @@ export default function Requisitions() {
                               )}
 
                               {/* Prominent approval actions for financial_controller_approved requisitions - Finance / Admin (Final approval + PO) */}
-                              {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
+                              {req.status.toLowerCase() === "financial_controller_approved" && canRaisePo && (
                                 <div className="flex gap-3 pt-3 border-t border-blue-200 mt-2">
                                   <Button
                                     variant="default"
@@ -1292,7 +1302,7 @@ export default function Requisitions() {
                         ? "Try adjusting your filters or search terms."
                         : "Get started by creating your first requisition."
                     }
-                    action={{ label: "New Requisition", onClick: handleShowForm, icon: Plus }}
+                    action={can('requisitions.create') ? { label: "New Requisition", onClick: handleShowForm, icon: Plus } : undefined}
                     secondaryAction={
                       hasActiveFilters
                         ? { label: "Clear filters", onClick: clearAllFilters, icon: XCircle }

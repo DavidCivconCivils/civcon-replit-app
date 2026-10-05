@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -111,12 +112,12 @@ function DaysRemainingBadge({ expiryDate }: { expiryDate: string }) {
 export default function CompliancePage() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<InsuranceDocument | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
-  const canWrite =
-    user?.role === "admin" || user?.role === "compliance";
+  const canWrite = can('compliance.manage');
 
   const { data: documents = [], isLoading } = useQuery<InsuranceDocument[]>({
     queryKey: ["/api/compliance/insurance"],

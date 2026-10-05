@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Link } from "wouter";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight, Plus, Download, LayoutDashboard, Mail } from "lucide-react";
@@ -223,6 +224,9 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
   onAddEmployee: () => void;
   certifications: EmployeeCertification[];
 }) {
+  const { can } = usePermissions();
+  const canManageTraining = can("training.manage");
+
   const handleGenerateReport = () => {
     const headers = ['Employee Name', 'Scheme', 'Category', 'Status', 'Expiry Date'];
     const rows = certifications.map(cert => [
@@ -263,13 +267,17 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {canManageTraining && (
           <Button size="sm" onClick={onAddEmployee} data-testid="button-add-employee">
             <Plus className="h-4 w-4 mr-1.5" />
             Add employee
           </Button>
+          )}
+          {canManageTraining && (
           <Button size="sm" variant="outline" onClick={onAddTraining} data-testid="button-add-training">
             Add certification
           </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="icon" variant="outline" className="h-9 w-9" aria-label="More actions" data-testid="button-more-actions">
@@ -356,8 +364,9 @@ function DashboardView({ employees, certifications, certificationTypes, onAddTra
   onEmployeeClick: (employee: Employee) => void;
 }) {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const { toast } = useToast();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = can("training.send_reminders");
 
   const [attentionFilter, setAttentionFilter] = useState<AttentionFilter>("all");
   const [showAll, setShowAll] = useState(false);
@@ -1065,6 +1074,9 @@ function CertificationActions({ certType, onEdit }: {
   onEdit: () => void;
 }) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const { can } = usePermissions();
+
+  if (!can("training.manage")) return null;
 
   return (
     <>

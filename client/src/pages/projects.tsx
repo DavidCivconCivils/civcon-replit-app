@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Project } from "@shared/schema";
@@ -15,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Filter, Building2, FolderOpen, Clock, CheckCircle } from "lucide-react";
 
 export default function Projects() {
+  const { can } = usePermissions();
   const [location, setLocation] = useLocation();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("active");
@@ -115,10 +117,12 @@ export default function Projects() {
           </h1>
           <p className="text-muted-foreground mt-1">Manage and monitor your construction projects</p>
         </div>
+        {can('projects.create') && (
         <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5">
           <Plus className="mr-2 h-4 w-4" />
           New Project
         </Button>
+        )}
       </div>
 
       {/* Statistics Cards */}

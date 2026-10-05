@@ -1,4 +1,5 @@
 import { X, Calendar, User, CheckCircle, XCircle, AlertCircle, Trash2 } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -62,6 +63,8 @@ export default function CertificationDetailsPanel({
   isOpen,
   onClose
 }: CertificationDetailsPanelProps) {
+  const { can } = usePermissions();
+  const canManageTraining = can("training.manage");
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
 
@@ -247,6 +250,7 @@ export default function CertificationDetailsPanel({
                       </div>
                       <div className="flex items-center gap-2">
                         {getStatusBadge(cert)}
+                        {canManageTraining && (
                         <button
                           onClick={() => setCertToDelete(cert)}
                           className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
@@ -255,6 +259,7 @@ export default function CertificationDetailsPanel({
                         >
                           <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
                         </button>
+                        )}
                       </div>
                     </div>
 

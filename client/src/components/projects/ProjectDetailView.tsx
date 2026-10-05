@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Project, Supplier, ProjectPreferredSuppliers } from "@shared/schema";
@@ -40,10 +41,11 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
   const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const queryClient = useQueryClient();
   
   // Check if user is finance or admin
-  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+  const canViewOrders = can('purchase_orders.view');
 
   // Get project preferred suppliers
   const { data: preferredSuppliers = [] } = useQuery<(ProjectPreferredSuppliers & { supplier: Supplier })[]>({
@@ -381,7 +383,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Recent Purchase Orders</CardTitle>
-            {isFinanceOrAdmin && (
+            {canViewOrders && (
               <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
                 View All Orders
               </Button>
@@ -407,7 +409,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                   </div>
                 </div>
               ))}
-              {purchaseOrders.length > 5 && isFinanceOrAdmin && (
+              {purchaseOrders.length > 5 && canViewOrders && (
                 <Button variant="outline" className="w-full" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
                   View {purchaseOrders.length - 5} more orders
                 </Button>

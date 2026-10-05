@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Requisition, Project, Supplier } from "@shared/schema";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
@@ -26,11 +27,12 @@ import { useAuth } from "@/hooks/useAuth";
 
 export default function AwaitingFC() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
 
   // Intended for the Financial Controller (and admin acting as FC).
-  const canAccess = user?.role === "financial_controller" || user?.role === "admin";
+  const canAccess = can('requisitions.approve_financial');
 
   // Same query shape as the Requisitions page, filtered to the Awaiting-FC queue.
   const queryParams = new URLSearchParams();

@@ -3,6 +3,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
+import RolesPermissions from "@/components/settings/RolesPermissions";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,8 +38,11 @@ export default function Settings() {
   const { toast } = useToast();
   const [location] = useLocation();
 
-  const isAdmin = user?.role === "admin";
-  const canEditCompany = isAdmin || user?.role === "finance" || user?.role === "financial_controller";
+  const { can } = usePermissions();
+  const canManageQuickBooks = can("quickbooks.manage");
+  const canViewQuickBooks = can("quickbooks.view");
+  const canEditCompany = can("company_settings.manage");
+  const canManagePermissions = can("permissions.manage");
 
   const { data: company, isLoading: companyLoading } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
@@ -69,7 +74,7 @@ export default function Settings() {
 
   const { data: status, isLoading } = useQuery<QuickBooksStatus>({
     queryKey: ["/api/quickbooks/status"],
-    enabled: !!user && (isAdmin || user?.role === "finance" || user?.role === "financial_controller"),
+    enabled: !!user && canViewQuickBooks,
   });
 
   // Surface the result of the OAuth redirect (?quickbooks=connected|error)
@@ -115,6 +120,7 @@ export default function Settings() {
         <p className="text-sm text-muted-foreground mt-1">Manage integrations and application configuration.</p>
       </div>
 
+      {canViewQuickBooks && (
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -171,7 +177,7 @@ export default function Settings() {
             </p>
           )}
 
-          {isAdmin ? (
+          {canManageQuickBooks ? (
             <div className="flex gap-3 flex-wrap pt-2">
               <Button onClick={handleConnect} data-testid="button-quickbooks-connect">
                 <Link2 className="h-4 w-4 mr-2" />
@@ -198,6 +204,8 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
+      )}
+
       {canEditCompany && (
         <Card>
           <CardHeader>
@@ -289,6 +297,8 @@ export default function Settings() {
           </CardContent>
         </Card>
       )}
+
+      {canManagePermissions && <RolesPermissions />}
     </div>
   );
 }
