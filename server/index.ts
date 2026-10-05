@@ -3,6 +3,9 @@ import { registerRoutes } from "./routes";
 // Daily schedulers are now triggered via authenticated cron endpoints
 // (POST /api/internal/cron/compliance-reminders, /api/internal/cron/dvsa-refresh)
 // so the web container can idle out on Replit Autoscale.
+// MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
+// so they stay current even if the external cron isn't firing.
+import { startDailyRefresh } from "./dailyRefresh";
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -141,9 +144,10 @@ app.use((req, res, next) => {
   server.listen({
     port,
     host: "0.0.0.0",
-    reusePort: true,
+    reusePort: process.platform !== "win32",
   }, () => {
     log(`serving on port ${port}`);
+    startDailyRefresh();
   });
 
 })();

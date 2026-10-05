@@ -1,5 +1,6 @@
 
 import { Link } from "wouter";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery } from "@tanstack/react-query";
 import { Project, Requisition } from "@shared/schema";
 import { formatDate, getStatusColor } from "@/lib/utils";
@@ -14,6 +15,7 @@ interface ProjectCardProps {
 }
 
 export default function ProjectCard({ project, onEdit, onClick }: ProjectCardProps) {
+  const { can } = usePermissions();
   const { bg, text } = getStatusColor(project.status);
 
   // Fetch requisitions to calculate outstanding count for this project
@@ -88,6 +90,7 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
       </CardContent>
 
       <CardFooter className="border-t bg-muted/50 p-4 flex items-center justify-between">
+        {can('projects.edit') && (
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -98,6 +101,7 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
           <Edit size={14} />
           Edit
         </button>
+        )}
         
         <div className="flex items-center gap-4">
           <button

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Popover,
@@ -13,6 +14,7 @@ interface OnlineData {
 
 export function OnlineIndicator() {
   const { user } = useAuth();
+  const { can } = usePermissions();
 
   const { data } = useQuery<OnlineData>({
     queryKey: ["/api/users/online-count"],
@@ -23,7 +25,7 @@ export function OnlineIndicator() {
 
   if (!data || data.count === 0) return null;
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = can('users.view');
   const label = `${data.count} online`;
 
   const badge = (

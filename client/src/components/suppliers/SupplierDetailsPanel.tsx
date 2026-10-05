@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePermissions } from "@/hooks/usePermissions";
 import { useMutation } from '@tanstack/react-query';
 import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,7 @@ export function SupplierDetailsPanel({
   onArchive,
   onMerge,
 }: SupplierDetailsPanelProps) {
+  const { can } = usePermissions();
   const { toast } = useToast();
 
   // Format date for display
@@ -107,6 +109,7 @@ export function SupplierDetailsPanel({
           {/* Action Buttons - Priority Plus Pattern */}
           <div className="flex items-center gap-2" role="toolbar" aria-label="Supplier actions">
             {/* Primary Action - Full width on mobile, auto on desktop */}
+            {can('suppliers.edit') && (
             <Button
               onClick={onEdit}
               className="flex-1 md:flex-initial h-11"
@@ -116,6 +119,7 @@ export function SupplierDetailsPanel({
               <Edit className="h-4 w-4 mr-2" />
               Edit Supplier
             </Button>
+            )}
 
             {/* Overflow Menu - Only show if there are secondary actions */}
             {(onArchive || onMerge) && (

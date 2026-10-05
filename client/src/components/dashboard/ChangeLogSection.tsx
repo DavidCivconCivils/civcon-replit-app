@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,6 +78,8 @@ export default function ChangeLogSection() {
   const [showAll, setShowAll] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const { can } = usePermissions();
 
   // Fetch user to check role
   const { data: user } = useQuery({
@@ -234,7 +237,7 @@ export default function ChangeLogSection() {
               )}
             </div>
             <div className="flex gap-2">
-              {(user as any)?.role === 'admin' && (
+              {can('changelog.manage') && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -345,7 +348,7 @@ export default function ChangeLogSection() {
                           </div>
                         </div>
                         
-                        {(user as any)?.role === 'admin' && (
+                        {can('changelog.manage') && (
                           <Button
                             size="sm"
                             variant="ghost"

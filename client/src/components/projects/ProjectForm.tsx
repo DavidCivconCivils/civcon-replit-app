@@ -1,4 +1,5 @@
 import { useForm } from "react-hook-form";
+import { usePermissions } from "@/hooks/usePermissions";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -42,9 +43,10 @@ interface ProjectFormProps {
 export default function ProjectForm({ project, isOpen, onClose }: ProjectFormProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { can } = usePermissions();
   const isEditing = !!project;
   // Only administrators and financial controllers can control project status
-  const canControlStatus = user?.role === "admin" || user?.role === "financial_controller";
+  const canControlStatus = can('projects.control_status');
 
   // QuickBooks projects/customers for the QB Project Ref picker
   const { data: qbCustomers, isLoading: isLoadingQb, isError: qbError } = useQuery<QuickBooksCustomer[]>({

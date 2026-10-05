@@ -1,4 +1,5 @@
 import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX, Ban, Pause } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -77,6 +78,9 @@ export default function EmployeeDetailsPanel({
   isOpen,
   onClose
 }: EmployeeDetailsPanelProps) {
+  const { can } = usePermissions();
+  const canManageTraining = can("training.manage");
+  const canSendTrainingReminders = can("training.send_reminders");
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertification | null>(null);
   const [certToEdit, setCertToEdit] = useState<EmployeeCertification | null>(null);
@@ -336,6 +340,7 @@ export default function EmployeeDetailsPanel({
           <div className="px-6 py-4 border-b border-border dark:border-border bg-white dark:bg-muted">
             {/* Desktop: Inline Buttons */}
             <div className="hidden md:flex gap-3">
+              {canManageTraining && (
               <button
                 onClick={() => setIsEditModalOpen(true)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
@@ -344,6 +349,8 @@ export default function EmployeeDetailsPanel({
                 <Edit className="w-4 h-4" />
                 Edit
               </button>
+              )}
+              {canSendTrainingReminders && (
               <button
                 onClick={() => setIsSendReminderConfirmOpen(true)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
@@ -352,6 +359,8 @@ export default function EmployeeDetailsPanel({
                 <Mail className="w-4 h-4" />
                 Send Reminder
               </button>
+              )}
+              {canManageTraining && (
               <button
                 onClick={() => setIsDeleteConfirmOpen(true)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
@@ -360,10 +369,12 @@ export default function EmployeeDetailsPanel({
                 <Trash2 className="w-4 h-4" />
                 Delete
               </button>
+              )}
             </div>
 
             {/* Mobile: Full-width Edit + Overflow Menu */}
             <div className="flex md:hidden gap-3">
+              {canManageTraining && (
               <button
                 onClick={() => setIsEditModalOpen(true)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
@@ -372,6 +383,7 @@ export default function EmployeeDetailsPanel({
                 <Edit className="w-4 h-4" />
                 Edit
               </button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -382,14 +394,18 @@ export default function EmployeeDetailsPanel({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
+                  {canSendTrainingReminders && (
                   <DropdownMenuItem onClick={() => setIsSendReminderConfirmOpen(true)} data-testid="menu-send-reminder">
                     <Mail className="w-4 h-4 mr-2" />
                     Send Reminder
                   </DropdownMenuItem>
+                  )}
+                  {canManageTraining && (
                   <DropdownMenuItem onClick={() => setIsDeleteConfirmOpen(true)} className="text-red-600 dark:text-red-400" data-testid="menu-delete-employee">
                     <Trash2 className="w-4 h-4 mr-2" />
                     Delete Employee
                   </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -436,6 +452,7 @@ export default function EmployeeDetailsPanel({
                         </div>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(cert)}
+                          {canManageTraining && (
                           <button
                             onClick={() => setCertToEdit(cert)}
                             className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors group"
@@ -444,6 +461,8 @@ export default function EmployeeDetailsPanel({
                           >
                             <Pencil className="w-4 h-4 text-muted-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400" />
                           </button>
+                          )}
+                          {canManageTraining && (
                           <button
                             onClick={() => setCertToDelete(cert)}
                             className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
@@ -452,6 +471,7 @@ export default function EmployeeDetailsPanel({
                           >
                             <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
                           </button>
+                          )}
                         </div>
                       </div>
 

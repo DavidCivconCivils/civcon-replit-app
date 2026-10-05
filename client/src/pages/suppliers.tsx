@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation } from "wouter";
@@ -93,6 +94,7 @@ export default function Suppliers() {
   });
 
   // Get current user to check role
+  const { can } = usePermissions();
   const { data: user } = useQuery<any>({
     queryKey: ['/api/user'],
   });
@@ -420,7 +422,7 @@ export default function Suppliers() {
           
           {/* Desktop Action Buttons */}
           <div className="flex flex-wrap gap-2">
-            {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+            {can('suppliers.merge') && suppliers && suppliers.length >= 2 && (
               <MergeSuppliersDialog suppliers={suppliers}>
                 <Button
                   variant="outline"
@@ -433,6 +435,7 @@ export default function Suppliers() {
               </MergeSuppliersDialog>
             )}
             
+            {can('suppliers.create') && (
             <Button 
               onClick={handleOpenForm}
               className="h-11"
@@ -441,11 +444,13 @@ export default function Suppliers() {
               <Plus className="mr-2 h-4 w-4" />
               Add Supplier
             </Button>
+            )}
           </div>
         </div>
 
         {/* Mobile Primary Action - Full Width (48px height) */}
         <div className="md:hidden px-4 pt-2 pb-2">
+          {can('suppliers.create') && (
           <Button 
             onClick={handleOpenForm}
             className="w-full h-12"
@@ -454,9 +459,10 @@ export default function Suppliers() {
             <Plus className="mr-2 h-5 w-5" />
             Add Supplier
           </Button>
+          )}
           
           {/* Mobile Merge Button - Compact */}
-          {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+          {can('suppliers.merge') && suppliers && suppliers.length >= 2 && (
             <MergeSuppliersDialog suppliers={suppliers}>
               <Button
                 variant="ghost"
@@ -604,7 +610,7 @@ export default function Suppliers() {
                   ? 'No suppliers match your search or filters.'
                   : 'Add your first supplier to get started.'}
               </p>
-              {!searchTerm && activeFilters.length === 0 && (
+              {!searchTerm && activeFilters.length === 0 && can('suppliers.create') && (
                 <Button onClick={handleOpenForm} data-testid="button-add-first-supplier">
                   <Plus className="mr-2 h-4 w-4" />
                   Add Supplier

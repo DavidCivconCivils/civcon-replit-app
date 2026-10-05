@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -100,6 +101,7 @@ interface VehicleMotData {
 }
 
 export default function FleetPage() {
+  const { can } = usePermissions();
   const { toast } = useToast();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
@@ -342,10 +344,12 @@ export default function FleetPage() {
           <Truck className="h-8 w-8 text-primary" />
           <h1 className="text-2xl font-bold">Fleet Management</h1>
         </div>
+        {can('vehicles.manage') && (
         <Button onClick={() => setIsAddModalOpen(true)} data-testid="button-add-vehicle">
           <Plus className="h-4 w-4 mr-2" />
           Add Vehicle
         </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -546,6 +550,7 @@ interface FleetListProps {
 }
 
 function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, refreshingIds, sortField, sortDirection, onSort }: FleetListProps) {
+  const { can } = usePermissions();
   const today = new Date();
 
   const getDateStatus = (dateStr: string | null): "expired" | "expiring-soon" | "ok" => {
@@ -670,6 +675,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                     </ResponsiveTableCell>
                     <ResponsiveTableCell essential className="text-right">
                       <ResponsiveTableActions className="justify-end">
+                        {can('vehicles.manage') && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -678,6 +684,8 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
+                        )}
+                        {can('vehicles.manage') && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -686,6 +694,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                         >
                           <Trash2 className="h-4 w-4 text-red-500" />
                         </Button>
+                        )}
                       </ResponsiveTableActions>
                     </ResponsiveTableCell>
                   </ResponsiveTableRow>

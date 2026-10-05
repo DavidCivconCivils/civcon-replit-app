@@ -14,6 +14,8 @@ function htmlEscape(str: string): string {
 
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
+import { can, canAny, requirePermission, requireAnyPermission, getPermissionsForRole, getOverrides, invalidatePermissionCache } from "./permissions";
+import { ROLES, ROLE_META, PERMISSIONS, PERMISSION_MODULES, isKnownRole, isKnownPermission, getPermissionDef, isGrantedByDefault } from "@shared/permissions";
 import { z } from "zod";
 import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema } from "@shared/schema";
 import { ZodError } from "zod";
@@ -24,11 +26,12 @@ import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots, emailLogs, emailTracking, changeLogs, isProjectClosedForOrdering } from "@shared/schema";
+import { companySettingsUpdateSchema, supplierDepots, emailLogs, emailTracking, changeLogs, isProjectClosedForOrdering } from "@shared/schema";
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
+import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
 
@@ -55,8 +58,8 @@ function getClientIp(req: Request): string {
 
 // Project status is a controlled field: only administrators and financial
 // controllers may set or change it (all other roles create/edit active projects).
-function canControlProjectStatus(user?: { role?: string | null } | null): boolean {
-  return user?.role === 'admin' || user?.role === 'financial_controller';
+async function canControlProjectStatus(user?: { role?: string | null } | null): Promise<boolean> {
+  return can(user, 'projects.control_status');
 }
 
 // Generate WCS Excel export for purchase orders
@@ -225,6 +228,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/internal/cron/subcontractor-expiry-reminders', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const result = await checkAndSendSubcontractorExpiryReminders();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      console.error('[cron] subcontractor expiry reminders failed:', err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
   app.post('/api/internal/cron/dvsa-refresh', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
@@ -320,7 +334,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/users', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.view'))) {
         await ErrorLogger.logError('Unauthorized access to /api/users', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -350,7 +364,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/users/active-sessions', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.view'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
 
@@ -373,7 +387,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/users/online-count', isAuthenticated, async (req: any, res) => {
     try {
       const onlineUsers = await storage.getOnlineUsers();
-      const isAdmin = req.user.role === 'admin';
+      const isAdmin = await can(req.user, 'users.view');
       res.json({
         count: onlineUsers.length,
         users: isAdmin ? onlineUsers : undefined,
@@ -393,7 +407,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users/:id/force-logout', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.manage'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
 
@@ -433,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.manage'))) {
         await ErrorLogger.logError('Unauthorized access to POST /api/users', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -478,7 +492,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put('/api/users/:id', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.manage'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -529,7 +543,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/users/:id', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'users.manage'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -561,7 +575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Project routes
-  app.get('/api/projects', isAuthenticated, async (_req, res) => {
+  app.get('/api/projects', isAuthenticated, requirePermission('projects.view'), async (_req, res) => {
     try {
       const projects = await storage.getProjects();
       res.json(projects);
@@ -571,7 +585,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id', isAuthenticated, requirePermission('projects.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -590,7 +604,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+  app.post('/api/projects', isAuthenticated, requirePermission('projects.create'), async (req: any, res) => {
     try {
       console.log('POST /api/projects - Request body:', req.body);
       console.log('User ID:', req.user?.id);
@@ -599,7 +613,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const projectData = insertProjectSchema.parse(req.body);
 
       // Only admins and financial controllers may set a non-active status
-      if (!canControlProjectStatus(req.user) && projectData.status && projectData.status !== 'active') {
+      if (!(await canControlProjectStatus(req.user)) && projectData.status && projectData.status !== 'active') {
         return res.status(403).json({
           message: "Only administrators and financial controllers can set a project status other than active",
         });
@@ -634,7 +648,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/:id', isAuthenticated, requirePermission('projects.edit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -644,7 +658,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const projectData = insertProjectSchema.partial().parse(req.body);
 
       // Only admins and financial controllers can change a project's status
-      if (projectData.status !== undefined && !canControlProjectStatus((req as any).user)) {
+      if (projectData.status !== undefined && !(await canControlProjectStatus((req as any).user))) {
         const existing = await storage.getProject(id);
         if (!existing) {
           return res.status(404).json({ message: "Project not found" });
@@ -672,7 +686,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/:id', isAuthenticated, requirePermission('projects.delete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -693,7 +707,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Project preferred suppliers routes
-  app.get('/api/projects/:id/preferred-suppliers', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/preferred-suppliers', isAuthenticated, requirePermission('projects.view'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -753,7 +767,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects/:id/preferred-suppliers', isAuthenticated, async (req, res) => {
+  app.post('/api/projects/:id/preferred-suppliers', isAuthenticated, requirePermission('projects.manage_suppliers'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -776,7 +790,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/preferred-suppliers/:id', isAuthenticated, requirePermission('projects.manage_suppliers'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -800,7 +814,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/preferred-suppliers/:id', isAuthenticated, requirePermission('projects.manage_suppliers'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -821,7 +835,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Project Delivery Address routes
-  app.get('/api/projects/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/delivery-addresses', isAuthenticated, requirePermission('projects.view'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -838,7 +852,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/delivery-addresses/:id', isAuthenticated, requirePermission('projects.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -857,7 +871,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+  app.post('/api/projects/:id/delivery-addresses', isAuthenticated, requirePermission('projects.manage_delivery'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -878,7 +892,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/delivery-addresses/:id', isAuthenticated, requirePermission('projects.manage_delivery'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -902,7 +916,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/delivery-addresses/:id', isAuthenticated, requirePermission('projects.manage_delivery'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -923,7 +937,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Supplier routes
-  app.get('/api/suppliers', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
+  app.get('/api/suppliers', isAuthenticated, requirePermission('suppliers.view'), createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const { search } = req.query;
       
@@ -939,7 +953,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/suppliers/:id', isAuthenticated, requirePermission('suppliers.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -958,7 +972,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers', isAuthenticated, async (req: any, res) => {
+  app.post('/api/suppliers', isAuthenticated, requirePermission('suppliers.create'), async (req: any, res) => {
     try {
       // Suppliers should not be tied to users, just create them in the system
       const supplierData = insertSupplierSchema.parse(req.body);
@@ -1022,7 +1036,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/suppliers/:id', isAuthenticated, requirePermission('suppliers.edit'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1104,7 +1118,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/suppliers/:id', isAuthenticated, requirePermission('suppliers.delete'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1138,7 +1152,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/suppliers/audit-trail', isAuthenticated, async (req, res) => {
     try {
       // Check if user is admin or finance (FC outranks finance — included)
-      if (req.user!.role !== 'admin' && req.user!.role !== 'finance' && req.user!.role !== 'financial_controller') {
+      if (!(await can(req.user, 'suppliers.audit_trail'))) {
         return res.status(403).json({ message: "Admin or finance access required" });
       }
 
@@ -1157,7 +1171,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/suppliers/:id/merge-preview', isAuthenticated, async (req, res) => {
     try {
       // Check if user is admin
-      if (req.user!.role !== 'admin') {
+      if (!(await can(req.user, 'suppliers.merge'))) {
         return res.status(403).json({ message: "Admin access required" });
       }
 
@@ -1178,7 +1192,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/suppliers/merge', isAuthenticated, async (req, res) => {
     try {
       // Check if user is admin
-      if (req.user!.role !== 'admin') {
+      if (!(await can(req.user, 'suppliers.merge'))) {
         return res.status(403).json({ message: "Admin access required" });
       }
 
@@ -1208,7 +1222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Supplier Depot routes
-  app.get('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
+  app.get('/api/suppliers/:id/depots', isAuthenticated, requirePermission('suppliers.view'), async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
@@ -1223,7 +1237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/:id/depots', isAuthenticated, requirePermission('suppliers.manage_depots'), async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
@@ -1246,7 +1260,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/supplier-depots/:id', isAuthenticated, requirePermission('suppliers.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1265,7 +1279,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/supplier-depots/:id', isAuthenticated, requirePermission('suppliers.manage_depots'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1289,7 +1303,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/supplier-depots/:id', isAuthenticated, requirePermission('suppliers.manage_depots'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1309,7 +1323,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Supplier Items routes
-  app.get('/api/suppliers/:id/items', isAuthenticated, async (req, res) => {
+  app.get('/api/suppliers/:id/items', isAuthenticated, requirePermission('suppliers.view'), async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
@@ -1324,7 +1338,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post('/api/suppliers/:id/items', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/:id/items', isAuthenticated, requirePermission('suppliers.manage_items'), async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
@@ -1354,7 +1368,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/supplier-items/:id', isAuthenticated, requirePermission('suppliers.manage_items'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1382,7 +1396,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.delete('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/supplier-items/:id', isAuthenticated, requirePermission('suppliers.manage_items'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1411,7 +1425,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Global catalog route - get paginated items from all suppliers
-  app.get('/api/catalog/items', isAuthenticated, async (req, res) => {
+  app.get('/api/catalog/items', isAuthenticated, requirePermission('catalog.view'), async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 25;
       const offset = parseInt(req.query.offset as string) || 0;
@@ -1431,7 +1445,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Supplier export/import routes
-  app.get('/api/suppliers/export', isAuthenticated, async (_req, res) => {
+  app.get('/api/suppliers/export', isAuthenticated, requirePermission('suppliers.import_export'), async (_req, res) => {
     try {
       const suppliers = await storage.getSuppliers();
       const csvData = suppliers.map(supplier => ({
@@ -1465,7 +1479,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers/import', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/import', isAuthenticated, requirePermission('suppliers.import_export'), async (req, res) => {
     try {
       const { suppliers } = req.body;
       
@@ -1501,7 +1515,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Subcontractor routes
-  app.get('/api/subcontractors', isAuthenticated, async (_req, res) => {
+  app.get('/api/subcontractors', isAuthenticated, requirePermission('subcontractors.view'), async (_req, res) => {
     try {
       const subcontractors = await storage.getSubcontractors();
       res.json(subcontractors);
@@ -1511,7 +1525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/subcontractors/:id', isAuthenticated, requirePermission('subcontractors.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1530,7 +1544,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/subcontractors', isAuthenticated, async (req, res) => {
+  app.post('/api/subcontractors', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       console.log("Received subcontractor data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertSubcontractorSchema.parse(req.body);
@@ -1547,7 +1561,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/subcontractors/:id', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1572,7 +1586,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractors/:id', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1593,7 +1607,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Subcontractor Certification routes
-  app.get('/api/subcontractors/:id/certifications', isAuthenticated, async (req, res) => {
+  app.get('/api/subcontractors/:id/certifications', isAuthenticated, requirePermission('subcontractors.view'), async (req, res) => {
     try {
       const subcontractorId = parseInt(req.params.id);
       if (isNaN(subcontractorId)) {
@@ -1608,7 +1622,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/subcontractors/:id/certifications', isAuthenticated, async (req, res) => {
+  app.post('/api/subcontractors/:id/certifications', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const subcontractorId = parseInt(req.params.id);
       if (isNaN(subcontractorId)) {
@@ -1633,7 +1647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/subcontractor-certifications/:id', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1658,7 +1672,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1678,7 +1692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Add the route structure that the frontend expects
-  app.delete('/api/subcontractors/:subcontractorId/certifications/:certificationId', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractors/:subcontractorId/certifications/:certificationId', isAuthenticated, requirePermission('subcontractors.manage'), async (req, res) => {
     try {
       const subcontractorId = parseInt(req.params.subcontractorId);
       const certificationId = parseInt(req.params.certificationId);
@@ -1700,7 +1714,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Check subcontractor compliance status (insurance + certifications)
-  app.get('/api/subcontractors/:id/compliance', isAuthenticated, async (req, res) => {
+  app.get('/api/subcontractors/:id/compliance', isAuthenticated, requirePermission('subcontractors.view'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1715,7 +1729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Email subcontractor about expired insurance
-  app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
+  app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, requirePermission('subcontractors.send_reminders'), async (req: any, res) => {
     try {
       const subcontractorId = parseInt(req.params.id);
       if (isNaN(subcontractorId)) {
@@ -1967,7 +1981,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Requisition routes
-  app.get('/api/requisitions', isAuthenticated, createCacheMiddleware({
+  app.get('/api/requisitions', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), createCacheMiddleware({
     maxAge: 60,
     // Role-scoped responses — key must include user id + role so non-admin users
     // don't share cache entries with each other or with admins.
@@ -1983,7 +1997,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Determine userId filter based on role
       let userId: string | undefined;
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'requisitions.view_all'))) {
         // Regular users only see their own requisitions
         userId = req.user.id;
       }
@@ -2006,7 +2020,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
   
   // Get requisition by ID with all related data
-  app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2020,7 +2034,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
+      if (!(await can(req.user, 'requisitions.view_all')) && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2050,7 +2064,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
   
   // PDF Generation endpoint
-  app.get('/api/requisitions/:id/pdf', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id/pdf', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2105,7 +2119,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Email a requisition to finance
-  app.post('/api/requisitions/:id/email', isAuthenticated, async (req: any, res) => {
+  app.post('/api/requisitions/:id/email', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2218,7 +2232,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Fresh endpoint to bypass caching issues
-  app.get('/api/requisitions/:id/fresh', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id/fresh', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2272,7 +2286,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2297,7 +2311,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
+      if (!(await can(req.user, 'requisitions.view_all')) && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2378,7 +2392,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Debug endpoint to test depot fetching and requisition data
-  app.get('/api/debug/requisition-depot/:reqId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/debug/requisition-depot/:reqId', isAuthenticated, requirePermission('system.maintenance'), async (req: any, res) => {
     try {
       const reqId = parseInt(req.params.reqId);
       if (isNaN(reqId)) {
@@ -2410,7 +2424,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Get requisition items separately (for compatibility with RequisitionViewEdit component)
-  app.get('/api/requisitions/:id/items', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id/items', isAuthenticated, requireAnyPermission('requisitions.view_own', 'requisitions.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -2424,7 +2438,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
 
       // Check user permission (admin/finance/operations/contracts_manager/financial_controller/project_manager see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && req.user.role !== 'project_manager' && requisition.requestedById !== req.user.id) {
+      if (!(await can(req.user, 'requisitions.view_all')) && requisition.requestedById !== req.user.id) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2437,7 +2451,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  app.post('/api/requisitions', isAuthenticated, async (req: any, res) => {
+  app.post('/api/requisitions', isAuthenticated, requirePermission('requisitions.create'), async (req: any, res) => {
     try {
       // Get user ID properly (session-based auth doesn't have claims.sub)
       const userId = req.user.id;
@@ -2659,8 +2673,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
 
       // Check if user has permission to edit requisitions (operations has view-only access)
-      const userRole = req.user.role;
-      if (userRole !== 'admin' && userRole !== 'finance') {
+      if (!(await can(req.user, 'requisitions.edit'))) {
         return res.status(403).json({ message: "Insufficient permissions to edit requisitions" });
       }
 
@@ -2726,8 +2739,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
-      const userRole = req.user.role;
-      if (!['admin', 'finance'].includes(userRole)) {
+      if (!(await can(req.user, 'requisitions.tag_works_type'))) {
         return res.status(403).json({ message: "Insufficient permissions" });
       }
       const { worksType } = req.body;
@@ -2780,9 +2792,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Check permissions based on current workflow state and user role
       const isRequester = requisition.requestedById === req.user.id;
-      const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
-      const isFinancialController = req.user.role === 'financial_controller' || req.user.role === 'admin'; // FC step — admin CAN act as FC (segregation-of-duties relaxed per owner)
-      const isFinanceOrAdmin = ['finance', 'admin', 'financial_controller'].includes(req.user.role); // FC outranks finance — can perform final approval too
+      // Each workflow step is its own permission (Administrator always holds all of them).
+      const [isContractsManager, isFinancialController, isFinanceOrAdmin] = await Promise.all([
+        can(req.user, 'requisitions.approve_contracts'),
+        can(req.user, 'requisitions.approve_financial'),
+        can(req.user, 'requisitions.raise_po'),
+      ]);
 
       // New workflow validation:
       // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
@@ -2816,7 +2831,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Track contracts manager approval
-      if (status === 'contracts_approved' && (req.user.role === 'contracts_manager' || req.user.role === 'admin')) {
+      if (status === 'contracts_approved' && isContractsManager) {
         updateData.contractsApprovedById = req.user.id;
         updateData.contractsApprovedAt = new Date();
         // Store contracts manager name for historical purposes
@@ -3271,7 +3286,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let filteredOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
+      if (await can(req.user, 'purchase_orders.view')) {
         filteredOrders = enrichedOrders;
       } else {
         filteredOrders = enrichedOrders.filter((order: any) => {
@@ -3292,7 +3307,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
       let authorizedOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'contracts_manager' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
+      if (await can(req.user, 'purchase_orders.export')) {
         authorizedOrders = enrichedOrders;
       } else {
         authorizedOrders = enrichedOrders.filter((order: any) => {
@@ -3359,7 +3374,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
+      if (!user || !(await can(user, 'purchase_orders.email'))) {
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -3422,7 +3437,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Check user permission (admin/finance/operations/contracts_manager/project_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      if (!(await can(req.user, 'purchase_orders.view'))) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
@@ -3472,7 +3487,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
   
   // Generate PDF for purchase order
-  app.get('/api/purchase-orders/:id/pdf', isAuthenticated, async (req: any, res) => {
+  app.get('/api/purchase-orders/:id/pdf', isAuthenticated, requireAnyPermission('purchase_orders.view', 'purchase_orders.email'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -3546,7 +3561,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Export purchase order to WCS Excel format
-  app.get('/api/purchase-orders/:id/wcs-export', isAuthenticated, async (req: any, res) => {
+  app.get('/api/purchase-orders/:id/wcs-export', isAuthenticated, requirePermission('purchase_orders.export'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -3604,7 +3619,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
   
   // Email a purchase order to supplier
-  app.post('/api/purchase-orders/:id/email', isAuthenticated, async (req: any, res) => {
+  app.post('/api/purchase-orders/:id/email', isAuthenticated, requirePermission('purchase_orders.email'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -3780,7 +3795,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Bulk email multiple purchase orders
-  app.post('/api/purchase-orders/bulk-email', isAuthenticated, async (req: any, res) => {
+  app.post('/api/purchase-orders/bulk-email', isAuthenticated, requirePermission('purchase_orders.email'), async (req: any, res) => {
     try {
       console.log('Full request body:', JSON.stringify(req.body, null, 2));
       
@@ -4017,7 +4032,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const user = await storage.getUser(userId);
       
       // Check if user is in finance or admin team (FC outranks finance — included)
-      if (user?.role !== 'finance' && user?.role !== 'admin' && user?.role !== 'financial_controller') {
+      if (!user || !(await can(user, 'purchase_orders.create'))) {
         return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
       
@@ -4237,7 +4252,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+      if (!(await can(req.user, 'purchase_orders.issue'))) {
         return res.status(403).json({ message: "Only admin and finance users can issue purchase orders" });
       }
 
@@ -4319,7 +4334,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
 
       // Check if user is finance or admin (FC outranks finance — included)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+      if (!(await can(req.user, 'purchase_orders.edit'))) {
         return res.status(403).json({ message: "Only admin and finance users can update purchase orders" });
       }
 
@@ -4413,7 +4428,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const user = await storage.getUser(userId);
       
       // Check if user is admin or financial_controller (FC has admin-level delete; finance cannot delete)
-      if (user?.role !== 'admin' && user?.role !== 'financial_controller') {
+      if (!user || !(await can(user, 'purchase_orders.delete'))) {
         return res.status(403).json({ message: "Only admin users can delete purchase orders" });
       }
 
@@ -4470,7 +4485,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/audit-trail/:poNumber?', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin (only admin can view audit trails)
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'purchase_orders.audit_trail'))) {
         return res.status(403).json({ message: "Only admin users can view audit trails" });
       }
 
@@ -4488,7 +4503,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.post('/api/test/email', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'system.maintenance'))) {
         return res.status(403).json({ message: "Only admin users can test email configuration" });
       }
 
@@ -4563,7 +4578,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Change log routes
-  app.get('/api/change-logs', isAuthenticated, async (req: any, res) => {
+  app.get('/api/change-logs', isAuthenticated, requirePermission('changelog.view'), async (req: any, res) => {
     try {
       const { changeLogs, userChangeLogReads } = await import('@shared/schema');
       const { eq, desc, and, isNull } = await import('drizzle-orm');
@@ -4695,7 +4710,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Admin only: Create change log entry
   app.post('/api/change-logs', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'changelog.manage'))) {
         return res.status(403).json({ message: "Only admin users can create change logs" });
       }
 
@@ -4724,7 +4739,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Sync changelog entries from git commits (admin only)
   app.post('/api/change-logs/sync-git', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'changelog.manage'))) {
         return res.status(403).json({ message: 'Only admin users can sync changelogs from git' });
       }
 
@@ -4819,7 +4834,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.post('/api/change-logs/:id/email', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'changelog.manage'))) {
         return res.status(403).json({ message: "Only admin users can email change logs" });
       }
 
@@ -5048,7 +5063,7 @@ This update is now active in your Civcon Office system.
   app.post('/api/change-logs/email-all', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'changelog.manage'))) {
         return res.status(403).json({ message: "Only admin users can email change logs" });
       }
 
@@ -5314,7 +5329,7 @@ All updates are now active in your Civcon Office system.
   // Get pending changes route
   app.get('/api/change-logs/pending', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'changelog.manage'))) {
         return res.status(403).json({ message: "Only admin users can view pending changes" });
       }
 
@@ -5332,7 +5347,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Training Matrix - Job Role routes
-  app.get('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
+  app.get('/api/training/job-roles', isAuthenticated, requirePermission('training.view'), async (req: any, res) => {
     try {
       const jobRoles = await storage.getJobRoles();
       res.json(jobRoles);
@@ -5345,7 +5360,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can add job roles" });
       }
 
@@ -5363,7 +5378,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Training Matrix - Employee routes
-  app.get('/api/training/employees', isAuthenticated, async (req: any, res) => {
+  app.get('/api/training/employees', isAuthenticated, requirePermission('training.view'), async (req: any, res) => {
     try {
       res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.set('Pragma', 'no-cache');
@@ -5377,7 +5392,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/training/employees/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/training/employees/:id', isAuthenticated, requirePermission('training.view'), async (req, res) => {
     try {
       const employee = await storage.getEmployee(Number(req.params.id));
       if (!employee) {
@@ -5392,7 +5407,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/employees', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can add employees" });
       }
 
@@ -5411,7 +5426,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can update employees" });
       }
 
@@ -5433,7 +5448,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can delete employees" });
       }
 
@@ -5448,7 +5463,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/employees/:id/send-reminder', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'training.send_reminders'))) {
         return res.status(403).json({ message: "Only admin users can send reminders" });
       }
 
@@ -5580,7 +5595,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Training Matrix - Certification Type routes
-  app.get('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
+  app.get('/api/training/certification-types', isAuthenticated, requirePermission('training.view'), async (req: any, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
       const certTypes = await storage.getCertificationTypes();
@@ -5594,7 +5609,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can add certification types" });
       }
 
@@ -5611,7 +5626,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/training/certification-types/find-or-create', isAuthenticated, async (req: any, res) => {
+  app.post('/api/training/certification-types/find-or-create', isAuthenticated, requirePermission('training.manage'), async (req: any, res) => {
     try {
       const { scheme, category, variant, name, validityPeriodMonths, description } = req.body;
 
@@ -5652,7 +5667,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can update certification types" });
       }
 
@@ -5674,7 +5689,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can delete certification types" });
       }
 
@@ -5687,7 +5702,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/training/certification-types/:id/employees', isAuthenticated, async (req, res) => {
+  app.get('/api/training/certification-types/:id/employees', isAuthenticated, requirePermission('training.view'), async (req, res) => {
     try {
       const certificationTypeId = Number(req.params.id);
       if (isNaN(certificationTypeId)) {
@@ -5714,7 +5729,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Training Matrix - Employee Certification routes
-  app.get('/api/training/certifications', isAuthenticated, async (req: any, res) => {
+  app.get('/api/training/certifications', isAuthenticated, requirePermission('training.view'), async (req: any, res) => {
     try {
       const certifications = await storage.getAllEmployeeCertifications();
       res.json(certifications);
@@ -5725,7 +5740,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/training/employees/:id/certifications', isAuthenticated, async (req, res) => {
+  app.get('/api/training/employees/:id/certifications', isAuthenticated, requirePermission('training.view'), async (req, res) => {
     try {
       const certifications = await storage.getEmployeeCertifications(Number(req.params.id));
       res.json(certifications);
@@ -5737,7 +5752,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certifications', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can add certifications" });
       }
 
@@ -5756,7 +5771,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can update certifications" });
       }
 
@@ -5778,7 +5793,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!(await can(req.user, 'training.manage'))) {
         return res.status(403).json({ message: "Only admin users can delete certifications" });
       }
 
@@ -5792,7 +5807,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard stats route
-  app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
+  app.get('/api/dashboard/stats', isAuthenticated, requirePermission('dashboard.view'), createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const now = new Date();
       const currentMonth = now.getMonth();
@@ -5949,7 +5964,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Dashboard top projects by spend
-  app.get('/api/dashboard/top-projects', isAuthenticated, async (_req, res) => {
+  app.get('/api/dashboard/top-projects', isAuthenticated, requirePermission('dashboard.view'), async (_req, res) => {
     try {
       const data = await storage.getTopProjectsBySpend(5);
       res.json(data);
@@ -5960,7 +5975,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Reports routes
-  app.get('/api/reports/project-expenditures', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/project-expenditures', isAuthenticated, requirePermission('reports.view'), async (_req, res) => {
     try {
       const data = await storage.getProjectExpenditures();
       res.json(data);
@@ -5970,7 +5985,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/requisition-status', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/requisition-status', isAuthenticated, requirePermission('reports.view'), async (_req, res) => {
     try {
       const data = await storage.getRequisitionsByStatus();
       res.json(data);
@@ -5980,7 +5995,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/top-suppliers', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/top-suppliers', isAuthenticated, requirePermission('reports.view'), async (_req, res) => {
     try {
       const data = await storage.getTopSuppliers(5);
       res.json(data);
@@ -5990,7 +6005,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/monthly-trend', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/monthly-trend', isAuthenticated, requirePermission('reports.view'), async (_req, res) => {
     try {
       const data = await storage.getMonthlyPurchaseTrend();
       res.json(data);
@@ -6000,7 +6015,7 @@ All updates are now active in your Civcon Office system.
     }
   });
   
-  app.get('/api/reports/user-expenditures', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/user-expenditures', isAuthenticated, requirePermission('reports.view'), async (_req, res) => {
     try {
       const data = await storage.getUserExpenditures();
       res.json(data);
@@ -6016,7 +6031,7 @@ All updates are now active in your Civcon Office system.
       const userId = req.params.id;
       
       // Check if user is requesting their own logs or is admin
-      if (req.user.id !== userId && req.user.role !== 'admin') {
+      if (req.user.id !== userId && !(await can(req.user, 'users.view'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -6031,7 +6046,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/email-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin can view all email logs
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!(await can(req.user, 'email_logs.view'))) {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
@@ -6049,7 +6064,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/email-queue/stats', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.view'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6066,7 +6081,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/email-queue', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.view'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6086,7 +6101,7 @@ All updates are now active in your Civcon Office system.
   app.post('/api/email-queue/:id/retry', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6113,7 +6128,7 @@ All updates are now active in your Civcon Office system.
   app.delete('/api/email-queue/:id', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6149,7 +6164,7 @@ All updates are now active in your Civcon Office system.
   app.post('/api/email-queue/process', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6168,7 +6183,7 @@ All updates are now active in your Civcon Office system.
   app.post('/api/email-queue/cleanup', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_queue.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6192,7 +6207,7 @@ All updates are now active in your Civcon Office system.
   app.post('/api/admin/migrate-depot-assignments', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin') {
+      if (!user || !(await can(user, 'system.maintenance'))) {
         return res.status(403).json({ message: "Admin access required" });
       }
       
@@ -6212,7 +6227,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/email-logs/type/:type', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin' && user?.role !== 'finance') {
+      if (!user || !(await can(user, 'email_logs.view'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       
@@ -6251,7 +6266,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin users can view error logs
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'error_logs.view'))) {
         await ErrorLogger.logError('Unauthorized access to error logs', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -6276,7 +6291,7 @@ All updates are now active in your Civcon Office system.
   app.delete('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin users can clear error logs
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'error_logs.delete'))) {
         await ErrorLogger.logError('Unauthorized attempt to clear error logs', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -6300,7 +6315,7 @@ All updates are now active in your Civcon Office system.
   app.delete('/api/error-logs/:id', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin users can delete error logs
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'error_logs.delete'))) {
         await ErrorLogger.logError('Unauthorized attempt to delete error log', 
           req.user?.id, req.user?.email, req.originalUrl, { 
           endpoint: req.path, method: req.method, statusCode: 403 
@@ -6358,7 +6373,7 @@ All updates are now active in your Civcon Office system.
   app.delete('/api/error-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin users can clear error logs
-      if (req.user.role !== 'admin') {
+      if (!(await can(req.user, 'error_logs.delete'))) {
         return res.status(403).json({ message: "Only admin users can clear error logs" });
       }
 
@@ -6374,7 +6389,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/system-logs', isAuthenticated, async (req: any, res) => {
     try {
       // Only admin and finance users can view system logs
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!(await can(req.user, 'system_logs.view'))) {
         return res.status(403).json({ message: "Only admin and finance users can view system logs" });
       }
 
@@ -6398,7 +6413,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Emergency PO routes
-  app.get('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
+  app.get('/api/emergency-pos', isAuthenticated, requireAnyPermission('emergency.create', 'emergency.view_all'), async (req: any, res) => {
     try {
       const emergencyPos = await storage.getEmergencyPos();
       res.json(emergencyPos);
@@ -6411,7 +6426,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/emergency-pos/awaiting-reconciliation', isAuthenticated, async (req: any, res) => {
     try {
       // Only finance or admin can see reconciliation list
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!(await can(req.user, 'emergency.view_all'))) {
         return res.status(403).json({ message: "Unauthorized to view reconciliation list" });
       }
       const emergencyPos = await storage.getEmergencyPosAwaitingReconciliation();
@@ -6422,7 +6437,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/emergency-pos/quota', isAuthenticated, async (req: any, res) => {
+  app.get('/api/emergency-pos/quota', isAuthenticated, requirePermission('emergency.create'), async (req: any, res) => {
     try {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
@@ -6443,7 +6458,7 @@ All updates are now active in your Civcon Office system.
 
   app.get('/api/emergency-pos/weekly-usage', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!(await can(req.user, 'emergency.view_all'))) {
         return res.status(403).json({ message: "Unauthorized to view all users' usage" });
       }
       
@@ -6473,7 +6488,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/emergency-pos/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/emergency-pos/:id', isAuthenticated, requireAnyPermission('emergency.create', 'emergency.view_all'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -6491,25 +6506,12 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
+  app.post('/api/emergency-pos', isAuthenticated, requirePermission('emergency.create'), async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const user = await storage.getUser(userId);
-      
-      // Check quota
-      const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
-      const limit = user?.emergencyLimit || 3;
-      
-      if (usedThisWeek >= limit) {
-        return res.status(403).json({ 
-          message: "Weekly Emergency Limit Reached. Call HQ.",
-          code: "QUOTA_EXCEEDED"
-        });
-      }
-
       const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
 
-      // Validate required fields
+      // Cheap validation first: reject bad input without touching the database.
       if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
         return res.status(400).json({ message: "Missing required fields" });
       }
@@ -6530,9 +6532,22 @@ All updates are now active in your Civcon Office system.
         });
       }
 
-      // Get project and supplier details
-      const project = await storage.getProject(projectId);
-      const supplier = await storage.getSupplier(supplierId);
+      // The four lookups are independent, so run them together (one round-trip instead of four).
+      const [user, usedThisWeek, project, supplier] = await Promise.all([
+        storage.getUser(userId),
+        storage.getUserEmergencyPoCountThisWeek(userId),
+        storage.getProject(projectId),
+        storage.getSupplier(supplierId),
+      ]);
+
+      // Check quota
+      const limit = user?.emergencyLimit || 3;
+      if (usedThisWeek >= limit) {
+        return res.status(403).json({
+          message: "Weekly Emergency Limit Reached. Call HQ.",
+          code: "QUOTA_EXCEEDED"
+        });
+      }
 
       // Server-side validation: supplier must have Plant Maintenance category
       if (!supplier) {
@@ -6556,129 +6571,133 @@ All updates are now active in your Civcon Office system.
         status: 'issued'
       });
 
-      // Log the emergency PO creation to system logs
-      try {
-        await storage.createSystemLog({
-          userId: userId,
-          userName: createdByName,
-          userEmail: user?.email,
-          action: 'emergency_po_created',
-          entityType: 'emergency_po',
-          entityId: emergencyPo.id,
-          entityNumber: emergencyPo.epoNumber,
-          details: {
-            projectName: project?.name,
-            supplierName: supplier?.name,
-            plantAsset,
-            breakdownDescription,
-            estimatedCost
-          },
-          ipAddress: req.ip || 'unknown',
-          userAgent: req.headers['user-agent'] || undefined
-        });
-      } catch (logError) {
-        console.error("Error logging emergency PO creation:", logError);
-      }
-
-      // Create notification for all finance users
-      try {
-        const financeUsers = await storage.getUsersByRole('finance');
-        const adminUsers = await storage.getUsersByRole('admin');
-        const allFinanceUsers = [...financeUsers, ...adminUsers];
-
-        for (const financeUser of allFinanceUsers) {
-          await storage.createNotification({
-            userId: financeUser.id,
-            type: 'emergency_po_created',
-            title: 'Emergency PO Created',
-            message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
-            actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
-            isRead: false
-          });
-        }
-      } catch (notifError) {
-        console.error("Error creating notifications for finance:", notifError);
-      }
-
-      // Send email to supplier
-      if (supplier?.email) {
-        try {
-          const { emailQueueService } = await import('./emailQueue');
-          await emailQueueService.sendEmailImmediately({
-            to: supplier.email,
-            emailType: 'emergency_po',
-            entityId: emergencyPo.id,
-            createdBy: req.user.id,
-            subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
-            text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
-            html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
-                  <h1 style="margin: 0;">⚠️ EMERGENCY BREAKDOWN ORDER</h1>
-                </div>
-                
-                <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
-                  <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
-                  
-                  <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
-                    </tr>
-                  </table>
-                  
-                  <div style="background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 5px; margin: 20px 0;">
-                    <p style="margin: 0; color: #92400e;"><strong>⚡ URGENT:</strong> This is an emergency breakdown order. Please respond immediately and proceed with repairs.</p>
-                  </div>
-                  
-                  <p style="color: #6b7280; font-size: 14px;">Please quote this PO number on all correspondence and invoices.</p>
-                </div>
-                
-                <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
-                  <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
-                </div>
-              </div>
-            `
-          });
-          console.log(`Emergency PO ${emergencyPo.epoNumber} email sent to supplier: ${supplier.email}`);
-        } catch (emailError) {
-          console.error("Error sending emergency PO email to supplier:", emailError);
-        }
-      }
-
-      // Broadcast WebSocket update
-      try {
-        if ((global as any).broadcast) {
-          (global as any).broadcast({
-            type: 'EMERGENCY_PO_CREATED',
-            data: emergencyPo
-          });
-        }
-      } catch (wsError) {
-        console.error("Error broadcasting WebSocket update:", wsError);
-      }
-
+      // Respond straight away; logging, notifications, the supplier email and the broadcast
+      // run in the background so the user is never waiting on SMTP.
       res.status(201).json(emergencyPo);
+
+      void (async () => {
+        // Log the emergency PO creation to system logs
+        try {
+          await storage.createSystemLog({
+            userId: userId,
+            userName: createdByName,
+            userEmail: user?.email,
+            action: 'emergency_po_created',
+            entityType: 'emergency_po',
+            entityId: emergencyPo.id,
+            entityNumber: emergencyPo.epoNumber,
+            details: {
+              projectName: project?.name,
+              supplierName: supplier?.name,
+              plantAsset,
+              breakdownDescription,
+              estimatedCost
+            },
+            ipAddress: req.ip || 'unknown',
+            userAgent: req.headers['user-agent'] || undefined
+          });
+        } catch (logError) {
+          console.error("Error logging emergency PO creation:", logError);
+        }
+
+        // Create notification for all finance users
+        try {
+          const financeUsers = await storage.getUsersByRole('finance');
+          const adminUsers = await storage.getUsersByRole('admin');
+          const allFinanceUsers = [...financeUsers, ...adminUsers];
+
+          await Promise.all(allFinanceUsers.map((financeUser) =>
+            storage.createNotification({
+              userId: financeUser.id,
+              type: 'emergency_po_created',
+              title: 'Emergency PO Created',
+              message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
+              actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
+              isRead: false
+            })
+          ));
+        } catch (notifError) {
+          console.error("Error creating notifications for finance:", notifError);
+        }
+
+        // Send email to supplier
+        if (supplier?.email) {
+          try {
+            const { emailQueueService } = await import('./emailQueue');
+            await emailQueueService.sendEmailImmediately({
+              to: supplier.email,
+              emailType: 'emergency_po',
+              entityId: emergencyPo.id,
+              createdBy: req.user.id,
+              subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+              text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
+              html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                  <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">⚠️ EMERGENCY BREAKDOWN ORDER</h1>
+                  </div>
+                
+                  <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
+                    <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
+                  
+                    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
+                      </tr>
+                    </table>
+                  
+                    <div style="background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                      <p style="margin: 0; color: #92400e;"><strong>⚡ URGENT:</strong> This is an emergency breakdown order. Please respond immediately and proceed with repairs.</p>
+                    </div>
+                  
+                    <p style="color: #6b7280; font-size: 14px;">Please quote this PO number on all correspondence and invoices.</p>
+                  </div>
+                
+                  <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
+                    <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
+                  </div>
+                </div>
+              `
+            });
+            console.log(`Emergency PO ${emergencyPo.epoNumber} email sent to supplier: ${supplier.email}`);
+          } catch (emailError) {
+            console.error("Error sending emergency PO email to supplier:", emailError);
+          }
+        }
+
+        // Broadcast WebSocket update
+        try {
+          if ((global as any).broadcast) {
+            (global as any).broadcast({
+              type: 'EMERGENCY_PO_CREATED',
+              data: emergencyPo
+            });
+          }
+        } catch (wsError) {
+          console.error("Error broadcasting WebSocket update:", wsError);
+        }
+      })().catch((err) => console.error("Emergency PO background tasks failed:", err));
     } catch (error) {
       console.error("Error creating emergency PO:", error);
       res.status(500).json({ message: "Failed to create emergency PO" });
@@ -6688,7 +6707,7 @@ All updates are now active in your Civcon Office system.
   app.patch('/api/emergency-pos/:id/reconcile', isAuthenticated, async (req: any, res) => {
     try {
       // Only finance or admin can reconcile
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!(await can(req.user, 'emergency.reconcile'))) {
         return res.status(403).json({ message: "Unauthorized to reconcile" });
       }
 
@@ -6927,7 +6946,7 @@ All updates are now active in your Civcon Office system.
   
   
   // Tracking statistics API
-  app.get('/api/tracking/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/tracking/stats', isAuthenticated, requirePermission('email_tracking.view'), async (req: any, res) => {
     try {
       const { entityType, entityId } = req.query;
       
@@ -6946,7 +6965,7 @@ All updates are now active in your Civcon Office system.
     }
   });
   
-  app.get('/api/tracking/emails', isAuthenticated, async (req: any, res) => {
+  app.get('/api/tracking/emails', isAuthenticated, requirePermission('email_tracking.view'), async (req: any, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 50;
       
@@ -6961,7 +6980,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get email tracking status for a specific purchase order
-  app.get('/api/purchase-orders/:id/email-tracking', isAuthenticated, async (req: any, res) => {
+  app.get('/api/purchase-orders/:id/email-tracking', isAuthenticated, requirePermission('purchase_orders.email'), async (req: any, res) => {
     try {
       const purchaseOrderId = parseInt(req.params.id);
       if (isNaN(purchaseOrderId)) {
@@ -7028,7 +7047,7 @@ All updates are now active in your Civcon Office system.
   // ============== Vehicle / Fleet Management Routes ==============
   
   // Get all vehicles
-  app.get('/api/vehicles', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicles', isAuthenticated, requirePermission('vehicles.view'), async (req: any, res) => {
     try {
       const vehicles = await storage.getVehicles();
       res.json(vehicles);
@@ -7039,7 +7058,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get single vehicle
-  app.get('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicles/:id', isAuthenticated, requirePermission('vehicles.view'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const vehicle = await storage.getVehicle(id);
@@ -7054,7 +7073,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Create vehicle
-  app.post('/api/vehicles', isAuthenticated, async (req: any, res) => {
+  app.post('/api/vehicles', isAuthenticated, requirePermission('vehicles.manage'), async (req: any, res) => {
     try {
       const validatedData = insertVehicleSchema.parse(req.body);
       const vehicle = await storage.createVehicle(validatedData);
@@ -7070,7 +7089,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Update vehicle
-  app.patch('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/vehicles/:id', isAuthenticated, requirePermission('vehicles.manage'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const validatedData = insertVehicleSchema.partial().parse(req.body);
@@ -7090,7 +7109,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Delete vehicle
-  app.delete('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/vehicles/:id', isAuthenticated, requirePermission('vehicles.manage'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const success = await storage.deleteVehicle(id);
@@ -7105,7 +7124,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get cached MOT data for a vehicle with smart refresh logic
-  app.get('/api/vehicles/:id/mot-data', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicles/:id/mot-data', isAuthenticated, requirePermission('vehicles.view'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const vehicle = await storage.getVehicle(id);
@@ -7334,7 +7353,7 @@ All updates are now active in your Civcon Office system.
   }
   
   // Vehicle lookup endpoint using DVSA Trade API
-  app.get('/api/vehicle-lookup', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicle-lookup', isAuthenticated, requirePermission('vehicles.view'), async (req: any, res) => {
     try {
       const registration = (req.query.registration as string || '').toUpperCase().replace(/\s+/g, '');
       
@@ -7489,7 +7508,7 @@ All updates are now active in your Civcon Office system.
   // ============================================================
 
   // GET all insurance documents (all authenticated users)
-  app.get('/api/compliance/insurance', isAuthenticated, async (_req, res) => {
+  app.get('/api/compliance/insurance', isAuthenticated, requirePermission('compliance.view'), async (_req, res) => {
     try {
       const docs = await storage.getInsuranceDocuments();
       res.json(docs);
@@ -7500,7 +7519,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // GET single insurance document
-  app.get('/api/compliance/insurance/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/compliance/insurance/:id', isAuthenticated, requirePermission('compliance.view'), async (req, res) => {
     try {
       const doc = await storage.getInsuranceDocumentById(parseInt(req.params.id));
       if (!doc) return res.status(404).json({ message: "Document not found" });
@@ -7513,7 +7532,7 @@ All updates are now active in your Civcon Office system.
   // POST create insurance document (compliance/admin only)
   app.post('/api/compliance/insurance', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!(await can(req.user, 'compliance.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       const data = { ...req.body, addedById: req.user.id };
@@ -7528,7 +7547,7 @@ All updates are now active in your Civcon Office system.
   // PUT update insurance document (compliance/admin only)
   app.put('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!(await can(req.user, 'compliance.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       const doc = await storage.updateInsuranceDocument(parseInt(req.params.id), req.body);
@@ -7542,7 +7561,7 @@ All updates are now active in your Civcon Office system.
   // DELETE insurance document (compliance/admin only)
   app.delete('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!(await can(req.user, 'compliance.manage'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       await storage.deleteInsuranceDocument(parseInt(req.params.id));
@@ -7556,7 +7575,7 @@ All updates are now active in your Civcon Office system.
   // POST manually trigger expiry reminder emails (compliance/admin only)
   app.post('/api/compliance/send-reminders', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!(await can(req.user, 'compliance.send_reminders'))) {
         return res.status(403).json({ message: "Access denied" });
       }
       const result = await checkAndSendExpiryReminders();
@@ -7575,7 +7594,7 @@ All updates are now active in your Civcon Office system.
 
   // ============== Management Calendar ==============
 
-  app.get('/api/calendar/events', isAuthenticated, async (_req, res) => {
+  app.get('/api/calendar/events', isAuthenticated, requirePermission('calendar.view'), async (_req, res) => {
     try {
       const [vehicles, certifications, insuranceDocs, subcontractorList] = await Promise.all([
         storage.getVehicles().catch(e => { console.error('[calendar] getVehicles failed:', e); return []; }),
@@ -7672,7 +7691,7 @@ All updates are now active in your Civcon Office system.
   // ===== QuickBooks OAuth =====
   // Start the OAuth flow — redirects the admin to Intuit's consent screen.
   app.get('/api/quickbooks/connect', isAuthenticated, async (req: any, res) => {
-    if (req.user.role !== 'admin') {
+    if (!(await can(req.user, 'quickbooks.manage'))) {
       return res.status(403).json({ message: "Only admins can connect QuickBooks" });
     }
     try {
@@ -7703,7 +7722,7 @@ All updates are now active in your Civcon Office system.
 
       // Re-check the role at callback time — the state only proves who started the flow.
       const initiator = await storage.getUser(verified.userId);
-      if (!initiator || initiator.role !== 'admin') {
+      if (!initiator || !(await can(initiator, 'quickbooks.manage'))) {
         console.warn('QuickBooks callback rejected: initiator is no longer an admin');
         return res.redirect('/settings?quickbooks=error');
       }
@@ -7719,9 +7738,155 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // ---- Roles & permissions -------------------------------------------------------------
+  // The signed-in user's own permissions, used by the client to show or hide features.
+  app.get('/api/permissions/me', isAuthenticated, async (req: any, res) => {
+    try {
+      const permissions = await getPermissionsForRole(req.user.role);
+      res.json({ role: req.user.role, permissions: Array.from(permissions) });
+    } catch (error) {
+      console.error('Error fetching own permissions:', error);
+      res.status(500).json({ message: "Failed to fetch permissions" });
+    }
+  });
+
+  // Administrator overview: every role, every permission and the current matrix.
+  app.get('/api/permissions', isAuthenticated, requirePermission('permissions.manage'), async (_req: any, res) => {
+    try {
+      const [users, overrides] = await Promise.all([storage.getUsers(), getOverrides()]);
+      const matrix: Record<string, Record<string, boolean>> = {};
+      const roles = await Promise.all(ROLES.map(async (role) => {
+        const held = await getPermissionsForRole(role);
+        matrix[role] = Object.fromEntries(PERMISSIONS.map((p) => [p.key, held.has(p.key)]));
+        return {
+          role,
+          label: ROLE_META[role].label,
+          description: ROLE_META[role].description,
+          userCount: users.filter((u) => u.role === role && u.isActive !== false).length,
+          grantedCount: held.size,
+          customised: overrides.get(role) ? Array.from(overrides.get(role)!.entries()).some(([k, v]) => v !== isGrantedByDefault(role, k)) : false,
+        };
+      }));
+      res.json({
+        roles,
+        modules: PERMISSION_MODULES,
+        permissions: PERMISSIONS.map(({ key, label, description, module, adminOnly }) => ({ key, label, description, module, adminOnly: !!adminOnly })),
+        matrix,
+      });
+    } catch (error) {
+      console.error('Error fetching permission matrix:', error);
+      res.status(500).json({ message: "Failed to fetch permissions" });
+    }
+  });
+
+  app.put('/api/permissions', isAuthenticated, requirePermission('permissions.manage'), async (req: any, res) => {
+    try {
+      const changes = req.body?.changes;
+      if (!Array.isArray(changes) || changes.length === 0 || changes.length > 1000) {
+        return res.status(400).json({ message: "Provide a list of changes" });
+      }
+      const valid: { role: string; permission: string; granted: boolean }[] = [];
+      for (const change of changes) {
+        const { role, permission, granted } = change ?? {};
+        if (!isKnownRole(role) || !isKnownPermission(permission) || typeof granted !== 'boolean') {
+          return res.status(400).json({ message: "Invalid role, permission or value" });
+        }
+        if (role === 'admin') {
+          return res.status(400).json({ message: "Administrator permissions cannot be changed" });
+        }
+        if (getPermissionDef(permission)?.adminOnly && granted) {
+          return res.status(400).json({ message: `"${getPermissionDef(permission)!.label}" can only be held by Administrators` });
+        }
+        valid.push({ role, permission, granted });
+      }
+      const name = [req.user.firstName, req.user.lastName].filter(Boolean).join(' ') || req.user.email;
+      await storage.setRolePermissions(valid, name);
+      invalidatePermissionCache();
+      try {
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: name,
+          userEmail: req.user.email,
+          action: 'permissions_updated',
+          entityType: 'role_permissions',
+          details: { changes: valid },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined,
+        });
+      } catch (logError) {
+        console.error('Error logging permission change:', logError);
+      }
+      res.json({ updated: valid.length });
+    } catch (error) {
+      console.error('Error updating permissions:', error);
+      res.status(500).json({ message: "Failed to update permissions" });
+    }
+  });
+
+  app.post('/api/permissions/reset', isAuthenticated, requirePermission('permissions.manage'), async (req: any, res) => {
+    try {
+      const role = req.body?.role;
+      if (!isKnownRole(role) || role === 'admin') {
+        return res.status(400).json({ message: "Choose a role other than Administrator" });
+      }
+      await storage.resetRolePermissions(role);
+      invalidatePermissionCache();
+      const name = [req.user.firstName, req.user.lastName].filter(Boolean).join(' ') || req.user.email;
+      try {
+        await storage.createSystemLog({
+          userId: req.user.id,
+          userName: name,
+          userEmail: req.user.email,
+          action: 'permissions_reset',
+          entityType: 'role_permissions',
+          details: { role },
+          ipAddress: req.ip || 'unknown',
+          userAgent: req.headers['user-agent'] || undefined,
+        });
+      } catch (logError) {
+        console.error('Error logging permission reset:', logError);
+      }
+      res.json({ reset: role });
+    } catch (error) {
+      console.error('Error resetting permissions:', error);
+      res.status(500).json({ message: "Failed to reset permissions" });
+    }
+  });
+
+  // Company details printed on requisition / PO PDFs — Finance team, Financial Controller and admin only
+
+  app.get('/api/company-settings', isAuthenticated, async (req: any, res) => {
+    if (!(await can(req.user, 'company_settings.manage'))) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    try {
+      res.json(await storage.getCompanySettings());
+    } catch (error) {
+      console.error('Error fetching company settings:', error);
+      res.status(500).json({ message: "Failed to fetch company settings" });
+    }
+  });
+
+  app.put('/api/company-settings', isAuthenticated, async (req: any, res) => {
+    if (!(await can(req.user, 'company_settings.manage'))) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    const parsed = companySettingsUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid company settings" });
+    }
+    try {
+      const name = [req.user.firstName, req.user.lastName].filter(Boolean).join(' ') || req.user.email;
+      res.json(await storage.updateCompanySettings(parsed.data, name));
+    } catch (error) {
+      console.error('Error updating company settings:', error);
+      res.status(500).json({ message: "Failed to update company settings" });
+    }
+  });
+
   // Connection status — does a valid token exist?
   app.get('/api/quickbooks/status', isAuthenticated, async (req: any, res) => {
-    if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+    if (!(await can(req.user, 'quickbooks.view'))) {
       return res.status(403).json({ message: "Access denied" });
     }
     try {
@@ -7755,7 +7920,7 @@ All updates are now active in your Civcon Office system.
   // QuickBooks projects/customers, for picking a project's QB Project Ref.
   // Any authenticated user, because anyone who can edit a project needs the list —
   // it exposes only project/customer names, no financial data.
-  app.get('/api/quickbooks/customers', isAuthenticated, async (_req, res) => {
+  app.get('/api/quickbooks/customers', isAuthenticated, requirePermission('quickbooks.view'), async (_req, res) => {
     try {
       const customers = await fetchQuickBooksCustomers();
       // Projects first, then plain customers; alphabetical within each group.
@@ -7778,7 +7943,7 @@ All updates are now active in your Civcon Office system.
 
   // Disconnect — remove the stored connection.
   app.delete('/api/quickbooks/disconnect', isAuthenticated, async (req: any, res) => {
-    if (req.user.role !== 'admin') {
+    if (!(await can(req.user, 'quickbooks.manage'))) {
       return res.status(403).json({ message: "Only admins can disconnect QuickBooks" });
     }
     try {

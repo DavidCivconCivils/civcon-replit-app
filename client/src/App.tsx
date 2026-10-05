@@ -31,18 +31,31 @@ import ResetPassword from "@/pages/reset-password";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { SessionTimeoutProvider } from "@/components/SessionTimeoutProvider";
 
-function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>, [key: string]: any }) {
+function ProtectedRoute({ component: Component, requires, ...rest }: { component: React.ComponentType<any>, requires?: string[], [key: string]: any }) {
   const { isAuthenticated, isLoading } = useAuth();
+  const { canAny, isLoading: permissionsLoading } = usePermissions();
 
-  if (isLoading) {
+  if (isLoading || (isAuthenticated && requires && permissionsLoading)) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   }
 
   if (!isAuthenticated) {
     return <Redirect to="/" />; // Redirect to the login page which is now the root
+  }
+
+  // `requires` lists the permissions that grant access to the page (any one is enough)
+  if (requires && !canAny(...requires)) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-center p-6" data-testid="no-access">
+        <h1 className="text-xl font-semibold text-foreground">You don't have access to this page</h1>
+        <p className="text-sm text-muted-foreground">Ask an administrator if you think you should.</p>
+        <a href="/dashboard" className="text-sm text-primary underline mt-2">Back to the dashboard</a>
+      </div>
+    );
   }
 
   return <Component {...rest} />;
@@ -59,109 +72,109 @@ function Router() {
       {/* Protected routes */}
       <Route path="/dashboard">
         <MainLayout>
-          <ProtectedRoute component={Dashboard} />
+          <ProtectedRoute component={Dashboard} requires={["dashboard.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/projects">
         <MainLayout>
-          <ProtectedRoute component={Projects} />
+          <ProtectedRoute component={Projects} requires={["projects.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/projects/:id">
         <MainLayout>
-          <ProtectedRoute component={Projects} />
+          <ProtectedRoute component={Projects} requires={["projects.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/suppliers">
         <MainLayout>
-          <ProtectedRoute component={Suppliers} />
+          <ProtectedRoute component={Suppliers} requires={["suppliers.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/supplier-items">
         <MainLayout>
-          <ProtectedRoute component={SupplierItems} />
+          <ProtectedRoute component={SupplierItems} requires={["suppliers.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/catalog">
         <MainLayout>
-          <ProtectedRoute component={Catalog} />
+          <ProtectedRoute component={Catalog} requires={["catalog.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/subcontractors">
         <MainLayout>
-          <ProtectedRoute component={Subcontractors} />
+          <ProtectedRoute component={Subcontractors} requires={["subcontractors.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/requisitions">
         <MainLayout>
-          <ProtectedRoute component={Requisitions} />
+          <ProtectedRoute component={Requisitions} requires={["requisitions.view_own", "requisitions.view_all"]} />
         </MainLayout>
       </Route>
 
       <Route path="/awaiting-fc">
         <MainLayout>
-          <ProtectedRoute component={AwaitingFC} />
+          <ProtectedRoute component={AwaitingFC} requires={["requisitions.approve_financial"]} />
         </MainLayout>
       </Route>
 
       <Route path="/orders">
         <MainLayout>
-          <ProtectedRoute component={Orders} />
+          <ProtectedRoute component={Orders} requires={["purchase_orders.view", "purchase_orders.email"]} />
         </MainLayout>
       </Route>
 
       <Route path="/reports">
         <MainLayout>
-          <ProtectedRoute component={Reports} />
+          <ProtectedRoute component={Reports} requires={["reports.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/email-tracking">
         <MainLayout>
-          <ProtectedRoute component={EmailTracking} />
+          <ProtectedRoute component={EmailTracking} requires={["email_tracking.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/users">
         <MainLayout>
-          <ProtectedRoute component={UsersPage} />
+          <ProtectedRoute component={UsersPage} requires={["users.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/training-matrix">
         <MainLayout>
-          <ProtectedRoute component={TrainingMatrix} />
+          <ProtectedRoute component={TrainingMatrix} requires={["training.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/fleet">
         <MainLayout>
-          <ProtectedRoute component={FleetPage} />
+          <ProtectedRoute component={FleetPage} requires={["vehicles.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/compliance">
         <MainLayout>
-          <ProtectedRoute component={Compliance} />
+          <ProtectedRoute component={Compliance} requires={["compliance.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/management-calendar">
         <MainLayout>
-          <ProtectedRoute component={ManagementCalendar} />
+          <ProtectedRoute component={ManagementCalendar} requires={["calendar.view"]} />
         </MainLayout>
       </Route>
 
       <Route path="/settings">
         <MainLayout>
-          <ProtectedRoute component={Settings} />
+          <ProtectedRoute component={Settings} requires={["company_settings.manage", "quickbooks.view", "permissions.manage"]} />
         </MainLayout>
       </Route>
 

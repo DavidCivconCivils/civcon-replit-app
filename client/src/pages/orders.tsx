@@ -36,6 +36,7 @@ import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skele
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
@@ -81,12 +82,13 @@ export default function Orders() {
     interval: 2 * 60 * 1000 // 2 minutes for email status - balanced performance
   });
 
-  // Check if user is finance, admin, or contracts manager (for extended permissions)
-  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'financial_controller';
-  const canViewPurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager' || user?.role === 'financial_controller';
-  const canCreatePurchaseOrders = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'financial_controller';
-  const canSendEmails = user?.role === 'admin' || user?.role === 'finance' || user?.role === 'contracts_manager' || user?.role === 'requester' || user?.role === 'project_manager' || user?.role === 'financial_controller';
-  const canDeletePurchaseOrders = user?.role === 'admin' || user?.role === 'financial_controller'; // admin + FC (admin-level delete); finance cannot delete
+  // What this user may do with purchase orders (managed in Settings > Roles & permissions)
+  const { can, canAny } = usePermissions();
+  const canViewPurchaseOrders = canAny('purchase_orders.view', 'purchase_orders.email');
+  const canCreatePurchaseOrders = can('purchase_orders.create');
+  const canEditPurchaseOrders = can('purchase_orders.edit');
+  const canSendEmails = can('purchase_orders.email');
+  const canDeletePurchaseOrders = can('purchase_orders.delete');
 
   // Check URL for project filter parameter
   useEffect(() => {
@@ -97,7 +99,7 @@ export default function Orders() {
       setActiveTab("orders"); // Switch to purchase orders tab
       setShowFilters(true); // Show filters to make project filter visible
     }
-  }, [location, isFinanceOrAdmin]);
+  }, [location, canViewPurchaseOrders]);
 
   // Optimized loading - live 30-second polling, stops in background tabs
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
@@ -745,7 +747,7 @@ export default function Orders() {
           )}
           
           {/* Finance/Admin can see all pending requisitions */}
-          {isFinanceOrAdmin && (
+          {canCreatePurchaseOrders && (
             <TabsTrigger value="pending" className="text-xs sm:text-sm py-2 sm:py-1.5">
               <span className="hidden sm:inline">Ready for PO</span>
               <span className="sm:hidden">Ready for PO</span>
@@ -1132,7 +1134,7 @@ export default function Orders() {
                                     </Tooltip>
                                     <DropdownMenuContent align="end" className="w-48">
                                       {/* Edit action */}
-                                      {isFinanceOrAdmin && (
+                                      {canEditPurchaseOrders && (
                                         <DropdownMenuItem onClick={() => handleEditPurchaseOrder(order.id)}>
                                           <Edit size={14} className="mr-2" />
                                           Edit Purchase Order
@@ -1270,7 +1272,7 @@ export default function Orders() {
                               >
                                 <Eye className="icon-responsive-sm" />
                               </Button>
-                              {isFinanceOrAdmin && (
+                              {canEditPurchaseOrders && (
                                 <Button 
                                   variant="ghost" 
                                   size="sm" 
@@ -1357,7 +1359,7 @@ export default function Orders() {
         )}
 
         {/* Finance/Admin Tab for pending requisitions */}
-        {isFinanceOrAdmin && (
+        {canCreatePurchaseOrders && (
           <TabsContent value="pending" className="space-y-4">
             <div className="flex justify-between items-center">
               <h2 className="text-xl font-bold">Approved by Financial Controller — Ready to Raise PO</h2>
@@ -1448,7 +1450,7 @@ export default function Orders() {
               data={orderDetails} 
               onExportPdf={() => generatePdfMutation.mutate(orderDetails.id)}
               onExportWCS={() => generateWCSMutation.mutate(orderDetails.id)}
-              onEmail={isFinanceOrAdmin ? () => {
+              onEmail={canSendEmails ? () => {
                 toast({
                   title: "Sending email...",
                   description: "Emailing purchase order to supplier",
@@ -1480,7 +1482,7 @@ export default function Orders() {
             <RequisitionViewEdit 
               requisitionId={selectedRequisition} 
               onClose={handleCloseRequisitionPreview}
-              allowEdit={isFinanceOrAdmin}
+              allowEdit={canEditPurchaseOrders}
             />
           )}
         </DialogContent>

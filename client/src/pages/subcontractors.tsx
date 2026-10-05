@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Subcontractor, SubcontractorCertification } from "@shared/schema";
@@ -20,6 +21,7 @@ import SubcontractorForm from "@/components/subcontractors/SubcontractorForm";
 
 export default function Subcontractors() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSubcontractor, setSelectedSubcontractor] = useState<Subcontractor | null>(null);
@@ -37,7 +39,7 @@ export default function Subcontractors() {
   }, [location, setLocation]);
 
   // Check if user has admin/finance privileges
-  const isFinanceOrAdmin = user?.role === 'finance' || user?.role === 'admin';
+  const canManageSubcontractors = can('subcontractors.manage');
 
   // Fetch subcontractors
   const { data: subcontractors, isLoading } = useQuery<Subcontractor[]>({
@@ -196,7 +198,7 @@ export default function Subcontractors() {
           <p className="text-sm sm:text-base text-muted-foreground mt-1">Manage subcontractors, insurance, and certifications</p>
         </div>
         <div className="flex gap-2 sm:gap-3">
-          {isFinanceOrAdmin && (
+          {canManageSubcontractors && (
             <>
               <Button
                 variant="outline"
@@ -293,7 +295,7 @@ export default function Subcontractors() {
                       <ResponsiveTableHeaderCell hideOnMobile>Contact</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Compliance Status</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnTablet>Certifications</ResponsiveTableHeaderCell>
-                      {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
+                      {canManageSubcontractors && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
                     </ResponsiveTableRow>
                   </ResponsiveTableHeader>
                   <ResponsiveTableBody>
@@ -373,7 +375,7 @@ export default function Subcontractors() {
                           </Button>
                         </div>
                       </ResponsiveTableCell>
-                      {isFinanceOrAdmin && (
+                      {canManageSubcontractors && (
                         <ResponsiveTableCell essential className="text-right action-column-fixed">
                           <ResponsiveTableActions>
                             <TooltipProvider>
@@ -503,7 +505,7 @@ export default function Subcontractors() {
                             View Certs
                           </Button>
 
-                          {isFinanceOrAdmin && (
+                          {canManageSubcontractors && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button

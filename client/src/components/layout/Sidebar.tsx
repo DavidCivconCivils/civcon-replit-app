@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
+import { queryClient } from "@/lib/queryClient";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -37,7 +39,20 @@ interface SidebarProps {
 export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
+  const { can, canAny } = usePermissions();
   const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
+
+  // Warm the cache so the Emergency Breakdown form opens already populated.
+  // Projects and suppliers are shared with other pages; quota is refreshed every time (staleTime 0 in the form).
+  const prefetchEmergencyData = () => {
+    queryClient.prefetchQuery({ queryKey: ["/api/projects"] });
+    queryClient.prefetchQuery({ queryKey: ["/api/suppliers"] });
+    queryClient.prefetchQuery({ queryKey: ["/api/emergency-pos/quota"], staleTime: 0 });
+  };
+  useEffect(() => {
+    if (user) prefetchEmergencyData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
   const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
     const saved = localStorage.getItem("procurementExpanded");
     return saved !== null ? saved === "true" : true; // Default to expanded
@@ -97,20 +112,36 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               </button>
               {isProcurementExpanded && (
                 <>
-                  <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={location === "/dashboard"} />
-                  <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
-                  <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
-                  <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
-                  <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
-                  {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                  {can("dashboard.view") && (
+                    <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={location === "/dashboard"} />
+                  )}
+                  {can("projects.view") && (
+                    <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
+                  )}
+                  {can("suppliers.view") && (
+                    <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
+                  )}
+                  {can("catalog.view") && (
+                    <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
+                  )}
+                  {canAny("requisitions.view_own", "requisitions.view_all") && (
+                    <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
+                  )}
+                  {can("requisitions.approve_financial") && (
                     <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={location === "/awaiting-fc"} />
                   )}
-                  <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                  {canAny("purchase_orders.view", "purchase_orders.email") && (
+                    <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                  )}
+                  {can("emergency.create") && (
                   <NavButtonLink 
                     onClick={() => setIsEmergencyWizardOpen(true)} 
+                    onPointerEnter={prefetchEmergencyData}
+                    onFocus={prefetchEmergencyData}
                     icon={<AlertTriangle className="icon-responsive-sm" />} 
                     text="Emergency Breakdown" 
                   />
+                  )}
                 </>
               )}
             </div>
@@ -131,17 +162,27 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               </button>
               {isManagementExpanded && (
                 <>
-                  <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
-                  <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={location === "/fleet"} />
-                  <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
-                  <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
-                  <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={location === "/management-calendar"} />
+                  {can("training.view") && (
+                    <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
+                  )}
+                  {can("vehicles.view") && (
+                    <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={location === "/fleet"} />
+                  )}
+                  {can("subcontractors.view") && (
+                    <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
+                  )}
+                  {can("compliance.view") && (
+                    <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
+                  )}
+                  {can("calendar.view") && (
+                    <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={location === "/management-calendar"} />
+                  )}
                 </>
               )}
             </div>
 
             {/* Developer Tools Section */}
-            {(user?.role === "admin" || user?.role === "finance" || user?.role === "contracts_manager") && (
+            {canAny("email_tracking.view", "users.view", "company_settings.manage", "quickbooks.view", "permissions.manage") && (
               <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
@@ -157,11 +198,13 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 </button>
                 {isDevToolsExpanded && (
                   <>
+                    {can("email_tracking.view") && (
                     <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-                    {user?.role === "admin" && (
+                  )}
+                    {can("users.view") && (
                       <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
                     )}
-                    {user?.role === "admin" && (
+                    {canAny("company_settings.manage", "quickbooks.view", "permissions.manage") && (
                       <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={location === "/settings"} />
                     )}
                   </>
@@ -220,6 +263,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       <EmergencyBreakdownWizard 
         isOpen={isEmergencyWizardOpen} 
         onClose={() => setIsEmergencyWizardOpen(false)} 
+        onReopen={() => setIsEmergencyWizardOpen(true)}
       />
     </div>
   );
@@ -255,14 +299,18 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
 
 interface NavButtonLinkProps {
   onClick: () => void;
+  onPointerEnter?: () => void;
+  onFocus?: () => void;
   icon: React.ReactNode;
   text: string;
 }
 
-function NavButtonLink({ onClick, icon, text }: NavButtonLinkProps) {
+function NavButtonLink({ onClick, onPointerEnter, onFocus, icon, text }: NavButtonLinkProps) {
   return (
     <button
       onClick={onClick}
+      onPointerEnter={onPointerEnter}
+      onFocus={onFocus}
       className="flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative hover:bg-white/10 text-sidebar-foreground hover:text-white border-l-4 border-transparent transition-colors"
       data-testid="button-emergency-breakdown"
     >
