@@ -24,7 +24,7 @@ import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
 import { db } from './db';
-import { supplierDepots, emailLogs, emailTracking, changeLogs, isProjectClosedForOrdering } from "@shared/schema";
+import { companySettingsUpdateSchema, supplierDepots, emailLogs, emailTracking, changeLogs, isProjectClosedForOrdering } from "@shared/schema";
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
@@ -7716,6 +7716,38 @@ All updates are now active in your Civcon Office system.
     } catch (error) {
       console.error('Error completing QuickBooks OAuth:', error);
       res.redirect('/settings?quickbooks=error');
+    }
+  });
+
+  // Company details printed on requisition / PO PDFs — Finance team, Financial Controller and admin only
+  const COMPANY_SETTINGS_ROLES = ['admin', 'finance', 'financial_controller'];
+
+  app.get('/api/company-settings', isAuthenticated, async (req: any, res) => {
+    if (!COMPANY_SETTINGS_ROLES.includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    try {
+      res.json(await storage.getCompanySettings());
+    } catch (error) {
+      console.error('Error fetching company settings:', error);
+      res.status(500).json({ message: "Failed to fetch company settings" });
+    }
+  });
+
+  app.put('/api/company-settings', isAuthenticated, async (req: any, res) => {
+    if (!COMPANY_SETTINGS_ROLES.includes(req.user.role)) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    const parsed = companySettingsUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message || "Invalid company settings" });
+    }
+    try {
+      const name = [req.user.firstName, req.user.lastName].filter(Boolean).join(' ') || req.user.email;
+      res.json(await storage.updateCompanySettings(parsed.data, name));
+    } catch (error) {
+      console.error('Error updating company settings:', error);
+      res.status(500).json({ message: "Failed to update company settings" });
     }
   });
 

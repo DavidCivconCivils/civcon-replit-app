@@ -28,6 +28,9 @@ import {
   systemLogs,
   insuranceDocuments,
   quickbooksTokens,
+  companySettings,
+  type CompanySettings,
+  type CompanySettingsUpdate,
   passwordResetTokens,
   type User,
   type Project, 
@@ -354,6 +357,8 @@ export interface IStorage {
 
   // QuickBooks token persistence
   getQuickBooksTokens(): Promise<typeof quickbooksTokens.$inferSelect | undefined>;
+  getCompanySettings(): Promise<CompanySettings>;
+  updateCompanySettings(data: CompanySettingsUpdate, updatedByName: string): Promise<CompanySettings>;
   saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]>;
   updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void>;
   clearQuickBooksTokens(): Promise<void>;
@@ -2999,6 +3004,26 @@ export class DatabaseStorage implements IStorage {
 
   async deletePasswordResetTokensForUser(userId: string): Promise<void> {
     await db.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
+  }
+
+  // Company details printed on requisition / PO PDFs (single row, id = 1)
+  async getCompanySettings(): Promise<CompanySettings> {
+    const [row] = await db.select().from(companySettings).where(eq(companySettings.id, 1));
+    if (row) return row;
+    const [created] = await db.insert(companySettings).values({ id: 1 }).onConflictDoNothing().returning();
+    if (created) return created;
+    const [existing] = await db.select().from(companySettings).where(eq(companySettings.id, 1));
+    return existing;
+  }
+
+  async updateCompanySettings(data: CompanySettingsUpdate, updatedByName: string): Promise<CompanySettings> {
+    const values = { ...data, updatedAt: new Date(), updatedByName };
+    const [row] = await db
+      .insert(companySettings)
+      .values({ id: 1, ...values })
+      .onConflictDoUpdate({ target: companySettings.id, set: values })
+      .returning();
+    return row;
   }
 
   // QuickBooks token persistence

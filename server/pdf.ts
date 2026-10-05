@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { User, Project, Supplier, Requisition, PurchaseOrder, ProjectDeliveryAddress } from '@shared/schema';
 import fs from 'fs';
 import path from 'path';
+import { storage } from './storage';
 
 type RequisitionData = {
   requisition: Requisition;
@@ -71,6 +72,19 @@ export async function generatePDF(
 
   // Load logo once and cache it for all pages
   const logoData = loadLogoOnce();
+
+  // Company details are editable in Settings; fall back to the original values if the lookup fails
+  const company = await storage.getCompanySettings().catch((error) => {
+    console.error('Error loading company settings for PDF:', error);
+    return {
+      companyName: 'Civcon Civil Engineering Ltd',
+      registeredAddress: '113 Brigshaw Drive, Allerton Bywater, WF10 2HS',
+      phone: '0800 002 5147',
+      email: 'info@civconcivils.co.uk',
+      invoiceEmail: 'accounts.payable@civconcivils.co.uk',
+    };
+  });
+  const companyAddressOneLine = company.registeredAddress.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean).join(', ');
 
   // Create PDF with compression options and proper page management
   const doc = new jsPDF({
@@ -174,14 +188,12 @@ export async function generatePDF(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(90, 90, 90);
-    doc.text(
-      'Civcon Civil Engineering Ltd  |  113 Brigshaw Drive, Allerton Bywater, WF10 2HS',
-      pageWidth - margin, 23, { align: 'right' }
-    );
-    doc.text(
-      'Tel: 0800 002 5147  |  info@civconcivils.co.uk',
-      pageWidth - margin, 26, { align: 'right' }
-    );
+    const addressLine = wrap(`${company.companyName}  |  ${companyAddressOneLine}`, contentWidth * 0.75)[0] || '';
+    doc.text(addressLine, pageWidth - margin, 23, { align: 'right' });
+    const contactLine = [company.phone && `Tel: ${company.phone}`, company.email].filter(Boolean).join('  |  ');
+    if (contactLine) {
+      doc.text(contactLine, pageWidth - margin, 26, { align: 'right' });
+    }
 
     // Context line so a continuation page still identifies itself completely
     doc.setFont('helvetica', 'bold');
@@ -219,7 +231,7 @@ export async function generatePDF(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(204, 102, 0);
-      doc.text('INVOICE SUBMISSION: accounts.payable@civconcivils.co.uk', margin, fy);
+      doc.text(`INVOICE SUBMISSION: ${company.invoiceEmail}`, margin, fy);
       fy += 4.5;
 
       doc.setFont('helvetica', 'normal');

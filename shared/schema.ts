@@ -234,6 +234,28 @@ export const quickbooksTokens = pgTable("quickbooks_tokens", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Company details printed on requisition and purchase order PDFs. Single-row table (id = 1).
+export const companySettings = pgTable("company_settings", {
+  id: integer("id").primaryKey().default(1),
+  companyName: varchar("company_name", { length: 255 }).notNull().default("Civcon Civil Engineering Ltd"),
+  registeredAddress: text("registered_address").notNull().default("113 Brigshaw Drive, Allerton Bywater, WF10 2HS"),
+  phone: varchar("phone", { length: 50 }).notNull().default("0800 002 5147"),
+  email: varchar("email", { length: 255 }).notNull().default("info@civconcivils.co.uk"),
+  invoiceEmail: varchar("invoice_email", { length: 255 }).notNull().default("accounts.payable@civconcivils.co.uk"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedByName: varchar("updated_by_name", { length: 255 }),
+});
+
+export const companySettingsUpdateSchema = z.object({
+  companyName: z.string().trim().min(1, "Company name is required").max(255),
+  registeredAddress: z.string().trim().min(1, "Registered address is required").max(500),
+  phone: z.string().trim().max(50),
+  email: z.string().trim().max(255).refine((v) => v === "" || /^\S+@\S+\.\S+$/.test(v), "Invalid email address"),
+  invoiceEmail: z.string().trim().max(255).refine((v) => v === "" || /^\S+@\S+\.\S+$/.test(v), "Invalid email address"),
+});
+export type CompanySettings = typeof companySettings.$inferSelect;
+export type CompanySettingsUpdate = z.infer<typeof companySettingsUpdateSchema>;
+
 // Self-service password reset — stores only a SHA-256 hash of the token, never the raw token
 export const passwordResetTokens = pgTable("password_reset_tokens", {
   id: serial("id").primaryKey(),

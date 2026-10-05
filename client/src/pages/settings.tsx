@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -7,7 +7,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Link2, Link2Off, CheckCircle2, AlertTriangle, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Link2, Link2Off, CheckCircle2, AlertTriangle, Loader2, Building2 } from "lucide-react";
 
 interface QuickBooksStatus {
   connected: boolean;
@@ -18,12 +21,51 @@ interface QuickBooksStatus {
   updatedAt?: string;
 }
 
+interface CompanySettings {
+  companyName: string;
+  registeredAddress: string;
+  phone: string;
+  email: string;
+  invoiceEmail: string;
+  updatedAt?: string | null;
+  updatedByName?: string | null;
+}
+
 export default function Settings() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [location] = useLocation();
 
   const isAdmin = user?.role === "admin";
+  const canEditCompany = isAdmin || user?.role === "finance" || user?.role === "financial_controller";
+
+  const { data: company, isLoading: companyLoading } = useQuery<CompanySettings>({
+    queryKey: ["/api/company-settings"],
+    enabled: !!user && canEditCompany,
+  });
+
+  const [companyForm, setCompanyForm] = useState<CompanySettings | null>(null);
+  useEffect(() => {
+    if (company) setCompanyForm(company);
+  }, [company]);
+
+  const saveCompanyMutation = useMutation({
+    mutationFn: async (values: CompanySettings) => {
+      const { companyName, registeredAddress, phone, email, invoiceEmail } = values;
+      const res = await apiRequest("PUT", "/api/company-settings", { companyName, registeredAddress, phone, email, invoiceEmail });
+      return (await res.json()) as CompanySettings;
+    },
+    onSuccess: () => {
+      toast({ title: "Company details saved", description: "New requisitions and purchase orders will use these details." });
+      queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Failed to save company details", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const setField = (field: keyof CompanySettings, value: string) =>
+    setCompanyForm((prev) => (prev ? { ...prev, [field]: value } : prev));
 
   const { data: status, isLoading } = useQuery<QuickBooksStatus>({
     queryKey: ["/api/quickbooks/status"],
@@ -156,6 +198,97 @@ export default function Settings() {
           )}
         </CardContent>
       </Card>
+      {canEditCompany && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5" /> Company details
+            </CardTitle>
+            <CardDescription>
+              The company name, registered address and contact details printed on requisitions and purchase orders.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {companyLoading || !companyForm ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+              </div>
+            ) : (
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  saveCompanyMutation.mutate(companyForm);
+                }}
+              >
+                <div className="space-y-2">
+                  <Label htmlFor="company-name">Company name</Label>
+                  <Input
+                    id="company-name"
+                    value={companyForm.companyName}
+                    onChange={(e) => setField("companyName", e.target.value)}
+                    required
+                    data-testid="input-company-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-address">Registered address</Label>
+                  <Textarea
+                    id="company-address"
+                    rows={3}
+                    value={companyForm.registeredAddress}
+                    onChange={(e) => setField("registeredAddress", e.target.value)}
+                    required
+                    data-testid="input-company-address"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="company-phone">Phone</Label>
+                    <Input
+                      id="company-phone"
+                      value={companyForm.phone}
+                      onChange={(e) => setField("phone", e.target.value)}
+                      data-testid="input-company-phone"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="company-email">General email</Label>
+                    <Input
+                      id="company-email"
+                      type="email"
+                      value={companyForm.email}
+                      onChange={(e) => setField("email", e.target.value)}
+                      data-testid="input-company-email"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-invoice-email">Invoice submission email (shown on purchase orders)</Label>
+                  <Input
+                    id="company-invoice-email"
+                    type="email"
+                    value={companyForm.invoiceEmail}
+                    onChange={(e) => setField("invoiceEmail", e.target.value)}
+                    data-testid="input-company-invoice-email"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 flex-wrap pt-2">
+                  <p className="text-xs text-muted-foreground">
+                    {company?.updatedAt
+                      ? `Last updated ${new Date(company.updatedAt).toLocaleString("en-GB")}${company.updatedByName ? ` by ${company.updatedByName}` : ""}`
+                      : "Using the default company details."}
+                  </p>
+                  <Button type="submit" disabled={saveCompanyMutation.isPending} data-testid="button-save-company">
+                    {saveCompanyMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                    Save company details
+                  </Button>
+                </div>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
