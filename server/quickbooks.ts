@@ -1,4 +1,3 @@
-// @ts-expect-error - no types for intuit-oauth
 import OAuthClient from 'intuit-oauth';
 import * as crypto from 'crypto';
 import { storage } from './storage';
@@ -21,7 +20,7 @@ const getRedirectUri = () => {
 const oauthClient = new OAuthClient({
   clientId: process.env.QB_CLIENT_ID || '',
   clientSecret: process.env.QB_CLIENT_SECRET || '',
-  environment: process.env.QB_ENVIRONMENT || 'sandbox', // 'sandbox' or 'production'
+  environment: (process.env.QB_ENVIRONMENT || 'sandbox') as 'sandbox' | 'production',
   redirectUri: getRedirectUri()
 });
 
@@ -117,8 +116,8 @@ export async function createToken(url: string) {
     });
 
     // Validate token data
-    if (!token.access_token || !token.refresh_token || !token.realmId) {
-      throw new Error('Invalid token response: missing access_token, refresh_token, or realmId');
+    if (!token.access_token || !token.refresh_token || !token.realmId || !token.expires_in) {
+      throw new Error('Invalid token response: missing access_token, refresh_token, realmId, or expires_in');
     }
 
     const tokens: QBTokens = {
@@ -156,6 +155,10 @@ export async function refreshToken() {
   try {
     const authResponse = await oauthClient.refresh();
     const token = authResponse.getToken();
+
+    if (!token.access_token || !token.refresh_token || !token.realmId || !token.expires_in) {
+      throw new Error('Invalid refresh response: missing access_token, refresh_token, realmId, or expires_in');
+    }
 
     // Update tokens in database
     await storage.updateQuickBooksTokens({
