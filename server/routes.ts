@@ -6556,129 +6556,133 @@ All updates are now active in your Civcon Office system.
         status: 'issued'
       });
 
-      // Log the emergency PO creation to system logs
-      try {
-        await storage.createSystemLog({
-          userId: userId,
-          userName: createdByName,
-          userEmail: user?.email,
-          action: 'emergency_po_created',
-          entityType: 'emergency_po',
-          entityId: emergencyPo.id,
-          entityNumber: emergencyPo.epoNumber,
-          details: {
-            projectName: project?.name,
-            supplierName: supplier?.name,
-            plantAsset,
-            breakdownDescription,
-            estimatedCost
-          },
-          ipAddress: req.ip || 'unknown',
-          userAgent: req.headers['user-agent'] || undefined
-        });
-      } catch (logError) {
-        console.error("Error logging emergency PO creation:", logError);
-      }
-
-      // Create notification for all finance users
-      try {
-        const financeUsers = await storage.getUsersByRole('finance');
-        const adminUsers = await storage.getUsersByRole('admin');
-        const allFinanceUsers = [...financeUsers, ...adminUsers];
-
-        for (const financeUser of allFinanceUsers) {
-          await storage.createNotification({
-            userId: financeUser.id,
-            type: 'emergency_po_created',
-            title: 'Emergency PO Created',
-            message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
-            actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
-            isRead: false
-          });
-        }
-      } catch (notifError) {
-        console.error("Error creating notifications for finance:", notifError);
-      }
-
-      // Send email to supplier
-      if (supplier?.email) {
-        try {
-          const { emailQueueService } = await import('./emailQueue');
-          await emailQueueService.sendEmailImmediately({
-            to: supplier.email,
-            emailType: 'emergency_po',
-            entityId: emergencyPo.id,
-            createdBy: req.user.id,
-            subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
-            text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
-            html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
-                  <h1 style="margin: 0;">⚠️ EMERGENCY BREAKDOWN ORDER</h1>
-                </div>
-                
-                <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
-                  <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
-                  
-                  <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
-                    </tr>
-                    <tr>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
-                    </tr>
-                  </table>
-                  
-                  <div style="background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 5px; margin: 20px 0;">
-                    <p style="margin: 0; color: #92400e;"><strong>⚡ URGENT:</strong> This is an emergency breakdown order. Please respond immediately and proceed with repairs.</p>
-                  </div>
-                  
-                  <p style="color: #6b7280; font-size: 14px;">Please quote this PO number on all correspondence and invoices.</p>
-                </div>
-                
-                <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
-                  <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
-                </div>
-              </div>
-            `
-          });
-          console.log(`Emergency PO ${emergencyPo.epoNumber} email sent to supplier: ${supplier.email}`);
-        } catch (emailError) {
-          console.error("Error sending emergency PO email to supplier:", emailError);
-        }
-      }
-
-      // Broadcast WebSocket update
-      try {
-        if ((global as any).broadcast) {
-          (global as any).broadcast({
-            type: 'EMERGENCY_PO_CREATED',
-            data: emergencyPo
-          });
-        }
-      } catch (wsError) {
-        console.error("Error broadcasting WebSocket update:", wsError);
-      }
-
+      // Respond straight away; logging, notifications, the supplier email and the broadcast
+      // run in the background so the user is never waiting on SMTP.
       res.status(201).json(emergencyPo);
+
+      void (async () => {
+        // Log the emergency PO creation to system logs
+        try {
+          await storage.createSystemLog({
+            userId: userId,
+            userName: createdByName,
+            userEmail: user?.email,
+            action: 'emergency_po_created',
+            entityType: 'emergency_po',
+            entityId: emergencyPo.id,
+            entityNumber: emergencyPo.epoNumber,
+            details: {
+              projectName: project?.name,
+              supplierName: supplier?.name,
+              plantAsset,
+              breakdownDescription,
+              estimatedCost
+            },
+            ipAddress: req.ip || 'unknown',
+            userAgent: req.headers['user-agent'] || undefined
+          });
+        } catch (logError) {
+          console.error("Error logging emergency PO creation:", logError);
+        }
+
+        // Create notification for all finance users
+        try {
+          const financeUsers = await storage.getUsersByRole('finance');
+          const adminUsers = await storage.getUsersByRole('admin');
+          const allFinanceUsers = [...financeUsers, ...adminUsers];
+
+          await Promise.all(allFinanceUsers.map((financeUser) =>
+            storage.createNotification({
+              userId: financeUser.id,
+              type: 'emergency_po_created',
+              title: 'Emergency PO Created',
+              message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
+              actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
+              isRead: false
+            })
+          ));
+        } catch (notifError) {
+          console.error("Error creating notifications for finance:", notifError);
+        }
+
+        // Send email to supplier
+        if (supplier?.email) {
+          try {
+            const { emailQueueService } = await import('./emailQueue');
+            await emailQueueService.sendEmailImmediately({
+              to: supplier.email,
+              emailType: 'emergency_po',
+              entityId: emergencyPo.id,
+              createdBy: req.user.id,
+              subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+              text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
+              html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                  <div style="background-color: #dc2626; color: white; padding: 20px; text-align: center;">
+                    <h1 style="margin: 0;">⚠️ EMERGENCY BREAKDOWN ORDER</h1>
+                  </div>
+                
+                  <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
+                    <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
+                  
+                    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(plantAsset)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Description:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(breakdownDescription)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
+                        <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
+                      </tr>
+                    </table>
+                  
+                    <div style="background-color: #fef3c7; border: 1px solid #f59e0b; padding: 15px; border-radius: 5px; margin: 20px 0;">
+                      <p style="margin: 0; color: #92400e;"><strong>⚡ URGENT:</strong> This is an emergency breakdown order. Please respond immediately and proceed with repairs.</p>
+                    </div>
+                  
+                    <p style="color: #6b7280; font-size: 14px;">Please quote this PO number on all correspondence and invoices.</p>
+                  </div>
+                
+                  <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
+                    <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
+                  </div>
+                </div>
+              `
+            });
+            console.log(`Emergency PO ${emergencyPo.epoNumber} email sent to supplier: ${supplier.email}`);
+          } catch (emailError) {
+            console.error("Error sending emergency PO email to supplier:", emailError);
+          }
+        }
+
+        // Broadcast WebSocket update
+        try {
+          if ((global as any).broadcast) {
+            (global as any).broadcast({
+              type: 'EMERGENCY_PO_CREATED',
+              data: emergencyPo
+            });
+          }
+        } catch (wsError) {
+          console.error("Error broadcasting WebSocket update:", wsError);
+        }
+      })().catch((err) => console.error("Emergency PO background tasks failed:", err));
     } catch (error) {
       console.error("Error creating emergency PO:", error);
       res.status(500).json({ message: "Failed to create emergency PO" });
