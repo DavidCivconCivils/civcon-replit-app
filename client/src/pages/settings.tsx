@@ -44,7 +44,7 @@ export default function Settings() {
   const canEditCompany = can("company_settings.manage");
   const canManagePermissions = can("permissions.manage");
 
-  const { data: company, isLoading: companyLoading } = useQuery<CompanySettings>({
+  const { data: company, isLoading: companyLoading, isError: companyError, refetch: refetchCompany } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
     enabled: !!user && canEditCompany,
   });
@@ -217,7 +217,14 @@ export default function Settings() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {companyLoading || !companyForm ? (
+            {companyError ? (
+              <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
+                <span className="text-destructive">
+                  Could not load company details. If this is a new update, run <code>npm run db:push</code> so the database has the new table.
+                </span>
+                <Button size="sm" variant="outline" onClick={() => refetchCompany()}>Try again</Button>
+              </div>
+            ) : companyLoading || !companyForm ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading…
               </div>
