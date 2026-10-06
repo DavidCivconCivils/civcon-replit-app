@@ -6,6 +6,7 @@ import { registerRoutes } from "./routes";
 // MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
+import { ensureTables } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -107,6 +108,9 @@ app.use((req, res, next) => {
   console.log('[boot] importing email queue service...');
   await import("./emailQueue");
   console.log("Email queue service initialized");
+
+  console.log('[boot] ensuring settings tables exist...');
+  await ensureTables();
 
   console.log('[boot] registering routes...');
   const server = await registerRoutes(app);
