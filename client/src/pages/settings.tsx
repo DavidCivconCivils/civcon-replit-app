@@ -220,7 +220,7 @@ export default function Settings() {
             {companyError ? (
               <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
                 <span className="text-destructive">
-                  Could not load company details. If this is a new update, run <code>npm run db:push</code> so the database has the new table.
+                  Could not load company details. This usually means the database has not been updated with the latest tables yet. Ask whoever manages the database to apply the schema update for this environment.
                 </span>
                 <Button size="sm" variant="outline" onClick={() => refetchCompany()}>Try again</Button>
               </div>
