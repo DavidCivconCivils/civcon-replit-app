@@ -177,8 +177,15 @@ export function getCertificationStatus(cert: { status: string; expiryDate: strin
   
   const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
   if (expiryDate <= thirtyDaysFromNow) return 'Expiring Soon';
-  
+
   return 'Valid';
+}
+
+// Leavers are marked inactive — hide their expired/non-compliant items from the training matrix
+export function isVisibleInTrainingMatrix(cert: { status: string; expiryDate: string; employee?: { status?: string } | null }): boolean {
+  if (!cert.employee || cert.employee.status === 'active') return true;
+  const status = getCertificationStatus(cert);
+  return status !== 'Expired' && status !== 'Revoked' && status !== 'Suspended';
 }
 
 export function getCertificationStatusConfig(status: CertificationStatus): {

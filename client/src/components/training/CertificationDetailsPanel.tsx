@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
+import { isVisibleInTrainingMatrix } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -65,10 +66,11 @@ export default function CertificationDetailsPanel({
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
 
-  const { data: employeeCertifications = [] } = useQuery<EmployeeCertificationWithEmployee[]>({
+  const { data: allEmployeeCertifications = [] } = useQuery<EmployeeCertificationWithEmployee[]>({
     queryKey: [`/api/training/certification-types/${certificationType?.id}/employees`],
     enabled: !!certificationType?.id && isOpen,
   });
+  const employeeCertifications = allEmployeeCertifications.filter(isVisibleInTrainingMatrix);
 
   const deleteMutation = useMutation({
     mutationFn: async (certId: number) => {

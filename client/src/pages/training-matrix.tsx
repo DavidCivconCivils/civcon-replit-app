@@ -5,7 +5,7 @@ import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCir
 import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { getCertificationStatus } from "@/lib/utils";
+import { getCertificationStatus, isVisibleInTrainingMatrix } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -83,9 +83,10 @@ export default function TrainingMatrix() {
     queryKey: ["/api/training/employees"],
   });
 
-  const { data: certifications = [], isLoading: isLoadingCerts } = useQuery<EmployeeCertification[]>({
+  const { data: allCertifications = [], isLoading: isLoadingCerts } = useQuery<EmployeeCertification[]>({
     queryKey: ["/api/training/certifications"],
   });
+  const certifications = allCertifications.filter(isVisibleInTrainingMatrix);
 
   const { data: certificationTypes = [], isLoading: isLoadingTypes } = useQuery<CertificationType[]>({
     queryKey: ["/api/training/certification-types"],
