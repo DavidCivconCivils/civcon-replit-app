@@ -30,9 +30,10 @@ import { companySettingsUpdateSchema, supplierDepots, emailLogs, emailTracking, 
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
-import { checkAndSendExpiryReminders } from "./complianceReminders";
+import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
 import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
+import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
@@ -133,6 +134,12 @@ async function loadDeliveryAddressRecord(
   }
 }
 
+// Site managers rank one above requesters, so they also get requester-targeted updates.
+function changelogTargetsRole(affectedRoles: string[], role: string): boolean {
+  return affectedRoles.includes('all') || affectedRoles.includes(role) ||
+    (role === 'site_manager' && affectedRoles.includes('requester'));
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Add error logging middleware before all routes
   app.use(ErrorLogger.responseLogger());
@@ -221,7 +228,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!requireCronSecret(req, res)) return;
     try {
       const result = await checkAndSendExpiryReminders();
-      res.json({ ok: true, ...result });
+      const expiredCards = await sendExpiredCardAlerts();
+      res.json({ ok: true, ...result, expiredCards });
     } catch (err) {
       console.error('[cron] compliance reminders failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -4629,7 +4637,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           : log.affectedRoles || ["admin", "finance", "requester"]
       })).filter(log => 
         // Filter by user role
-        log.affectedRoles.includes(userRole) || log.affectedRoles.includes('all')
+        changelogTargetsRole(log.affectedRoles, userRole)
       );
 
       res.json(logsWithReadStatus);
@@ -4863,7 +4871,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Get all users with affected roles
       const allUsers = await db.select().from(users);
       const targetUsers = allUsers.filter(user => 
-        affectedRoles.includes(user.role) || affectedRoles.includes('all')
+        changelogTargetsRole(affectedRoles, user.role)
       );
 
       if (targetUsers.length === 0) {
@@ -5803,6 +5811,27 @@ All updates are now active in your Civcon Office system.
       console.error("Failed to delete certification:", error);
       await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
       res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+
+  // Training Matrix - bulk import of operatives' cards/tickets from CSV or Excel.
+  // dryRun=true returns the preview; dryRun=false applies it in one transaction.
+  app.post('/api/training/import', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!(await can(req.user, 'training.manage'))) {
+        return res.status(403).json({ message: "You don't have permission to import certifications" });
+      }
+
+      const request = trainingImportRequestSchema.parse(req.body);
+      const summary = await runTrainingImport(db, request, format(new Date(), 'yyyy-MM-dd'));
+      res.json(summary);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Failed to import certifications:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to import certifications" });
     }
   });
 

@@ -2,11 +2,13 @@ import { useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Link } from "wouter";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight, Plus, Download, LayoutDashboard, Mail } from "lucide-react";
+import { format } from "date-fns";
+import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight, Plus, Download, LayoutDashboard, Mail, Upload } from "lucide-react";
 import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/utils";
+import { TRAINING_REPORT_HEADERS, daysBetween, toCsv } from "@shared/trainingImport";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +38,7 @@ import AddCertificationModal from "@/components/training/AddCertificationModal";
 import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
 import CertificationDetailsPanel from "@/components/training/CertificationDetailsPanel";
 import EditCertificationModal from "@/components/training/EditCertificationModal";
+import ImportCertificationsModal from "@/components/training/ImportCertificationsModal";
 import { ExpiryDateDisplay } from "@/components/training/ExpiryDateDisplay";
 
 type Employee = {
@@ -85,6 +88,7 @@ export default function TrainingMatrix() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
   const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [isEmployeeDetailsOpen, setIsEmployeeDetailsOpen] = useState(false);
   const [selectedCertType, setSelectedCertType] = useState<CertificationType | null>(null);
@@ -112,6 +116,8 @@ export default function TrainingMatrix() {
         setActiveView={setActiveView}
         onAddTraining={() => setIsAddCertificationModalOpen(true)}
         onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+        onImport={() => setIsImportModalOpen(true)}
+        employees={employees}
         certifications={certifications}
       />
       
@@ -186,6 +192,11 @@ export default function TrainingMatrix() {
         onClose={() => setIsAddCertificationModalOpen(false)}
       />
 
+      <ImportCertificationsModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+      />
+
       <EmployeeDetailsPanel
         employee={selectedEmployee}
         certifications={certifications}
@@ -217,36 +228,49 @@ export default function TrainingMatrix() {
   );
 }
 
-function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, certifications }: {
+function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, onImport, employees, certifications }: {
   activeView: ActiveView;
   setActiveView: (view: ActiveView) => void;
   onAddTraining: () => void;
   onAddEmployee: () => void;
+  onImport: () => void;
+  employees: Employee[];
   certifications: EmployeeCertification[];
 }) {
   const { can } = usePermissions();
   const canManageTraining = can("training.manage");
 
+  // Same columns the import accepts, so the report can be edited and re-imported.
   const handleGenerateReport = () => {
-    const headers = ['Employee Name', 'Scheme', 'Category', 'Status', 'Expiry Date'];
-    const rows = certifications.map(cert => [
-      `${cert.employee.firstName} ${cert.employee.lastName}`,
-      cert.certificationType?.scheme || '',
-      cert.certificationType?.category || '',
-      getCertificationStatus(cert),
-      cert.expiryDate
-    ]);
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const roles = new Map(employees.map(emp => [emp.id, emp.role]));
+    const rows = certifications
+      .map(cert => [
+        `${cert.employee?.firstName ?? ''} ${cert.employee?.lastName ?? ''}`.trim(),
+        roles.get(cert.employeeId) || '',
+        cert.certificationType?.scheme || '',
+        cert.certificationType?.category || '',
+        cert.certificationType?.variant || '',
+        cert.certificateNumber || '',
+        cert.issueDate,
+        cert.expiryDate,
+        getCertificationStatus(cert),
+        daysBetween(today, cert.expiryDate),
+        cert.notes || '',
+      ])
+      .sort((a, b) =>
+        String(a[0]).localeCompare(String(b[0])) ||
+        String(a[2]).localeCompare(String(b[2])) ||
+        String(a[3]).localeCompare(String(b[3]))
+      );
 
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    ].join('\n');
+    const csvContent = toCsv([[...TRAINING_REPORT_HEADERS], ...rows]);
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'training-matrix-report.csv';
+    link.download = `training-matrix-report-${today}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -276,6 +300,12 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, c
           {canManageTraining && (
           <Button size="sm" variant="outline" onClick={onAddTraining} data-testid="button-add-training">
             Add certification
+          </Button>
+          )}
+          {canManageTraining && (
+          <Button size="sm" variant="outline" onClick={onImport} data-testid="button-import-certifications">
+            <Upload className="h-4 w-4 mr-1.5" />
+            Import cards
           </Button>
           )}
           <DropdownMenu>

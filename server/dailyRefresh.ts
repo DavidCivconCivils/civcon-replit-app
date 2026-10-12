@@ -1,7 +1,9 @@
 import { storage } from "./storage";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
+import { sendExpiredCardAlerts } from "./complianceReminders";
 
-// In-process daily refresh of MOT data and training matrix statuses. This runs
+// In-process daily refresh of MOT data and training matrix statuses, plus the
+// daily expired-cards alert (sent at most once a day). This runs
 // independently of the external cron endpoints (which remain as an extra
 // trigger) so the data refreshes every day even if the cron is not firing.
 // Both jobs are idempotent, so running alongside the cron is harmless.
@@ -50,6 +52,8 @@ export async function runDailyRefresh(): Promise<void> {
   } catch (err) {
     console.error("[DailyRefresh] Training matrix refresh failed:", err);
   }
+  // Never throws; de-duplicated so it is sent at most once a day.
+  await sendExpiredCardAlerts();
 }
 
 function msUntilNextRun(): number {
