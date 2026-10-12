@@ -28,7 +28,7 @@ import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/sc
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
-import { checkAndSendExpiryReminders } from "./complianceReminders";
+import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 
@@ -142,7 +142,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (!requireCronSecret(req, res)) return;
     try {
       const result = await checkAndSendExpiryReminders();
-      res.json({ ok: true, ...result });
+      const expiredCards = await sendExpiredCardAlerts();
+      res.json({ ok: true, ...result, expiredCards });
     } catch (err) {
       console.error('[cron] compliance reminders failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
