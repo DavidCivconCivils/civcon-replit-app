@@ -30,6 +30,7 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders } from "./complianceReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
+import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -5643,6 +5644,27 @@ All updates are now active in your Civcon Office system.
       console.error("Failed to delete certification:", error);
       await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
       res.status(500).json({ message: "Failed to delete certification" });
+    }
+  });
+
+  // Training Matrix - bulk import of operatives' cards/tickets from CSV or Excel.
+  // dryRun=true returns the preview; dryRun=false applies it in one transaction.
+  app.post('/api/training/import', isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+        return res.status(403).json({ message: "Only admin users can import certifications" });
+      }
+
+      const request = trainingImportRequestSchema.parse(req.body);
+      const summary = await runTrainingImport(db, request, format(new Date(), 'yyyy-MM-dd'));
+      res.json(summary);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Failed to import certifications:", error);
+      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
+      res.status(500).json({ message: "Failed to import certifications" });
     }
   });
 
