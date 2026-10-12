@@ -30,6 +30,8 @@ const app = express();
 // Value of 1 means "trust first proxy only" - revisit if infrastructure changes
 app.set("trust proxy", 1);
 
+// Card/ticket imports can carry a few thousand rows, more than the 100kb default.
+app.use('/api/training/import', express.json({ limit: '5mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

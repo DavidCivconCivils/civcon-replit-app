@@ -1,8 +1,10 @@
 import { storage } from "./storage";
 import { sendEmail } from "./email";
 import { db } from "./db";
-import { emailLogs } from "@shared/schema";
+import { emailLogs, emailQueue } from "@shared/schema";
 import { and, eq, gte } from "drizzle-orm";
+import { format } from "date-fns";
+import { buildExpiredCardsEmail, type ExpiredCard } from "./trainingExpiryEmail";
 
 function daysUntil(dateVal: string | Date): number {
   const today = new Date();
@@ -259,6 +261,105 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
   } catch (error) {
     console.error("[Compliance] Error in checkAndSendExpiryReminders:", error);
     return { emailsSent: 0, docsFound: 0 };
+  }
+}
+
+const EXPIRED_CARDS_EMAIL_TYPE = 'training_expiry_alert';
+
+/**
+ * Daily alert listing every operative with an expired card or ticket, sent to
+ * active users with the project manager, contracts manager or site manager role.
+ * Only active employees are included: setting someone to Inactive (they've
+ * left the business) stops them being reported.
+ */
+type ExpiredCardAlertResult = { emailsSent: number; operatives: number; expiredCards: number; recipients: number };
+let expiredCardAlertsInFlight: Promise<ExpiredCardAlertResult> | null = null;
+
+export function sendExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
+  // The startup run, the daily timer and the cron endpoint can overlap; share
+  // one run so the once-a-day check can't race and send twice.
+  expiredCardAlertsInFlight ??= runExpiredCardAlerts().finally(() => {
+    expiredCardAlertsInFlight = null;
+  });
+  return expiredCardAlertsInFlight;
+}
+
+async function runExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
+  const none = { emailsSent: 0, operatives: 0, expiredCards: 0, recipients: 0 };
+  try {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    // Once a day, even if the cron fires more than once. Sent emails leave the
+    // queue for email_logs, so check both.
+    const [queued, sent] = await Promise.all([
+      db.select({ id: emailQueue.id }).from(emailQueue)
+        .where(and(eq(emailQueue.emailType, EXPIRED_CARDS_EMAIL_TYPE), gte(emailQueue.createdAt, startOfToday))).limit(1),
+      db.select({ id: emailLogs.id }).from(emailLogs)
+        .where(and(eq(emailLogs.emailType, EXPIRED_CARDS_EMAIL_TYPE), gte(emailLogs.sentAt, startOfToday))).limit(1),
+    ]);
+    if (queued.length > 0 || sent.length > 0) {
+      console.log("[Expired cards] Alert already sent today — skipping.");
+      return none;
+    }
+
+    const [certifications, employees, projectManagers, contractsManagers, siteManagers] = await Promise.all([
+      storage.getActiveEmployeeCertificationsForCalendar(),
+      storage.getEmployees(),
+      storage.getUsersByRole("project_manager"),
+      storage.getUsersByRole("contracts_manager"),
+      storage.getUsersByRole("site_manager"),
+    ]);
+
+    const roles = new Map(employees.map(e => [e.id, e.role]));
+    const seen = new Set<string>();
+    const expiredCards: ExpiredCard[] = [];
+    for (const c of certifications) {
+      if (!c.employee || !c.expiryDate || c.expiryDate >= today) continue;
+      // Duplicate rows with the same latest expiry should only be listed once.
+      const key = `${c.employeeId}:${c.certificationTypeId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      expiredCards.push({
+        employeeId: c.employeeId,
+        employeeName: `${c.employee.firstName} ${c.employee.lastName}`.trim(),
+        jobRole: roles.get(c.employeeId) ?? null,
+        phone: c.employee.phone,
+        certificationName: c.certificationType?.name || "Certification",
+        cardNumber: c.certificateNumber,
+        expiryDate: c.expiryDate,
+      });
+    }
+
+    const email = buildExpiredCardsEmail(expiredCards, today);
+    if (!email) {
+      console.log("[Expired cards] No active operatives with expired cards — no email sent.");
+      return none;
+    }
+
+    const recipients = Array.from(new Set(
+      [...projectManagers, ...contractsManagers, ...siteManagers]
+        .map(r => r.email?.trim().toLowerCase())
+        .filter(Boolean) as string[]
+    ));
+    if (recipients.length === 0) {
+      console.log("[Expired cards] No project managers, contracts managers or site managers with an email address to notify.");
+      return { ...none, operatives: email.operativeCount, expiredCards: email.cardCount };
+    }
+
+    let emailsSent = 0;
+    for (const to of recipients) {
+      const result = await sendEmail({ to, subject: email.subject, text: email.text, html: email.html, emailType: EXPIRED_CARDS_EMAIL_TYPE });
+      if (result.success) emailsSent++;
+      else console.error(`[Expired cards] Failed to send alert to ${to}:`, result.error);
+    }
+
+    console.log(`[Expired cards] Alert sent to ${emailsSent}/${recipients.length} recipients — ${email.operativeCount} operatives, ${email.cardCount} expired cards.`);
+    return { emailsSent, operatives: email.operativeCount, expiredCards: email.cardCount, recipients: recipients.length };
+  } catch (error) {
+    console.error("[Expired cards] Error in sendExpiredCardAlerts:", error);
+    return none;
   }
 }
 

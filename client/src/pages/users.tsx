@@ -78,7 +78,7 @@ const userFormSchema = z.object({
   email: z.string().email({ message: "Please enter a valid email address" }),
   firstName: z.string().min(1, { message: "First name is required" }),
   lastName: z.string().min(1, { message: "Last name is required" }),
-  role: z.enum(["admin", "finance", "contracts_manager", "financial_controller", "requester", "project_manager"], {
+  role: z.enum(["admin", "finance", "contracts_manager", "financial_controller", "requester", "project_manager", "site_manager"], {
     required_error: "Please select a role",
   }),
   password: z.string().optional(),
@@ -252,7 +252,7 @@ export default function UsersPage() {
       email: user.email,
       firstName: user.firstName || "",
       lastName: user.lastName || "",
-      role: user.role as "admin" | "finance" | "contracts_manager" | "requester" | "project_manager",
+      role: user.role as "admin" | "finance" | "contracts_manager" | "requester" | "project_manager" | "site_manager",
       password: "",
       confirmPassword: "",
     });
@@ -307,6 +307,7 @@ export default function UsersPage() {
       case "financial_controller": return "Financial Controller";
       case "requester": return "Requester";
       case "project_manager": return "Project Manager";
+      case "site_manager": return "Site Manager";
       default: return role;
     }
   };
@@ -466,6 +467,8 @@ export default function UsersPage() {
                                 ? "bg-indigo-100 text-indigo-800"
                                 : user.role === "project_manager"
                                 ? "bg-teal-100 text-teal-800"
+                                : user.role === "site_manager"
+                                ? "bg-amber-100 text-amber-800"
                                 : "bg-green-100 text-green-800"
                             }`} data-testid={`text-role-${user.id}`}>
                               {getRoleDisplay(user.role)}
@@ -598,6 +601,8 @@ export default function UsersPage() {
                                   ? "bg-indigo-100 text-indigo-800"
                                   : user.role === "project_manager"
                                   ? "bg-teal-100 text-teal-800"
+                                  : user.role === "site_manager"
+                                  ? "bg-amber-100 text-amber-800"
                                   : "bg-green-100 text-green-800"
                               }`} data-testid={`text-role-${user.id}`}>
                                 {getRoleDisplay(user.role)}
@@ -914,6 +919,7 @@ export default function UsersPage() {
                         <SelectItem value="contracts_manager">Contracts Manager</SelectItem>
                         <SelectItem value="financial_controller">Financial Controller</SelectItem>
                         <SelectItem value="project_manager">Project Manager</SelectItem>
+                        <SelectItem value="site_manager">Site Manager</SelectItem>
                         <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>
                     </Select>

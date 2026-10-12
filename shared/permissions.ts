@@ -11,6 +11,7 @@ export const ROLES = [
   "contracts_manager",
   "financial_controller",
   "project_manager",
+  "site_manager",
   "requester",
   "compliance",
 ] as const;
@@ -36,6 +37,10 @@ export const ROLE_META: Record<Role, { label: string; description: string }> = {
   project_manager: {
     label: "Project Manager",
     description: "Runs projects and the training matrix, and raises requisitions for their sites.",
+  },
+  site_manager: {
+    label: "Site Manager",
+    description: "One level above Requester: everything a requester can do, plus the daily expired-cards alert.",
   },
   requester: {
     label: "Requester",
@@ -126,7 +131,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "purchase_orders.issue", module: "Purchase orders", label: "Issue purchase orders", description: "Issue pending purchase orders.", defaults: FINANCE_SIDE },
   { key: "purchase_orders.edit", module: "Purchase orders", label: "Edit purchase orders", description: "Change purchase order details.", defaults: FINANCE_SIDE },
   { key: "purchase_orders.delete", module: "Purchase orders", label: "Delete purchase orders", description: "Permanently remove purchase orders.", defaults: ["admin", "financial_controller"] },
-  { key: "purchase_orders.email", module: "Purchase orders", label: "Email purchase orders", description: "Send purchase orders to suppliers and see email status.", defaults: MANAGEMENT.concat("requester") },
+  { key: "purchase_orders.email", module: "Purchase orders", label: "Email purchase orders", description: "Send purchase orders to suppliers and see email status.", defaults: MANAGEMENT.concat("site_manager", "requester") },
   { key: "purchase_orders.export", module: "Purchase orders", label: "Export purchase orders", description: "Export item lists and WCS files.", defaults: MANAGEMENT },
   { key: "purchase_orders.audit_trail", module: "Purchase orders", label: "View purchase order audit trail", description: "See the history of changes to purchase orders.", defaults: ["admin"] },
 
