@@ -107,6 +107,12 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   return excelBuffer;
 }
 
+// Site managers rank one above requesters, so they also get requester-targeted updates.
+function changelogTargetsRole(affectedRoles: string[], role: string): boolean {
+  return affectedRoles.includes('all') || affectedRoles.includes(role) ||
+    (role === 'site_manager' && affectedRoles.includes('requester'));
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Add error logging middleware before all routes
   app.use(ErrorLogger.responseLogger());
@@ -3260,7 +3266,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
+      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'site_manager' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
         return res.status(403).json({ message: "Access denied" });
       }
 
@@ -4471,7 +4477,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           : log.affectedRoles || ["admin", "finance", "requester"]
       })).filter(log => 
         // Filter by user role
-        log.affectedRoles.includes(userRole) || log.affectedRoles.includes('all')
+        changelogTargetsRole(log.affectedRoles, userRole)
       );
 
       res.json(logsWithReadStatus);
@@ -4705,7 +4711,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Get all users with affected roles
       const allUsers = await db.select().from(users);
       const targetUsers = allUsers.filter(user => 
-        affectedRoles.includes(user.role) || affectedRoles.includes('all')
+        changelogTargetsRole(affectedRoles, user.role)
       );
 
       if (targetUsers.length === 0) {

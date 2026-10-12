@@ -195,6 +195,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                  user?.role === 'finance' ? 'Finance Team' :
                  user?.role === 'contracts_manager' ? 'Contracts Manager' :
                  user?.role === 'project_manager' ? 'Project Manager' :
+                 user?.role === 'site_manager' ? 'Site Manager' :
                  user?.role === 'financial_controller' ? 'Financial Controller' :
                  user?.role === 'compliance' ? 'Compliance' :
                  'Requester'}

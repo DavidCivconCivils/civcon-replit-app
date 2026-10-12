@@ -268,8 +268,7 @@ const EXPIRED_CARDS_EMAIL_TYPE = 'training_expiry_alert';
 
 /**
  * Daily alert listing every operative with an expired card or ticket, sent to
- * project managers, contracts managers and site managers (training-matrix
- * employees whose job role is "Site Manager" and who have an email address).
+ * active users with the project manager, contracts manager or site manager role.
  * Only active employees are included: setting someone to Inactive (they've
  * left the business) stops them being reported.
  */
@@ -293,11 +292,12 @@ export async function sendExpiredCardAlerts(): Promise<{ emailsSent: number; ope
       return none;
     }
 
-    const [certifications, employees, projectManagers, contractsManagers] = await Promise.all([
+    const [certifications, employees, projectManagers, contractsManagers, siteManagers] = await Promise.all([
       storage.getActiveEmployeeCertificationsForCalendar(),
       storage.getEmployees(),
       storage.getUsersByRole("project_manager"),
       storage.getUsersByRole("contracts_manager"),
+      storage.getUsersByRole("site_manager"),
     ]);
 
     const roles = new Map(employees.map(e => [e.id, e.role]));
@@ -326,7 +326,6 @@ export async function sendExpiredCardAlerts(): Promise<{ emailsSent: number; ope
       return none;
     }
 
-    const siteManagers = employees.filter(e => e.status === 'active' && /site\s*manager/i.test(e.role ?? '') && e.email);
     const recipients = Array.from(new Set(
       [...projectManagers, ...contractsManagers, ...siteManagers]
         .map(r => r.email?.trim().toLowerCase())
