@@ -15,7 +15,7 @@ function htmlEscape(str: string): string {
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -29,6 +29,7 @@ import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
+import { getReportSettings, saveReportSettings } from "./reportSettings";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 
@@ -212,6 +213,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error in session heartbeat:", error);
       res.status(500).json({ message: "Failed to extend session" });
+    }
+  });
+
+  // Report email settings (admin only): who receives the compliance report and expired-cards alert
+  app.get('/api/settings/reports', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ message: "Unauthorized access" });
+    try {
+      res.json(await getReportSettings());
+    } catch (error) {
+      console.error("Error fetching report settings:", error);
+      res.status(500).json({ message: "Failed to fetch report settings" });
+    }
+  });
+
+  app.put('/api/settings/reports', isAuthenticated, async (req: any, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ message: "Unauthorized access" });
+    const parsed = updateReportSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid report settings" });
+    }
+    try {
+      await saveReportSettings(parsed.data, req.user.id);
+      res.json(await getReportSettings());
+    } catch (error) {
+      console.error("Error saving report settings:", error);
+      res.status(500).json({ message: "Failed to save report settings" });
     }
   });
 

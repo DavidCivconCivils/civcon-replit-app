@@ -116,10 +116,12 @@ export default function Header() {
                     <UserIcon className="mr-2 icon-responsive-sm" />
                     <span className="text-responsive-xs">Profile</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer">
-                    <Settings className="mr-2 icon-responsive-sm" />
-                    <span className="text-responsive-xs">Settings</span>
-                  </DropdownMenuItem>
+                  {user.role === "admin" && (
+                    <DropdownMenuItem className="cursor-pointer" onClick={() => setLocation("/settings")}>
+                      <Settings className="mr-2 icon-responsive-sm" />
+                      <span className="text-responsive-xs">Settings</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="cursor-pointer text-destructive focus:text-destructive"
