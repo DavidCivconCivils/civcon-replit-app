@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Requisition, Project, Supplier } from "@shared/schema";
 import RequisitionForm from "@/components/requisitions/RequisitionForm";
@@ -57,7 +57,8 @@ function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }
 }
 
 export default function Requisitions() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const [showForm, setShowForm] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
@@ -105,7 +106,7 @@ export default function Requisitions() {
 
   // Check URL params
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const searchParams = new URLSearchParams(search);
     
     // Check if we should show the form
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
@@ -128,7 +129,7 @@ export default function Requisitions() {
     } else {
       setProjectFilter(null);
     }
-  }, [location, setLocation]);
+  }, [search, setLocation]);
 
   // Build query parameters for pagination
   const queryParams = new URLSearchParams();

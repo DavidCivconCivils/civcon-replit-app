@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
@@ -42,7 +42,8 @@ type SupplierWithCreator = Supplier & {
 };
 
 export default function Suppliers() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -67,12 +68,12 @@ export default function Suppliers() {
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const searchParams = new URLSearchParams(search);
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
       setIsFormOpen(true);
       setLocation('/suppliers', { replace: true });
     }
-  }, [location, setLocation]);
+  }, [search, setLocation]);
 
   // Fetch suppliers with search support
   const { data: suppliers, isLoading, isError, error, refetch } = useQuery<SupplierWithCreator[]>({
@@ -522,7 +523,7 @@ export default function Suppliers() {
             {/* Mobile: Horizontal snap-scroll (no wrapping, 32px chip height) */}
             <div className="md:hidden">
               <div className="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
-                <span className="text-sm text-muted-foreground font-medium flex-shrink-0">Filters:</span>
+                <span className="text-sm text-muted-foreground font-medium flex-shrink-0 snap-start">Filters:</span>
                 {['Recently added', 'Active', 'Archived'].map(filter => (
                   <button
                     key={filter}
