@@ -22,6 +22,7 @@ import Reports from "@/pages/reports";
 import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
 import UsersPage from "@/pages/users";
+import SettingsPage from "@/pages/settings";
 import TrainingMatrix from "@/pages/training-matrix";
 import FleetPage from "@/pages/fleet";
 import Compliance from "@/pages/compliance";
@@ -129,6 +130,12 @@ function Router() {
       <Route path="/users">
         <MainLayout>
           <ProtectedRoute component={UsersPage} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/settings">
+        <MainLayout>
+          <ProtectedRoute component={SettingsPage} />
         </MainLayout>
       </Route>
 

@@ -909,3 +909,39 @@ export const insertInsuranceDocumentSchema = createInsertSchema(insuranceDocumen
 
 export type InsuranceDocument = typeof insuranceDocuments.$inferSelect;
 export type InsertInsuranceDocument = z.infer<typeof insertInsuranceDocumentSchema>;
+
+// ── Report settings ─────────────────────────────────────────────────────────
+// Generic key/value store for admin-configurable settings.
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+export type AppSetting = typeof appSettings.$inferSelect;
+
+// The automated report emails whose recipients can be configured in Settings.
+export const REPORT_KEYS = ["compliance_report", "expired_cards_alert"] as const;
+export type ReportKey = typeof REPORT_KEYS[number];
+
+export const reportConfigSchema = z.object({
+  enabled: z.boolean(),
+  // Active users holding any of these roles receive the report.
+  roles: z.array(z.enum(USER_ROLES)),
+  // Extra addresses (people without a user account, e.g. a shared mailbox).
+  extraEmails: z.array(z.string().trim().toLowerCase().email("Invalid email address")).max(50),
+});
+export type ReportConfig = z.infer<typeof reportConfigSchema>;
+
+export const updateReportSettingsSchema = z.object({
+  compliance_report: reportConfigSchema,
+  expired_cards_alert: reportConfigSchema,
+});
+export type ReportSettings = z.infer<typeof updateReportSettingsSchema>;
+
+// Defaults match the recipients that were hardcoded before this was configurable.
+export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
+  compliance_report: { enabled: true, roles: ["admin", "finance"], extraEmails: [] },
+  expired_cards_alert: { enabled: true, roles: ["project_manager", "contracts_manager", "site_manager"], extraEmails: [] },
+};
