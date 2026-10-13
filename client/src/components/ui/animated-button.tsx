@@ -113,7 +113,7 @@ const AnimatedButton = React.forwardRef<HTMLButtonElement, AnimatedButtonProps>(
         )}
         
         <span className={cn(
-          "transition-opacity duration-200",
+          "inline-flex items-center justify-center gap-2 transition-opacity duration-200",
           (loading || success) && "opacity-0"
         )}>
           {children}

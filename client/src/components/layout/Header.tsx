@@ -107,7 +107,7 @@ export default function Header() {
                         {user.email}
                       </p>
                       <p className="text-xs text-muted-foreground capitalize">
-                        {user.role}
+                        {user.role.replace(/_/g, " ")}
                       </p>
                     </div>
                   </div>
