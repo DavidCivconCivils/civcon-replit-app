@@ -49,7 +49,6 @@ export default function Header() {
           <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground truncate flex-1 min-w-0 pr-2">
             <span className="hidden md:inline">Civcon Office Management</span>
             <span className="hidden sm:inline md:hidden">Civcon Office</span>
-            <span className="sm:hidden">Civcon</span>
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
             {canQuickCreate && (
@@ -57,11 +56,12 @@ export default function Header() {
                 size="sm"
                 onClick={() => setLocation(`${currentPath}?new=true`)}
                 className="mr-1"
+                aria-label={newAction!.label}
                 data-testid="button-header-new"
               >
                 <Plus className="h-4 w-4" />
-                <span className="hidden md:inline">{newAction!.label}</span>
-                <span className="md:hidden">New</span>
+                <span className="hidden lg:inline">{newAction!.label}</span>
+                <span className="hidden sm:inline lg:hidden">New</span>
               </Button>
             )}
             <OnlineIndicator />
@@ -71,7 +71,7 @@ export default function Header() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full text-muted-foreground h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" data-testid="button-help">
+                  <Button variant="ghost" size="icon" className="hidden sm:inline-flex rounded-full text-muted-foreground h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" data-testid="button-help">
                     <HelpCircle className="h-5 w-5 sm:h-6 sm:w-6" />
                   </Button>
                 </TooltipTrigger>
@@ -107,7 +107,7 @@ export default function Header() {
                         {user.email}
                       </p>
                       <p className="text-xs text-muted-foreground capitalize">
-                        {user.role}
+                        {user.role.replace(/_/g, " ")}
                       </p>
                     </div>
                   </div>

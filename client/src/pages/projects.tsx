@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Project } from "@shared/schema";
 import ProjectCard from "@/components/projects/ProjectCard";
 import ProjectForm from "@/components/projects/ProjectForm";
@@ -15,7 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Filter, Building2, FolderOpen, Clock, CheckCircle } from "lucide-react";
 
 export default function Projects() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("active");
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -24,13 +25,13 @@ export default function Projects() {
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const searchParams = new URLSearchParams(search);
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
       setIsFormOpen(true);
       // Clear the query parameter
       setLocation('/projects', { replace: true });
     }
-  }, [location, setLocation]);
+  }, [search, setLocation]);
 
   // Fetch projects
   const { data: projects, isLoading } = useQuery<Project[]>({

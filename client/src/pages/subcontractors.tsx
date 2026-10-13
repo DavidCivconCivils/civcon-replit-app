@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Subcontractor, SubcontractorCertification } from "@shared/schema";
 import { Button } from "@/components/ui/button";
@@ -25,16 +25,17 @@ export default function Subcontractors() {
   const [selectedSubcontractor, setSelectedSubcontractor] = useState<Subcontractor | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [viewCertificationsFor, setViewCertificationsFor] = useState<Subcontractor | null>(null);
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
 
   // Open the create form when navigated to with ?new=true (header quick-create).
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split("?")[1]);
+    const searchParams = new URLSearchParams(search);
     if (searchParams.get("new") === "true") {
       setShowForm(true);
       setLocation("/subcontractors", { replace: true });
     }
-  }, [location, setLocation]);
+  }, [search, setLocation]);
 
   // Check if user has admin/finance privileges
   const isFinanceOrAdmin = user?.role === 'finance' || user?.role === 'admin';
@@ -573,7 +574,7 @@ export default function Subcontractors() {
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="sr-only">
               {selectedSubcontractor ? 'Edit Subcontractor' : 'Add New Subcontractor'}
             </DialogTitle>
           </DialogHeader>

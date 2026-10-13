@@ -73,7 +73,7 @@ export function DropdownPortal({
   return createPortal(
     <div
       ref={dropdownRef}
-      className={`fixed bg-white border border-border rounded-lg shadow-xl overflow-y-auto ${className}`}
+      className={`fixed bg-card border border-border rounded-lg shadow-xl overflow-y-auto ${className}`}
       style={{
         top: position.top,
         left: position.left,

@@ -348,7 +348,7 @@ export default function FleetPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Total Fleet</CardTitle>
@@ -358,7 +358,7 @@ export default function FleetPage() {
           </CardContent>
         </Card>
 
-        <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50" : ""}>
+        <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40" : ""}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <XCircle className="h-4 w-4 text-red-600" />
@@ -371,7 +371,7 @@ export default function FleetPage() {
           </CardContent>
         </Card>
 
-        <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50" : ""}>
+        <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : ""}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-orange-500" />
@@ -398,8 +398,8 @@ export default function FleetPage() {
         </Card>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3">
+        <div className="relative w-full sm:w-auto flex-1 sm:min-w-[16rem] max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <input
             type="text"
@@ -417,7 +417,7 @@ export default function FleetPage() {
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {stats.motExpired > 0 && (
             <Button
               variant="outline"

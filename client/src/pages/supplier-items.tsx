@@ -501,7 +501,7 @@ export default function SupplierItems() {
               <div className="md:hidden">
                 <MobileCardList>
                   {filteredItems.map((item) => (
-                    <MobileCardItem key={item.id} className="bg-white border-border rounded-xl shadow-sm border">
+                    <MobileCardItem key={item.id} className="bg-card border-border rounded-xl shadow-sm border">
                       <div className="space-y-3">
                         <div className="flex justify-between items-start gap-3">
                           <div className="min-w-0">

@@ -77,8 +77,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       <div className="flex flex-col h-full">
         {/* Logo */}
         <div className="p-3 sm:p-4 flex items-center justify-center border-b border-sidebar-border">
-          <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
-          <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block text-white">Civcon Office</h1>
+          <img src={CivconLogo} alt="Civcon Office" className="h-6 md:h-8" />
+          <h1 className="text-lg md:text-xl font-bold ml-2 text-white">Civcon Office</h1>
         </div>
 
         {/* Navigation */}

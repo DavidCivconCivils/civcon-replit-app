@@ -14,7 +14,7 @@ const animatedButtonVariants = cva(
       variant: {
         default: "bg-blue-500 text-white hover:bg-blue-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg",
         destructive: "bg-red-500 text-white hover:bg-red-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg hover:animate-pulse",
-        outline: "border-2 border-border bg-white hover:bg-muted hover:shadow-lg hover:-translate-y-1 hover:scale-105 text-foreground rounded-full active:scale-95",
+        outline: "border-2 border-border bg-card hover:bg-muted hover:shadow-lg hover:-translate-y-1 hover:scale-105 text-foreground rounded-full active:scale-95",
         secondary: "bg-muted text-foreground hover:bg-muted hover:shadow-lg hover:-translate-y-1 hover:scale-105 rounded-xl font-medium active:scale-95 border border-border",
         ghost: "hover:bg-muted hover:text-foreground hover:shadow-md hover:scale-105 rounded-xl shadow-none active:scale-95",
         success: "bg-green-500 text-white hover:bg-green-600 hover:shadow-xl hover:-translate-y-1 hover:scale-105 rounded-full font-medium active:scale-95 shadow-lg",
@@ -113,7 +113,7 @@ const AnimatedButton = React.forwardRef<HTMLButtonElement, AnimatedButtonProps>(
         )}
         
         <span className={cn(
-          "transition-opacity duration-200",
+          "inline-flex items-center justify-center gap-2 transition-opacity duration-200",
           (loading || success) && "opacity-0"
         )}>
           {children}
