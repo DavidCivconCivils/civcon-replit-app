@@ -358,7 +358,7 @@ export default function FleetPage() {
           </CardContent>
         </Card>
 
-        <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50" : ""}>
+        <Card className={stats.motExpired > 0 ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40" : ""}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <XCircle className="h-4 w-4 text-red-600" />
@@ -371,7 +371,7 @@ export default function FleetPage() {
           </CardContent>
         </Card>
 
-        <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50" : ""}>
+        <Card className={stats.motDueSoon > 0 ? "border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : ""}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-orange-500" />

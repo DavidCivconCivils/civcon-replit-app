@@ -28,7 +28,7 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
 
   return (
     <Card 
-      className="group overflow-hidden flex flex-col cursor-pointer border-l-4 border-l-blue-500 bg-gradient-to-br from-white to-gray-50/30 card-hover"
+      className="group overflow-hidden flex flex-col cursor-pointer border-l-4 border-l-blue-500 bg-gradient-to-br from-card to-muted/30 card-hover"
       hover={true}
       interactive={true}
     >
@@ -79,9 +79,9 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
           )}
 
           {project.what3words && (
-            <div className="bg-blue-50 px-3 py-2 rounded-lg">
-              <div className="text-xs font-medium text-blue-700 mb-1">What3Words</div>
-              <div className="font-mono text-sm text-blue-800">{project.what3words}</div>
+            <div className="bg-blue-50 dark:bg-blue-950/40 px-3 py-2 rounded-lg">
+              <div className="text-xs font-medium text-blue-700 dark:text-blue-300 mb-1">What3Words</div>
+              <div className="font-mono text-sm text-blue-800 dark:text-blue-200">{project.what3words}</div>
             </div>
           )}
         </div>

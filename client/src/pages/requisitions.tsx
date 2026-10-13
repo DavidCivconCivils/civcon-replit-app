@@ -773,7 +773,7 @@ export default function Requisitions() {
                   <>
                     {/* Desktop Table */}
                     <div className="hidden sm:block">
-                      <ResponsiveTable>
+                      <ResponsiveTable className="[&_th]:md:!px-3 [&_td]:md:!px-3">
                         <ResponsiveTableHeader className="bg-muted/80">
                           <ResponsiveTableRow>
                             <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Requisition #</ResponsiveTableHeaderCell>
@@ -795,8 +795,8 @@ export default function Requisitions() {
                             return (
                               <ResponsiveTableRow key={req.id} className={`${borderClass} hover:bg-muted/50`}>
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-foreground text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive min-w-[160px] max-w-[240px]">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive min-w-[140px] max-w-[220px]">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -812,7 +812,7 @@ export default function Requisitions() {
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground">{formatDate(req.requestDate)}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground whitespace-nowrap">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-foreground">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential>
                                   <StatusBadge status={req.status} variant="compact" />

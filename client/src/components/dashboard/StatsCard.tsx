@@ -65,7 +65,7 @@ export function StatsCard({
               <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
                 <div 
                   className="font-bold text-foreground truncate" 
-                  style={{ fontSize: 'clamp(1.125rem, calc(1.4vw + 0.5rem), 1.75rem)' }}
+                  style={{ fontSize: 'clamp(1.125rem, calc(1vw + 0.625rem), 1.625rem)' }}
                   title={String(value)}
                 >
                   {value}
