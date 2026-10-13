@@ -460,7 +460,7 @@ export default function Requisitions() {
             {/* Desktop Filters - Refined Design */}
             <div className="hidden md:block bg-card rounded-xl shadow-sm border border-border p-5">
               <div className="flex flex-wrap justify-between items-center gap-x-6 gap-y-3">
-                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1 shrink-0">
+                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1 h-auto flex-wrap">
                   <TabsTrigger 
                     value="all" 
                     data-testid="tab-all"

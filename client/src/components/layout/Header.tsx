@@ -60,8 +60,8 @@ export default function Header() {
                 data-testid="button-header-new"
               >
                 <Plus className="h-4 w-4" />
-                <span className="hidden md:inline">{newAction!.label}</span>
-                <span className="hidden sm:inline md:hidden">New</span>
+                <span className="hidden lg:inline">{newAction!.label}</span>
+                <span className="hidden sm:inline lg:hidden">New</span>
               </Button>
             )}
             <OnlineIndicator />
