@@ -120,7 +120,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           const totalPrice = parseFloat(item.totalPrice || "0") || (quantity * unitPrice);
           
           return (
-            <div key={index} className="bg-white border border-border rounded-lg p-3">
+            <div key={index} className="bg-card border border-border rounded-lg p-3">
               <div className="flex justify-between items-start mb-2">
                 <span className="text-xs text-muted-foreground">#{index + 1}</span>
                 <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
@@ -158,7 +158,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
               <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Total</th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-border">
+          <tbody className="bg-card divide-y divide-border">
             {items.length > 0 ? (
               items.map((item, index) => (
                 <tr key={index}>

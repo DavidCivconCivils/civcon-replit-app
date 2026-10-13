@@ -404,8 +404,8 @@ export default function Requisitions() {
   return (
     <div className="space-y-5">
       {/* Enhanced Page Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
           {filteredProject && (
             <Button
               variant="ghost"
@@ -417,8 +417,8 @@ export default function Requisitions() {
               Back
             </Button>
           )}
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2">
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 {filteredProject ? `${filteredProject.name}` : 'Purchase Requisitions'}
               </h1>
@@ -442,7 +442,7 @@ export default function Requisitions() {
           </div>
         </div>
         <Button 
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg px-5 py-2.5 font-medium" 
+          className="shrink-0 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg px-5 py-2.5 font-medium" 
           onClick={handleShowForm}
         >
           <Plus className="h-4 w-4" />
@@ -458,13 +458,13 @@ export default function Requisitions() {
           {/* Tabs for filtering by status */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             {/* Desktop Filters - Refined Design */}
-            <div className="hidden md:block bg-white rounded-xl shadow-sm border border-border p-5">
-              <div className="flex justify-between items-center gap-6">
-                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1">
+            <div className="hidden md:block bg-card rounded-xl shadow-sm border border-border p-5">
+              <div className="flex flex-wrap justify-between items-center gap-x-6 gap-y-3">
+                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1 shrink-0">
                   <TabsTrigger 
                     value="all" 
                     data-testid="tab-all"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     All
                     {statusCounts.all > 0 && (
@@ -477,7 +477,7 @@ export default function Requisitions() {
                     <TabsTrigger 
                       value="pending" 
                       data-testid="tab-pending"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Pending
                       {statusCounts.pending > 0 && (
@@ -491,7 +491,7 @@ export default function Requisitions() {
                     <TabsTrigger
                       value="awaiting_fc"
                       data-testid="tab-awaiting-fc"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Awaiting FC
                       {statusCounts.contracts_approved > 0 && (
@@ -505,7 +505,7 @@ export default function Requisitions() {
                     <TabsTrigger
                       value="ready_for_po"
                       data-testid="tab-ready-for-po"
-                      className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
                       Awaiting Finance
                       {statusCounts.financial_controller_approved > 0 && (
@@ -518,7 +518,7 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="approved" 
                     data-testid="tab-approved"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Processed
                     {statusCounts.approved > 0 && (
@@ -530,7 +530,7 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="rejected" 
                     data-testid="tab-rejected"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Rejected
                     {statusCounts.rejected > 0 && (
@@ -542,7 +542,7 @@ export default function Requisitions() {
                   <TabsTrigger 
                     value="cancelled" 
                     data-testid="tab-cancelled"
-                    className="data-[state=active]:bg-white data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
+                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                   >
                     Cancelled
                     {statusCounts.cancelled > 0 && (
@@ -558,7 +558,7 @@ export default function Requisitions() {
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Search by REQ number, project..."
-                      className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
+                      className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       data-testid="input-search-requisitions"
@@ -567,7 +567,7 @@ export default function Requisitions() {
                   <select
                     value={worksTypeFilter}
                     onChange={(e) => setWorksTypeFilter(e.target.value)}
-                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-white focus:border-blue-300 focus:outline-none"
+                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-card focus:border-blue-300 focus:outline-none"
                   >
                     <option value="all">All Works Types</option>
                     <option value="normal_works">Normal Works</option>
@@ -578,7 +578,7 @@ export default function Requisitions() {
             </div>
 
             {/* Mobile Filters - Button with Sheet */}
-            <div className="md:hidden bg-white rounded-xl shadow-sm border border-border p-4">
+            <div className="md:hidden bg-card rounded-xl shadow-sm border border-border p-4">
               <div className="flex items-center justify-between gap-3">
                 <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                   <SheetTrigger asChild>
@@ -711,7 +711,7 @@ export default function Requisitions() {
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input 
                     placeholder="Search REQ#..." 
-                    className="pl-10 bg-muted border-border focus:bg-white focus:border-blue-300 rounded-lg"
+                    className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     data-testid="input-search-mobile"
@@ -1031,7 +1031,7 @@ export default function Requisitions() {
                             ? "ring-2 ring-indigo-400 border-indigo-300 bg-indigo-50/30"
                             : needsFinanceApproval
                             ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30"
-                            : "bg-white border-border";
+                            : "bg-card border-border";
                         return (
                           <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
                             <div className="space-y-3">

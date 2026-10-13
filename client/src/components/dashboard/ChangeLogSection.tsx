@@ -220,7 +220,7 @@ export default function ChangeLogSection() {
   return (
     <>
       <Card 
-        className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+        className="bg-card border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
         style={{ borderRadius: '12px' }}
       >
         <CardHeader className="p-6 pb-4">
@@ -309,7 +309,7 @@ export default function ChangeLogSection() {
                     
                     {/* Content card */}
                     <div 
-                      className={`group cursor-pointer bg-white border rounded-xl p-4 
+                      className={`group cursor-pointer bg-card border rounded-xl p-4 
                         hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all duration-200
                         ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-border'}`}
                       onClick={() => handleItemClick(item)}

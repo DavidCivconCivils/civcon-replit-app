@@ -802,7 +802,7 @@ export default function Orders() {
         {canViewPurchaseOrders && (
           <TabsContent value="orders" className="space-y-3 sm:space-y-4">
           {/* Purchase Orders Filters */}
-          <div className="bg-white rounded-lg shadow p-3 sm:p-4">
+          <div className="bg-card rounded-lg shadow p-3 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Button 
@@ -1010,7 +1010,7 @@ export default function Orders() {
           </div>
           
           {/* Purchase Orders Table */}
-          <div className="bg-white rounded-lg shadow overflow-hidden">
+          <div className="bg-card rounded-lg shadow overflow-hidden">
             <div 
               ref={tableContainerRef} 
               className="max-h-[70vh] overflow-y-auto"
@@ -1408,13 +1408,13 @@ export default function Orders() {
             </p>
 
             {isLoading ? (
-              <div className="bg-white rounded-lg shadow p-4">
+              <div className="bg-card rounded-lg shadow p-4">
                 <LoadingCardGrid cardCount={4} />
               </div>
             ) : pendingPurchaseOrders.length > 0 ? (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
                 {pendingPurchaseOrders.map((order) => (
-                  <div key={order.id} className="bg-white rounded-lg shadow p-4 flex flex-col gap-3" data-testid={`card-pending-po-${order.id}`}>
+                  <div key={order.id} className="bg-card rounded-lg shadow p-4 flex flex-col gap-3" data-testid={`card-pending-po-${order.id}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-mono font-medium">{order.poNumber}</p>
@@ -1463,7 +1463,7 @@ export default function Orders() {
                 ))}
               </div>
             ) : (
-              <div className="bg-white rounded-lg shadow p-8 text-center text-muted-foreground">
+              <div className="bg-card rounded-lg shadow p-8 text-center text-muted-foreground">
                 No pending purchase orders. New Pending POs appear here automatically when a Financial Controller approves a requisition.
               </div>
             )}
@@ -1478,11 +1478,11 @@ export default function Orders() {
             </div>
 
             {isLoadingRequisitions ? (
-              <div className="bg-white rounded-lg shadow p-4">
+              <div className="bg-card rounded-lg shadow p-4">
                 <LoadingTableRows rowCount={5} columnCount={6} />
               </div>
             ) : contractsApprovedRequisitions.length > 0 ? (
-              <div className="bg-white rounded-lg shadow overflow-hidden">
+              <div className="bg-card rounded-lg shadow overflow-hidden">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1543,7 +1543,7 @@ export default function Orders() {
                 </Table>
               </div>
             ) : (
-              <div className="text-center py-8 border rounded-md bg-white shadow">
+              <div className="text-center py-8 px-4 border rounded-md bg-card shadow">
                 <p className="text-muted-foreground">No contracts-approved requisitions ready for PO creation.</p>
               </div>
             )}

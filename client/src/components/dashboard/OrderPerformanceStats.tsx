@@ -19,7 +19,7 @@ export function OrderPerformanceStats() {
 
   return (
     <Card
-      className="bg-white border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
+      className="bg-card border-0 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
       style={{ borderRadius: '12px' }}
     >
       <CardHeader className="p-6 pb-4">

@@ -399,7 +399,7 @@ export default function Suppliers() {
       {/* Main container with max-width 1200px and 24px side padding (P0) */}
       <div className="max-w-[1200px] mx-auto md:space-y-6">
         {/* Mobile Top Bar (56px height on mobile) */}
-        <div className="md:hidden sticky top-0 z-20 bg-white border-b border-border px-4 py-3 flex items-center justify-between h-14">
+        <div className="md:hidden sticky top-0 z-20 bg-card border-b border-border px-4 py-3 flex items-center justify-between h-14">
           <h1 className="text-lg font-semibold text-foreground">Suppliers</h1>
           <Badge variant="secondary" className="text-xs px-2 py-0.5">
             {suppliers?.length || 0}
@@ -478,7 +478,7 @@ export default function Suppliers() {
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
               <Input 
                 placeholder="Search by name, ID, or email..." 
-                className="h-11 md:h-12 pl-12 bg-white"
+                className="h-11 md:h-12 pl-12 bg-card"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 data-testid="input-search-suppliers"
@@ -498,7 +498,7 @@ export default function Suppliers() {
                   className={`px-3 py-1.5 text-sm rounded-full transition-all min-h-[40px] ${
                     activeFilters.includes(filter)
                       ? 'bg-blue-600 text-white'
-                      : 'bg-white border border-border text-foreground hover:border-blue-600 hover:text-blue-600'
+                      : 'bg-card border border-border text-foreground hover:border-blue-600 hover:text-blue-600'
                   }`}
                   data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}`}
                 >
@@ -530,7 +530,7 @@ export default function Suppliers() {
                     className={`px-3 py-1.5 text-sm rounded-full transition-all h-8 flex-shrink-0 snap-start ${
                       activeFilters.includes(filter)
                         ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-border text-foreground active:border-blue-600 active:text-blue-600'
+                        : 'bg-card border border-border text-foreground active:border-blue-600 active:text-blue-600'
                     }`}
                     data-testid={`button-filter-${filter.toLowerCase().replace(' ', '-')}-mobile`}
                   >
@@ -572,7 +572,7 @@ export default function Suppliers() {
         )}
 
         {/* Desktop Table Container / Mobile Cards Container */}
-        <div className="md:bg-white md:rounded-lg md:shadow-sm md:overflow-hidden px-4 md:px-0">
+        <div className="md:bg-card md:rounded-lg md:shadow-sm md:overflow-hidden px-4 md:px-0">
           {isLoading ? (
             /* Loading Skeleton State (P1) */
             <>
@@ -623,7 +623,7 @@ export default function Suppliers() {
                     <MobileCardItem
                       key={supplier.id}
                       onClick={() => handleViewSupplier(supplier)}
-                      className="bg-white rounded-xl border border-border active:bg-muted transition-colors"
+                      className="bg-card rounded-xl border border-border active:bg-muted transition-colors"
                     >
                       {/* Supplier Name - 16px semibold */}
                       <div className="flex items-start justify-between mb-2" data-testid={`card-supplier-${supplier.id}`}>
