@@ -174,7 +174,7 @@ function Router() {
 
       <Route path="/settings">
         <MainLayout>
-          <ProtectedRoute component={Settings} requires={["company_settings.manage", "quickbooks.view", "permissions.manage"]} />
+          <ProtectedRoute component={Settings} requires={["company_settings.manage", "quickbooks.view", "permissions.manage", "report_settings.manage"]} />
         </MainLayout>
       </Route>
 

@@ -176,6 +176,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "users.manage", module: "Administration", label: "Manage users", description: "Create, edit, delete users and force a sign-out.", defaults: ["admin"], adminOnly: true },
   { key: "changelog.view", module: "Administration", label: "View what's new", description: "See release notes that apply to you.", defaults: ALL },
   { key: "changelog.manage", module: "Administration", label: "Manage release notes", description: "Create release notes and email updates to users.", defaults: ["admin"] },
+  { key: "report_settings.manage", module: "Administration", label: "Manage report emails", description: "Choose who receives the daily compliance report and expired training cards alert.", defaults: ["admin"] },
   { key: "system.maintenance", module: "Administration", label: "System maintenance", description: "Run test emails and data migration tools.", defaults: ["admin"], adminOnly: true },
   { key: "permissions.manage", module: "Administration", label: "Manage roles & permissions", description: "Change what each role can do. Always Administrator only.", defaults: ["admin"], adminOnly: true },
 ];

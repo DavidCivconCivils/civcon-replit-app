@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import RolesPermissions from "@/components/settings/RolesPermissions";
+import ReportEmails from "@/components/settings/ReportEmails";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ export default function Settings() {
   const canViewQuickBooks = can("quickbooks.view");
   const canEditCompany = can("company_settings.manage");
   const canManagePermissions = can("permissions.manage");
+  const canManageReports = can("report_settings.manage");
 
   const { data: company, isLoading: companyLoading, isError: companyError, refetch: refetchCompany } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
@@ -304,6 +306,8 @@ export default function Settings() {
           </CardContent>
         </Card>
       )}
+
+      {canManageReports && <ReportEmails />}
 
       {canManagePermissions && <RolesPermissions />}
     </div>
