@@ -27,7 +27,7 @@ import { getReportSettings, saveReportSettings } from "./reportSettings";
 import { refreshAllVehicleMot, isDvsaConfigured, fetchMotHistory, buildMotPayload } from "./dvsaScheduler";
 import rateLimit from "express-rate-limit";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
-import { registerCompanyRoutes, getAllUserCompanyIds, setUserCompanies, getCurrentCompany, listActiveCompanySummaries } from "./companies";
+import { registerCompanyRoutes, getAllUserCompanyIds, setUserCompanies, getCurrentCompany, listActiveCompanySummaries, getUserCompanySummaries } from "./companies";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
 
 // Branding for outgoing emails: the active company's name and team addresses.
@@ -6983,34 +6983,50 @@ All updates are now active in your Civcon Office system.
   // Store connected clients
   const clients = new Set<any>();
   
+  // Express middleware doesn't run for WebSocket upgrades, so the session is read
+  // here: only signed-in, active users with access to their active company may
+  // listen, and only to that company's updates.
   wss.on('connection', (ws, req: any) => {
-    // Reject connections without a session cookie. Express session middleware
-    // does not run for WS upgrades, so we check cookie presence as a basic guard.
-    // Full session validation is handled by the session store on each HTTP request.
-    const cookieHeader = req.headers.cookie || '';
-    if (!cookieHeader.includes('connect.sid=')) {
-      ws.close(1008, 'Unauthorized');
+    const origin = req.headers.origin;
+    if (origin) {
+      try {
+        if (new URL(origin).host !== req.headers.host) {
+          ws.close(1008, 'Unauthorized');
+          return;
+        }
+      } catch {
+        ws.close(1008, 'Unauthorized');
+        return;
+      }
+    }
+    if (!sessionMiddleware) {
+      ws.close(1011, 'Unavailable');
       return;
     }
 
-    console.log('WebSocket client connected');
-    clients.add(ws);
-
-    // Read the session so updates are only pushed to clients working in the same company.
-    // Switching company reloads the page, which opens a new connection.
-    if (sessionMiddleware) {
-      sessionMiddleware(req, {} as any, () => {
-        (ws as any).companyId = req.session?.activeCompanyId;
-      });
-    }
-
-    // Send deploy ID so clients can detect restarts
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID }));
-    }
+    sessionMiddleware(req, {} as any, async () => {
+      try {
+        const userId = req.session?.passport?.user;
+        const companyId = req.session?.activeCompanyId;
+        const user = userId ? await storage.getUser(String(userId)) : undefined;
+        const companies = user && user.isActive !== false ? await getUserCompanySummaries(user.id) : [];
+        if (!user || !companies.some(c => c.id === companyId)) {
+          ws.close(1008, 'Unauthorized');
+          return;
+        }
+        (ws as any).userId = user.id;
+        (ws as any).companyId = companyId;
+        clients.add(ws);
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID }));
+        }
+      } catch (error) {
+        console.error('WebSocket authentication failed:', error);
+        ws.close(1011, 'Error');
+      }
+    });
 
     ws.on('close', () => {
-      console.log('WebSocket client disconnected');
       clients.delete(ws);
     });
 
@@ -7020,14 +7036,18 @@ All updates are now active in your Civcon Office system.
     });
   });
   
-  // Function to broadcast updates to connected clients. When called while handling a
-  // company's data (the usual case), only clients in that company receive it.
+  // Sends an update to the clients of the company being worked on. Updates raised
+  // outside any company are dropped rather than sent to everyone; a notification
+  // only goes to the user it is for.
   const broadcast = (data: any) => {
     const companyId = maybeCompanyId();
+    if (companyId === undefined) return;
+    const targetUserId = data?.type === 'notification_created' ? data?.data?.userId : undefined;
     const message = JSON.stringify(data);
     clients.forEach((client) => {
       if (client.readyState !== WebSocket.OPEN) return;
-      if (companyId !== undefined && client.companyId !== companyId) return;
+      if (client.companyId !== companyId) return;
+      if (targetUserId && client.userId !== targetUserId) return;
       client.send(message);
     });
   };
