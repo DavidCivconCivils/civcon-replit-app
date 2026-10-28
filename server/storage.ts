@@ -399,8 +399,8 @@ export interface IStorage {
   getInsuranceDocuments(): Promise<InsuranceDocument[]>;
   getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined>;
   createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument>;
-  updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument>;
-  deleteInsuranceDocument(id: number): Promise<void>;
+  updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument | undefined>;
+  deleteInsuranceDocument(id: number): Promise<boolean>;
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
   getAllUserEmails(): Promise<string[]>;
   getUsersByRole(role: string): Promise<User[]>;
@@ -2899,11 +2899,11 @@ export class DatabaseStorage implements IStorage {
 
   async deleteVehicle(id: number): Promise<boolean> {
     try {
-      await db.delete(vehicles).where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())));
-      return true;
+      const result = await db.delete(vehicles).where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())));
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
-      return false;
+      throw error;
     }
   }
 
@@ -2988,7 +2988,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument> {
+  async updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument | undefined> {
     const [updated] = await db.update(insuranceDocuments)
       .set({ ...withoutCompany(doc), updatedAt: new Date() })
       .where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())))
@@ -2996,8 +2996,9 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
 
-  async deleteInsuranceDocument(id: number): Promise<void> {
-    await db.delete(insuranceDocuments).where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())));
+  async deleteInsuranceDocument(id: number): Promise<boolean> {
+    const result = await db.delete(insuranceDocuments).where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())));
+    return (result.rowCount ?? 0) > 0;
   }
 
   async getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]> {

@@ -10,7 +10,7 @@ import { vendorForRequisition, requesterForRequisition, approverForPurchaseOrder
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus, type Capability } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema, USER_ROLES } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, insertInsuranceDocumentSchema, updateReportSettingsSchema, USER_ROLES } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -57,6 +57,20 @@ function visiblePurchaseOrders<T extends { requisition?: { requestedById?: strin
   if (can(user.role, 'viewAllProcurement')) return orders;
   return orders.filter(order => order.requisition?.requestedById === user.id);
 }
+
+// Insurance document fields a client may set; links must be ordinary web links.
+const insuranceDocumentRequestSchema = insertInsuranceDocumentSchema.omit({ addedById: true }).extend({
+  name: z.string().trim().min(1, "Name is required").max(255),
+  type: z.string().trim().min(1, "Type is required").max(100),
+  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expiry date must be a date"),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be a date").nullable().optional(),
+  documentUrl: z.string().trim().max(500).url("Document link must be a web address")
+    .refine(url => /^https?:\/\//i.test(url), "Document link must start with http:// or https://")
+    .nullable().optional().or(z.literal('').transform(() => null)),
+});
+
+// Vehicle fields a client may set; cached MOT data is written only by the server.
+const vehicleRequestSchema = insertVehicleSchema.omit({ motData: true, motDataFetchedAt: true });
 
 // Catalogue item fields a client may set; the supplier comes from the URL.
 const supplierItemRequestSchema = z.object({
@@ -1093,8 +1107,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Admin or finance access required" });
       }
 
-      const supplierId = req.query.supplierId ? parseInt(req.query.supplierId as string) : undefined;
-      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const supplierId = req.query.supplierId ? parseInt(req.query.supplierId as string) || undefined : undefined;
+      const limit = Math.min(500, Math.max(1, parseInt(req.query.limit as string) || 100));
       
       const auditTrail = await storage.getSupplierAuditTrail(supplierId, limit);
       res.json(auditTrail);
@@ -4019,8 +4033,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Get purchase order audit trail
   app.get('/api/purchase-orders/audit-trail/:poNumber?', isAuthenticated, async (req: any, res) => {
     try {
-      // Check if user is admin (only admin can view audit trails)
-      if (req.user.role !== 'admin') {
+      // Those who can delete POs (admin, FC) can see the audit trail.
+      if (req.user.role !== 'admin' && req.user.role !== 'financial_controller') {
         return res.status(403).json({ message: "Only admin users can view audit trails" });
       }
 
@@ -5683,7 +5697,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get email logs for a specific entity
-  app.get('/api/email-logs/:type/:entityId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/email-logs/:type/:entityId', isAuthenticated, requireCapability('viewEmailTracking'), async (req: any, res) => {
     try {
       const { type, entityId } = req.params;
       const entityIdNum = parseInt(entityId);
@@ -5835,21 +5849,30 @@ All updates are now active in your Civcon Office system.
   // System Logs routes - for tracking user activity
   app.get('/api/system-logs', isAuthenticated, async (req: any, res) => {
     try {
-      // Only admin and finance users can view system logs
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!['admin', 'finance', 'financial_controller'].includes(req.user.role)) {
         return res.status(403).json({ message: "Only admin and finance users can view system logs" });
       }
 
       const { limit, offset, userId, action, entityType, startDate, endDate } = req.query;
-      
+      const asDate = (value: unknown) => {
+        if (!value) return undefined;
+        const d = new Date(String(value));
+        return isNaN(d.getTime()) ? null : d;
+      };
+      const start = asDate(startDate);
+      const end = asDate(endDate);
+      if (start === null || end === null) {
+        return res.status(400).json({ message: "Invalid date filter" });
+      }
+
       const options: any = {};
-      if (limit) options.limit = parseInt(limit as string);
-      if (offset) options.offset = parseInt(offset as string);
-      if (userId) options.userId = userId as string;
-      if (action) options.action = action as string;
-      if (entityType) options.entityType = entityType as string;
-      if (startDate) options.startDate = new Date(startDate as string);
-      if (endDate) options.endDate = new Date(endDate as string);
+      if (limit) options.limit = Math.min(500, Math.max(1, parseInt(limit as string) || 100));
+      if (offset) options.offset = Math.max(0, parseInt(offset as string) || 0);
+      if (userId) options.userId = String(userId);
+      if (action) options.action = String(action);
+      if (entityType) options.entityType = String(entityType);
+      if (start) options.startDate = start;
+      if (end) options.endDate = end;
 
       const result = await storage.getSystemLogs(options);
       res.json(result);
@@ -6389,14 +6412,16 @@ All updates are now active in your Civcon Office system.
   
   
   // Tracking statistics API
-  app.get('/api/tracking/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/tracking/stats', isAuthenticated, requireCapability('viewEmailTracking'), async (req: any, res) => {
     try {
       const { entityType, entityId } = req.query;
       
       const TrackingService = (await import('./trackingService')).default;
       
       if (entityType && entityId) {
-        const stats = await TrackingService.getEntityTrackingStats(entityType, parseInt(entityId));
+        const id = parseInt(entityId);
+        if (isNaN(id)) return res.status(400).json({ message: 'Invalid entity ID' });
+        const stats = await TrackingService.getEntityTrackingStats(String(entityType), id);
         res.json(stats);
       } else {
         const stats = await TrackingService.getOverallTrackingStats();
@@ -6408,9 +6433,9 @@ All updates are now active in your Civcon Office system.
     }
   });
   
-  app.get('/api/tracking/emails', isAuthenticated, async (req: any, res) => {
+  app.get('/api/tracking/emails', isAuthenticated, requireCapability('viewEmailTracking'), async (req: any, res) => {
     try {
-      const limit = parseInt(req.query.limit as string) || 50;
+      const limit = Math.min(500, parseInt(req.query.limit as string) || 50);
       
       const TrackingService = (await import('./trackingService')).default;
       const trackingData = await TrackingService.getEmailTrackingData(limit);
@@ -6505,6 +6530,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
       const vehicle = await storage.getVehicle(id);
       if (!vehicle) {
         return res.status(404).json({ message: 'Vehicle not found' });
@@ -6519,7 +6545,7 @@ All updates are now active in your Civcon Office system.
   // Create vehicle
   app.post('/api/vehicles', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
-      const validatedData = insertVehicleSchema.parse(req.body);
+      const validatedData = vehicleRequestSchema.parse(req.body);
       const vehicle = await storage.createVehicle(validatedData);
       res.status(201).json(vehicle);
     } catch (error) {
@@ -6536,7 +6562,8 @@ All updates are now active in your Civcon Office system.
   app.patch('/api/vehicles/:id', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
-      const validatedData = insertVehicleSchema.partial().parse(req.body);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
+      const validatedData = vehicleRequestSchema.partial().parse(req.body);
       const vehicle = await storage.updateVehicle(id, validatedData);
       if (!vehicle) {
         return res.status(404).json({ message: 'Vehicle not found' });
@@ -6556,6 +6583,7 @@ All updates are now active in your Civcon Office system.
   app.delete('/api/vehicles/:id', isAuthenticated, requireCapability('deleteMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
       const success = await storage.deleteVehicle(id);
       if (!success) {
         return res.status(404).json({ message: 'Vehicle not found' });
@@ -6571,6 +6599,7 @@ All updates are now active in your Civcon Office system.
   app.get('/api/vehicles/:id/mot-data', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
       const vehicle = await storage.getVehicle(id);
       
       if (!vehicle) {
@@ -6719,10 +6748,13 @@ All updates are now active in your Civcon Office system.
       if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
-      const data = { ...req.body, addedById: req.user.id };
-      const doc = await storage.createInsuranceDocument(data);
+      const data = insuranceDocumentRequestSchema.parse(req.body);
+      const doc = await storage.createInsuranceDocument({ ...data, addedById: req.user.id });
       res.status(201).json(doc);
     } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
       console.error("Error creating insurance document:", error);
       res.status(500).json({ message: "Failed to create document" });
     }
@@ -6734,9 +6766,15 @@ All updates are now active in your Civcon Office system.
       if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
-      const doc = await storage.updateInsuranceDocument(parseInt(req.params.id), req.body);
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid document ID" });
+      const doc = await storage.updateInsuranceDocument(id, insuranceDocumentRequestSchema.partial().parse(req.body));
+      if (!doc) return res.status(404).json({ message: "Document not found" });
       res.json(doc);
     } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
       console.error("Error updating insurance document:", error);
       res.status(500).json({ message: "Failed to update document" });
     }
@@ -6748,7 +6786,11 @@ All updates are now active in your Civcon Office system.
       if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
-      await storage.deleteInsuranceDocument(parseInt(req.params.id));
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ message: "Invalid document ID" });
+      if (!(await storage.deleteInsuranceDocument(id))) {
+        return res.status(404).json({ message: "Document not found" });
+      }
       res.status(204).send();
     } catch (error) {
       console.error("Error deleting insurance document:", error);
