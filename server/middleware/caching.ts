@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { maybeCompanyId } from '../companyContext';
 
 interface CacheOptions {
   maxAge: number; // in seconds
@@ -9,7 +10,8 @@ const cache = new Map<string, { data: any; timestamp: number; maxAge: number }>(
 
 export function createCacheMiddleware(options: CacheOptions) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const cacheKey = options.key ? options.key(req) : req.originalUrl;
+    // Responses are company data, so each company has its own cache entries.
+    const cacheKey = `company:${maybeCompanyId() ?? 'none'}|${options.key ? options.key(req) : req.originalUrl}`;
     const cached = cache.get(cacheKey);
     
     if (cached && Date.now() - cached.timestamp < cached.maxAge * 1000) {

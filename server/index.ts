@@ -6,7 +6,7 @@ import { registerRoutes } from "./routes";
 // MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
-import { ensureTables } from "./ensureTables";
+import { ensureTables, ensureCompaniesSchema } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
 import { EncryptionService } from './encryption';
 import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
@@ -113,6 +113,12 @@ app.use((req, res, next) => {
 
   console.log('[boot] ensuring settings tables exist...');
   await ensureTables();
+  try {
+    await ensureCompaniesSchema();
+  } catch (error) {
+    console.error("CRITICAL: multi-company migration failed — the app can't start without it:", error);
+    process.exit(1);
+  }
 
   console.log('[boot] registering routes...');
   const server = await registerRoutes(app);

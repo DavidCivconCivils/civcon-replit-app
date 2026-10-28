@@ -28,37 +28,38 @@ type PurchaseOrderData = {
   deliveryAddressRecord?: ProjectDeliveryAddress | null;
 };
 
-const TERMS_URL = 'https://civconcivils.co.uk/wp-content/uploads/2025/02/Purchase-Order-Terms-and-Conditions.pdf';
+// Cache logo data per file for performance - load once, reuse everywhere
+const logoCache = new Map<string, string | null>();
 
-// Cache logo data globally for performance - load once, reuse everywhere
-let cachedLogoData: string | null = null;
-let logoLoadAttempted = false;
-
-function loadLogoOnce(): string | null {
-  if (logoLoadAttempted) {
-    return cachedLogoData;
+// Each company names its own logo file (under ./public); companies without one get a text header.
+function loadLogoOnce(logoFile: string | null | undefined): string | null {
+  if (!logoFile) return null;
+  // Only plain file names are allowed (no directory traversal).
+  const fileName = path.basename(logoFile);
+  if (logoCache.has(fileName)) {
+    return logoCache.get(fileName) ?? null;
   }
 
-  logoLoadAttempted = true;
-
+  let logo: string | null = null;
   try {
     const pngLogoPaths = [
-      path.resolve('./public/Civcon Logo.png'),
-      path.resolve('./public/assets/Civcon Logo.png')
+      path.resolve('./public', fileName),
+      path.resolve('./public/assets', fileName)
     ];
 
     for (const logoPath of pngLogoPaths) {
       if (fs.existsSync(logoPath)) {
         const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-        cachedLogoData = `data:image/png;base64,${logoData}`;
-        return cachedLogoData;
+        logo = `data:image/png;base64,${logoData}`;
+        break;
       }
     }
   } catch (error) {
     console.error('Error loading logo:', error);
   }
 
-  return null;
+  logoCache.set(fileName, logo);
+  return logo;
 }
 
 /** A single rendered line inside one of the info boxes. */
@@ -70,10 +71,7 @@ export async function generatePDF(
 ): Promise<Buffer> {
   const perfStart = Date.now();
 
-  // Load logo once and cache it for all pages
-  const logoData = loadLogoOnce();
-
-  // Company details are editable in Settings; fall back to the original values if the lookup fails
+  // The active company's details (editable in Settings); fall back to the original values if the lookup fails
   const company = await storage.getCompanySettings().catch((error) => {
     console.error('Error loading company settings for PDF:', error);
     return {
@@ -82,8 +80,13 @@ export async function generatePDF(
       phone: '0800 002 5147',
       email: 'info@civconcivils.co.uk',
       invoiceEmail: 'accounts.payable@civconcivils.co.uk',
+      termsUrl: 'https://civconcivils.co.uk/wp-content/uploads/2025/02/Purchase-Order-Terms-and-Conditions.pdf',
+      logoFile: 'Civcon Logo.png',
     };
   });
+
+  // Load logo once and cache it for all pages
+  const logoData = loadLogoOnce(company.logoFile);
   const companyAddressOneLine = company.registeredAddress.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean).join(', ');
 
   // Create PDF with compression options and proper page management
@@ -143,13 +146,12 @@ export async function generatePDF(
   // Repeating page header
   // ---------------------------------------------------------------------------
 
+  // Styled company name, used when the company has no logo image
   const drawLogoFallback = () => {
-    doc.setFontSize(14);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(26, 82, 118); // Civcon blue
-    doc.text('CIVCON', 152, 12);
-    doc.setFontSize(10);
-    doc.text('CIVIL ENGINEERING', 152, 18);
+    doc.text(doc.splitTextToSize(company.companyName.toUpperCase(), 40).slice(0, 2), 152, 11);
     doc.setDrawColor(26, 82, 118);
     doc.setLineWidth(0.5);
     doc.line(152, 20, 192, 20);
@@ -184,7 +186,7 @@ export async function generatePDF(
       18.8
     );
 
-    // Civcon address, condensed onto two right-aligned lines
+    // Company address, condensed onto two right-aligned lines
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(90, 90, 90);
@@ -231,7 +233,9 @@ export async function generatePDF(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(204, 102, 0);
-      doc.text(`INVOICE SUBMISSION: ${company.invoiceEmail}`, margin, fy);
+      doc.text(company.invoiceEmail
+        ? `INVOICE SUBMISSION: ${company.invoiceEmail}`
+        : `INVOICE SUBMISSION: send invoices to ${company.companyName}`, margin, fy);
       fy += 4.5;
 
       doc.setFont('helvetica', 'normal');
@@ -247,7 +251,7 @@ export async function generatePDF(
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.5);
     doc.setTextColor(26, 82, 118);
-    doc.text(`Terms & Conditions: ${TERMS_URL}`, margin, fy);
+    doc.text(`Terms & Conditions: ${company.termsUrl || `available on request from ${company.companyName}`}`, margin, fy);
     fy += 5.5;
 
     doc.setFont('helvetica', 'italic');

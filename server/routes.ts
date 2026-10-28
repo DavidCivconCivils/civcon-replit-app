@@ -13,7 +13,7 @@ function htmlEscape(str: string): string {
 }
 
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated, hashPassword } from "./auth";
+import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { can, canAny, requirePermission, requireAnyPermission, getPermissionsForRole, getOverrides, invalidatePermissionCache } from "./permissions";
 import { ROLES, ROLE_META, PERMISSIONS, PERMISSION_MODULES, isKnownRole, isKnownPermission, getPermissionDef, isGrantedByDefault } from "@shared/permissions";
 import { z } from "zod";
@@ -36,6 +36,24 @@ import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminde
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "./quickbooks";
+import { registerCompanyRoutes, getAllUserCompanyIds, setUserCompanies, getCurrentCompany, listActiveCompanySummaries, getUserCompanySummaries } from "./companies";
+import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
+
+// Branding for outgoing emails: the active company's name and team addresses.
+async function companyName(): Promise<string> {
+  return (await getCurrentCompany())?.name ?? 'Civcon Civil Engineering Ltd';
+}
+async function companyProcurementEmail(): Promise<string> {
+  const company = await getCurrentCompany();
+  return company?.procurementEmail || company?.email || process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+}
+async function companyComplianceEmail(): Promise<string> {
+  const company = await getCurrentCompany();
+  return company?.complianceEmail || await companyProcurementEmail();
+}
+
+// Optional list of company ids sent with a user create/update form.
+const userCompanyIdsSchema = z.array(z.number().int().positive()).max(100).optional();
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -148,6 +166,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
+  // Company selection, switching and admin management
+  registerCompanyRoutes(app, isAuthenticated);
+
   // Version endpoint — no auth required, used for deployment reload detection
   const DEPLOY_ID = Date.now().toString();
   app.get('/api/version', (_req, res) => {
@@ -225,12 +246,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return true;
   }
 
+  // Cron jobs run outside any request, so they act on each active company in turn.
+  async function forEachCompany<T>(job: () => Promise<T>): Promise<Record<string, T>> {
+    const results: Record<string, T> = {};
+    for (const company of await listActiveCompanySummaries()) {
+      results[company.code] = await runWithCompany(company.id, job);
+    }
+    return results;
+  }
+
   app.post('/api/internal/cron/compliance-reminders', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
-      const result = await checkAndSendExpiryReminders();
-      const expiredCards = await sendExpiredCardAlerts();
-      res.json({ ok: true, ...result, expiredCards });
+      const companies = await forEachCompany(async () => {
+        const result = await checkAndSendExpiryReminders();
+        const expiredCards = await sendExpiredCardAlerts();
+        return { ...result, expiredCards };
+      });
+      res.json({ ok: true, companies });
     } catch (err) {
       console.error('[cron] compliance reminders failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -240,8 +273,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/internal/cron/subcontractor-expiry-reminders', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
-      const result = await checkAndSendSubcontractorExpiryReminders();
-      res.json({ ok: true, ...result });
+      const companies = await forEachCompany(() => checkAndSendSubcontractorExpiryReminders());
+      res.json({ ok: true, companies });
     } catch (err) {
       console.error('[cron] subcontractor expiry reminders failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -254,7 +287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const windowDays = req.body?.windowDays && Number.isFinite(Number(req.body.windowDays))
         ? Number(req.body.windowDays)
         : undefined;
-      await refreshAllVehicleMot({ onlyExpiringWithinDays: windowDays });
+      await forEachCompany(() => refreshAllVehicleMot({ onlyExpiringWithinDays: windowDays }));
       res.json({ ok: true });
     } catch (err) {
       console.error('[cron] dvsa refresh failed:', err);
@@ -269,7 +302,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/internal/cron/quickbooks-refresh', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
-      const result = await ensureQuickBooksTokenFresh();
+      // Each company has its own connection; companies that never connected are skipped.
+      const companies = await forEachCompany(() => ensureQuickBooksTokenFresh());
+      const result = Object.values(companies).some(r => r.connected)
+        ? { connected: true as const, companies }
+        : { connected: false as const };
       if (!result.connected) {
         // Report a missing connection as a failure so the scheduler alerts on it.
         // A refresh *error* already 500s, but a revoked or never-established
@@ -351,11 +388,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
-      const users = await storage.getUsers();
+      const [users, companyIdsByUser] = await Promise.all([storage.getUsers(), getAllUserCompanyIds()]);
       // Don't send passwords back to client
       const usersWithoutPasswords = users.map(user => {
         const { password, ...userWithoutPassword } = user;
-        return userWithoutPassword;
+        return { ...userWithoutPassword, companyIds: companyIdsByUser.get(user.id) ?? [] };
       });
       
       res.json(usersWithoutPasswords);
@@ -474,20 +511,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Email already in use" });
       }
       
+      const { companyIds: rawCompanyIds, ...body } = req.body;
+      const companyIdsParsed = userCompanyIdsSchema.safeParse(rawCompanyIds);
+      if (!companyIdsParsed.success) {
+        return res.status(400).json({ message: "Invalid company selection" });
+      }
+      // Default to the company the admin is working in.
+      const companyIds = companyIdsParsed.data ?? [currentCompanyId()];
+
       // Hash the password
-      const hashedPassword = await hashPassword(req.body.password);
+      const hashedPassword = await hashPassword(body.password);
       
       // Create the user
       const userData = {
-        ...req.body,
+        ...body,
         password: hashedPassword,
       };
       
       const newUser = await storage.createUser(userData);
+      await setUserCompanies(newUser.id, companyIds);
       
       // Don't send password back to client
       const { password, ...userWithoutPassword } = newUser;
-      res.status(201).json(userWithoutPassword);
+      res.status(201).json({ ...userWithoutPassword, companyIds });
     } catch (error) {
       console.error("Error creating user:", error);
       await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
@@ -513,7 +559,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
       
-      let userData = { ...req.body };
+      const { companyIds: rawCompanyIds, ...body } = req.body;
+      const companyIdsParsed = userCompanyIdsSchema.safeParse(rawCompanyIds);
+      if (!companyIdsParsed.success) {
+        return res.status(400).json({ message: "Invalid company selection" });
+      }
+      if (userId === req.user.id && companyIdsParsed.data?.length === 0) {
+        return res.status(400).json({ message: "You can't remove your own access to every company" });
+      }
+      let userData = { ...body };
       
       // If password is provided and not empty, hash it
       if (userData.password && userData.password.trim() !== '') {
@@ -539,6 +593,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       console.log('User updated successfully:', updatedUser.id);
+      if (companyIdsParsed.data) {
+        await setUserCompanies(userId, companyIdsParsed.data);
+      }
       
       // Don't send password back to client
       const { password, ...userWithoutPassword } = updatedUser;
@@ -1820,6 +1877,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
+      const brandName = await companyName();
+      const complianceEmail = await companyComplianceEmail();
+
       const formatDate = (date: Date) => {
         return date.toLocaleDateString('en-GB', { 
           day: '2-digit', 
@@ -1832,7 +1892,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
             <h2 style="color: #dc3545; margin: 0;">Documents Required</h2>
-            <p style="margin: 10px 0 0 0; color: #6c757d;">Civcon Civil Engineering Ltd - Compliance Team</p>
+            <p style="margin: 10px 0 0 0; color: #6c757d;">${htmlEscape(brandName)} - Compliance Team</p>
           </div>
 
           <div style="background-color: white; padding: 20px; border: 1px solid #dee2e6; border-radius: 8px;">
@@ -1877,17 +1937,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
 
             <p><strong>How to Send Your Documents:</strong></p>
-            <p>Could you please send your documents directly to our compliance team at: <a href="mailto:compliance@civconcivils.co.uk">compliance@civconcivils.co.uk</a></p>
+            <p>Could you please send your documents directly to our compliance team at: <a href="mailto:${htmlEscape(complianceEmail)}">${htmlEscape(complianceEmail)}</a></p>
 
             <p>If you have any questions at all or need anything clarified, please don't hesitate to get in touch — we're always happy to help.</p>
 
-            <p>Thank you so much for your time and for your continued partnership with Civcon Civil Engineering Ltd. We really do appreciate it!</p>
+            <p>Thank you so much for your time and for your continued partnership with ${htmlEscape(brandName)}. We really do appreciate it!</p>
 
             <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #dee2e6;">
               <p style="margin: 0;"><strong>Warm regards,</strong></p>
               <p style="margin: 5px 0 0 0;">Compliance Team</p>
-              <p style="margin: 0; color: #6c757d;">Civcon Civil Engineering Ltd</p>
-              <p style="margin: 0; color: #6c757d;">Email: <a href="mailto:compliance@civconcivils.co.uk">compliance@civconcivils.co.uk</a></p>
+              <p style="margin: 0; color: #6c757d;">${htmlEscape(brandName)}</p>
+              <p style="margin: 0; color: #6c757d;">Email: <a href="mailto:${htmlEscape(complianceEmail)}">${htmlEscape(complianceEmail)}</a></p>
             </div>
           </div>
 
@@ -1934,16 +1994,16 @@ ${hasExpiredInsurance ?
 }
 
 How to Send Your Documents:
-Could you please send your documents directly to our compliance team at: compliance@civconcivils.co.uk
+Could you please send your documents directly to our compliance team at: ${complianceEmail}
 
 If you have any questions at all or need anything clarified, please don't hesitate to get in touch — we're always happy to help.
 
-Thank you so much for your time and for your continued partnership with Civcon Civil Engineering Ltd. We really do appreciate it!
+Thank you so much for your time and for your continued partnership with ${brandName}. We really do appreciate it!
 
 Warm regards,
 Compliance Team
-Civcon Civil Engineering Ltd
-Email: compliance@civconcivils.co.uk
+${brandName}
+Email: ${complianceEmail}
 
 Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
       `;
@@ -1952,8 +2012,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Send insurance reminder email immediately
       const { emailQueueService } = await import('./emailQueue');
       // Build CC list: always include compliance team, plus the logged-in user if available
-      const ccAddresses = ['compliance@civconcivils.co.uk'];
-      if (req.user.email && req.user.email !== 'compliance@civconcivils.co.uk') {
+      const ccAddresses = [complianceEmail];
+      if (req.user.email && req.user.email !== complianceEmail) {
         ccAddresses.push(req.user.email);
       }
       const emailResult = await emailQueueService.sendEmailImmediately({
@@ -2190,7 +2250,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       // Send email to procurement and CC requester
-      const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+      const procurementEmail = await companyProcurementEmail();
       const requesterEmail = user.email;
       
       console.log(`BACKGROUND QUEUE: Requisition email to: ${procurementEmail}, CC: ${requesterEmail}`);
@@ -2214,7 +2274,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           </ul>
           <p>Please download the attached PDF for complete requisition details: <strong>${requisition.requisitionNumber}.pdf</strong></p>
           <p>Please review this requisition for procurement processing.</p>
-          <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+          <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
         `,
         attachments: [
           {
@@ -2346,11 +2406,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             console.log(`*** MAIN ENDPOINT: Full depot object:`, JSON.stringify(depot, null, 2));
           } else {
             console.log(`*** MAIN ENDPOINT: WARNING - No depot found for ID ${requisition.supplierDepotId}`);
-            
-            // Double-check by querying database directly
-            console.log(`*** MAIN ENDPOINT: Double-checking database for depot ${requisition.supplierDepotId}`);
-            const directDepot = await db.select().from(supplierDepots).where(eq(supplierDepots.id, requisition.supplierDepotId));
-            console.log(`*** MAIN ENDPOINT: Direct DB query result:`, directDepot.length > 0 ? directDepot[0] : 'none');
+
           }
         } catch (error) {
           console.error(`*** MAIN ENDPOINT: ERROR - Failed to fetch depot ${requisition.supplierDepotId}:`, error);
@@ -2555,7 +2611,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           });
           
           // Get all contracts manager users
-          const users = await storage.getUsers();
+          const users = await storage.getCompanyUsers();
           const contractsManagers = users.filter(user => user.role === 'contracts_manager');
           
           // If no contracts managers exist, fallback to finance/admin users
@@ -2607,7 +2663,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             });
             
             // Send email to procurement and CC requester immediately
-            const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+            const procurementEmail = await companyProcurementEmail();
             const requesterEmail = requester.email;
 
             console.log(`Sending requisition creation email immediately to: ${procurementEmail}, CC: ${requesterEmail}`);
@@ -2629,7 +2685,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Delivery Date:</strong> ${requisition.deliveryDate}</li>
                 </ul>
                 <p>Please review this requisition for procurement processing.</p>
-                <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+                <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
               `,
               attachments: [
                 {
@@ -2982,7 +3038,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                   <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
                 </ul>
                 <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
-                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+                <p>Regards,<br>${htmlEscape(await companyName())}</p>
               `,
               emailType: 'requisition_approval',
               entityId: requisition.id,
@@ -3053,7 +3109,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               const approverName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Approver';
 
               // Send email notification to procurement about the approval
-              const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+              const procurementEmail = await companyProcurementEmail();
               const procurementEmailQueueId = await emailQueueService.queueEmail({
                 to: procurementEmail,
                 cc: requester.email,
@@ -3072,7 +3128,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                     <li><strong>Status:</strong> Ready for Financial Controller Review</li>
                   </ul>
                   <p><strong>Next Action:</strong> This requisition is now ready for Financial Controller review before it proceeds to the finance team.</p>
-                  <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+                  <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
                 `,
                 attachments: [
                   {
@@ -3103,7 +3159,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                     <li><strong>Next Step:</strong> Financial Controller Review</li>
                   </ul>
                   <p>Your requisition is now with the Financial Controller for review before it proceeds to the finance team.</p>
-                  <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+                  <p>Regards,<br>${htmlEscape(await companyName())}</p>
                 `,
                 emailType: 'requisition_contracts_approval',
                 entityId: requisition.id,
@@ -3167,13 +3223,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               });
 
               // Build the finance team recipient list (finance + admin users)
-              const allUsers = await storage.getUsers();
+              const allUsers = await storage.getCompanyUsers();
               const financeRecipients = allUsers
                 .filter(u => (u.role === 'finance' || u.role === 'admin') && u.isActive !== false && u.email)
                 .map(u => u.email);
               const toAddress = financeRecipients.length > 0
                 ? financeRecipients.join(', ')
-                : (process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk');
+                : (await companyProcurementEmail());
 
               const financeEmailQueueId = await emailQueueService.queueEmail({
                 to: toAddress,
@@ -3195,7 +3251,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                     <p style="margin:0;white-space:pre-wrap;">${note}</p>
                   </div>
                   <p><strong>Next Action:</strong> Finance to give final approval and create the purchase order.</p>
-                  <p>For any questions, please contact Civcon Civil Engineering Ltd.</p>
+                  <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
                 `,
                 attachments: [
                   {
@@ -3254,7 +3310,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 </ul>
                 <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
                 <p>If you need any clarification, please contact the ${isContractsManager ? 'contracts' : 'finance'} department.</p>
-                <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+                <p>Regards,<br>${htmlEscape(await companyName())}</p>
               `,
               emailType: 'requisition_rejection',
               entityId: requisition.id,
@@ -3396,7 +3452,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           message_id,
           error_message
         FROM email_logs
-        WHERE email_type = 'purchase_order' AND entity_id IS NOT NULL
+        WHERE email_type = 'purchase_order' AND entity_id IS NOT NULL AND company_id = ${currentCompanyId()}
         ORDER BY entity_id, sent_at DESC NULLS LAST
       `);
 
@@ -3690,7 +3746,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       });
       
       // Define recipients - use depot email if depot is selected, otherwise supplier email
-      const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+      const procurementEmail = await companyProcurementEmail();
       const requesterEmail = requester.email;
       const recipientEmail = depot ? depot.email : supplier.email;
       const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
@@ -3741,7 +3797,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             </ul>
             <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
             <p>For any questions, please contact us at ${procurementEmail}.</p>
-            <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+            <p>Regards,<br>${htmlEscape(await companyName())}</p>
           `,
           attachments: [
             {
@@ -3918,7 +3974,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           });
           
           // Define recipients - use depot email if depot is selected, otherwise supplier email
-          const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+          const procurementEmail = await companyProcurementEmail();
           const requesterEmail = requester.email;
           const recipientEmail = depot ? depot.email : supplier.email;
           const recipientName = depot ? `${supplier.name} - ${depot.name}` : supplier.name;
@@ -3960,7 +4016,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               </ul>
               <p>Please review the attached purchase order for complete details.</p>
               <p>For any questions, please contact us at ${procurementEmail}.</p>
-              <p>Regards,<br>Civcon Civil Engineering Ltd</p>
+              <p>Regards,<br>${htmlEscape(await companyName())}</p>
             `,
             attachments: [
               {
@@ -4165,7 +4221,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         
         // Import email service for immediate sending
         const { emailQueueService } = await import('./emailQueue');
-        const procurementEmail = process.env.PROCUREMENT_EMAIL || 'procurement@civconcivils.co.uk';
+        const procurementEmail = await companyProcurementEmail();
         
         // Send email to supplier/depot immediately
         console.log(`AUTO-SEND PO EMAIL: Sending ${purchaseOrder.poNumber} to ${recipientEmail}${depot ? ` (depot: ${depot.name})` : ''}`);
@@ -4185,7 +4241,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
             </ul>
             <p>Please review the attached purchase order for complete details.</p>
-            <p>Regards,<br>Civcon Office</p>
+            <p>Regards,<br>${htmlEscape(await companyName())}</p>
           `,
           attachments: [
             {
@@ -5850,6 +5906,7 @@ All updates are now active in your Civcon Office system.
       const thirtyDaysFromNow = new Date();
       thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
       const thirtyDaysStr = format(thirtyDaysFromNow, 'yyyy-MM-dd');
+      const companyId = currentCompanyId();
 
       const [
         countsResult,
@@ -5861,18 +5918,18 @@ All updates are now active in your Civcon Office system.
       ] = await Promise.all([
         db.execute(sql`
           SELECT
-            (SELECT COUNT(*) FROM users) as total_users,
-            (SELECT COUNT(*) FROM projects WHERE status = 'active') as total_projects,
-            (SELECT COUNT(*) FROM suppliers) as total_suppliers,
-            (SELECT COUNT(*) FROM requisitions) as total_requisitions,
-            (SELECT COUNT(*) FROM requisitions WHERE status = 'pending') as pending_requisitions,
-            (SELECT COUNT(*) FROM requisitions WHERE status = 'approved') as approved_requisitions,
-            (SELECT COUNT(*) FROM purchase_orders) as total_purchase_orders
+            (SELECT COUNT(*) FROM user_companies WHERE company_id = ${companyId}) as total_users,
+            (SELECT COUNT(*) FROM projects WHERE status = 'active' AND company_id = ${companyId}) as total_projects,
+            (SELECT COUNT(*) FROM suppliers WHERE company_id = ${companyId}) as total_suppliers,
+            (SELECT COUNT(*) FROM requisitions WHERE company_id = ${companyId}) as total_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE status = 'pending' AND company_id = ${companyId}) as pending_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE status = 'approved' AND company_id = ${companyId}) as approved_requisitions,
+            (SELECT COUNT(*) FROM purchase_orders WHERE company_id = ${companyId}) as total_purchase_orders
         `),
         db.execute(sql`
           SELECT COALESCE(SUM(CAST(total_amount AS NUMERIC)), 0) as monthly_spend
           FROM purchase_orders
-          WHERE issue_date >= ${monthStart} AND issue_date <= ${monthEnd}
+          WHERE company_id = ${companyId} AND issue_date >= ${monthStart} AND issue_date <= ${monthEnd}
         `),
         db.execute(sql`
           SELECT r.id, r.requisition_number, r.total_amount, r.created_at,
@@ -5880,7 +5937,7 @@ All updates are now active in your Civcon Office system.
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
-          WHERE r.status = 'pending' AND r.created_at < ${threeDaysAgo.toISOString()}
+          WHERE r.company_id = ${companyId} AND r.status = 'pending' AND r.created_at < ${threeDaysAgo.toISOString()}
           ORDER BY r.created_at ASC
           LIMIT 5
         `),
@@ -5892,6 +5949,7 @@ All updates are now active in your Civcon Office system.
           JOIN employees e ON ec.employee_id = e.id
           JOIN certification_types ct ON ec.certification_type_id = ct.id
           WHERE e.status = 'active'
+            AND e.company_id = ${companyId}
             AND ec.expiry_date >= ${today}
             AND ec.expiry_date <= ${thirtyDaysStr}
           ORDER BY ec.expiry_date ASC
@@ -5903,7 +5961,7 @@ All updates are now active in your Civcon Office system.
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
-          WHERE r.status = 'financial_controller_approved'
+          WHERE r.company_id = ${companyId} AND r.status = 'financial_controller_approved'
           ORDER BY r.updated_at ASC
           LIMIT 5
         `),
@@ -5915,7 +5973,7 @@ All updates are now active in your Civcon Office system.
             COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as normal_works_amount,
             COALESCE(SUM(CASE WHEN works_type = 'ce' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as ce_amount
           FROM requisitions
-          WHERE status NOT IN ('cancelled', 'rejected')
+          WHERE company_id = ${companyId} AND status NOT IN ('cancelled', 'rejected')
         `)
       ]);
 
@@ -6492,7 +6550,7 @@ All updates are now active in your Civcon Office system.
         return res.status(403).json({ message: "Unauthorized to view all users' usage" });
       }
       
-      const allUsers = await storage.getUsers();
+      const allUsers = await storage.getCompanyUsers();
       const usageCounts = await storage.getAllUsersEmergencyPoCountsThisWeek();
       
       const usageByUser = usageCounts.reduce((acc, item) => {
@@ -7029,7 +7087,8 @@ All updates are now active in your Civcon Office system.
         .from(emailLogs)
         .where(and(
           eq(emailLogs.emailType, 'purchase_order'),
-          eq(emailLogs.entityId, purchaseOrderId)
+          eq(emailLogs.entityId, purchaseOrderId),
+          eq(emailLogs.companyId, currentCompanyId())
         ))
         .orderBy(desc(emailLogs.sentAt));
 
@@ -7727,7 +7786,7 @@ All updates are now active in your Civcon Office system.
     try {
       // The signed state carries this admin's authorisation through Intuit and back
       // to the callback, which cannot see the session cookie (see below).
-      const authUri = getQuickBooksAuthUri(createQuickBooksOAuthState(req.user.id));
+      const authUri = getQuickBooksAuthUri(createQuickBooksOAuthState(req.user.id, currentCompanyId()));
       res.redirect(authUri);
     } catch (error) {
       console.error('Error starting QuickBooks OAuth:', error);
@@ -7757,9 +7816,16 @@ All updates are now active in your Civcon Office system.
         return res.redirect('/settings?quickbooks=error');
       }
 
+      // ...and that they can still work in the company being connected.
+      const initiatorCompanies = await getUserCompanySummaries(initiator.id);
+      if (!initiatorCompanies.some(c => c.id === verified.companyId)) {
+        console.warn('QuickBooks callback rejected: initiator no longer has access to the company');
+        return res.redirect('/settings?quickbooks=error');
+      }
+
       // intuit-oauth expects the full callback URL (query string included)
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-      await createQuickBooksToken(fullUrl);
+      await runWithCompany(verified.companyId, () => createQuickBooksToken(fullUrl));
       // Send the admin back into the app with a success flag
       res.redirect('/settings?quickbooks=connected');
     } catch (error) {
@@ -8050,6 +8116,14 @@ All updates are now active in your Civcon Office system.
     console.log('WebSocket client connected');
     clients.add(ws);
 
+    // Read the session so updates are only pushed to clients working in the same company.
+    // Switching company reloads the page, which opens a new connection.
+    if (sessionMiddleware) {
+      sessionMiddleware(req, {} as any, () => {
+        (ws as any).companyId = req.session?.activeCompanyId;
+      });
+    }
+
     // Send deploy ID so clients can detect restarts
     if (ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID }));
@@ -8066,13 +8140,15 @@ All updates are now active in your Civcon Office system.
     });
   });
   
-  // Function to broadcast updates to all connected clients
+  // Function to broadcast updates to connected clients. When called while handling a
+  // company's data (the usual case), only clients in that company receive it.
   const broadcast = (data: any) => {
+    const companyId = maybeCompanyId();
     const message = JSON.stringify(data);
     clients.forEach((client) => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message);
-      }
+      if (client.readyState !== WebSocket.OPEN) return;
+      if (companyId !== undefined && client.companyId !== companyId) return;
+      client.send(message);
     });
   };
   

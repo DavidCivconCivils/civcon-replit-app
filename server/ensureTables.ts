@@ -1,5 +1,38 @@
 import { sql } from "drizzle-orm";
+import fs from "fs";
+import path from "path";
 import { db } from "./db";
+
+// Arbitrary constant for pg_advisory_lock so only one instance migrates at a time.
+const COMPANIES_MIGRATION_LOCK = 8_008_001;
+
+// Applies migrations/0008_companies.sql (multi-company support) if it hasn't been yet.
+// Production schema changes are otherwise manual (scripts/migrate-prod.sh); this one runs at
+// boot because the code can't serve any request without it, and a plain drizzle-kit push
+// would offer to truncate tables when adding the required company_id columns.
+// The SQL is idempotent and never deletes rows. Failure stops the boot loudly rather than
+// letting the app run against a schema it can't use.
+export async function ensureCompaniesSchema(): Promise<void> {
+  const applied = await db.execute(sql`
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'app_settings_company_id_key_pk'
+      AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'companies' AND column_name = 'updated_by_name')
+  `);
+  if (applied.rows.length > 0) {
+    console.log("[boot] multi-company schema present");
+    return;
+  }
+
+  const file = path.resolve(process.cwd(), "migrations/0008_companies.sql");
+  const migration = fs.readFileSync(file, "utf8");
+  console.log("[boot] applying multi-company migration (0008_companies.sql)...");
+  // One transaction: all-or-nothing, and the lock is released when it ends.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${COMPANIES_MIGRATION_LOCK})`);
+    await tx.execute(sql.raw(migration));
+  });
+  console.log("[boot] multi-company migration applied");
+}
 
 // Creates the tables added for Settings > Company details and Settings > Roles & permissions
 // if they are missing. db:push only targets the dev database, so without this the deployed

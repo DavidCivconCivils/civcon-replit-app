@@ -1,6 +1,9 @@
 import { db } from "./db";
 import { emailTracking, emailLogs, InsertEmailTracking } from "@shared/schema";
-import { eq, and, desc, count, gte, lte, ne, isNotNull } from "drizzle-orm";
+import { eq, and, desc, count, gte, lte, ne, isNotNull, inArray } from "drizzle-orm";
+import { currentCompanyId } from "./companyContext";
+
+const companyEmailLogIds = () => db.select({ id: emailLogs.id }).from(emailLogs).where(eq(emailLogs.companyId, currentCompanyId()));
 import * as crypto from "crypto";
 
 interface TrackingEvent {
@@ -117,7 +120,8 @@ export class TrackingService {
         .from(emailLogs)
         .where(and(
           eq(emailLogs.emailType, entityType),
-          eq(emailLogs.entityId, entityId)
+          eq(emailLogs.entityId, entityId),
+          eq(emailLogs.companyId, currentCompanyId())
         ));
 
       if (emails.length === 0) {
@@ -136,7 +140,8 @@ export class TrackingService {
         .from(emailTracking)
         .where(and(
           eq(emailTracking.entityType, entityType),
-          eq(emailTracking.entityId, entityId)
+          eq(emailTracking.entityId, entityId),
+          inArray(emailTracking.emailLogId, emailIds)
         ));
 
       // Filter out fake events from tracking statistics
@@ -166,14 +171,16 @@ export class TrackingService {
     try {
       const [emailCount] = await db
         .select({ count: count() })
-        .from(emailLogs);
+        .from(emailLogs)
+        .where(eq(emailLogs.companyId, currentCompanyId()));
 
       const [openCount] = await db
         .select({ count: count() })
         .from(emailTracking)
         .where(and(
           eq(emailTracking.eventType, 'opened'),
-          ne(emailTracking.userAgent, 'tracking-initialization') // Exclude fake initialization events
+          ne(emailTracking.userAgent, 'tracking-initialization'), // Exclude fake initialization events
+          inArray(emailTracking.emailLogId, companyEmailLogIds())
         ));
 
       // Get unique opens (excluding fake events)
@@ -182,7 +189,8 @@ export class TrackingService {
         .from(emailTracking)
         .where(and(
           eq(emailTracking.eventType, 'opened'),
-          ne(emailTracking.userAgent, 'tracking-initialization')
+          ne(emailTracking.userAgent, 'tracking-initialization'),
+          inArray(emailTracking.emailLogId, companyEmailLogIds())
         ));
 
       const totalEmails = emailCount.count;
@@ -216,7 +224,7 @@ export class TrackingService {
           entityId: emailLogs.entityId
         })
         .from(emailLogs)
-        .where(isNotNull(emailLogs.sentAt)) // Filter out emails with null sentAt
+        .where(and(isNotNull(emailLogs.sentAt), eq(emailLogs.companyId, currentCompanyId()))) // Filter out emails with null sentAt
         .orderBy(desc(emailLogs.sentAt))
         .limit(limit);
 

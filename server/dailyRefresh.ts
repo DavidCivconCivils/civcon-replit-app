@@ -1,6 +1,8 @@
 import { storage } from "./storage";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { sendExpiredCardAlerts } from "./complianceReminders";
+import { listActiveCompanySummaries } from "./companies";
+import { runWithCompany } from "./companyContext";
 
 // In-process daily refresh of MOT data and training matrix statuses, plus the
 // daily expired-cards alert (sent at most once a day). This runs
@@ -40,8 +42,22 @@ export async function refreshTrainingMatrixStatuses(): Promise<number> {
   return updated;
 }
 
+// Runs outside any request, so it refreshes each active company in turn.
 export async function runDailyRefresh(): Promise<void> {
-  console.log("[DailyRefresh] Starting daily MOT + training matrix refresh...");
+  let companies;
+  try {
+    companies = await listActiveCompanySummaries();
+  } catch (err) {
+    console.error("[DailyRefresh] Could not list companies:", err);
+    return;
+  }
+  for (const company of companies) {
+    await runWithCompany(company.id, () => runDailyRefreshForCompany(company.code));
+  }
+}
+
+async function runDailyRefreshForCompany(code: string): Promise<void> {
+  console.log(`[DailyRefresh] Starting daily MOT + training matrix refresh for ${code}...`);
   try {
     await refreshAllVehicleMot({ onlyExpiringWithinDays: ALL_VEHICLES_WINDOW_DAYS });
   } catch (err) {

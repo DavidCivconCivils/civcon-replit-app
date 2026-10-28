@@ -4,6 +4,7 @@ import { eq, and, lte, sql, inArray, count } from "drizzle-orm";
 import nodemailer from 'nodemailer';
 import { storage } from "./storage";
 import { notificationService } from "./notificationService";
+import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
 
 // Centralized function to determine the base URL for email tracking
 function getEmailTrackingBaseUrl(): string {
@@ -291,6 +292,7 @@ class EmailQueueService {
           emailType: options.emailType,
           entityId: options.entityId,
           createdBy: options.createdBy,
+          companyId: maybeCompanyId() ?? null, // Remembered so the background sender logs it under the right company
           status: 'pending',
           trackingToken, // Store token so it can be passed to emailLogs when actually sent
         })
@@ -355,6 +357,7 @@ class EmailQueueService {
   }) {
     try {
       const [emailLog] = await db.insert(emailLogs).values({
+        companyId: maybeCompanyId() ?? null,
         to: data.to,
         cc: data.cc,
         bcc: data.bcc,
@@ -411,8 +414,13 @@ class EmailQueueService {
       this.consecutiveEmpty = 0;
       console.log(`Processing ${pendingEmails.length} pending emails...`);
 
+      // Each email is processed in its own company's context (the queue holds every company's mail).
       for (const emailItem of pendingEmails) {
-        await this.processEmailItem(emailItem);
+        if (emailItem.companyId) {
+          await runWithCompany(emailItem.companyId, () => this.processEmailItem(emailItem));
+        } else {
+          await this.processEmailItem(emailItem);
+        }
       }
     } catch (error) {
       console.error('Error processing email queue:', error);
@@ -528,6 +536,7 @@ class EmailQueueService {
         text: emailItem.text ?? undefined,
         html: emailItem.html ?? undefined,
         queueId: null,
+        companyId: emailItem.companyId ?? null,
       });
 
       // Delete the email from queue after successful sending
@@ -604,7 +613,8 @@ class EmailQueueService {
         status: 'failed',
         errorMessage: error instanceof Error ? error.message : String(error),
         sentBy: emailItem.createdBy,
-        queueId: emailItem.id
+        queueId: emailItem.id,
+        companyId: emailItem.companyId ?? null,
       });
 
       // Create notification for email failed (only on final failure)
@@ -629,26 +639,27 @@ class EmailQueueService {
   // Get queue statistics
   async getQueueStats() {
     try {
+      const inCompany = eq(emailQueue.companyId, currentCompanyId());
       // Get counts by status
       const pendingResult = await db
         .select({ count: count() })
         .from(emailQueue)
-        .where(eq(emailQueue.status, 'pending'));
+        .where(and(inCompany, eq(emailQueue.status, 'pending')));
 
       const processingResult = await db
         .select({ count: count() })
         .from(emailQueue)
-        .where(eq(emailQueue.status, 'processing'));
+        .where(and(inCompany, eq(emailQueue.status, 'processing')));
 
       const sentResult = await db
         .select({ count: count() })
         .from(emailQueue)
-        .where(eq(emailQueue.status, 'sent'));
+        .where(and(inCompany, eq(emailQueue.status, 'sent')));
 
       const failedResult = await db
         .select({ count: count() })
         .from(emailQueue)
-        .where(eq(emailQueue.status, 'failed'));
+        .where(and(inCompany, eq(emailQueue.status, 'failed')));
 
       // Get total processed emails for success rate calculation
       const totalProcessedResult = await db
@@ -656,6 +667,7 @@ class EmailQueueService {
         .from(emailQueue)
         .where(
           and(
+            inCompany,
             inArray(emailQueue.status, ['sent', 'failed']),
             sql`${emailQueue.processedAt} IS NOT NULL`
           )
@@ -669,6 +681,7 @@ class EmailQueueService {
         .from(emailQueue)
         .where(
           and(
+            inCompany,
             eq(emailQueue.status, 'sent'),
             sql`${emailQueue.processedAt} IS NOT NULL`
           )
@@ -712,7 +725,7 @@ class EmailQueueService {
       // Get the queue item
       const [queueItem] = await db.select()
         .from(emailQueue)
-        .where(eq(emailQueue.id, queueId));
+        .where(and(eq(emailQueue.id, queueId), eq(emailQueue.companyId, currentCompanyId())));
 
       if (!queueItem) {
         return { success: false, error: 'Queue item not found' };
