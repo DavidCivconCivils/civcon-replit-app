@@ -1,9 +1,21 @@
 import { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
-import { User, Project, Supplier, Requisition, RequisitionItem, PurchaseOrder } from '@shared/schema';
+import { User, Project, Supplier, Requisition, PurchaseOrder } from '@shared/schema';
 import fs from 'fs';
 import path from 'path';
 import { getCurrentCompany } from './companies';
+import {
+  deliveryAddressLines,
+  documentTotalPence,
+  formatDocDate,
+  formatGBP,
+  formatPence,
+  formatQuantity,
+  imageFormat,
+  personName,
+  projectLabel,
+  statusLabel,
+} from './pdfFormat';
 
 type RequisitionData = {
   requisition: Requisition;
@@ -24,7 +36,7 @@ type PurchaseOrderData = {
   user?: User; // Optional user for requested by field
 };
 
-// Company details printed on documents. Defaults match the original company.
+// Company details printed on documents.
 type PdfBranding = {
   name: string;
   addressLines: string[];
@@ -35,6 +47,7 @@ type PdfBranding = {
   logoFile: string | null;
 };
 
+// Only used when there is no company record in context (the original company's details).
 const DEFAULT_BRANDING: PdfBranding = {
   name: 'Civcon Civil Engineering Ltd',
   addressLines: ['113 Brigshaw Drive', 'Allerton Bywater, WF10 2HS'],
@@ -50,7 +63,7 @@ async function loadBranding(): Promise<PdfBranding> {
   if (!company) return DEFAULT_BRANDING;
   return {
     name: company.name,
-    addressLines: (company.address ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2),
+    addressLines: (company.address ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean),
     phone: company.phone,
     email: company.email,
     accountsEmail: company.accountsEmail,
@@ -59,777 +72,422 @@ async function loadBranding(): Promise<PdfBranding> {
   };
 }
 
-// Cache logo data per file for performance - load once, reuse everywhere
-const logoCache = new Map<string, string | null>();
+type Logo = { data: string; format: 'PNG' | 'JPEG' };
 
-function loadLogoOnce(logoFile: string | null): string | null {
+// Found logos are cached for the process; a missing logo is re-checked after a minute.
+const logoCache = new Map<string, { logo: Logo | null; at: number }>();
+const MISSING_LOGO_RECHECK_MS = 60_000;
+
+function loadLogo(logoFile: string | null): Logo | null {
   if (!logoFile) return null;
   // Only plain file names under ./public are allowed (no directory traversal).
   const fileName = path.basename(logoFile);
-  if (logoCache.has(fileName)) {
-    return logoCache.get(fileName) ?? null;
-  }
+  const cached = logoCache.get(fileName);
+  if (cached && (cached.logo || Date.now() - cached.at < MISSING_LOGO_RECHECK_MS)) return cached.logo;
 
-  let logo: string | null = null;
+  let logo: Logo | null = null;
   try {
-    const pngLogoPaths = [
-      path.resolve('./public', fileName),
-      path.resolve('./public/assets', fileName)
-    ];
-
-    for (const logoPath of pngLogoPaths) {
-      if (fs.existsSync(logoPath)) {
-        const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-        logo = `data:image/png;base64,${logoData}`;
+    for (const logoPath of [path.resolve('./public', fileName), path.resolve('./public/assets', fileName)]) {
+      if (!fs.existsSync(logoPath)) continue;
+      const bytes = fs.readFileSync(logoPath);
+      const kind = imageFormat(bytes);
+      if (!kind) {
+        console.warn(`PDF logo ${fileName} is not a PNG or JPEG; using the text header.`);
         break;
       }
+      logo = { data: `data:image/${kind.toLowerCase()};base64,${bytes.toString('base64')}`, format: kind };
+      break;
     }
   } catch (error) {
     console.error('Error loading logo:', error);
   }
-
-  logoCache.set(fileName, logo);
+  logoCache.set(fileName, { logo, at: Date.now() });
   return logo;
 }
+
+const BRAND_BLUE: [number, number, number] = [26, 82, 118];
+const LINE = 4; // mm per line of 8pt text
 
 export async function generatePDF(
   type: 'requisition' | 'purchaseOrder',
   data: RequisitionData | PurchaseOrderData
 ): Promise<Buffer> {
-  const perfStart = Date.now();
-  
-  // Load logo once and cache it for all pages
-  const logoStart = Date.now();
+  const started = Date.now();
   const branding = await loadBranding();
-  const logoData = loadLogoOnce(branding.logoFile);
-  console.log(`[PDF PERF] Logo load: ${Date.now() - logoStart}ms`);
+  const logo = loadLogo(branding.logoFile);
+  const isPO = type === 'purchaseOrder';
+  const reqData = data as RequisitionData;
+  const poData = data as PurchaseOrderData;
+  const requisition = isPO ? poData.requisition : reqData.requisition;
 
-  // Create PDF with compression options and proper page management
-  const docStart = Date.now();
-  const doc = new jsPDF({
-    compress: true,
-    putOnlyUsedFonts: true,
-    precision: 2,
-    format: 'a4'
-  });
-  console.log(`[PDF PERF] jsPDF init: ${Date.now() - docStart}ms`);
-
+  const doc = new jsPDF({ compress: true, putOnlyUsedFonts: true, precision: 2, format: 'a4' });
   const pageHeight = doc.internal.pageSize.height;
   const pageWidth = doc.internal.pageSize.width;
   const margin = 12;
+  const contentWidth = pageWidth - margin * 2;
+  const bottomLimit = pageHeight - 18; // keeps clear of the page number
   let currentY = 15;
 
-  // Helper function to check if we need a new page
+  const wrap = (text: string, width: number): string[] => doc.splitTextToSize(text, width) as string[];
+  const setFont = (style: 'normal' | 'bold' | 'italic', size: number) => {
+    doc.setFont('helvetica', style);
+    doc.setFontSize(size);
+  };
+
+  // Header box lines are fixed per document, so its height (and where page content starts) is too.
+  setFont('normal', 8);
+  const headerLines = [
+    branding.name,
+    ...branding.addressLines,
+    branding.phone ? `Tel: ${branding.phone}` : null,
+    branding.email,
+  ].filter((line): line is string => !!line).flatMap(line => wrap(line, 46)).slice(0, 9);
+  const headerBoxTop = 32;
+  const headerBoxHeight = headerLines.length * LINE + 4;
+  const pageContentTop = headerBoxTop + headerBoxHeight + 6;
+
+  const addTextLogo = () => {
+    setFont('bold', 12);
+    doc.setTextColor(...BRAND_BLUE);
+    doc.text(wrap(branding.name.toUpperCase(), 50).slice(0, 2), 145, 16);
+    doc.setDrawColor(...BRAND_BLUE);
+    doc.setLineWidth(0.5);
+    doc.line(145, 26, 185, 26);
+  };
+
+  const addPageHeader = () => {
+    try {
+      if (logo) doc.addImage(logo.data, logo.format, 145, 8, 40, 16);
+      else addTextLogo();
+    } catch (error) {
+      console.error('Error adding logo to PDF:', error);
+      addTextLogo();
+    }
+    doc.setFillColor(...BRAND_BLUE);
+    doc.rect(145, headerBoxTop, 53, headerBoxHeight, 'F');
+    setFont('normal', 8);
+    doc.setTextColor(255, 255, 255);
+    headerLines.forEach((line, i) => doc.text(line, 147, headerBoxTop + 4 + i * LINE));
+    doc.setTextColor(0, 0, 0);
+  };
+
+  const newPage = () => {
+    doc.addPage();
+    addPageHeader();
+    currentY = pageContentTop;
+  };
+
   const checkPageBreak = (requiredHeight: number) => {
-    if (currentY + requiredHeight > pageHeight - 30) {
-      doc.addPage();
-      addPageHeader(); // Add header to new page
-      currentY = 55; // Start below header
+    if (currentY + requiredHeight > bottomLimit) {
+      newPage();
       return true;
     }
     return false;
   };
 
-  // REMOVED: autoScaleText - too slow, use fixed sizes instead
-
-  // Fast manual table renderer - replaces slow autoTable
-  const drawFastTable = (config: {
-    startY: number,
-    columns: { header: string, width: number }[],
-    rows: string[][],
-    footerRows?: string[][]
-  }) => {
-    let y = config.startY;
-    const rowHeight = 6;
-    const cellPadding = 2;
-    
-    // Draw header
-    doc.setFillColor(26, 82, 118); // Civcon blue
-    let x = margin;
-    config.columns.forEach(col => {
-      doc.rect(x, y, col.width, rowHeight, 'F');
-      x += col.width;
-    });
-    
-    doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    x = margin;
-    config.columns.forEach(col => {
-      doc.text(col.header, x + cellPadding, y + 4);
-      x += col.width;
-    });
-    doc.setTextColor(0, 0, 0);
-    y += rowHeight;
-    
-    // Draw rows
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    config.rows.forEach((row, idx) => {
-      // Alternate row colors
-      if (idx % 2 === 0) {
-        doc.setFillColor(245, 245, 245);
-        doc.rect(margin, y, pageWidth - (2 * margin), rowHeight, 'F');
-      }
-      
-      x = margin;
-      row.forEach((cell, cellIdx) => {
-        const maxWidth = config.columns[cellIdx].width - (2 * cellPadding);
-        const text = cell.length > 50 ? cell.substring(0, 47) + '...' : cell;
-        doc.text(text, x + cellPadding, y + 4, { maxWidth });
-        x += config.columns[cellIdx].width;
-      });
-      y += rowHeight;
-    });
-    
-    // Draw footer rows
-    if (config.footerRows && config.footerRows.length > 0) {
-      doc.setFillColor(230, 240, 250);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      
-      config.footerRows.forEach(footerRow => {
-        doc.rect(margin, y, pageWidth - (2 * margin), rowHeight, 'F');
-        x = margin;
-        footerRow.forEach((cell, cellIdx) => {
-          doc.text(cell, x + cellPadding, y + 4);
-          x += config.columns[cellIdx].width;
-        });
-        y += rowHeight;
-      });
-    }
-    
-    return y;
-  };
-
-  // Styled company name, used when the company has no logo image
-  const addTextLogo = () => {
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(26, 82, 118); // Civcon blue
-    const nameLines = doc.splitTextToSize(branding.name.toUpperCase(), 50).slice(0, 2);
-    doc.text(nameLines, 145, 16);
-
-    // Add a decorative line under the text
-    doc.setDrawColor(26, 82, 118);
-    doc.setLineWidth(0.5);
-    doc.line(145, 26, 185, 26);
-  };
-
-  // Helper function to add header (logo and address) for any page - OPTIMIZED
-  const addPageHeader = () => {
-    try {
-      if (logoData) {
-        // Use cached logo data - no file I/O!
-        doc.addImage(logoData, 'PNG', 145, 8, 40, 16);
-      } else {
-        addTextLogo();
-      }
-    } catch (error) {
-      console.error('Error adding logo to PDF:', error);
-      addTextLogo();
-    }
-
-    // Add gap between logo and address
-    doc.setFillColor(26, 82, 118); // Civcon blue background
-    doc.rect(145, 32, 50, 22, 'F');
-
-    // Add the company's address with white text on blue background
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(255, 255, 255); // White text
-    const headerLines = [
-      branding.name,
-      ...branding.addressLines,
-      branding.phone ? `Tel: ${branding.phone}` : null,
-      branding.email,
-    ].filter((line): line is string => !!line).slice(0, 5);
-    headerLines.forEach((line, i) => {
-      doc.text(doc.splitTextToSize(line, 47)[0], 147, 36 + i * 4);
-    });
-    doc.setTextColor(0, 0, 0); // Reset to black
-  };
-
-  // Add header to first page
-  const headerStart = Date.now();
   addPageHeader();
-  console.log(`[PDF PERF] Header: ${Date.now() - headerStart}ms`);
 
-  // Document header - left side
-  currentY = 15;
-  doc.setFontSize(16);
-  doc.setTextColor(0, 0, 0);
-  doc.setFont('helvetica', 'bold');
-  doc.text(type === 'requisition' ? 'Purchase Requisition' : 'Purchase Order', margin, currentY);
+  // Document header - left side (kept clear of the header box on the right)
+  const leftWidth = 145 - margin - 4;
+  setFont('bold', 16);
+  doc.text(isPO ? 'Purchase Order' : 'Purchase Requisition', margin, currentY);
   currentY += 7;
 
-  // Document number with highlighting
-  const documentNumber = type === 'requisition' 
-    ? (data as RequisitionData).requisition.requisitionNumber 
-    : (data as PurchaseOrderData).purchaseOrder.poNumber;
-
-  if (type === 'purchaseOrder') {
+  const documentNumber = isPO ? poData.purchaseOrder.poNumber : reqData.requisition.requisitionNumber;
+  if (isPO) {
     doc.setFillColor(255, 255, 200);
     doc.rect(margin, currentY - 2, 100, 8, 'F');
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
+    setFont('bold', 12);
     doc.text(`Purchase Order Number: ${documentNumber}`, margin, currentY + 3);
     currentY += 10;
   } else {
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
+    setFont('bold', 11);
     doc.text(`Requisition Number: ${documentNumber}`, margin, currentY);
     currentY += 7;
   }
-
-  // Project & Date Info section - more compact
   currentY += 2;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
 
-  const project = data.project;
-  doc.text(`Project:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`${project.name} (${project.contractNumber})`, margin + 22, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 5;
+  const requesterName = (isPO ? personName(poData.user) : personName(reqData.user)) ?? requisition.requestedByName ?? '—';
+  const approverName = isPO ? (poData.purchaseOrder.approvedByName || personName(poData.approver) || '—') : null;
 
-  doc.text(`Date:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
-  const date = type === 'requisition' 
-    ? format(new Date((data as RequisitionData).requisition.requestDate), 'MMM dd, yyyy')
-    : format(new Date((data as PurchaseOrderData).purchaseOrder.issueDate ?? Date.now()), 'MMM dd, yyyy');
-  doc.text(date, margin + 22, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 5;
+  const infoRow = (label: string, value: string) => {
+    setFont('normal', 9);
+    doc.text(label, margin, currentY);
+    setFont('bold', 9);
+    const lines = wrap(value, leftWidth - 24);
+    doc.text(lines, margin + 24, currentY);
+    currentY += Math.max(lines.length, 1) * 4.5 + 0.5;
+  };
+  infoRow('Project:', projectLabel(data.project));
+  infoRow('Date:', formatDocDate(isPO ? poData.purchaseOrder.issueDate ?? new Date() : reqData.requisition.requestDate));
+  infoRow('Requested By:', requesterName);
+  if (approverName) infoRow('Approved By:', approverName);
+  infoRow('Status:', statusLabel(isPO ? poData.purchaseOrder.status : reqData.requisition.status));
+  currentY = Math.max(currentY + 1, headerBoxTop + headerBoxHeight + 6);
 
-  if (type === 'requisition') {
-    const requisitionData = data as RequisitionData;
-    doc.text(`Requested By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${requisitionData.user.firstName || ''} ${requisitionData.user.lastName || ''}`, margin + 22, currentY);
-    doc.setFont('helvetica', 'normal');
-  } else {
-    const poData = data as PurchaseOrderData;
-    doc.text(`Requested By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    // Use the user who requested it, not the approver
-    const requester = poData.user || poData.approver;
-    doc.text(`${requester.firstName || ''} ${requester.lastName || ''}`, margin + 22, currentY);
-    doc.setFont('helvetica', 'normal');
-    currentY += 5;
-    
-    doc.text(`Approved By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${poData.approver.firstName || ''} ${poData.approver.lastName || ''}`, margin + 22, currentY);
-    doc.setFont('helvetica', 'normal');
-  }
-  currentY += 5;
-
-  doc.text(`Status:`, margin, currentY);
-  doc.setFont('helvetica', 'bold');
-  const status = type === 'requisition' 
-    ? (data as RequisitionData).requisition.status
-    : (data as PurchaseOrderData).purchaseOrder.status;
-  doc.text(status.charAt(0).toUpperCase() + status.slice(1), margin + 22, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 6;
-
-  // Grid Layout: Supplier and Delivery Information side by side with Civcon colors
+  // Supplier and delivery boxes side by side. Heights come from the wrapped lines actually drawn.
   // NOTE: worksType (Normal Works / CE) is intentionally excluded from PDFs — internal classification only.
-  const deliveryData = type === 'requisition' 
-    ? (data as RequisitionData).requisition 
-    : (data as PurchaseOrderData).requisition;
+  const gap = 6;
+  const boxWidth = (contentWidth - gap) / 2;
+  const textWidth = boxWidth - 8;
+  const useDepot = isPO && !!poData.depot;
+  type BoxLine = { text: string; bold?: boolean; size?: number; gapBefore?: number };
 
-  // Calculate content for both boxes - use depot info if available for purchase orders
-  const poData = data as PurchaseOrderData;
-  const useDepot = type === 'purchaseOrder' && poData.depot;
-  
-  const supplierAddressLines = (useDepot ? poData.depot.address : data.supplier.address).split('\n').filter((line: string) => line.trim());
-  const supplierContactLines = [
-    useDepot && poData.depot.email ? `Email: ${poData.depot.email}` : data.supplier.email ? `Email: ${data.supplier.email}` : ''
-  ].filter(line => line);
+  setFont('normal', 8);
+  const linesOf = (text: string, opts: Omit<BoxLine, 'text'> = {}): BoxLine[] =>
+    wrap(text, textWidth).map((t, i) => ({ text: t, ...opts, gapBefore: i === 0 ? opts.gapBefore : 0 }));
 
-  let deliveryAddressLines: string[] = [];
-  let deliveryInstructionLines: string[] = [];
+  const supplierLines: BoxLine[] = [...linesOf(data.supplier.name, { bold: true, size: 9 })];
+  if (data.supplier.accountNumber) supplierLines.push(...linesOf(`Account No: ${data.supplier.accountNumber}`, { gapBefore: 1 }));
+  const supplierAddress = String((useDepot ? poData.depot.address : data.supplier.address) ?? '')
+    .split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  supplierAddress.forEach((line, i) => supplierLines.push(...linesOf(line, { gapBefore: i === 0 ? 1 : 0 })));
+  const supplierEmail = useDepot && poData.depot.email ? poData.depot.email : data.supplier.email;
+  if (supplierEmail) supplierLines.push(...linesOf(`Email: ${supplierEmail}`, { gapBefore: 1 }));
 
-  if (deliveryData.deliveryAddress) {
-    // Split delivery address and filter out contact information
-    const allAddressParts = deliveryData.deliveryAddress.split(',').map(line => line.trim()).filter(line => line);
-    
-    // Filter out contact name and phone number parts from the address
-    deliveryAddressLines = allAddressParts.filter(part => {
-      const lowerPart = part.toLowerCase();
-      // Exclude parts that contain contact information
-      return !lowerPart.includes('contact:') && 
-             !lowerPart.includes('phone:') && 
-             !lowerPart.includes('tel:') &&
-             !lowerPart.startsWith('contact ') &&
-             !lowerPart.startsWith('phone ') &&
-             !lowerPart.startsWith('tel ') &&
-             !/^\d{5,}$/.test(part.replace(/\s/g, '')) && // Exclude standalone phone numbers
-             !/^[0-9\s\-\+\(\)]{8,}$/.test(part); // Exclude phone number patterns
-    });
+  const deliveryLines: BoxLine[] = [{ text: 'Address:', bold: true }];
+  const addressParts = deliveryAddressLines(requisition.deliveryAddress);
+  if (addressParts.length === 0) deliveryLines.push({ text: '—' });
+  addressParts.forEach(part => deliveryLines.push(...linesOf(part)));
+  if (data.project.siteContactName) {
+    deliveryLines.push({ text: 'Site Contact:', bold: true, gapBefore: 2 });
+    deliveryLines.push(...linesOf(data.project.siteContactName));
+    if (data.project.siteContactPhone) deliveryLines.push(...linesOf(`Phone: ${data.project.siteContactPhone}`));
+  }
+  deliveryLines.push(...linesOf(`Required By: ${formatDocDate(requisition.deliveryDate)}`, { gapBefore: 2 }));
+  const instructions = (requisition.deliveryInstructions ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (instructions.length > 0) {
+    deliveryLines.push({ text: 'Instructions:', bold: true, gapBefore: 2 });
+    instructions.forEach(line => deliveryLines.push(...linesOf(line)));
   }
 
-  if (deliveryData.deliveryInstructions && deliveryData.deliveryInstructions.trim()) {
-    deliveryInstructionLines = deliveryData.deliveryInstructions.split('\n').map(line => line.trim()).filter(line => line);
-  }
-
-  // Calculate box height dynamically with auto-scaling
-  const supplierContentHeight = 15 + (supplierAddressLines.length * 4) + (supplierContactLines.length * 4);
-  
-  // Account for site contact information in delivery content height
-  let siteContactHeight = 0;
-  // Use project site contact only (requisitions don't have per-delivery site contacts)
-  const hasSiteContact = data.project.siteContactName;
-  const hasSitePhone = data.project.siteContactPhone;
-  
-  if (hasSiteContact) {
-    siteContactHeight = 8; // Header + spacing
-    siteContactHeight += 4; // Name line
-    if (hasSitePhone) siteContactHeight += 4; // Phone line
-  }
-  
-  const deliveryContentHeight = 15 + (deliveryAddressLines.length * 4) + (deliveryInstructionLines.length * 4) + 8 + siteContactHeight;
-  const gridBoxHeight = Math.max(supplierContentHeight, deliveryContentHeight, 45);
-
+  // A box must fit on one page; very long content is cut with an ellipsis.
+  const maxBoxHeight = bottomLimit - pageContentTop - 4;
+  const heightOf = (lines: BoxLine[]) => 12 + lines.reduce((h, l) => h + LINE + (l.gapBefore ?? 0), 0) + 2;
+  const fitLines = (lines: BoxLine[]) => {
+    if (heightOf(lines) <= maxBoxHeight) return lines;
+    const kept = [...lines];
+    while (kept.length > 1 && heightOf(kept) > maxBoxHeight) kept.pop();
+    kept[kept.length - 1] = { ...kept[kept.length - 1], text: `${kept[kept.length - 1].text} …` };
+    return kept;
+  };
+  const supplierBox = fitLines(supplierLines);
+  const deliveryBox = fitLines(deliveryLines);
+  const gridBoxHeight = Math.max(heightOf(supplierBox), heightOf(deliveryBox), 40);
   checkPageBreak(gridBoxHeight + 8);
 
-  // Grid dimensions
-  const boxWidth = (pageWidth - (margin * 2) - 6) / 2; // 6px gap between boxes
-  const leftBoxX = margin;
-  const rightBoxX = margin + boxWidth + 6;
-
-  const boxesStart = Date.now();
-  // Supplier Information Box (Left) - Light Civcon blue
-  doc.setFillColor(230, 240, 250); // Light blue background
-  doc.rect(leftBoxX, currentY, boxWidth, gridBoxHeight, 'F');
-  doc.setFillColor(26, 82, 118); // Civcon blue header
-  doc.rect(leftBoxX, currentY, boxWidth, 8, 'F');
-
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  doc.text(`Supplier Information`, leftBoxX + 4, currentY + 5);
-  doc.setTextColor(0, 0, 0);
-  doc.setFont('helvetica', 'normal');
-
-  let supplierY = currentY + 12;
-
-  // Supplier name - fixed size, truncate if needed
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  const displayName = data.supplier.name.length > 35 ? data.supplier.name.substring(0, 32) + '...' : data.supplier.name;
-  doc.text(displayName, leftBoxX + 4, supplierY);
-  supplierY += 6;
-  doc.setFont('helvetica', 'normal');
-  
-  // Add account number if available
-  if (data.supplier.accountNumber) {
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Account No:', leftBoxX + 4, supplierY);
-    doc.setFont('helvetica', 'normal');
-    doc.text(data.supplier.accountNumber, leftBoxX + 28, supplierY);
-    supplierY += 4;
-  }
-
-  // Multi-line address - fixed size, simple rendering
-  doc.setFontSize(8);
-  supplierAddressLines.slice(0, 4).forEach((line: string, index: number) => {
-    if (line.trim()) {
-      const truncated = line.trim().length > 40 ? line.trim().substring(0, 37) + '...' : line.trim();
-      doc.text(truncated, leftBoxX + 4, supplierY + (index * 3.5));
+  const drawBox = (x: number, title: string, fill: [number, number, number], headerFill: [number, number, number], lines: BoxLine[]) => {
+    doc.setFillColor(...fill);
+    doc.rect(x, currentY, boxWidth, gridBoxHeight, 'F');
+    doc.setFillColor(...headerFill);
+    doc.rect(x, currentY, boxWidth, 8, 'F');
+    setFont('bold', 9);
+    doc.setTextColor(255, 255, 255);
+    doc.text(title, x + 4, currentY + 5);
+    doc.setTextColor(0, 0, 0);
+    let y = currentY + 12;
+    for (const line of lines) {
+      y += line.gapBefore ?? 0;
+      setFont(line.bold ? 'bold' : 'normal', line.size ?? 8);
+      doc.text(line.text, x + 4, y);
+      y += LINE;
     }
-  });
-  supplierY += Math.min(supplierAddressLines.length, 4) * 3.5 + 4;
-
-  // Contact information - fixed size
-  supplierContactLines.slice(0, 2).forEach((line: string, index: number) => {
-    const truncated = line.length > 40 ? line.substring(0, 37) + '...' : line;
-    doc.text(truncated, leftBoxX + 4, supplierY + (index * 3.5));
-  });
-
-  // Delivery Information Box (Right) - Light gray with Civcon accent
-  doc.setFillColor(245, 245, 245); // Light gray background
-  doc.rect(rightBoxX, currentY, boxWidth, gridBoxHeight, 'F');
-  doc.setFillColor(70, 130, 180); // Steel blue header
-  doc.rect(rightBoxX, currentY, boxWidth, 8, 'F');
-
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(255, 255, 255);
-  doc.text(`Delivery Information`, rightBoxX + 4, currentY + 5);
-  doc.setTextColor(0, 0, 0);
-
-  let deliveryY = currentY + 12;
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-
-  // Delivery Address - fixed size, simple rendering
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Address:`, rightBoxX + 4, deliveryY);
-  doc.setFont('helvetica', 'normal');
-
-  if (deliveryAddressLines.length > 0) {
-    deliveryAddressLines.slice(0, 3).forEach((line, index) => {
-      const truncated = line.length > 35 ? line.substring(0, 32) + '...' : line;
-      doc.text(truncated, rightBoxX + 4, deliveryY + 4 + (index * 4));
-    });
-    deliveryY += Math.min(deliveryAddressLines.length, 3) * 4 + 8;
-  } else {
-    deliveryY += 6;
-  }
-
-  // Site Contact Information - Use project contact only (one site contact per PO)
-  // This ensures there's only one site contact displayed on the purchase order
-  let siteContactName = '';
-  let siteContactPhone = '';
-  
-  if (data.project.siteContactName) {
-    // Use project site contact - ensures only one contact is shown
-    siteContactName = data.project.siteContactName;
-    siteContactPhone = data.project.siteContactPhone || '';
-  }
-  
-  if (siteContactName) {
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Site Contact:`, rightBoxX + 4, deliveryY);
-    doc.setFont('helvetica', 'normal');
-    deliveryY += 4;
-    
-    const truncatedName = siteContactName.length > 30 ? siteContactName.substring(0, 27) + '...' : siteContactName;
-    doc.text(truncatedName, rightBoxX + 4, deliveryY);
-    deliveryY += 4;
-    
-    if (siteContactPhone) {
-      doc.text(`Phone: ${siteContactPhone}`, rightBoxX + 4, deliveryY);
-      deliveryY += 4;
-    }
-    
-    deliveryY += 4; // Add spacing after contact info
-  }
-
-  // Required By Date - fixed size
-  doc.setFont('helvetica', 'bold');
-  doc.text(`Required By:`, rightBoxX + 4, deliveryY);
-  doc.setFont('helvetica', 'normal');
-  doc.text(format(new Date(deliveryData.deliveryDate), 'MMM dd, yyyy'), rightBoxX + 28, deliveryY);
-  deliveryY += 5;
-
-  // Delivery Instructions - fixed size
-  if (deliveryInstructionLines.length > 0) {
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Instructions:`, rightBoxX + 4, deliveryY);
-    doc.setFont('helvetica', 'normal');
-
-    deliveryInstructionLines.slice(0, 2).forEach((line, index) => {
-      const truncated = line.length > 35 ? line.substring(0, 32) + '...' : line;
-      doc.text(truncated, rightBoxX + 4, deliveryY + 4 + (index * 3.5));
-    });
-  }
-
+  };
+  drawBox(margin, 'Supplier Information', [230, 240, 250], BRAND_BLUE, supplierBox);
+  drawBox(margin + boxWidth + gap, 'Delivery Information', [245, 245, 245], [70, 130, 180], deliveryBox);
   currentY += gridBoxHeight + 8;
-  console.log(`[PDF PERF] Info boxes: ${Date.now() - boxesStart}ms`);
 
-  // Items Table section - more compact
-  const tableStart = Date.now();
-  doc.setFontSize(10);
-  doc.setFont('helvetica', 'bold');
-  doc.text(`${type === 'requisition' ? 'Requisition' : 'Purchase Order'} Items`, margin, currentY);
-  doc.setFont('helvetica', 'normal');
-  currentY += 4;
-
-  const tableColumns = [
-    { header: '#', dataKey: 'index' },
-    { header: 'Description', dataKey: 'description' },
-    { header: 'Quantity', dataKey: 'quantity' },
-    { header: 'Unit', dataKey: 'unit' },
-    { header: 'Unit Price', dataKey: 'unitPrice' },
-    { header: 'Total', dataKey: 'totalPrice' }
+  // Items table: wrapped descriptions, row heights from content, header repeated on each page.
+  const columns = [
+    { header: '#', width: 8 },
+    { header: 'Description', width: 96 },
+    { header: 'Qty', width: 18, right: true },
+    { header: 'Unit', width: 18 },
+    { header: 'Unit Price', width: 23, right: true },
+    { header: 'Total', width: 23, right: true },
   ];
+  const cellPadding = 2;
+  const itemsTitle = `${isPO ? 'Purchase Order' : 'Requisition'} Items`;
 
-  const tableRows = data.items.map((item, index) => {
-    // Truncate long descriptions to prevent overflow
-    let description = item.description || '';
-    if (description.length > 50) {
-      description = description.substring(0, 47) + '...';
+  const drawTableHeader = (continued: boolean) => {
+    setFont('bold', 10);
+    doc.text(continued ? `${itemsTitle} (continued) — ${documentNumber}` : itemsTitle, margin, currentY);
+    currentY += 4;
+    doc.setFillColor(...BRAND_BLUE);
+    doc.rect(margin, currentY, contentWidth, 6, 'F');
+    doc.setTextColor(255, 255, 255);
+    setFont('bold', 8);
+    let x = margin;
+    for (const col of columns) {
+      doc.text(col.header, col.right ? x + col.width - cellPadding : x + cellPadding, currentY + 4, col.right ? { align: 'right' } : undefined);
+      x += col.width;
     }
-    
-    return {
-      index: (index + 1).toString(),
-      description: description,
-      quantity: item.quantity.toString(),
-      unit: item.unit || 'Each',
-      unitPrice: `£${parseFloat(item.unitPrice.toString()).toFixed(2)}`,
-      totalPrice: `£${parseFloat(item.totalPrice.toString()).toFixed(2)}`
-    };
+    doc.setTextColor(0, 0, 0);
+    currentY += 6;
+  };
+
+  checkPageBreak(20);
+  drawTableHeader(false);
+  setFont('normal', 7);
+  data.items.forEach((item, index) => {
+    const cells = [
+      String(index + 1),
+      String(item.description ?? ''),
+      formatQuantity(item.quantity),
+      String(item.unit || 'Each'),
+      formatGBP(item.unitPrice),
+      formatGBP(item.totalPrice),
+    ];
+    setFont('normal', 7);
+    const wrapped = cells.map((cell, i) => wrap(cell, columns[i].width - cellPadding * 2));
+    const rowHeight = Math.max(6, Math.max(...wrapped.map(l => l.length)) * 3 + 3);
+    if (currentY + rowHeight > bottomLimit) {
+      newPage();
+      drawTableHeader(true);
+      setFont('normal', 7);
+    }
+    if (index % 2 === 0) {
+      doc.setFillColor(245, 245, 245);
+      doc.rect(margin, currentY, contentWidth, rowHeight, 'F');
+    }
+    let x = margin;
+    wrapped.forEach((lines, i) => {
+      const col = columns[i];
+      if (col.right) doc.text(lines, x + col.width - cellPadding, currentY + 4, { align: 'right' });
+      else doc.text(lines, x + cellPadding, currentY + 4);
+      x += col.width;
+    });
+    currentY += rowHeight;
   });
 
-  // Calculate total amount (net)
-  const totalAmount = data.items.reduce((sum, item) => {
-    const quantity = Number(item.quantity) || 0;
-    const unitPrice = parseFloat(item.unitPrice.toString()) || 0;
-    return sum + (quantity * unitPrice);
-  }, 0).toFixed(2);
+  // Total of the stored line totals (falls back to the stored document total when there are no lines)
+  const storedTotal = isPO ? poData.purchaseOrder.totalAmount : reqData.requisition.totalAmount;
+  const total = formatPence(documentTotalPence(data.items, storedTotal));
+  checkPageBreak(6);
+  doc.setFillColor(230, 240, 250);
+  doc.rect(margin, currentY, contentWidth, 6, 'F');
+  setFont('bold', 8);
+  doc.text('Total:', margin + contentWidth - 23 - cellPadding, currentY + 4, { align: 'right' });
+  doc.text(total, margin + contentWidth - cellPadding, currentY + 4, { align: 'right' });
+  currentY += 12;
 
-  // Create footer rows with just the total
-  const footerRows = [];
-  footerRows.push(['', '', '', '', 'Total:', `£${totalAmount}`]);
-
-  // Auto-scaling table with max 8 items per page for better spacing
-  const itemsPerPage = 8;
-  const totalItems = tableRows.length;
-  const totalPages = Math.ceil(totalItems / itemsPerPage);
-
-  for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
-    const startIndex = pageIndex * itemsPerPage;
-    const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
-    const pageItems = tableRows.slice(startIndex, endIndex);
-
-    // Add new page if not the first iteration
-    if (pageIndex > 0) {
-      doc.addPage();
-      addPageHeader();
-      currentY = 55;
-
-      // Add page title for continuation with page numbers
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.text(`${type === 'requisition' ? 'Requisition' : 'Purchase Order'} Items (continued - Page ${pageIndex + 1} of ${totalPages})`, margin, currentY);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.text(`${type === 'purchaseOrder' ? `PO: ${documentNumber}` : `Req: ${documentNumber}`}`, margin, currentY + 4);
-      currentY += 10;
-    }
-
-    // Determine if this is the last page to include footer rows
-    const isLastPage = pageIndex === totalPages - 1;
-    const tableFooter = isLastPage ? footerRows : [];
-
-    // Use fast manual table renderer
-    const columns = [
-      { header: '#', width: 10 },
-      { header: 'Description', width: 100 },
-      { header: 'Qty', width: 15 },
-      { header: 'Unit', width: 18 },
-      { header: 'Unit Price', width: 25 },
-      { header: 'Total', width: 20 }
-    ];
-    
-    const rows = pageItems.map(row => [
-      row.index,
-      row.description,
-      row.quantity,
-      row.unit,
-      row.unitPrice,
-      row.totalPrice
-    ]);
-    
-    currentY = drawFastTable({
-      startY: currentY,
-      columns,
-      rows,
-      footerRows: tableFooter.length > 0 ? tableFooter : undefined
+  // A filled panel whose height comes from its wrapped lines; moves to a new page if it doesn't fit.
+  const drawPanel = (opts: {
+    title: string;
+    lines: { text: string; size?: number; style?: 'normal' | 'italic'; colour?: [number, number, number] }[];
+    fill: [number, number, number];
+    border?: [number, number, number];
+    titleColour?: [number, number, number];
+  }) => {
+    const body = opts.lines.flatMap(l => {
+      setFont(l.style ?? 'normal', l.size ?? 8);
+      return wrap(l.text, contentWidth - 4).map(text => ({ ...l, text }));
     });
-    
-    // Add page number
-    const pageNumber = doc.getNumberOfPages();
-    doc.setFontSize(8);
-    doc.setTextColor(128);
-    doc.text(`Page ${pageNumber}`, pageWidth - margin - 20, pageHeight - 10);
-    doc.setTextColor(0);
-    
-    currentY += 6;
+    const height = 8 + body.length * LINE + 3;
+    checkPageBreak(height + 2);
+    doc.setFillColor(...opts.fill);
+    doc.rect(margin, currentY, contentWidth, height, 'F');
+    if (opts.border) {
+      doc.setLineWidth(0.5);
+      doc.setDrawColor(...opts.border);
+      doc.rect(margin, currentY, contentWidth, height, 'S');
+    }
+    setFont('bold', 9);
+    doc.setTextColor(...(opts.titleColour ?? [0, 0, 0]));
+    doc.text(opts.title, margin + 2, currentY + 6);
+    let y = currentY + 6 + LINE + 1;
+    for (const line of body) {
+      setFont(line.style ?? 'normal', line.size ?? 8);
+      doc.setTextColor(...(line.colour ?? [0, 0, 0]));
+      doc.text(line.text, margin + 2, y);
+      y += LINE;
+    }
+    doc.setTextColor(0, 0, 0);
+    currentY += height + 3;
+  };
+
+  if (isPO) {
+    drawPanel({
+      title: 'INVOICE SUBMISSION INSTRUCTIONS',
+      titleColour: [204, 102, 0],
+      fill: [255, 248, 220],
+      border: [255, 165, 0],
+      lines: [
+        { text: branding.accountsEmail ? `Please submit all invoices to: ${branding.accountsEmail}` : `Please submit all invoices to ${branding.name}.` },
+        { text: `Include this Purchase Order Number (${documentNumber}) in your invoice.` },
+        { text: 'Quote this PO number on all correspondence and delivery notes.' },
+        { text: 'Failure to include PO number may delay payment processing', size: 7, style: 'italic', colour: [128, 128, 128] },
+      ],
+    });
   }
-  console.log(`[PDF PERF] Table rendering: ${Date.now() - tableStart}ms`);
+  drawPanel({
+    title: 'Terms and Conditions',
+    fill: [245, 245, 245],
+    lines: branding.termsUrl
+      ? [{ text: 'View full terms and conditions online:' }, { text: branding.termsUrl, size: 7, colour: BRAND_BLUE }]
+      : [{ text: `Available on request from ${branding.name}` }],
+  });
 
-  // Purchase Order specific sections
-  const footerStart = Date.now();
-  if (type === 'purchaseOrder') {
-
-    // Invoice submission instructions with proper sizing and text wrapping
-    const instructionsText1 = branding.accountsEmail
-      ? `Please submit all invoices to: ${branding.accountsEmail}`
-      : `Please submit all invoices to ${branding.name}.`;
-    const instructionsText2 = `Include this Purchase Order Number (${documentNumber}) in your invoice.`;
-    const instructionsText3 = `Quote this PO number on all correspondence and delivery notes.`;
-
-    // Calculate required height for all instructions
-    const instructionsHeight = 32; // Increased height for better spacing
-
-    doc.setFillColor(255, 248, 220); // Light yellow background for important instructions
-    doc.rect(margin, currentY, pageWidth - (margin * 2), instructionsHeight, 'F');
-    doc.setLineWidth(0.5);
-    doc.setDrawColor(255, 165, 0); // Orange border
-    doc.rect(margin, currentY, pageWidth - (margin * 2), instructionsHeight, 'S');
-
-    // Title with proper spacing
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(204, 102, 0); // Dark orange text
-    doc.text(`INVOICE SUBMISSION INSTRUCTIONS`, margin + 2, currentY + 6);
-
-    // Instructions - fixed size
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.setFontSize(8);
-
-    // Line 1: Email instruction
-    doc.text(instructionsText1, margin + 2, currentY + 12);
-
-    // Line 2: PO number instruction
-    doc.text(instructionsText2, margin + 2, currentY + 17);
-
-    // Line 3: Additional instruction
-    doc.text(instructionsText3, margin + 2, currentY + 22);
-
-    // Footer note
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(128, 128, 128);
-    doc.text(`Failure to include PO number may delay payment processing`, margin + 2, currentY + 27);
-    doc.setTextColor(0, 0, 0);
-
-    currentY += instructionsHeight + 4;
-
-    // Terms section with properly sized web link
-    const termsLinkText = branding.termsUrl ?? `Available on request from ${branding.name}`;
-    const termsHeight = 18; // Increased height for better spacing
-
-    doc.setFillColor(245, 245, 245); // Light gray background
-    doc.rect(margin, currentY, pageWidth - (margin * 2), termsHeight, 'F');
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Terms and Conditions`, margin + 2, currentY + 5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(`View full terms and conditions online:`, margin + 2, currentY + 10);
-
-    // URL with fixed size
-    doc.setTextColor(26, 82, 118); // Civcon blue for link
-    doc.setFontSize(7);
-    doc.text(termsLinkText, margin + 2, currentY + 14);
-    doc.setTextColor(0, 0, 0);
-
-    currentY += termsHeight + 2;
-  } else {
-    // Terms for requisitions with properly sized web link
-    const reqTermsLinkText = branding.termsUrl ?? `Available on request from ${branding.name}`;
-    const reqTermsHeight = 16; // Appropriate height for requisitions
-
-    doc.setFillColor(245, 245, 245); // Light gray background
-    doc.rect(margin, currentY, pageWidth - (margin * 2), reqTermsHeight, 'F');
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`Terms and Conditions`, margin + 2, currentY + 5);
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(`View full terms:`, margin + 2, currentY + 9);
-
-    // URL with fixed size
-    doc.setTextColor(26, 82, 118); // Civcon blue for link
-    doc.setFontSize(7);
-    doc.text(reqTermsLinkText, margin + 2, currentY + 13);
-    doc.setTextColor(0, 0, 0);
-
-    currentY += reqTermsHeight + 2;
-  }
-
-  // Approval Section - compact design
+  // Approval section
+  checkPageBreak(24);
   doc.setLineWidth(0.3);
+  doc.setDrawColor(0, 0, 0);
   doc.line(margin, currentY, pageWidth - margin, currentY);
   currentY += 4;
 
-  if (type === 'requisition') {
-    const requisitionData = data as RequisitionData;
-    doc.setFontSize(9);
+  const signature = (x: number, label: string, name: string, lines: string[], colour?: [number, number, number]) => {
+    setFont('normal', 9);
+    doc.text(label, x, currentY);
+    setFont('bold', 9);
+    doc.setTextColor(...(colour ?? [0, 0, 0]));
+    doc.text(wrap(name, 85)[0] ?? '', x, currentY + 4);
+    doc.setTextColor(0, 0, 0);
+    setFont('normal', 7);
+    lines.forEach((line, i) => doc.text(wrap(line, 85)[0] ?? '', x, currentY + 8 + i * 4));
+  };
 
-    // Left side - Requested By
-    doc.text(`Raised By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${requisitionData.user.firstName || ''} ${requisitionData.user.lastName || ''}`, margin, currentY + 4);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.text(requisitionData.user.role || 'Requester', margin, currentY + 8);
-    doc.text(format(new Date(requisitionData.requisition.requestDate), 'MMM dd, yyyy'), margin, currentY + 12);
-
-    // Right side - Approved By
-    doc.setFontSize(9);
-    doc.text(`Approved By:`, margin + 100, currentY);
-
-    if (requisitionData.requisition.status === 'pending') {
-      doc.setFont('helvetica', 'italic');
-      doc.text(`Pending Approval`, margin + 100, currentY + 4);
-    } else if (requisitionData.requisition.status === 'approved') {
-      doc.setFont('helvetica', 'bold');
-      doc.text(`Finance Team`, margin + 100, currentY + 4);
-    } else if (requisitionData.requisition.status === 'rejected') {
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(220, 53, 69);
-      doc.text(`Rejected`, margin + 100, currentY + 4);
-      doc.setTextColor(0, 0, 0);
-    }
-
-    currentY += 18;
+  if (!isPO) {
+    const req = reqData.requisition;
+    signature(margin, 'Raised By:', requesterName, [reqData.user.role || 'Requester', formatDocDate(req.requestDate)]);
+    const approval: Record<string, { name: string; colour?: [number, number, number] }> = {
+      pending: { name: 'Pending Approval' },
+      contracts_approved: { name: `Contracts: ${req.contractsApprovedByName || 'Approved'}` },
+      financial_controller_approved: { name: `Financial Controller: ${req.financialControllerApprovedByName || 'Approved'}` },
+      approved: { name: 'Finance Team' },
+      processed: { name: 'Finance Team' },
+      rejected: { name: 'Rejected', colour: [220, 53, 69] },
+      cancelled: { name: 'Cancelled', colour: [220, 53, 69] },
+    };
+    const state = approval[req.status] ?? { name: statusLabel(req.status) };
+    signature(margin + 100, 'Approved By:', state.name, [], state.colour);
   } else {
-    const poData = data as PurchaseOrderData;
-    doc.setFontSize(9);
-
-    // Left side - Issued By
-    doc.text(`Raised By:`, margin, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(`${poData.approver.firstName || ''} ${poData.approver.lastName || ''}`, margin, currentY + 4);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    doc.text(poData.approver.role || 'Finance Team', margin, currentY + 8);
-    doc.text(format(new Date(poData.purchaseOrder.issueDate ?? Date.now()), 'MMM dd, yyyy'), margin, currentY + 12);
-
-    // Right side - Original Requisition
-    doc.setFontSize(9);
-    doc.text(`Original Requisition:`, margin + 100, currentY);
-    doc.setFont('helvetica', 'bold');
-    doc.text(poData.requisition.requisitionNumber, margin + 100, currentY + 4);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7);
-    // Get actual user name from requisition data
-    const requestedByUser = type === 'purchaseOrder' 
-      ? `${(data as PurchaseOrderData).requisition.requestedById}` // This should be the actual user name
-      : `${(data as RequisitionData).user.firstName || ''} ${(data as RequisitionData).user.lastName || ''}`;
-    doc.text(`Requested by: ${requestedByUser}`, margin + 100, currentY + 8);
-    doc.text(format(new Date(poData.requisition.requestDate), 'MMM dd, yyyy'), margin + 100, currentY + 12);
-
-    currentY += 18;
+    const po = poData.purchaseOrder;
+    const raisedBy = po.issuedByName || po.approvedByName || personName(poData.approver) || '—';
+    signature(margin, 'Raised By:', raisedBy, ['Finance Team', formatDocDate(po.issueDate ?? new Date())]);
+    signature(margin + 100, 'Original Requisition:', poData.requisition.requisitionNumber, [
+      `Requested by: ${requesterName}`,
+      formatDocDate(poData.requisition.requestDate),
+    ]);
   }
+  currentY += 20;
 
-  // Footer with generation timestamp - compact
-  currentY += 3;
-
-  doc.setFontSize(7);
-  doc.setFont('helvetica', 'italic');
+  checkPageBreak(6);
+  setFont('italic', 7);
   doc.setTextColor(128, 128, 128);
   doc.text(`Generated: ${format(new Date(), 'MMM dd, yyyy h:mm a')}`, pageWidth - 60, currentY);
-  
-  console.log(`[PDF PERF] Footer sections: ${Date.now() - footerStart}ms`);
 
-  // Return PDF as buffer
-  try {
-    const outputStart = Date.now();
-    // Convert to string output, which is supported by jsPDF
-    const base64Data = doc.output('datauristring').split(',')[1];
-    console.log(`[PDF PERF] PDF output: ${Date.now() - outputStart}ms`);
-    
-    const bufferStart = Date.now();
-    const buffer = Buffer.from(base64Data, 'base64');
-    console.log(`[PDF PERF] Buffer creation: ${Date.now() - bufferStart}ms`);
-    console.log(`[PDF PERF] TOTAL: ${Date.now() - perfStart}ms`);
-    
-    return buffer;
-  } catch (error) {
-    console.error('Error generating PDF buffer:', error);
-    return Buffer.from([]); // Fallback empty buffer in case of error
+  const pageCount = doc.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page++) {
+    doc.setPage(page);
+    setFont('normal', 8);
+    doc.setTextColor(128, 128, 128);
+    doc.text(`Page ${page} of ${pageCount}`, pageWidth - margin, pageHeight - 10, { align: 'right' });
   }
+  doc.setTextColor(0, 0, 0);
+
+  // Render failures throw: callers must never email an empty attachment.
+  const buffer = Buffer.from(doc.output('arraybuffer'));
+  if (buffer.length === 0) throw new Error(`PDF render produced no output for ${documentNumber}`);
+  console.log(`[PDF] ${documentNumber}: ${pageCount} page(s), ${data.items.length} item(s) in ${Date.now() - started}ms`);
+  return buffer;
 }
