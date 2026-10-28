@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
-import { execSync } from "child_process";
+import { execFile } from "child_process";
+import { promisify } from "util";
 import crypto from "crypto";
 import { escapeHtml as htmlEscape } from "./htmlEscape";
 import { londonToday } from "@shared/trainingImport";
@@ -42,6 +43,8 @@ async function companyComplianceEmail(): Promise<string> {
   const company = await getCurrentCompany();
   return company?.complianceEmail || await companyProcurementEmail();
 }
+
+const execFileAsync = promisify(execFile);
 
 // Today's calendar date in the UK as YYYY-MM-DD.
 function ukDateString(date = new Date()): string {
@@ -175,6 +178,20 @@ async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
   });
   
   return excelBuffer;
+}
+
+// affected_roles may be stored as a JSON string, an array, or be missing/corrupt.
+function parseAffectedRoles(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map(String);
+    } catch {
+      // fall through to the default
+    }
+  }
+  return ['all'];
 }
 
 // Site managers rank one above requesters, so they also get requester-targeted updates.
@@ -4017,83 +4034,6 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Email configuration test route (admin only)
-  app.post('/api/test/email', isAuthenticated, async (req: any, res) => {
-    try {
-      // Check if user is admin
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: "Only admin users can test email configuration" });
-      }
-
-      const nodemailer = (await import('nodemailer')).default;
-      
-      const emailUser = process.env.EMAIL_USER;
-      const emailPass = process.env.EMAIL_PASS;
-      const smtpHost = process.env.EMAIL_HOST;
-      const smtpPort = parseInt(process.env.EMAIL_PORT || '587');
-
-      if (!emailUser || !emailPass || !smtpHost) {
-        return res.status(500).json({ 
-          success: false, 
-          message: 'Missing email environment variables',
-          config: { host: smtpHost, port: smtpPort, user: emailUser, hasPassword: !!emailPass }
-        });
-      }
-
-      // Test different configurations
-      const configs = [
-        {
-          name: 'STARTTLS (Standard)',
-          config: {
-            host: smtpHost,
-            port: smtpPort,
-            secure: false,
-            requireTLS: true,
-            auth: { user: emailUser, pass: emailPass }
-          }
-        },
-        {
-          name: 'STARTTLS (Alternative)',
-          config: {
-            host: smtpHost,
-            port: smtpPort,
-            secure: false,
-            auth: { user: emailUser, pass: emailPass }
-          }
-        }
-      ];
-
-      const results = [];
-      for (const { name, config } of configs) {
-        try {
-          const transporter = nodemailer.createTransport(config);
-          await transporter.verify();
-          results.push({ name, success: true, message: 'Connection successful' });
-        } catch (error) {
-          results.push({ 
-            name, 
-            success: false, 
-            message: error instanceof Error ? error.message : String(error)
-          });
-        }
-      }
-
-      res.json({
-        success: results.some(r => r.success),
-        message: 'Email configuration test completed',
-        config: { host: smtpHost, port: smtpPort, user: emailUser },
-        results
-      });
-
-    } catch (error) {
-      console.error("Email test failed:", error);
-      res.status(500).json({ 
-        success: false, 
-        message: "Email test failed", 
-        error: error instanceof Error ? error.message : String(error)
-      });
-    }
-  });
 
   // Change log routes
   app.get('/api/change-logs', isAuthenticated, async (req: any, res) => {
@@ -4142,9 +4082,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const logsWithReadStatus = logs.map(log => ({
         ...log,
         isRead: !!log.readAt,
-        affectedRoles: typeof log.affectedRoles === 'string' 
-          ? JSON.parse(log.affectedRoles) 
-          : log.affectedRoles || ["admin", "finance", "requester"]
+        affectedRoles: parseAffectedRoles(log.affectedRoles)
       })).filter(log => 
         // Filter by user role
         changelogTargetsRole(log.affectedRoles, userRole)
@@ -4167,7 +4105,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid change log ID" });
       }
 
-      // Insert or update read status
+      const [exists] = await db.select({ id: changeLogs.id }).from(changeLogs).where(eq(changeLogs.id, changeLogId));
+      if (!exists) {
+        return res.status(404).json({ message: "Change log not found" });
+      }
+
       await db
         .insert(userChangeLogReads)
         .values({
@@ -4249,6 +4191,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       res.status(201).json({ success: true, changeLog: newChangeLog });
     } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
       console.error("Failed to create change log:", error);
       res.status(500).json({ message: "Failed to create change log" });
     }
@@ -4268,17 +4213,19 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         .orderBy(desc(changeLogs.releaseDate))
         .limit(1);
 
+      // Commits from the day after the last entry, so a day isn't included twice.
       const since = latestEntry?.releaseDate
-        ? new Date(latestEntry.releaseDate)
+        ? new Date(new Date(`${latestEntry.releaseDate}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000)
         : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const sinceStr = since.toISOString().split('T')[0];
 
       let gitOutput = '';
       try {
-        gitOutput = execSync(
-          `git log --oneline --no-merges --since="${sinceStr}"`,
-          { encoding: 'utf8', timeout: 10000, cwd: process.cwd() }
-        ).trim();
+        // Async and without a shell, so it neither blocks the server nor interprets input.
+        const { stdout } = await execFileAsync('git', ['log', '--oneline', '--no-merges', `--since=${sinceStr}`], {
+          encoding: 'utf8', timeout: 10000, cwd: process.cwd(),
+        });
+        gitOutput = stdout.trim();
       } catch {
         return res.status(500).json({ message: 'Failed to read git log — is this a git repository?' });
       }
@@ -4304,9 +4251,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.json({ created: 0, entries: [] });
       }
 
-      const today = new Date();
-      const version = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
-      const releaseDateStr = today.toISOString().split('T')[0]; // YYYY-MM-DD string — what date() column needs
+      // Version and release date are the same UK calendar day.
+      const releaseDateStr = ukDateString();
+      const version = releaseDateStr.replace(/-/g, '.');
 
       const existing = await db
         .select({ type: changeLogs.type, version: changeLogs.version })
@@ -4332,7 +4279,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           title,
           description,
           impact: impactMap[type] ?? 'low',
-          affectedRoles: ['admin', 'finance', 'operations', 'requester', 'contracts_manager'],
+          affectedRoles: ['all'],
           status: 'released',
           isVisible: true,
           releaseDate: releaseDateStr,
@@ -4373,15 +4320,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Change log not found" });
       }
 
-      // Parse affected roles
-      const affectedRoles = typeof changeLog.affectedRoles === 'string' 
-        ? JSON.parse(changeLog.affectedRoles) 
-        : changeLog.affectedRoles || ["admin", "finance", "requester"];
+      const affectedRoles = parseAffectedRoles(changeLog.affectedRoles);
 
-      // Get all users with affected roles
-      const allUsers = await db.select().from(users);
+      // System updates go to every active account with an affected role.
+      const allUsers = await db.select().from(users).where(eq(users.isActive, true));
       const targetUsers = allUsers.filter(user => 
-        changelogTargetsRole(affectedRoles, user.role)
+        user.email && changelogTargetsRole(affectedRoles, user.role)
       );
 
       if (targetUsers.length === 0) {
@@ -4536,7 +4480,7 @@ This update is now active in your Civcon Office system.
       // Send emails to all target users
       const emailPromises = targetUsers.map(async (user) => {
         try {
-          await sendEmail({
+          const result = await sendEmail({
             to: user.email,
             subject: emailSubject,
             text: emailText,
@@ -4545,7 +4489,7 @@ This update is now active in your Civcon Office system.
             entityId: changeLogId,
             createdBy: req.user.id
           });
-          return { success: true, email: user.email };
+          return { success: result.success, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog email to ${user.email}:`, error);
           return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
@@ -4587,31 +4531,6 @@ This update is now active in your Civcon Office system.
 
       const { changeLogs, users } = await import('@shared/schema');
       
-      // First, check if there are pending changes to convert to released
-      const pendingChanges = await db
-        .select()
-        .from(changeLogs)
-        .where(eq(changeLogs.status, 'pending'))
-        .limit(1);
-
-      if (pendingChanges.length > 0) {
-        // Convert pending to released with a proper version number
-        const currentDate = new Date();
-        const version = `v${currentDate.getFullYear()}.${(currentDate.getMonth() + 1).toString().padStart(2, '0')}.${currentDate.getDate().toString().padStart(2, '0')}`;
-        
-        await db
-          .update(changeLogs)
-          .set({
-            status: 'released',
-            version: version,
-            title: 'System Updates and Improvements',
-            isVisible: true,
-            releaseDate: currentDate.toISOString().split('T')[0],
-            updatedAt: currentDate
-          })
-          .where(eq(changeLogs.id, pendingChanges[0].id));
-      }
-      
       // Get all visible change logs from the last 30 days or the latest 10
       const recentChangeLogs = await db
         .select()
@@ -4629,8 +4548,7 @@ This update is now active in your Civcon Office system.
         return res.status(400).json({ message: "No recent change logs found" });
       }
 
-      // Get all users
-      const allUsers = await db.select().from(users);
+      const allUsers = (await db.select().from(users).where(eq(users.isActive, true))).filter(user => user.email);
       
       if (allUsers.length === 0) {
         return res.status(400).json({ message: "No users found" });
@@ -4640,9 +4558,7 @@ This update is now active in your Civcon Office system.
       const emailSubject = `Civcon Office - Recent System Updates Summary`;
       
       const changelogs = recentChangeLogs.map(log => {
-        const affectedRoles = typeof log.affectedRoles === 'string' 
-          ? JSON.parse(log.affectedRoles) 
-          : log.affectedRoles || ["admin", "finance", "requester"];
+        const affectedRoles = parseAffectedRoles(log.affectedRoles);
 
         return { ...log, affectedRoles };
       });
@@ -4804,7 +4720,7 @@ All updates are now active in your Civcon Office system.
       // Send emails to all users
       const emailPromises = allUsers.map(async (user) => {
         try {
-          await sendEmail({
+          const result = await sendEmail({
             to: user.email,
             subject: emailSubject,
             text: emailText,
@@ -4812,7 +4728,7 @@ All updates are now active in your Civcon Office system.
             emailType: 'changelog_summary',
             createdBy: req.user.id
           });
-          return { success: true, email: user.email };
+          return { success: result.success, email: user.email };
         } catch (error) {
           console.error(`Failed to send changelog summary to ${user.email}:`, error);
           return { success: false, email: user.email, error: error instanceof Error ? error.message : String(error) };
@@ -5747,25 +5663,6 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  // Admin-only migration endpoint for depot assignments
-  app.post('/api/admin/migrate-depot-assignments', isAuthenticated, async (req: any, res) => {
-    try {
-      const user = await storage.getUser(req.user.id);
-      if (user?.role !== 'admin') {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-      
-      const { migrateDepotAssignments } = await import('./migrateDepotAssignments');
-      const result = await migrateDepotAssignments();
-      
-      res.json(result);
-    } catch (error) {
-      console.error("Depot assignment migration failed:", error);
-      res.status(500).json({ 
-        message: "Failed to run depot assignment migration" 
-      });
-    }
-  });
 
   // Get email logs by type
   app.get('/api/email-logs/type/:type', isAuthenticated, async (req: any, res) => {
