@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocation, useSearch } from "wouter";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient, apiRequest, formatApiError } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 import { Supplier } from "@shared/schema";
 import SupplierForm from "@/components/suppliers/SupplierForm";
-import { SupplierDepotManager } from "@/components/suppliers/SupplierDepotManager";
 import { MergeSuppliersDialog } from "@/components/suppliers/MergeSuppliersDialog";
 import { SupplierDetailsPanel } from "@/components/suppliers/SupplierDetailsPanel";
 import { Button } from "@/components/ui/button";
@@ -50,9 +51,12 @@ export default function Suppliers() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [deleteSupplier, setDeleteSupplier] = useState<Supplier | null>(null);
-  const [confirmationMessage, setConfirmationMessage] = useState<string>("");
-  const [showingConfirmation, setShowingConfirmation] = useState(false);
-  const [viewingDepotsSupplier, setViewingDepotsSupplier] = useState<Supplier | null>(null);
+  // The server asks for a second confirmation when related records will be removed.
+  const [cascadeMessage, setCascadeMessage] = useState<string | null>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const { user } = useAuth();
+  const canEdit = can(user?.role, 'editMasterData');
+  const canDelete = can(user?.role, 'deleteMasterData');
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
   const [sortField, setSortField] = useState<string>('name');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
@@ -70,10 +74,10 @@ export default function Suppliers() {
   useEffect(() => {
     const searchParams = new URLSearchParams(search);
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
-      setIsFormOpen(true);
+      if (canEdit) setIsFormOpen(true);
       setLocation('/suppliers', { replace: true });
     }
-  }, [search, setLocation]);
+  }, [search, setLocation, canEdit]);
 
   // Fetch suppliers with search support
   const { data: suppliers, isLoading, isError, error, refetch } = useQuery<SupplierWithCreator[]>({
@@ -93,41 +97,68 @@ export default function Suppliers() {
     gcTime: 15 * 60 * 1000,
   });
 
-  // Get current user to check role
-  const { data: user } = useQuery<any>({
-    queryKey: ['/api/user'],
-  });
-
-  // Delete supplier mutation
+  // First attempt is unconfirmed: the server either deletes, or replies 400
+  // requiresConfirmation describing what else will be removed.
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const response = await fetch(`/api/suppliers/${id}?confirmed=true`, {
+    mutationFn: async ({ id, confirmed }: { id: number; confirmed: boolean }) => {
+      const response = await fetch(`/api/suppliers/${id}${confirmed ? '?confirmed=true' : ''}`, {
         method: 'DELETE',
         credentials: 'include',
       });
-
+      if (response.status === 400) {
+        const body = await response.json().catch(() => ({}));
+        if (body?.requiresConfirmation) return { needsConfirmation: true, message: String(body.message || '') };
+        throw new Error(`400: ${JSON.stringify(body)}`);
+      }
       if (!response.ok) {
         const text = await response.text();
         throw new Error(`${response.status}: ${text}`);
       }
-      
-      return response;
+      return { needsConfirmation: false, message: '' };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
+    onSuccess: (result) => {
+      if (result.needsConfirmation) {
+        setCascadeMessage(result.message || 'Deleting this supplier will also remove related records.');
+        return;
+      }
+      ['/api/suppliers', '/api/requisitions', '/api/purchase-orders', '/api/catalog/items'].forEach(key =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      );
       toast({
         title: "Success",
         description: "Supplier deleted successfully",
       });
       setDeleteSupplier(null);
-      setConfirmationMessage("");
-      setShowingConfirmation(false);
+      setCascadeMessage(null);
       setIsDetailsPanelOpen(false);
+      setSelectedSupplier(null);
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete supplier",
+        description: formatApiError(error, "Failed to delete supplier"),
+        variant: "destructive",
+      });
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: 'active' | 'inactive' }) => {
+      const response = await apiRequest("PUT", `/api/suppliers/${id}`, { status });
+      return response.json() as Promise<Supplier>;
+    },
+    onSuccess: (updated, { status }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
+      setSelectedSupplier(prev => (prev && prev.id === updated?.id ? { ...prev, status: updated.status } : prev));
+      toast({
+        title: status === 'inactive' ? "Supplier archived" : "Supplier restored",
+        description: updated?.name,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: formatApiError(error, "Failed to update supplier"),
         variant: "destructive",
       });
     },
@@ -175,57 +206,15 @@ export default function Suppliers() {
       });
       setEditingEmailId(null);
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update email",
+        description: formatApiError(error, "Failed to update email"),
         variant: "destructive",
       });
       setEditingEmailId(null);
     },
   });
-
-  // Check if confirmation is needed for deletion
-  const checkDeleteConfirmation = async (supplier: Supplier) => {
-    try {
-      const response = await fetch(`/api/suppliers/${supplier.id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-
-      if (response.status === 400) {
-        const errorData = await response.json();
-        if (errorData.requiresConfirmation) {
-          setConfirmationMessage(errorData.message);
-          setShowingConfirmation(true);
-          setDeleteSupplier(supplier);
-          return;
-        }
-      }
-
-      if (!response.ok) {
-        const text = await response.text();
-        toast({
-          title: "Error",
-          description: text || "Failed to delete supplier",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      queryClient.invalidateQueries({ queryKey: ["/api/suppliers"] });
-      toast({
-        title: "Success",
-        description: "Supplier deleted successfully",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to delete supplier",
-        variant: "destructive",
-      });
-    }
-  };
 
   // Filter suppliers based on active filters
   const getFilteredSuppliers = () => {
@@ -326,18 +315,18 @@ export default function Suppliers() {
 
   const handleDeleteConfirm = () => {
     if (deleteSupplier) {
-      deleteMutation.mutate(deleteSupplier.id);
+      deleteMutation.mutate({ id: deleteSupplier.id, confirmed: cascadeMessage !== null });
     }
   };
 
   const handleDeleteCancel = () => {
     setDeleteSupplier(null);
-    setConfirmationMessage("");
-    setShowingConfirmation(false);
+    setCascadeMessage(null);
   };
 
   // Inline email editing handlers
   const handleEmailDoubleClick = (supplier: SupplierWithCreator) => {
+    if (!canEdit) return;
     setEditingEmailId(supplier.id);
     setEditingEmailValue(supplier.email);
     setTimeout(() => emailInputRef.current?.focus(), 0);
@@ -421,7 +410,7 @@ export default function Suppliers() {
           
           {/* Desktop Action Buttons */}
           <div className="flex flex-wrap gap-2">
-            {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+            {canDelete && suppliers && suppliers.length >= 2 && (
               <MergeSuppliersDialog suppliers={suppliers}>
                 <Button
                   variant="outline"
@@ -434,30 +423,34 @@ export default function Suppliers() {
               </MergeSuppliersDialog>
             )}
             
-            <Button 
-              onClick={handleOpenForm}
-              className="h-11"
-              data-testid="button-add-supplier"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              Add Supplier
-            </Button>
+            {canEdit && (
+              <Button 
+                onClick={handleOpenForm}
+                className="h-11"
+                data-testid="button-add-supplier"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Add Supplier
+              </Button>
+            )}
           </div>
         </div>
 
         {/* Mobile Primary Action - Full Width (48px height) */}
         <div className="md:hidden px-4 pt-2 pb-2">
-          <Button 
-            onClick={handleOpenForm}
-            className="w-full h-12"
-            data-testid="button-add-supplier-mobile"
-          >
-            <Plus className="mr-2 h-5 w-5" />
-            Add Supplier
-          </Button>
+          {canEdit && (
+            <Button 
+              onClick={handleOpenForm}
+              className="w-full h-12"
+              data-testid="button-add-supplier-mobile"
+            >
+              <Plus className="mr-2 h-5 w-5" />
+              Add Supplier
+            </Button>
+          )}
           
           {/* Mobile Merge Button - Compact */}
-          {user?.role === 'admin' && suppliers && suppliers.length >= 2 && (
+          {canDelete && suppliers && suppliers.length >= 2 && (
             <MergeSuppliersDialog suppliers={suppliers}>
               <Button
                 variant="ghost"
@@ -605,7 +598,7 @@ export default function Suppliers() {
                   ? 'No suppliers match your search or filters.'
                   : 'Add your first supplier to get started.'}
               </p>
-              {!searchTerm && activeFilters.length === 0 && (
+              {canEdit && !searchTerm && activeFilters.length === 0 && (
                 <Button onClick={handleOpenForm} data-testid="button-add-first-supplier">
                   <Plus className="mr-2 h-4 w-4" />
                   Add Supplier
@@ -690,6 +683,7 @@ export default function Suppliers() {
                             >
                               {supplier.email}
                             </a>
+                            {canEdit && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -701,6 +695,7 @@ export default function Suppliers() {
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -891,42 +886,44 @@ export default function Suppliers() {
         onClose={handleCloseForm}
       />
 
-      {/* Depot Manager Dialog */}
-      {viewingDepotsSupplier && (
-        <SupplierDepotManager
-          supplierId={viewingDepotsSupplier.id}
-          supplierName={viewingDepotsSupplier.name}
-        />
-      )}
-
       {/* P1: SupplierDetailsPanel with 200ms slide-in animation */}
       {selectedSupplier && (
         <SupplierDetailsPanel
           supplier={selectedSupplier}
           isOpen={isDetailsPanelOpen}
           onClose={() => setIsDetailsPanelOpen(false)}
-          onEdit={() => handleEditSupplier(selectedSupplier)}
-          onArchive={() => {
-            // Archive functionality
-            updateEmailMutation.mutate({ 
-              id: selectedSupplier.id, 
-              email: selectedSupplier.email 
-            });
-          }}
-          onMerge={() => {
+          onEdit={canEdit ? () => handleEditSupplier(selectedSupplier) : undefined}
+          onArchive={canEdit ? () => archiveMutation.mutate({
+            id: selectedSupplier.id,
+            status: selectedSupplier.status === 'inactive' ? 'active' : 'inactive',
+          }) : undefined}
+          onMerge={canDelete && (suppliers?.length ?? 0) >= 2 ? () => {
             setIsDetailsPanelOpen(false);
-            // Open merge dialog
-          }}
+            setMergeOpen(true);
+          } : undefined}
+          onDelete={canDelete ? () => {
+            setCascadeMessage(null);
+            setDeleteSupplier(selectedSupplier);
+          } : undefined}
+        />
+      )}
+
+      {suppliers && (
+        <MergeSuppliersDialog
+          suppliers={suppliers}
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
+          initialKeepId={selectedSupplier?.id}
         />
       )}
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={showingConfirmation} onOpenChange={setShowingConfirmation}>
+      <AlertDialog open={!!deleteSupplier} onOpenChange={(open) => { if (!open) handleDeleteCancel(); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+            <AlertDialogTitle>{cascadeMessage ? "Delete related records too?" : `Delete ${deleteSupplier?.name ?? "supplier"}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirmationMessage}
+              {cascadeMessage ?? "This permanently deletes the supplier and cannot be undone. Consider archiving it instead."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -934,11 +931,16 @@ export default function Suppliers() {
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction 
-              onClick={handleDeleteConfirm}
+              onClick={(e) => {
+                // Keep the dialog open: the server may ask for a second confirmation.
+                e.preventDefault();
+                handleDeleteConfirm();
+              }}
+              disabled={deleteMutation.isPending}
               className="bg-red-600 hover:bg-red-700"
               data-testid="button-confirm-delete"
             >
-              Delete
+              {deleteMutation.isPending ? "Deleting..." : cascadeMessage ? "Delete everything" : "Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

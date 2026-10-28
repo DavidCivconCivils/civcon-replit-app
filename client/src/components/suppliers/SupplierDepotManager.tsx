@@ -26,6 +26,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertSupplierDepotSchema, type SupplierDepot, type InsertSupplierDepot } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 
 interface SupplierDepotManagerProps {
   supplierId: number;
@@ -37,6 +39,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
   const [dialogOpen, setDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canEdit = can(user?.role, "editMasterData");
+  const canDelete = can(user?.role, "deleteMasterData");
 
   // Fetch supplier depots
   const { data: depots = [], isLoading, error } = useQuery<SupplierDepot[]>({
@@ -180,18 +185,20 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
           Additional Branches
         </h4>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <DialogTrigger asChild>
-            <Button 
-              onClick={handleOpenDialog} 
-              variant="outline"
-              size="sm"
-              className="h-9 px-3 flex items-center gap-2"
-              data-testid="button-add-branch"
-            >
-              <Plus className="h-4 w-4" />
-              Add Branch
-            </Button>
-          </DialogTrigger>
+          {canEdit && (
+            <DialogTrigger asChild>
+              <Button 
+                onClick={handleOpenDialog} 
+                variant="outline"
+                size="sm"
+                className="h-9 px-3 flex items-center gap-2"
+                data-testid="button-add-branch"
+              >
+                <Plus className="h-4 w-4" />
+                Add Branch
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>
@@ -343,11 +350,13 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                 </div>
 
                 {/* Actions - horizontal on this compact card */}
+                {(canEdit || canDelete) && (
                 <div 
                   className="flex gap-2 mb-3" 
                   role="toolbar" 
                   aria-label="Branch actions"
                 >
+                  {canEdit && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -359,6 +368,8 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                     <Edit className="h-3.5 w-3.5 mr-1.5" />
                     Edit
                   </Button>
+                  )}
+                  {canDelete && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -371,7 +382,9 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
                     <Trash2 className="h-3.5 w-3.5 mr-1.5" />
                     Delete
                   </Button>
+                  )}
                 </div>
+                )}
 
                 {/* Details: definition list with icon rows */}
                 <dl className="grid gap-2.5">
