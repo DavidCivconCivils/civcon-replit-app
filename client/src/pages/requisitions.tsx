@@ -2,110 +2,25 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
 import { Requisition, Project, Supplier } from "@shared/schema";
-import { can, Capability } from "@shared/permissions";
+import { can } from "@shared/permissions";
 import RequisitionForm from "@/components/requisitions/RequisitionForm";
 import RequisitionPreview from "@/components/requisitions/RequisitionPreview";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
 import RequisitionViewEditLightweight from "@/components/requisitions/RequisitionViewEditLightweight";
-import { RequisitionDesktopActions, RequisitionMobileActions, WorksTypeTag, getStageHighlight } from "@/components/requisitions/RequisitionRowActions";
-import { getApiErrorMessage, getRequisitionActions, triggerBlobDownload } from "@/components/requisitions/requisitionHelpers";
+import { getApiErrorMessage, triggerBlobDownload } from "@/components/requisitions/requisitionHelpers";
+import { STATUS_TABS, EMPTY_COUNTS, StatusCounts } from "@/components/requisitions/requisitionsListConfig";
+import { RequisitionsFilterBar, ActiveFilterChips } from "@/components/requisitions/RequisitionsFilterBar";
+import { RequisitionsListView, RequisitionsPagination } from "@/components/requisitions/RequisitionsListView";
+import { CancelRequisitionDialog } from "@/components/requisitions/CancelRequisitionDialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { PerformanceBadge } from "@/components/ui/performance-badge";
-import { calculateOrderPerformance } from "@/lib/orderPerformance";
-import { Plus, Search, FileText, XCircle, CheckCircle, ArrowLeft, Filter } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Plus, FileText, XCircle, ArrowLeft } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-
-type StatusCounts = {
-  pending: number;
-  contracts_approved: number;
-  financial_controller_approved: number;
-  approved: number;
-  processed?: number;
-  rejected: number;
-  cancelled: number;
-  all: number;
-};
-
-type StatusTab = {
-  value: string;
-  label: string;
-  status?: string;
-  count: (c: StatusCounts) => number;
-  activeBadge: string;
-  capability?: Capability;
-};
-
-const STATUS_TABS: StatusTab[] = [
-  { value: "all", label: "All", count: (c) => c.all, activeBadge: "bg-muted text-foreground" },
-  { value: "pending", label: "Pending", status: "pending", count: (c) => c.pending, activeBadge: "bg-amber-100 text-amber-700", capability: "approveContracts" },
-  { value: "awaiting_fc", label: "Awaiting FC", status: "contracts_approved", count: (c) => c.contracts_approved, activeBadge: "bg-blue-100 text-blue-700", capability: "approveFinancialController" },
-  { value: "ready_for_po", label: "Awaiting Finance", status: "financial_controller_approved", count: (c) => c.financial_controller_approved, activeBadge: "bg-indigo-100 text-indigo-700", capability: "approveFinal" },
-  { value: "processed", label: "Processed", status: "processed", count: (c) => c.processed ?? c.approved, activeBadge: "bg-emerald-100 text-emerald-700" },
-  { value: "rejected", label: "Rejected", status: "rejected", count: (c) => c.rejected, activeBadge: "bg-red-100 text-red-700" },
-  { value: "cancelled", label: "Cancelled", status: "cancelled", count: (c) => c.cancelled, activeBadge: "bg-muted text-muted-foreground" },
-];
-
-const EMPTY_COUNTS: StatusCounts = {
-  pending: 0,
-  contracts_approved: 0,
-  financial_controller_approved: 0,
-  approved: 0,
-  rejected: 0,
-  cancelled: 0,
-  all: 0,
-};
-
-const WORKS_TYPE_LABELS: Record<string, string> = { normal_works: "Normal Works", ce: "CE" };
-
-// Color-coded left border for quick visual scanning
-function getStatusBorderClass(status: string) {
-  switch (status.toLowerCase()) {
-    case "pending":
-      return "border-l-4 border-l-amber-400";
-    case "contracts_approved":
-      return "border-l-4 border-l-blue-400";
-    case "financial_controller_approved":
-      return "border-l-4 border-l-indigo-400";
-    case "approved":
-    case "processed":
-      return "border-l-4 border-l-emerald-400";
-    case "rejected":
-    case "denied":
-      return "border-l-4 border-l-red-400";
-    case "cancelled":
-      return "border-l-4 border-l-slate-300";
-    default:
-      return "";
-  }
-}
-
-function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
-      {label}
-      <button
-        type="button"
-        onClick={onRemove}
-        className="rounded-full p-0.5 hover:bg-foreground/10"
-        aria-label={`Remove ${label} filter`}
-      >
-        <XCircle className="h-3 w-3" />
-      </button>
-    </span>
-  );
-}
 
 export default function Requisitions() {
   const [, setLocation] = useLocation();
@@ -125,7 +40,6 @@ export default function Requisitions() {
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [worksTypeFilter, setWorksTypeFilter] = useState<string>("all");
   const [editingRequisition, setEditingRequisition] = useState<number | null>(null);
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -355,11 +269,6 @@ export default function Requisitions() {
   const projectName = (id: number | null) => projects.find(p => p.id === id)?.name || `Project ${id}`;
   const supplierName = (id: number | null, fallback: string) => suppliers.find(s => s.id === id)?.name || fallback;
 
-  const countBadge = (tab: StatusTab, className: string) => {
-    const count = tab.count(statusCounts);
-    return count > 0 ? <span className={className}>{count}</span> : null;
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -414,159 +323,31 @@ export default function Requisitions() {
       ) : (
         <>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            {/* Desktop Filters */}
-            <div className="hidden md:block bg-card rounded-xl shadow-sm border border-border p-5">
-              <div className="flex flex-wrap justify-between items-center gap-x-6 gap-y-3">
-                <TabsList className="bg-muted/80 p-1 rounded-lg gap-1 h-auto flex-wrap">
-                  {visibleTabs.map((tab) => (
-                    <TabsTrigger
-                      key={tab.value}
-                      value={tab.value}
-                      data-testid={`tab-${tab.value.replace(/_/g, '-')}`}
-                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                    >
-                      {tab.label}
-                      {countBadge(tab, `ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full text-xs font-semibold px-1.5 ${tab.activeBadge}`)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                <div className="flex items-center gap-3">
-                  <div className="relative w-72">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Search REQ number, project, supplier or requester..."
-                      aria-label="Search requisitions"
-                      className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      data-testid="input-search-requisitions"
-                    />
-                  </div>
-                  <select
-                    aria-label="Filter by works type"
-                    value={worksTypeFilter}
-                    onChange={(e) => setWorksTypeFilter(e.target.value)}
-                    className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-card focus:border-blue-300 focus:outline-none"
-                  >
-                    <option value="all">All Works Types</option>
-                    <option value="normal_works">Normal Works</option>
-                    <option value="ce">CE</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Mobile Filters - Button with Sheet */}
-            <div className="md:hidden bg-card rounded-xl shadow-sm border border-border p-4">
-              <div className="flex items-center justify-between gap-3">
-                <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
-                  <SheetTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className="flex items-center gap-2 border-border bg-muted hover:bg-muted"
-                      data-testid="button-mobile-filters"
-                    >
-                      <Filter className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium">Filters</span>
-                      {(activeTab !== 'all' || worksTypeFilter !== 'all') && (
-                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white px-1.5">
-                          {(activeTab !== 'all' ? 1 : 0) + (worksTypeFilter !== 'all' ? 1 : 0)}
-                        </span>
-                      )}
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="bottom" className="h-[80vh] overflow-y-auto">
-                    <SheetHeader>
-                      <SheetTitle>Filter Requisitions</SheetTitle>
-                    </SheetHeader>
-                    <div className="mt-6 space-y-6">
-                      <div>
-                        <Label className="text-sm font-semibold text-foreground mb-3 block">Status</Label>
-                        <div className="space-y-2">
-                          {visibleTabs.map((tab) => {
-                            const active = activeTab === tab.value;
-                            return (
-                              <Button
-                                key={tab.value}
-                                variant={active ? 'default' : 'outline'}
-                                className={`w-full justify-between h-12 ${active ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                                onClick={() => { setActiveTab(tab.value); setMobileFiltersOpen(false); }}
-                                data-testid={`button-filter-${tab.value.replace(/_/g, '-')}`}
-                              >
-                                <span className="font-medium">{tab.label}</span>
-                                {countBadge(tab, `inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${active ? 'bg-white/20 text-white' : tab.activeBadge}`)}
-                              </Button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <div>
-                        <Label htmlFor="mobile-works-type" className="text-sm font-semibold text-foreground mb-3 block">Works Type</Label>
-                        <select
-                          id="mobile-works-type"
-                          value={worksTypeFilter}
-                          onChange={(e) => setWorksTypeFilter(e.target.value)}
-                          className="h-12 w-full rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-card focus:border-blue-300 focus:outline-none"
-                        >
-                          <option value="all">All Works Types</option>
-                          <option value="normal_works">Normal Works</option>
-                          <option value="ce">CE</option>
-                        </select>
-                      </div>
-                    </div>
-                  </SheetContent>
-                </Sheet>
-
-                <div className="relative flex-1">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search REQ#..."
-                    aria-label="Search requisitions"
-                    className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    data-testid="input-search-mobile"
-                  />
-                </div>
-              </div>
-            </div>
+            <RequisitionsFilterBar
+              visibleTabs={visibleTabs}
+              statusCounts={statusCounts}
+              activeTab={activeTab}
+              setActiveTab={setActiveTab}
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              worksTypeFilter={worksTypeFilter}
+              setWorksTypeFilter={setWorksTypeFilter}
+            />
 
             <TabsContent value={activeTab} className="mt-5">
               {hasActiveFilters && (
-                <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="active-filter-chips">
-                  <span className="text-xs font-medium text-muted-foreground">Filters:</span>
-                  {activeTab !== "all" && (
-                    <FilterChip
-                      label={STATUS_TABS.find((t) => t.value === activeTab)?.label ?? activeTab}
-                      onRemove={() => setActiveTab("all")}
-                    />
-                  )}
-                  {searchTerm && (
-                    <FilterChip label={`Search: "${searchTerm}"`} onRemove={() => setSearchTerm("")} />
-                  )}
-                  {projectFilter && (
-                    <FilterChip
-                      label={`Project: ${projects.find((p) => String(p.id) === projectFilter)?.name ?? projectFilter}`}
-                      onRemove={() => setProjectFilter(null)}
-                    />
-                  )}
-                  {worksTypeFilter !== "all" && (
-                    <FilterChip
-                      label={`Works: ${WORKS_TYPE_LABELS[worksTypeFilter] ?? worksTypeFilter}`}
-                      onRemove={() => setWorksTypeFilter("all")}
-                    />
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearAllFilters}
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    data-testid="button-clear-all-filters"
-                  >
-                    Clear all
-                  </Button>
-                </div>
+                <ActiveFilterChips
+                  activeTab={activeTab}
+                  searchTerm={searchTerm}
+                  projectFilter={projectFilter}
+                  projectFilterName={projects.find((p) => String(p.id) === projectFilter)?.name}
+                  worksTypeFilter={worksTypeFilter}
+                  onClearTab={() => setActiveTab("all")}
+                  onClearSearch={() => setSearchTerm("")}
+                  onClearProject={() => setProjectFilter(null)}
+                  onClearWorksType={() => setWorksTypeFilter("all")}
+                  onClearAll={clearAllFilters}
+                />
               )}
               <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
                 {isLoading ? (
@@ -580,147 +361,24 @@ export default function Requisitions() {
                   </>
                 ) : requisitions.length > 0 ? (
                   <>
-                    {/* Desktop Table */}
-                    <div className="hidden sm:block">
-                      <ResponsiveTable className="[&_th]:md:!px-3 [&_td]:md:!px-3">
-                        <ResponsiveTableHeader className="bg-muted/80">
-                          <ResponsiveTableRow>
-                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Requisition #</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Project</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Supplier</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Works Type</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnMobile className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Date</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Total</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Status</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell hideOnTablet className="text-muted-foreground font-semibold text-xs uppercase tracking-wide">Performance</ResponsiveTableHeaderCell>
-                            <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed text-muted-foreground font-semibold text-xs uppercase tracking-wide">Actions</ResponsiveTableHeaderCell>
-                          </ResponsiveTableRow>
-                        </ResponsiveTableHeader>
-                        <ResponsiveTableBody>
-                          {requisitions.map((req) => {
-                            const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-                            const actions = getRequisitionActions(req, user);
-                            return (
-                              <ResponsiveTableRow key={req.id} className={`${getStatusBorderClass(req.status)} hover:bg-muted/50`}>
-                                <ResponsiveTableCell essential className="font-semibold font-mono text-foreground text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive min-w-[160px] max-w-[240px]">{projectName(req.projectId)}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive min-w-[140px] max-w-[220px]">{supplierName(req.supplierId, `Supplier ${req.supplierId}`)}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile>
-                                  <WorksTypeTag requisitionId={req.id} worksType={req.worksType} label={req.requisitionNumber} canTag={actions.canTagWorksType} onTag={handleTagWorksType} />
-                                </ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground whitespace-nowrap">{formatDate(req.requestDate)}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="font-semibold text-foreground">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential>
-                                  <StatusBadge status={req.status} variant="compact" />
-                                </ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnTablet>
-                                  {performance ? (
-                                    <PerformanceBadge performance={performance} />
-                                  ) : (
-                                    <span className="text-xs text-muted-foreground italic">-</span>
-                                  )}
-                                </ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="text-right action-column-fixed">
-                                  <ResponsiveTableActions>
-                                    <RequisitionDesktopActions req={req} actions={actions} {...rowHandlers} />
-                                  </ResponsiveTableActions>
-                                </ResponsiveTableCell>
-                              </ResponsiveTableRow>
-                            );
-                          })}
-                        </ResponsiveTableBody>
-                      </ResponsiveTable>
-                    </div>
-
-                    {/* Mobile Card View */}
-                    <MobileCardList>
-                      {requisitions.map((req) => {
-                        const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-                        const actions = getRequisitionActions(req, user);
-                        const highlight = getStageHighlight(actions.approvalStage);
-                        return (
-                          <MobileCardItem
-                            key={req.id}
-                            onClick={() => handlePreviewRequisition(req.id)}
-                            className={`${getStatusBorderClass(req.status)} ${highlight?.card ?? "bg-card border-border"} rounded-xl shadow-sm border`}
-                          >
-                            <div className="space-y-3">
-                              {highlight && (
-                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${highlight.bannerClass}`}>
-                                  <CheckCircle className="h-3.5 w-3.5" />
-                                  {highlight.banner}
-                                </div>
-                              )}
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <p className="text-sm font-semibold font-mono text-foreground">{req.requisitionNumber}</p>
-                                  <p className="text-xs text-muted-foreground mt-0.5">{projectName(req.projectId)}</p>
-                                </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  <StatusBadge status={req.status} variant="compact" />
-                                  <WorksTypeTag requisitionId={req.id} worksType={req.worksType} label={req.requisitionNumber} canTag={actions.canTagWorksType} onTag={handleTagWorksType} align="end" />
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-3 text-xs">
-                                <div>
-                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Supplier</p>
-                                  <p className="truncate text-foreground mt-0.5">{supplierName(req.supplierId, 'Unknown')}</p>
-                                </div>
-                                <div>
-                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Total</p>
-                                  <p className="font-semibold text-foreground mt-0.5">{formatCurrency(parseFloat(req.totalAmount.toString()))}</p>
-                                </div>
-                                <div>
-                                  <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Date</p>
-                                  <p className="text-muted-foreground mt-0.5">{formatDate(req.requestDate)}</p>
-                                </div>
-                                {performance && (
-                                  <div>
-                                    <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Performance</p>
-                                    <div className="mt-0.5"><PerformanceBadge performance={performance} /></div>
-                                  </div>
-                                )}
-                              </div>
-
-                              <RequisitionMobileActions req={req} actions={actions} {...rowHandlers} />
-                            </div>
-                          </MobileCardItem>
-                        );
-                      })}
-                    </MobileCardList>
+                    <RequisitionsListView
+                      requisitions={requisitions}
+                      user={user}
+                      rowHandlers={rowHandlers}
+                      projectName={projectName}
+                      supplierName={supplierName}
+                      onTagWorksType={handleTagWorksType}
+                      onPreview={handlePreviewRequisition}
+                    />
 
                     {totalPages > 1 && (
-                      <div className="flex items-center justify-between px-5 py-4 border-t border-border bg-muted/50">
-                        <div className="text-sm text-muted-foreground">
-                          Showing <span className="font-medium text-foreground">{Math.min((currentPage - 1) * pageSize + 1, totalCount)}</span> to <span className="font-medium text-foreground">{Math.min(currentPage * pageSize, totalCount)}</span> of <span className="font-medium text-foreground">{totalCount}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                            disabled={currentPage === 1}
-                            data-testid="button-prev-page"
-                            className="border-border hover:bg-muted"
-                          >
-                            Previous
-                          </Button>
-                          <span className="text-sm text-muted-foreground px-2">
-                            Page <span className="font-medium">{currentPage}</span> of <span className="font-medium">{totalPages}</span>
-                          </span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                            disabled={currentPage === totalPages}
-                            data-testid="button-next-page"
-                            className="border-border hover:bg-muted"
-                          >
-                            Next
-                          </Button>
-                        </div>
-                      </div>
+                      <RequisitionsPagination
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        totalCount={totalCount}
+                        pageSize={pageSize}
+                        setCurrentPage={setCurrentPage}
+                      />
                     )}
                   </>
                 ) : (
@@ -773,54 +431,19 @@ export default function Requisitions() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Cancel Requisition</DialogTitle>
-                <DialogDescription>
-                  Are you sure you want to cancel this requisition? This action cannot be undone.
-                </DialogDescription>
-              </DialogHeader>
-
-              {requisitionToCancel && (
-                <div className="py-4">
-                  <p className="text-sm font-semibold">Requisition Details:</p>
-                  <div className="mt-2 space-y-1 text-sm">
-                    <p>Requisition #: <span className="font-mono">{requisitionToCancel.requisitionNumber}</span></p>
-                    <p>Project: {projectName(requisitionToCancel.projectId)}</p>
-                    <p>Supplier: {supplierName(requisitionToCancel.supplierId, `Supplier ${requisitionToCancel.supplierId}`)}</p>
-                    <p>Total: {formatCurrency(parseFloat(requisitionToCancel.totalAmount.toString()))}</p>
-                  </div>
-                </div>
-              )}
-
-              <DialogFooter className="gap-2 sm:gap-0">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowCancelDialog(false);
-                    setRequisitionToCancel(null);
-                  }}
-                >
-                  No, Keep it
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => requisitionToCancel && cancelRequisitionMutation.mutate(requisitionToCancel.id)}
-                  disabled={cancelRequisitionMutation.isPending}
-                >
-                  {cancelRequisitionMutation.isPending ? (
-                    <span className="flex items-center">
-                      <span className="animate-spin mr-2 h-4 w-4 border-2 border-b-transparent rounded-full"></span>
-                      Cancelling...
-                    </span>
-                  ) : (
-                    "Yes, Cancel Requisition"
-                  )}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <CancelRequisitionDialog
+            open={showCancelDialog}
+            onOpenChange={setShowCancelDialog}
+            requisition={requisitionToCancel}
+            projectName={projectName}
+            supplierName={supplierName}
+            onKeep={() => {
+              setShowCancelDialog(false);
+              setRequisitionToCancel(null);
+            }}
+            onConfirm={() => requisitionToCancel && cancelRequisitionMutation.mutate(requisitionToCancel.id)}
+            isPending={cancelRequisitionMutation.isPending}
+          />
 
           <RequisitionApprovalDialog
             isOpen={approvalTarget !== null}
