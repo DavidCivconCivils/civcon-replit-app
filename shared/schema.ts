@@ -495,7 +495,6 @@ export type SupplierItem = typeof supplierItems.$inferSelect;
 export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
   companyId: true,
   id: true,
-  sentAt: true,
 });
 
 export type InsertEmailLog = z.infer<typeof insertEmailLogSchema>;

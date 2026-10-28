@@ -14,6 +14,7 @@ function htmlEscape(str: string): string {
 
 import { storage, NotInCompanyError } from "./storage";
 import { vendorForRequisition, requesterForRequisition } from "./pdfData";
+import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
 import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
@@ -1737,24 +1738,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let certificationIssues: string[] = [];
       
       if (publicLiabilityStatus.status === 'expired') {
-        insuranceIssues.push(`• Public Liability Insurance (Policy: ${subcontractor.publicLiabilityPolicyNumber}) - EXPIRED ${publicLiabilityStatus.daysUntilExpiry} days ago`);
+        insuranceIssues.push(`• Public Liability Insurance (Policy: ${htmlEscape(subcontractor.publicLiabilityPolicyNumber)}) - EXPIRED ${publicLiabilityStatus.daysUntilExpiry} days ago`);
       } else if (publicLiabilityStatus.status === 'expiring') {
-        insuranceIssues.push(`• Public Liability Insurance (Policy: ${subcontractor.publicLiabilityPolicyNumber}) - Expires in ${publicLiabilityStatus.daysUntilExpiry} days`);
+        insuranceIssues.push(`• Public Liability Insurance (Policy: ${htmlEscape(subcontractor.publicLiabilityPolicyNumber)}) - Expires in ${publicLiabilityStatus.daysUntilExpiry} days`);
       }
 
       if (employerLiabilityStatus.status === 'expired') {
-        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - EXPIRED ${employerLiabilityStatus.daysUntilExpiry} days ago`);
+        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${htmlEscape(subcontractor.employerLiabilityPolicyNumber)}) - EXPIRED ${employerLiabilityStatus.daysUntilExpiry} days ago`);
       } else if (employerLiabilityStatus.status === 'expiring') {
-        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${subcontractor.employerLiabilityPolicyNumber}) - Expires in ${employerLiabilityStatus.daysUntilExpiry} days`);
+        insuranceIssues.push(`• Employer Liability Insurance (Policy: ${htmlEscape(subcontractor.employerLiabilityPolicyNumber)}) - Expires in ${employerLiabilityStatus.daysUntilExpiry} days`);
       }
 
       // Add expired/expiring certifications to separate list
       expiredCertifications.forEach(cert => {
         const certStatus = getExpiryStatus(new Date(cert.expiryDate));
         if (certStatus.status === 'expired') {
-          certificationIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - EXPIRED ${certStatus.daysUntilExpiry} days ago`);
+          certificationIssues.push(`• ${htmlEscape(cert.certificationName)} (ID: ${htmlEscape(String(cert.certificationId ?? ''))}) - EXPIRED ${certStatus.daysUntilExpiry} days ago`);
         } else if (certStatus.status === 'expiring') {
-          certificationIssues.push(`• ${cert.certificationName} (ID: ${cert.certificationId}) - Expires in ${certStatus.daysUntilExpiry} days`);
+          certificationIssues.push(`• ${htmlEscape(cert.certificationName)} (ID: ${htmlEscape(String(cert.certificationId ?? ''))}) - Expires in ${certStatus.daysUntilExpiry} days`);
         }
       });
 
@@ -1835,7 +1836,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           <div style="margin-top: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 8px; text-align: center;">
             <p style="margin: 0; font-size: 12px; color: #6c757d;">
               This is an automated message. Please do not reply directly to this email.
-              <br>Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+              <br>Email sent on ${htmlEscape(String(formatDate(today)))} at ${htmlEscape(String(today.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })))}
             </p>
           </div>
         </div>
@@ -2145,13 +2146,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           <h1>New Purchase Requisition</h1>
           <p>A new purchase requisition has been submitted with the following details:</p>
           <ul>
-            <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-            <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-            <li><strong>Supplier:</strong> ${supplier.name}</li>
-            <li><strong>Requested By:</strong> ${user.firstName || ''} ${user.lastName || ''} (${user.email})</li>
-            <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
+            <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+            <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+            <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
+            <li><strong>Requested By:</strong> ${htmlEscape(String(user.firstName || ''))} ${htmlEscape(String(user.lastName || ''))} (${htmlEscape(String(user.email))})</li>
+            <li><strong>Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
           </ul>
-          <p>Please download the attached PDF for complete requisition details: <strong>${requisition.requisitionNumber}.pdf</strong></p>
+          <p>Please download the attached PDF for complete requisition details: <strong>${htmlEscape(String(requisition.requisitionNumber))}.pdf</strong></p>
           <p>Please review this requisition for procurement processing.</p>
           <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
         `,
@@ -2503,7 +2504,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 <ul>
                   <li><strong>Requisition Number:</strong> ${htmlEscape(requisition.requisitionNumber)}</li>
                   <li><strong>Project:</strong> ${htmlEscape(project.name)} (${htmlEscape(project.contractNumber || 'No contract number')})</li>
-                  <li><strong>${requisition.subcontractorId ? 'Subcontractor' : 'Supplier'}:</strong> ${htmlEscape(supplier.name)}</li>
+                  <li><strong>${htmlEscape(String(requisition.subcontractorId ? 'Subcontractor' : 'Supplier'))}:</strong> ${htmlEscape(supplier.name)}</li>
                   <li><strong>Requested By:</strong> ${htmlEscape(`${requester.firstName || ''} ${requester.lastName || ''}`.trim())} (${htmlEscape(requester.email)})</li>
                   <li><strong>Amount:</strong> £${htmlEscape(requisition.totalAmount)}</li>
                   <li><strong>Delivery Date:</strong> ${htmlEscape(formatDate(requisition.deliveryDate))}</li>
@@ -2642,176 +2643,142 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid requisition ID" });
       }
       
-      const { status, poNumber, rejectionReason, financialControllerNote } = req.body;
-      if (!status || !['pending', 'contracts_approved', 'financial_controller_approved', 'approved', 'rejected', 'cancelled'].includes(status)) {
+      const status = req.body?.status;
+      const rejectionReason = typeof req.body?.rejectionReason === 'string' ? req.body.rejectionReason.trim() : '';
+      const financialControllerNote = typeof req.body?.financialControllerNote === 'string' ? req.body.financialControllerNote.trim() : '';
+      if (!['contracts_approved', 'financial_controller_approved', 'approved', 'rejected', 'cancelled'].includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
       }
 
-      // PO numbers are now auto-generated when the Pending PO is created at Financial
-      // Controller approval, so the final-approval transition no longer requires one.
-
       // Financial Controller approval requires an allocation note for the finance team
-      if (status === 'financial_controller_approved' && !financialControllerNote?.trim()) {
+      if (status === 'financial_controller_approved' && !financialControllerNote) {
         return res.status(400).json({ message: "A note for the finance team is required" });
       }
-
-      // If rejecting, require a reason
       if (status === 'rejected' && !rejectionReason) {
         return res.status(400).json({ message: "Rejection reason is required" });
       }
-      
+
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-      
-      // Check permissions based on current workflow state and user role
+
+      const role = req.user.role;
+      const isAdmin = role === 'admin';
       const isRequester = requisition.requestedById === req.user.id;
-      const isContractsManager = req.user.role === 'contracts_manager' || req.user.role === 'admin';
-      const isFinancialController = req.user.role === 'financial_controller' || req.user.role === 'admin'; // FC step — admin CAN act as FC (segregation-of-duties relaxed per owner)
-      const isFinanceOrAdmin = ['finance', 'admin', 'financial_controller'].includes(req.user.role); // FC outranks finance — can perform final approval too
+      const currentStatus = (requisition.status ?? '').toLowerCase();
 
-      // New workflow validation:
-      // - Pending: Can be approved by contracts manager OR admin (goes to contracts_approved)
-      // - Contracts_approved: Can be approved by financial controller, with a note (goes to financial_controller_approved)
-      // - Financial_controller_approved: Can be approved by finance/admin (goes to approved)
-      // - Any status: Can be rejected by contracts manager, financial controller, finance, or admin
-      // - Only requester can cancel
-
+      // Each stage may only be performed by its role, from the stage before it.
+      // Admin may act at any stage (segregation of duties relaxed for admin by the owner);
+      // anyone else may not approve their own requisition or approve two stages of it.
       let hasPermission = false;
-
-      if (status === 'contracts_approved' && isContractsManager && requisition.status?.toLowerCase() === 'pending') {
-        hasPermission = true; // Contracts manager or admin approving pending requisition
-      } else if (status === 'financial_controller_approved' && isFinancialController && requisition.status?.toLowerCase() === 'contracts_approved') {
-        hasPermission = true; // Financial controller approving contracts-approved requisition
-      } else if (status === 'approved' && isFinanceOrAdmin && requisition.status?.toLowerCase() === 'financial_controller_approved') {
-        hasPermission = true; // Finance or admin approving financial-controller-approved requisition
-      } else if (status === 'rejected' && (isContractsManager || isFinancialController || isFinanceOrAdmin)) {
-        hasPermission = true; // Contracts manager, financial controller, finance, or admin can reject
-      } else if (status === 'cancelled' && isRequester) {
-        hasPermission = true; // Requester can cancel their own requisition
+      let selfApproval = false;
+      if (status === 'contracts_approved') {
+        hasPermission = can(role, 'approveContracts') && currentStatus === 'pending';
+        selfApproval = !isAdmin && isRequester;
+      } else if (status === 'financial_controller_approved') {
+        hasPermission = can(role, 'approveFinancialController') && currentStatus === 'contracts_approved';
+        selfApproval = !isAdmin && (isRequester || requisition.contractsApprovedById === req.user.id);
+      } else if (status === 'approved') {
+        hasPermission = can(role, 'approveFinal') && currentStatus === 'financial_controller_approved';
+        selfApproval = !isAdmin && (isRequester || requisition.financialControllerApprovedById === req.user.id);
+      } else if (status === 'rejected') {
+        hasPermission = can(role, 'rejectRequisition') && isOpenRequisitionStatus(currentStatus);
+      } else if (status === 'cancelled') {
+        hasPermission = canCancelRequisition(role, isRequester, currentStatus);
       }
-      
+
+      if (hasPermission && selfApproval) {
+        return res.status(403).json({ message: "You can't approve a requisition you raised or already approved at an earlier stage" });
+      }
       if (!hasPermission) {
         return res.status(403).json({ message: "You don't have permission to update this requisition to that status" });
       }
-      
-      // Update requisition status and related fields
-      const updateData: any = { status };
-      if (status === 'rejected' && rejectionReason) {
+
+      const approverName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
+      const updateData: Partial<InsertRequisition> = { status };
+      if (status === 'rejected') {
         updateData.rejectionReason = rejectionReason;
       }
-      
-      // Track contracts manager approval
-      if (status === 'contracts_approved' && (req.user.role === 'contracts_manager' || req.user.role === 'admin')) {
+      if (status === 'contracts_approved') {
         updateData.contractsApprovedById = req.user.id;
         updateData.contractsApprovedAt = new Date();
-        // Store contracts manager name for historical purposes
-        const approver = await storage.getUser(req.user.id);
-        if (approver) {
-          const approverName = `${approver.firstName || ''} ${approver.lastName || ''}`.trim() || approver.email;
-          updateData.contractsApprovedByName = approverName;
-        }
+        updateData.contractsApprovedByName = approverName;
       }
-
-      // Track financial controller approval (and capture the allocation note for finance)
-      if (status === 'financial_controller_approved' && isFinancialController) {
+      if (status === 'financial_controller_approved') {
         updateData.financialControllerApprovedById = req.user.id;
         updateData.financialControllerApprovedAt = new Date();
-        updateData.financialControllerNote = financialControllerNote.trim();
-        const fcApprover = await storage.getUser(req.user.id);
-        if (fcApprover) {
-          const fcApproverName = `${fcApprover.firstName || ''} ${fcApprover.lastName || ''}`.trim() || fcApprover.email;
-          updateData.financialControllerApprovedByName = fcApproverName;
-        }
+        updateData.financialControllerNote = financialControllerNote;
+        updateData.financialControllerApprovedByName = approverName;
       }
-      
-      const updatedRequisition = await storage.updateRequisition(id, updateData);
 
-      // On Financial Controller approval, auto-create a "Pending PO" carrying a snapshot of
-      // the FC allocation note. It sits in the Purchase Orders queue awaiting Finance, who
-      // reads the note, keys the item into QuickBooks correctly, then issues it.
-      let pendingPurchaseOrder: any = null;
-      if (status === 'financial_controller_approved' && isFinancialController) {
-        // Idempotency guard: never create a second PO for the same requisition.
+      // The status change and its PO side effects happen together or not at all, and
+      // only if nobody else moved the requisition on in the meantime.
+      const outcome = await inTransaction(async () => {
+        await advisoryLock(`requisition:${id}`);
+        const updated = await storage.transitionRequisitionStatus(id, [currentStatus], updateData);
+        if (!updated) return null;
+
+        let createdPo: any = null;
+        let cancelledPo: any = null;
         const existingPO = await storage.getPurchaseOrderByRequisition(id);
-        if (existingPO) {
-          pendingPurchaseOrder = existingPO;
-        } else {
-          try {
-            pendingPurchaseOrder = await storage.createPurchaseOrder({
-              requisitionId: id,
-              status: 'pending',
-              // poNumber omitted → auto-generated (PO-YYYY-XXXXX) by storage layer
-              financialControllerNote: updateData.financialControllerNote,
-              totalAmount: requisition.totalAmount,
-            } as any);
 
-            try {
-              const project = await storage.getProject(requisition.projectId);
-              const supplier = await vendorForRequisition(requisition);
-              await storage.createSystemLog({
-                userId: req.user.id,
-                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
-                userEmail: req.user.email,
-                action: 'purchase_order_pending_created',
-                entityType: 'purchase_order',
-                entityId: pendingPurchaseOrder.id,
-                entityNumber: pendingPurchaseOrder.poNumber,
-                details: {
-                  requisitionNumber: requisition.requisitionNumber,
-                  projectName: project?.name,
-                  supplierName: supplier?.name,
-                  totalAmount: pendingPurchaseOrder.totalAmount,
-                  financialControllerNote: updateData.financialControllerNote
-                },
-                ipAddress: req.ip || 'unknown',
-                userAgent: req.headers['user-agent'] || undefined
-              });
-            } catch (logError) {
-              console.error("Error logging pending PO creation:", logError);
-            }
-          } catch (poError) {
-            console.error('Failed to create Pending PO on FC approval:', poError);
-            throw poError;
-          }
+        // On Financial Controller approval, auto-create a "Pending PO" carrying a snapshot of
+        // the FC allocation note. It sits in the Purchase Orders queue awaiting Finance, who
+        // reads the note, keys the item into QuickBooks correctly, then issues it.
+        if (status === 'financial_controller_approved' && (!existingPO || existingPO.status === 'cancelled')) {
+          createdPo = await storage.createPurchaseOrder({
+            requisitionId: id,
+            status: 'pending',
+            financialControllerNote,
+            totalAmount: updated.totalAmount,
+          } as any);
         }
-        invalidateCache('/api/purchase-orders');
-      }
 
-      // Rollback: if a requisition is rejected/cancelled while it still has a Pending PO,
-      // cancel that PO so no orphan remains in the Finance queue.
-      if (status === 'rejected' || status === 'cancelled') {
+        // Rejecting/cancelling while a Pending PO exists cancels that PO, so no orphan
+        // remains in the Finance queue.
+        if ((status === 'rejected' || status === 'cancelled') && existingPO?.status === 'pending') {
+          cancelledPo = await storage.updatePurchaseOrder(existingPO.id, { status: 'cancelled' });
+        }
+        return { updated, createdPo, cancelledPo };
+      });
+
+      if (!outcome) {
+        return res.status(409).json({ message: "This requisition was updated by someone else. Refresh and try again." });
+      }
+      const updatedRequisition = outcome.updated;
+
+      if (outcome.createdPo || outcome.cancelledPo) {
+        invalidateCache('/api/purchase-orders');
+        const po = outcome.createdPo ?? outcome.cancelledPo;
         try {
-          const existingPO = await storage.getPurchaseOrderByRequisition(id);
-          if (existingPO && existingPO.status === 'pending') {
-            await storage.updatePurchaseOrder(existingPO.id, { status: 'cancelled' });
-            try {
-              const project = await storage.getProject(requisition.projectId);
-              await storage.createSystemLog({
-                userId: req.user.id,
-                userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
-                userEmail: req.user.email,
-                action: 'purchase_order_cancelled',
-                entityType: 'purchase_order',
-                entityId: existingPO.id,
-                entityNumber: existingPO.poNumber,
-                details: {
-                  requisitionNumber: requisition.requisitionNumber,
-                  projectName: project?.name,
-                  reason: status === 'rejected' ? (rejectionReason || 'Requisition rejected') : 'Requisition cancelled',
-                  requisitionStatus: status
-                },
-                ipAddress: req.ip || 'unknown',
-                userAgent: req.headers['user-agent'] || undefined
-              });
-            } catch (logError) {
-              console.error("Error logging PO cancellation:", logError);
-            }
-            invalidateCache('/api/purchase-orders');
-          }
-        } catch (cancelError) {
-          console.error('Failed to cancel Pending PO on rollback:', cancelError);
+          const project = await storage.getProject(requisition.projectId);
+          const supplier = await vendorForRequisition(requisition);
+          await storage.createSystemLog({
+            userId: req.user.id,
+            userName: approverName,
+            userEmail: req.user.email,
+            action: outcome.createdPo ? 'purchase_order_pending_created' : 'purchase_order_cancelled',
+            entityType: 'purchase_order',
+            entityId: po.id,
+            entityNumber: po.poNumber,
+            details: outcome.createdPo ? {
+              requisitionNumber: requisition.requisitionNumber,
+              projectName: project?.name,
+              supplierName: supplier?.name,
+              totalAmount: po.totalAmount,
+              financialControllerNote,
+            } : {
+              requisitionNumber: requisition.requisitionNumber,
+              projectName: project?.name,
+              reason: status === 'rejected' ? rejectionReason : 'Requisition cancelled',
+              requisitionStatus: status,
+            },
+            ipAddress: req.ip || 'unknown',
+            userAgent: req.headers['user-agent'] || undefined
+          });
+        } catch (logError) {
+          console.error("Error logging PO change:", logError);
         }
       }
 
@@ -2840,9 +2807,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             projectName: project?.name,
             supplierName: supplier?.name,
             totalAmount: requisition.totalAmount,
-            poNumber: poNumber || undefined,
             rejectionReason: rejectionReason || undefined,
-            financialControllerNote: status === 'financial_controller_approved' ? financialControllerNote?.trim() : undefined
+            financialControllerNote: status === 'financial_controller_approved' ? financialControllerNote : undefined
           },
           ipAddress: req.ip || 'unknown',
           userAgent: req.headers['user-agent'] || undefined
@@ -2881,14 +2847,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
               html: `
                 <h1>Requisition Approved</h1>
-                <p>Dear ${requester.firstName || 'User'},</p>
+                <p>Dear ${htmlEscape(String(requester.firstName || 'User'))},</p>
                 <p>We are pleased to inform you that your purchase requisition has been approved:</p>
                 <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-                  <li><strong>Project:</strong> ${project.name}</li>
-                  <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+                  <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+                  <li><strong>Purchase Order Number:</strong> ${htmlEscape(String(purchaseOrder.poNumber))}</li>
+                  <li><strong>Project:</strong> ${htmlEscape(String(project.name))}</li>
+                  <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
+                  <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
                 </ul>
                 <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
                 <p>Regards,<br>${htmlEscape(await companyName())}</p>
@@ -2968,15 +2934,15 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 subject: `Requisition ${requisition.requisitionNumber} Approved by ${approverName}`,
                 text: `Purchase requisition ${requisition.requisitionNumber} has been approved by ${approverName} and is now ready for Financial Controller review.`,
                 html: `
-                  <h1>Requisition Approved by ${approverName}</h1>
+                  <h1>Requisition Approved by ${htmlEscape(String(approverName))}</h1>
                   <p>A purchase requisition has been approved and is ready for the next stage of processing:</p>
                   <ul>
-                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                    <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                    <li><strong>Supplier:</strong> ${supplier.name}</li>
-                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                    <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                    <li><strong>Approved By:</strong> ${approverName}</li>
+                    <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+                    <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+                    <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
+                    <li><strong>Total Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
+                    <li><strong>Requested By:</strong> ${htmlEscape(String(requester.firstName || ''))} ${htmlEscape(String(requester.lastName || ''))} (${htmlEscape(String(requester.email))})</li>
+                    <li><strong>Approved By:</strong> ${htmlEscape(String(approverName))}</li>
                     <li><strong>Status:</strong> Ready for Financial Controller Review</li>
                   </ul>
                   <p><strong>Next Action:</strong> This requisition is now ready for Financial Controller review before it proceeds to the finance team.</p>
@@ -3002,12 +2968,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved by ${approverName} and is now with the Financial Controller for review.`,
                 html: `
                   <h1>Approval Received</h1>
-                  <p>Dear ${requester.firstName || 'User'},</p>
-                  <p>Good news! Your purchase requisition has been approved by ${approverName} and is progressing through the approval process:</p>
+                  <p>Dear ${htmlEscape(String(requester.firstName || 'User'))},</p>
+                  <p>Good news! Your purchase requisition has been approved by ${htmlEscape(String(approverName))} and is progressing through the approval process:</p>
                   <ul>
-                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                    <li><strong>Approved by:</strong> ${approverName}</li>
+                    <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+                    <li><strong>Total Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
+                    <li><strong>Approved by:</strong> ${htmlEscape(String(approverName))}</li>
                     <li><strong>Next Step:</strong> Financial Controller Review</li>
                   </ul>
                   <p>Your requisition is now with the Financial Controller for review before it proceeds to the finance team.</p>
@@ -3088,18 +3054,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\nAllocation note from the Financial Controller:\n${note}`,
                 html: `
                   <h1>Requisition Ready for Finance / PO</h1>
-                  <p>Purchase requisition <strong>${requisition.requisitionNumber}</strong> has been approved by the Financial Controller and is ready for final finance approval and purchase order creation:</p>
+                  <p>Purchase requisition <strong>${htmlEscape(String(requisition.requisitionNumber))}</strong> has been approved by the Financial Controller and is ready for final finance approval and purchase order creation:</p>
                   <ul>
-                    <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                    <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                    <li><strong>Supplier:</strong> ${supplier.name}</li>
-                    <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                    <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                    <li><strong>Approved By (Financial Controller):</strong> ${fcName}</li>
+                    <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+                    <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+                    <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
+                    <li><strong>Total Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
+                    <li><strong>Requested By:</strong> ${htmlEscape(String(requester.firstName || ''))} ${htmlEscape(String(requester.lastName || ''))} (${htmlEscape(String(requester.email))})</li>
+                    <li><strong>Approved By (Financial Controller):</strong> ${htmlEscape(String(fcName))}</li>
                   </ul>
                   <div style="background-color:#eef2ff;border-left:4px solid #6366f1;padding:12px 16px;margin:16px 0;border-radius:6px;">
                     <p style="margin:0 0 4px 0;"><strong>Allocation note for the Finance Team:</strong></p>
-                    <p style="margin:0;white-space:pre-wrap;">${note}</p>
+                    <p style="margin:0;white-space:pre-wrap;">${htmlEscape(String(note))}</p>
                   </div>
                   <p><strong>Next Action:</strong> Finance to give final approval and create the purchase order.</p>
                   <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
@@ -3151,16 +3117,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
               text: `Your purchase requisition (${requisition.requisitionNumber}) has been rejected. Reason: ${rejectionReason}`,
               html: `
                 <h1>Requisition Rejected</h1>
-                <p>Dear ${requester.firstName || 'User'},</p>
+                <p>Dear ${htmlEscape(String(requester.firstName || 'User'))},</p>
                 <p>We regret to inform you that your purchase requisition has been rejected:</p>
                 <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Project:</strong> ${project.name}</li>
-                  <li><strong>Total Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Rejected by:</strong> ${user.firstName} ${user.lastName}</li>
+                  <li><strong>Requisition Number:</strong> ${htmlEscape(String(requisition.requisitionNumber))}</li>
+                  <li><strong>Project:</strong> ${htmlEscape(String(project.name))}</li>
+                  <li><strong>Total Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
+                  <li><strong>Rejected by:</strong> ${htmlEscape(String(user.firstName))} ${htmlEscape(String(user.lastName))}</li>
                 </ul>
-                <p><strong>Reason for rejection:</strong> ${rejectionReason}</p>
-                <p>If you need any clarification, please contact the ${isContractsManager ? 'contracts' : 'finance'} department.</p>
+                <p><strong>Reason for rejection:</strong> ${htmlEscape(String(rejectionReason))}</p>
+                <p>If you need any clarification, please contact the ${role === 'contracts_manager' ? 'contracts' : 'finance'} department.</p>
                 <p>Regards,<br>${htmlEscape(await companyName())}</p>
               `,
               emailType: 'requisition_rejection',
@@ -3635,17 +3601,17 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           subject: `Purchase Order: ${purchaseOrder.poNumber}`,
           text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
           html: `
-            <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-            <p>Dear ${recipientName},</p>
+            <h1>Purchase Order: ${htmlEscape(String(purchaseOrder.poNumber))}</h1>
+            <p>Dear ${htmlEscape(String(recipientName))},</p>
             <p>We are pleased to issue the attached purchase order for the following:</p>
             <ul>
-              <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-              <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-              ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
+              <li><strong>Purchase Order Number:</strong> ${htmlEscape(String(purchaseOrder.poNumber))}</li>
+              <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+              <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
+              ${depot ? `<li><strong>Depot:</strong> ${htmlEscape(depot.name)}</li>` : ''}
             </ul>
-            <p>Please download the attached PDF to view complete purchase order details: <strong>${purchaseOrder.poNumber}.pdf</strong></p>
-            <p>For any questions, please contact us at ${procurementEmail}.</p>
+            <p>Please download the attached PDF to view complete purchase order details: <strong>${htmlEscape(String(purchaseOrder.poNumber))}.pdf</strong></p>
+            <p>For any questions, please contact us at ${htmlEscape(String(procurementEmail))}.</p>
             <p>Regards,<br>${htmlEscape(await companyName())}</p>
           `,
           attachments: [
@@ -3852,18 +3818,18 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             subject: `Purchase Order: ${purchaseOrder.poNumber}`,
             text: `A purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
             html: `
-              <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-              <p>Dear ${recipientName},</p>
+              <h1>Purchase Order: ${htmlEscape(String(purchaseOrder.poNumber))}</h1>
+              <p>Dear ${htmlEscape(String(recipientName))},</p>
               <p>We are pleased to issue the attached purchase order for the following:</p>
               <ul>
-                <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-                <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                <li><strong>Issue Date:</strong> ${formatDate(new Date(purchaseOrder.issueDate ?? Date.now()))}</li>
-                <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
-                ${depot ? `<li><strong>Depot:</strong> ${depot.name}</li>` : ''}
+                <li><strong>Purchase Order Number:</strong> ${htmlEscape(String(purchaseOrder.poNumber))}</li>
+                <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+                <li><strong>Issue Date:</strong> ${htmlEscape(String(formatDate(new Date(purchaseOrder.issueDate ?? Date.now()))))}</li>
+                <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
+                ${depot ? `<li><strong>Depot:</strong> ${htmlEscape(depot.name)}</li>` : ''}
               </ul>
               <p>Please review the attached purchase order for complete details.</p>
-              <p>For any questions, please contact us at ${procurementEmail}.</p>
+              <p>For any questions, please contact us at ${htmlEscape(String(procurementEmail))}.</p>
               <p>Regards,<br>${htmlEscape(await companyName())}</p>
             `,
             attachments: [
@@ -4040,13 +4006,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           subject: `Purchase Order: ${purchaseOrder.poNumber}`,
           text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
           html: `
-            <h1>Purchase Order: ${purchaseOrder.poNumber}</h1>
-            <p>Dear ${recipientName},</p>
+            <h1>Purchase Order: ${htmlEscape(String(purchaseOrder.poNumber))}</h1>
+            <p>Dear ${htmlEscape(String(recipientName))},</p>
             <p>We are pleased to issue the attached purchase order for the following:</p>
             <ul>
-              <li><strong>Purchase Order Number:</strong> ${purchaseOrder.poNumber}</li>
-              <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-              <li><strong>Total Amount:</strong> £${purchaseOrder.totalAmount}</li>
+              <li><strong>Purchase Order Number:</strong> ${htmlEscape(String(purchaseOrder.poNumber))}</li>
+              <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
+              <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
             </ul>
             <p>Please review the attached purchase order for complete details.</p>
             <p>Regards,<br>${htmlEscape(await companyName())}</p>
@@ -4076,8 +4042,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
             html: `
               <h1>Requisition Approved</h1>
-              <p>Your purchase requisition (${requisition.requisitionNumber}) has been approved.</p>
-              <p>Purchase Order ${purchaseOrder.poNumber} has been issued to ${recipientName}.</p>
+              <p>Your purchase requisition (${htmlEscape(String(requisition.requisitionNumber))}) has been approved.</p>
+              <p>Purchase Order ${htmlEscape(String(purchaseOrder.poNumber))} has been issued to ${htmlEscape(String(recipientName))}.</p>
               <p>Please see the attached purchase order for details.</p>
             `,
             attachments: [
@@ -4826,7 +4792,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <tr>
               <td style="padding: 20px 30px 10px 30px; text-align: center;">
                 <span style="background-color: #e0e7ff; color: #3730a3; padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 600;">
-                  Version ${changeLog.version}
+                  Version ${htmlEscape(String(changeLog.version))}
                 </span>
               </td>
             </tr>
@@ -4834,7 +4800,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             <!-- Title -->
             <tr>
               <td style="padding: 10px 30px 20px 30px; text-align: center;">
-                <h2 style="margin: 0; color: #1e293b; font-size: 20px;">${changeLog.title}</h2>
+                <h2 style="margin: 0; color: #1e293b; font-size: 20px;">${htmlEscape(String(changeLog.title))}</h2>
               </td>
             </tr>
             
@@ -5074,7 +5040,7 @@ This update is now active in your Civcon Office system.
           <div class="header">
             <h1>📊 System Updates Summary</h1>
             <p>Recent changes and improvements to your Civcon Office system</p>
-            <p>Generated on ${new Date().toLocaleDateString('en-GB')}</p>
+            <p>Generated on ${htmlEscape(String(new Date().toLocaleDateString('en-GB')))}</p>
           </div>
           
           <div class="content">
@@ -5094,9 +5060,9 @@ This update is now active in your Civcon Office system.
               return `
               <div class="changelog-item">
                 <div class="changelog-header">
-                  <h3>${log.title}</h3>
+                  <h3>${htmlEscape(String(log.title ?? ''))}</h3>
                   <div>
-                    <span class="version">${log.version}</span>
+                    <span class="version">${htmlEscape(String(log.version ?? ''))}</span>
                     <div class="date">${new Date(log.releaseDate).toLocaleDateString('en-GB')}</div>
                   </div>
                 </div>
@@ -5140,12 +5106,12 @@ Generated on ${new Date().toLocaleDateString('en-GB')}
 Recent Updates (${changelogs.length} items):
 
 ${changelogs.map((log, index) => `
-${index + 1}. ${log.title} (${log.version})
+${index + 1}. ${htmlEscape(String(log.title ?? ''))} (${htmlEscape(String(log.version ?? ''))})
    Released: ${new Date(log.releaseDate).toLocaleDateString('en-GB')}
    Type: ${log.type.toUpperCase()} | Impact: ${log.impact.toUpperCase()}
    
    What's Changed:
-   ${log.description}
+   ${htmlEscape(String(log.description ?? ''))}
    
    ${log.howToUse ? `How to Use:\n   ${log.howToUse}\n` : ''}
    
@@ -5357,7 +5323,7 @@ All updates are now active in your Civcon Office system.
       
       const certificationsWithTypes = certifications.map(cert => ({
         ...cert,
-        certificationType: certTypesMap.get(cert.certificationTypeId)!
+        certificationType: certTypesMap.get(cert.certificationTypeId) ?? { name: 'Unknown certification' }
       }));
       
       const today = new Date();
@@ -5386,7 +5352,7 @@ All updates are now active in your Civcon Office system.
       let emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2 style="color: #1e40af;">Certification Status Reminder</h2>
-          <p>Hi ${employee.firstName},</p>
+          <p>Hi ${htmlEscape(String(employee.firstName))},</p>
           <p>This is a reminder about your certification status:</p>
       `;
 
@@ -5396,7 +5362,7 @@ All updates are now active in your Civcon Office system.
             <h3 style="color: #dc2626; margin-top: 0;">⚠️ Expired Certifications (${expiredCerts.length})</h3>
             <ul style="margin: 8px 0;">
               ${expiredCerts.map(cert => `
-                <li><strong>${cert.certificationType.name}</strong> - Expired on ${cert.expiryDate}</li>
+                <li><strong>${htmlEscape(cert.certificationType.name)}</strong> - Expired on ${htmlEscape(formatDate(cert.expiryDate))}</li>
               `).join('')}
             </ul>
             <p style="color: #991b1b; margin-bottom: 0;"><strong>Action Required:</strong> Please renew these certifications as soon as possible.</p>
@@ -5410,7 +5376,7 @@ All updates are now active in your Civcon Office system.
             <h3 style="color: #ea580c; margin-top: 0;">⏰ Expiring Soon (${expiringSoonCerts.length})</h3>
             <ul style="margin: 8px 0;">
               ${expiringSoonCerts.map(cert => `
-                <li><strong>${cert.certificationType.name}</strong> - Expires on ${cert.expiryDate}</li>
+                <li><strong>${htmlEscape(cert.certificationType.name)}</strong> - Expires on ${htmlEscape(formatDate(cert.expiryDate))}</li>
               `).join('')}
             </ul>
             <p style="color: #c2410c; margin-bottom: 0;"><strong>Action Recommended:</strong> Plan to renew these certifications within the next 30 days.</p>
@@ -5424,7 +5390,7 @@ All updates are now active in your Civcon Office system.
             <h3 style="color: #10b981; margin-top: 0;">✓ Valid Certifications (${validCerts.length})</h3>
             <ul style="margin: 8px 0;">
               ${validCerts.map(cert => `
-                <li><strong>${cert.certificationType.name}</strong> - Expires on ${cert.expiryDate}</li>
+                <li><strong>${htmlEscape(cert.certificationType.name)}</strong> - Expires on ${htmlEscape(formatDate(cert.expiryDate))}</li>
               `).join('')}
             </ul>
           </div>
@@ -5442,21 +5408,24 @@ All updates are now active in your Civcon Office system.
       emailHtml += `
           <p style="margin-top: 24px;">If you have any questions or need assistance with certification renewal, please contact your supervisor.</p>
           <p style="color: #6b7280; font-size: 12px; margin-top: 32px; border-top: 1px solid #e5e7eb; padding-top: 16px;">
-            This is an automated message from the Civcon Office Training Matrix system.
+            This is an automated message from the ${htmlEscape(await companyName())} Training Matrix system.
           </p>
         </div>
       `;
 
-      await sendEmail({
+      const result = await sendEmail({
         to: employee.email,
-        cc: 'adam@civcon.com,alex.jones@civcon.com',
+        cc: await companyComplianceEmail(),
         subject: `Certification Status Reminder - ${employee.firstName} ${employee.lastName}`,
         html: emailHtml,
         text: `Hi ${employee.firstName}, this is a reminder about your certification status. Please check your email for details.`,
         emailType: 'certification_reminder',
         entityId: employeeId,
-        createdBy: req.user.email
+        createdBy: req.user.id
       });
+      if (!result?.success) {
+        return res.status(502).json({ message: "The reminder email could not be sent. Please try again later." });
+      }
 
       res.json({ message: "Reminder email sent successfully" });
     } catch (error) {
@@ -6528,12 +6497,12 @@ All updates are now active in your Civcon Office system.
                 </div>
                 
                 <div style="padding: 20px; background-color: #f9fafb; border: 1px solid #e5e7eb;">
-                  <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${emergencyPo.epoNumber}</p>
+                  <p style="font-size: 16px;"><strong>Emergency PO Number:</strong> ${htmlEscape(String(emergencyPo.epoNumber))}</p>
                   
                   <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Site/Project:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'})</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(String(project?.name || 'Unknown'))} (${htmlEscape(String(project?.contractNumber || 'N/A'))})</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Plant/Asset:</strong></td>
@@ -6545,15 +6514,15 @@ All updates are now active in your Civcon Office system.
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Not-To-Exceed:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${parseFloat(estimatedCost).toFixed(2)}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white; font-weight: bold; color: #dc2626;">£${htmlEscape(String(parseFloat(estimatedCost).toFixed(2)))}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Requested By:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${createdByName}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(String(createdByName))}</td>
                     </tr>
                     <tr>
                       <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;"><strong>Date/Time:</strong></td>
-                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })}</td>
+                      <td style="padding: 10px; border: 1px solid #e5e7eb; background-color: white;">${htmlEscape(String(new Date().toLocaleString('en-GB', { dateStyle: 'full', timeStyle: 'short' })))}</td>
                     </tr>
                   </table>
                   
