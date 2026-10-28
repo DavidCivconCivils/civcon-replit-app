@@ -4,7 +4,6 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ThemeProvider } from "@/components/theme-provider";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useDeploymentReload } from "@/hooks/useDeploymentReload";
 import { clientErrorLogger } from "@/lib/errorLogger";
@@ -32,9 +31,23 @@ import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { SessionTimeoutProvider } from "@/components/SessionTimeoutProvider";
+import { can, type Capability } from "@shared/permissions";
+import { ShieldAlert } from "lucide-react";
 
-function ProtectedRoute({ component: Component, ...rest }: { component: React.ComponentType<any>, [key: string]: any }) {
-  const { isAuthenticated, isLoading } = useAuth();
+function AccessDenied() {
+  return (
+    <div className="flex flex-col items-center justify-center text-center py-16 px-4" role="alert">
+      <ShieldAlert className="h-10 w-10 text-muted-foreground mb-3" aria-hidden="true" />
+      <h1 className="text-lg font-semibold text-foreground">You don't have access to this page</h1>
+      <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+        Ask an administrator if you need access.
+      </p>
+    </div>
+  );
+}
+
+function ProtectedRoute({ component: Component, capability, ...rest }: { component: React.ComponentType<any>, capability?: Capability, [key: string]: any }) {
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
@@ -42,6 +55,10 @@ function ProtectedRoute({ component: Component, ...rest }: { component: React.Co
 
   if (!isAuthenticated) {
     return <Redirect to="/" />; // Redirect to the login page which is now the root
+  }
+
+  if (capability && !can(user?.role, capability)) {
+    return <AccessDenied />;
   }
 
   return <Component {...rest} />;
@@ -105,7 +122,7 @@ function Router() {
 
       <Route path="/awaiting-fc">
         <MainLayout>
-          <ProtectedRoute component={AwaitingFC} />
+          <ProtectedRoute component={AwaitingFC} capability="approveFinancialController" />
         </MainLayout>
       </Route>
 
@@ -117,25 +134,25 @@ function Router() {
 
       <Route path="/reports">
         <MainLayout>
-          <ProtectedRoute component={Reports} />
+          <ProtectedRoute component={Reports} capability="viewReports" />
         </MainLayout>
       </Route>
 
       <Route path="/email-tracking">
         <MainLayout>
-          <ProtectedRoute component={EmailTracking} />
+          <ProtectedRoute component={EmailTracking} capability="viewEmailTracking" />
         </MainLayout>
       </Route>
 
       <Route path="/users">
         <MainLayout>
-          <ProtectedRoute component={UsersPage} />
+          <ProtectedRoute component={UsersPage} capability="admin" />
         </MainLayout>
       </Route>
 
       <Route path="/settings">
         <MainLayout>
-          <ProtectedRoute component={SettingsPage} />
+          <ProtectedRoute component={SettingsPage} capability="admin" />
         </MainLayout>
       </Route>
 
@@ -182,25 +199,24 @@ function SessionTimeoutWrapper({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <SessionTimeoutWrapper>
-            <TooltipProvider>
-              <WebSocketProvider />
-              <Toaster />
-              <Router />
-            </TooltipProvider>
-          </SessionTimeoutWrapper>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <SessionTimeoutWrapper>
+          <TooltipProvider>
+            <WebSocketProvider />
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </SessionTimeoutWrapper>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 
-// WebSocket provider component
+// One live-update socket per tab, open only while signed in.
 function WebSocketProvider() {
-  const { isConnected } = useWebSocket();
+  const { isAuthenticated } = useAuth();
+  useWebSocket(isAuthenticated);
   useDeploymentReload();
 
   // Initialize error logger
