@@ -2476,8 +2476,10 @@ export class DatabaseStorage implements IStorage {
   async deleteEmployee(id: number): Promise<boolean> {
     try {
       if (!(await this.getEmployee(id))) return false;
-      await db.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
-      await db.delete(employees).where(and(eq(employees.id, id), eq(employees.companyId, cid())));
+      await inTransaction(async () => {
+        await db.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
+        await db.delete(employees).where(and(eq(employees.id, id), eq(employees.companyId, cid())));
+      });
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
@@ -2539,7 +2541,21 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Certification types are shared by all companies, so one another company uses
+  // can't be changed or removed from here.
+  private async certificationTypeUsedElsewhere(id: number): Promise<boolean> {
+    const [usedElsewhere] = await db.select({ id: employeeCertifications.id })
+      .from(employeeCertifications)
+      .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+      .where(and(eq(employeeCertifications.certificationTypeId, id), sql`${employees.companyId} <> ${cid()}`))
+      .limit(1);
+    return !!usedElsewhere;
+  }
+
   async updateCertificationType(id: number, certTypeData: Partial<InsertCertificationType>): Promise<CertificationType | undefined> {
+    if (await this.certificationTypeUsedElsewhere(id)) {
+      throw new InUseError('This certification type is also used by another company, so it can\'t be changed here. Create a new type instead.');
+    }
     try {
       const [certType] = await db
         .update(certificationTypes)
@@ -2555,22 +2571,16 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCertificationType(id: number): Promise<boolean> {
     try {
-      // Certification types are shared by all companies: refuse to delete one another company still uses.
-      const [usedElsewhere] = await db.select({ id: employeeCertifications.id })
-        .from(employeeCertifications)
-        .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-        .where(and(eq(employeeCertifications.certificationTypeId, id), sql`${employees.companyId} <> ${cid()}`))
-        .limit(1);
-      if (usedElsewhere) {
-        throw new Error('This certification type is used by another company and cannot be deleted');
+      if (await this.certificationTypeUsedElsewhere(id)) {
+        throw new InUseError('This certification type is used by another company and cannot be deleted');
       }
 
-      // First delete all employee certifications with this type (cascade delete)
-      await db.delete(employeeCertifications).where(eq(employeeCertifications.certificationTypeId, id));
-      
-      // Then delete the certification type itself
-      await db.delete(certificationTypes).where(eq(certificationTypes.id, id));
-      return true;
+      // The company's certificates of this type go with it.
+      return await inTransaction(async () => {
+        await db.delete(employeeCertifications).where(eq(employeeCertifications.certificationTypeId, id));
+        const result = await db.delete(certificationTypes).where(eq(certificationTypes.id, id));
+        return (result.rowCount ?? 0) > 0;
+      });
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
       throw error;
@@ -2661,36 +2671,40 @@ export class DatabaseStorage implements IStorage {
       if (!(await this.getEmployee(certificationData.employeeId))) {
         throw new NotInCompanyError('Employee', certificationData.employeeId);
       }
-      // Check for existing cert with same employeeId + certificationTypeId — order newest first so we update the most-recent record
-      const existing = await db
-        .select({ id: employeeCertifications.id })
-        .from(employeeCertifications)
-        .where(
-          and(
-            eq(employeeCertifications.employeeId, certificationData.employeeId),
-            eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
+      // The matrix holds one card per employee and type: adding a card again renews it.
+      // Locked so two simultaneous adds can't create duplicates.
+      return await inTransaction(async () => {
+        await advisoryLock(`employee-cert:${certificationData.employeeId}:${certificationData.certificationTypeId}`);
+        const existing = await db
+          .select({ id: employeeCertifications.id })
+          .from(employeeCertifications)
+          .where(
+            and(
+              eq(employeeCertifications.employeeId, certificationData.employeeId),
+              eq(employeeCertifications.certificationTypeId, certificationData.certificationTypeId)
+            )
           )
-        )
-        .orderBy(desc(employeeCertifications.expiryDate))
-        .limit(1);
+          .orderBy(desc(employeeCertifications.expiryDate))
+          .limit(1);
 
-      if (existing.length > 0) {
-        // Update existing row with new dates
-        const [updated] = await db
-          .update(employeeCertifications)
-          .set({
-            ...certificationData,
-            updatedAt: new Date(),
-          })
-          .where(eq(employeeCertifications.id, existing[0].id))
-          .returning();
-        return updated;
-      } else {
-        const [created] = await db.insert(employeeCertifications).values(certificationData).returning();
-        return created;
-      }
+        if (existing.length > 0) {
+          // Update existing row with new dates
+          const [updated] = await db
+            .update(employeeCertifications)
+            .set({
+              ...certificationData,
+              updatedAt: new Date(),
+            })
+            .where(eq(employeeCertifications.id, existing[0].id))
+            .returning();
+          return updated;
+        } else {
+          const [created] = await db.insert(employeeCertifications).values(certificationData).returning();
+          return created;
+        }
+      });
     } catch (error) {
-      await ErrorLogger.logDatabaseError('createEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, undefined, certificationData);
+      await ErrorLogger.logDatabaseError('createEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { employeeId: certificationData.employeeId, certificationTypeId: certificationData.certificationTypeId });
       throw error;
     }
   }
@@ -2711,8 +2725,8 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployeeCertification(id: number): Promise<boolean> {
     try {
-      await db.delete(employeeCertifications).where(and(eq(employeeCertifications.id, id), inArray(employeeCertifications.employeeId, companyEmployeeIds())));
-      return true;
+      const result = await db.delete(employeeCertifications).where(and(eq(employeeCertifications.id, id), inArray(employeeCertifications.employeeId, companyEmployeeIds())));
+      return (result.rowCount ?? 0) > 0;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
       throw error;

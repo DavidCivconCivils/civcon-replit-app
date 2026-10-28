@@ -1211,7 +1211,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/supplier-depots/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1230,7 +1230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/supplier-depots/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.put('/api/supplier-depots/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1255,7 +1255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/supplier-depots/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.delete('/api/supplier-depots/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1326,7 +1326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put('/api/supplier-items/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.put('/api/supplier-items/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1358,7 +1358,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.delete('/api/supplier-items/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.delete('/api/supplier-items/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1613,7 +1613,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractor-certifications/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.put('/api/subcontractor-certifications/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1638,7 +1638,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
+  app.delete('/api/subcontractor-certifications/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -4110,7 +4110,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Mark change log as read
-  app.post('/api/change-logs/:id/mark-read', isAuthenticated, async (req: any, res) => {
+  app.post('/api/change-logs/:id(\\d+)/mark-read', isAuthenticated, async (req: any, res) => {
     try {
       const { userChangeLogReads } = await import('@shared/schema');
       const changeLogId = parseInt(req.params.id);
@@ -4310,7 +4310,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Email changelog to users (admin only)
-  app.post('/api/change-logs/:id/email', isAuthenticated, async (req: any, res) => {
+  app.post('/api/change-logs/:id(\\d+)/email', isAuthenticated, async (req: any, res) => {
     try {
       // Check if user is admin
       if (req.user.role !== 'admin') {
@@ -4840,7 +4840,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/training/employees/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/training/employees/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const employee = await storage.getEmployee(Number(req.params.id));
       if (!employee) {
@@ -4872,7 +4872,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.put('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
+  app.put('/api/training/employees/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update employees" });
@@ -4894,13 +4894,15 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.delete('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/training/employees/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete employees" });
       }
 
-      await storage.deleteEmployee(Number(req.params.id));
+      if (!(await storage.deleteEmployee(Number(req.params.id)))) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
       res.json({ message: "Employee deleted successfully" });
     } catch (error) {
       console.error("Failed to delete employee:", error);
@@ -4909,7 +4911,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/training/employees/:id/send-reminder', isAuthenticated, async (req: any, res) => {
+  app.post('/api/training/employees/:id(\\d+)/send-reminder', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "You don't have permission to send reminders" });
@@ -5116,7 +5118,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
+  app.put('/api/training/certification-types/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update certification types" });
@@ -5132,28 +5134,36 @@ All updates are now active in your Civcon Office system.
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
       }
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Failed to update certification type:", error);
       await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
       res.status(500).json({ message: "Failed to update certification type" });
     }
   });
 
-  app.delete('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/training/certification-types/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete certification types" });
       }
 
-      await storage.deleteCertificationType(Number(req.params.id));
+      if (!(await storage.deleteCertificationType(Number(req.params.id)))) {
+        return res.status(404).json({ message: "Certification type not found" });
+      }
       res.json({ message: "Certification type deleted successfully" });
     } catch (error) {
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Failed to delete certification type:", error);
       await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), req.user?.id, req.user?.email, req.originalUrl, { endpoint: req.path, method: req.method, statusCode: 500 });
       res.status(500).json({ message: "Failed to delete certification type" });
     }
   });
 
-  app.get('/api/training/certification-types/:id/employees', isAuthenticated, async (req, res) => {
+  app.get('/api/training/certification-types/:id(\\d+)/employees', isAuthenticated, async (req, res) => {
     try {
       const certificationTypeId = Number(req.params.id);
       if (isNaN(certificationTypeId)) {
@@ -5191,7 +5201,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/training/employees/:id/certifications', isAuthenticated, async (req, res) => {
+  app.get('/api/training/employees/:id(\\d+)/certifications', isAuthenticated, async (req, res) => {
     try {
       const certifications = await storage.getEmployeeCertifications(Number(req.params.id));
       res.json(certifications);
@@ -5220,7 +5230,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.put('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
+  app.put('/api/training/certifications/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update certifications" });
@@ -5242,13 +5252,15 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.delete('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/training/certifications/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete certifications" });
       }
 
-      await storage.deleteEmployeeCertification(Number(req.params.id));
+      if (!(await storage.deleteEmployeeCertification(Number(req.params.id)))) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
       res.json({ message: "Certification deleted successfully" });
     } catch (error) {
       console.error("Failed to delete certification:", error);
@@ -5574,7 +5586,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Retry a failed email
-  app.post('/api/email-queue/:id/retry', isAuthenticated, async (req: any, res) => {
+  app.post('/api/email-queue/:id(\\d+)/retry', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
       if (user?.role !== 'admin' && user?.role !== 'finance') {
@@ -5601,7 +5613,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Delete individual email from queue
-  app.delete('/api/email-queue/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/email-queue/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.id);
       if (user?.role !== 'admin' && user?.role !== 'finance') {
@@ -5959,7 +5971,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/emergency-pos/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/emergency-pos/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -6170,7 +6182,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.patch('/api/emergency-pos/:id/reconcile', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/emergency-pos/:id(\\d+)/reconcile', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'reconcileEmergencyPos')) {
         return res.status(403).json({ message: "Unauthorized to reconcile" });
@@ -6232,7 +6244,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.patch('/api/notifications/:id/read', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/notifications/:id(\\d+)/read', isAuthenticated, async (req: any, res) => {
     try {
       const notificationId = parseInt(req.params.id);
       const userId = req.user.id;
@@ -6264,7 +6276,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.delete('/api/notifications/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/notifications/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const notificationId = parseInt(req.params.id);
       const userId = req.user.id;
@@ -6529,7 +6541,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get single vehicle
-  app.get('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicles/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
@@ -6561,7 +6573,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Update vehicle
-  app.patch('/api/vehicles/:id', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
+  app.patch('/api/vehicles/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
@@ -6582,7 +6594,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Delete vehicle
-  app.delete('/api/vehicles/:id', isAuthenticated, requireCapability('deleteMasterData'), async (req: any, res) => {
+  app.delete('/api/vehicles/:id(\\d+)', isAuthenticated, requireCapability('deleteMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
@@ -6598,7 +6610,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Get cached MOT data for a vehicle with smart refresh logic
-  app.get('/api/vehicles/:id/mot-data', isAuthenticated, async (req: any, res) => {
+  app.get('/api/vehicles/:id(\\d+)/mot-data', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
@@ -6734,7 +6746,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // GET single insurance document
-  app.get('/api/compliance/insurance/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/compliance/insurance/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const doc = await storage.getInsuranceDocumentById(parseInt(req.params.id));
       if (!doc) return res.status(404).json({ message: "Document not found" });
@@ -6763,7 +6775,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // PUT update insurance document (compliance/admin only)
-  app.put('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+  app.put('/api/compliance/insurance/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
@@ -6783,7 +6795,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // DELETE insurance document (compliance/admin only)
-  app.delete('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/compliance/insurance/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
