@@ -765,6 +765,7 @@ export default function Requisitions() {
                   requisition={requisitionDetails}
                   onExportPdf={handleExportPdf}
                   onEmail={handleEmailRequisition}
+                  isEmailing={emailPendingId === selectedRequisition}
                 />
               ) : (
                 <p className="text-muted-foreground">Could not load requisition details.</p>

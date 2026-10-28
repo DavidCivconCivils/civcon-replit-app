@@ -40,6 +40,7 @@ interface RequisitionPreviewProps {
     financialControllerApprovedByName?: string | null;
     financialControllerApprovedAt?: string | Date | null;
     items: {
+      id?: number;
       description: string;
       quantity: number;
       unit: string;
@@ -56,13 +57,10 @@ interface RequisitionPreviewProps {
   onExportPdf?: () => void;
   onPrint?: () => void;
   onEmail?: () => void;
+  isEmailing?: boolean;
 }
 
-export default function RequisitionPreview({ requisition, onExportPdf, onPrint, onEmail }: RequisitionPreviewProps) {
-  console.log("RequisitionPreview data:", requisition);
-  console.log("Items array:", requisition?.items);
-  console.log("Items length:", requisition?.items?.length);
-  
+export default function RequisitionPreview({ requisition, onExportPdf, onPrint, onEmail, isEmailing = false }: RequisitionPreviewProps) {
   if (!requisition) {
     return <div className="p-4">Loading requisition details...</div>;
   }
@@ -158,7 +156,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           const totalPrice = quantity * unitPrice;
           
           return (
-            <div key={index} className="bg-card border border-border rounded-lg p-3">
+            <div key={item.id ?? index} className="bg-card border border-border rounded-lg p-3">
               <div className="flex justify-between items-start mb-2">
                 <span className="text-xs text-muted-foreground">#{index + 1}</span>
                 <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
@@ -203,7 +201,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
               const totalPrice = quantity * unitPrice;
               
               return (
-                <tr key={index}>
+                <tr key={item.id ?? index}>
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
                   <td className="px-4 py-2 text-sm text-foreground">{item.description}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{quantity}</td>
@@ -319,12 +317,12 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
         {onEmail && (
           <Button 
             onClick={onEmail}
-            disabled={!onEmail}
+            disabled={isEmailing}
             className="w-full sm:w-auto h-11 sm:h-10"
             data-testid="button-email"
           >
             <Mail className="mr-2 h-4 w-4" />
-            Email
+            {isEmailing ? "Sending..." : "Email"}
           </Button>
         )}
       </div>
