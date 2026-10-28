@@ -27,6 +27,7 @@ import { Plus, MapPin, Truck, Edit2, Trash2 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import type { ProjectDeliveryAddress } from '@shared/schema';
+import { getApiErrorMessage } from '@/components/requisitions/requisitionHelpers';
 
 const deliveryAddressSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -99,7 +100,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     onError: (error: any) => {
       toast({
         title: 'Error',
-        description: error.message || 'Failed to create delivery address',
+        description: getApiErrorMessage(error, 'Failed to create delivery address'),
         variant: 'destructive',
       });
     },
@@ -120,7 +121,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     onError: (error: any) => {
       toast({
         title: 'Error',
-        description: error.message || 'Failed to update delivery address',
+        description: getApiErrorMessage(error, 'Failed to update delivery address'),
         variant: 'destructive',
       });
     },
@@ -139,7 +140,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
     onError: (error: any) => {
       toast({
         title: 'Error',
-        description: error.message || 'Failed to delete delivery address',
+        description: getApiErrorMessage(error, 'Failed to delete delivery address'),
         variant: 'destructive',
       });
     },
@@ -435,6 +436,7 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                     size="sm"
                     variant="outline"
                     onClick={() => handleEdit(address)}
+                    aria-label={`Edit ${address.name}`}
                   >
                     <Edit2 className="h-4 w-4" />
                   </Button>
@@ -442,6 +444,8 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
                     size="sm"
                     variant="outline"
                     onClick={() => handleDelete(address.id)}
+                    disabled={deleteMutation.isPending}
+                    aria-label={`Delete ${address.name}`}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

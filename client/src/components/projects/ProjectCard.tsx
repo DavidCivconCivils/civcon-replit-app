@@ -1,7 +1,8 @@
 
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Project, Requisition } from "@shared/schema";
+import { Project } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
 import { formatDate, getStatusColor } from "@/lib/utils";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Eye, Edit, FileText, Calendar, MapPin, Building2, Hash } from "lucide-react";
@@ -9,22 +10,23 @@ import { Badge } from "@/components/ui/badge";
 
 interface ProjectCardProps {
   project: Project;
-  onEdit: (project: Project) => void;
+  onEdit?: (project: Project) => void;
   onClick?: (project: Project) => void;
 }
 
 export default function ProjectCard({ project, onEdit, onClick }: ProjectCardProps) {
   const { bg, text } = getStatusColor(project.status);
 
-  // Fetch requisitions to calculate outstanding count for this project
-  const { data: requisitionsData } = useQuery<{ requisitions: Requisition[]; totalCount: number; totalPages: number }>({
-    queryKey: ['/api/requisitions'],
+  // Server-side count of pending requisitions for this project (not just page 1)
+  const { data: outstandingCount = 0 } = useQuery<number>({
+    queryKey: ['/api/requisitions', 'project-pending-count', project.id],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/requisitions?projectId=${project.id}&status=pending&pageSize=1`);
+      const data = await res.json();
+      return data?.totalCount ?? 0;
+    },
+    staleTime: 2 * 60 * 1000,
   });
-
-  // Calculate outstanding (pending) requisitions for this project
-  const outstandingCount = requisitionsData?.requisitions?.filter(req => 
-    req.projectId === project.id && req.status.toLowerCase() === "pending"
-  ).length || 0;
 
   return (
     <Card 
@@ -88,34 +90,41 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
       </CardContent>
 
       <CardFooter className="border-t bg-muted/50 p-4 flex items-center justify-between">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit(project);
-          }}
-          className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 font-medium transition-colors"
-        >
-          <Edit size={14} />
-          Edit
-        </button>
+        {onEdit ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(project);
+            }}
+            className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 font-medium transition-colors"
+            aria-label={`Edit ${project.name}`}
+          >
+            <Edit size={14} />
+            Edit
+          </button>
+        ) : <span />}
         
         <div className="flex items-center gap-4">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onClick?.(project);
             }}
+            aria-label={`View details for ${project.name}`}
             className="text-muted-foreground text-sm hover:text-foreground hover:underline flex items-center gap-1 font-medium transition-colors"
           >
             <Eye size={14} />
             View Details
           </button>
           
-          <Link href={`/requisitions?projectId=${project.id}&status=pending`}>
-            <div 
-              onClick={(e) => e.stopPropagation()}
-              className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium transition-colors"
-            >
+          <Link
+            href={`/requisitions?projectId=${project.id}&status=pending`}
+            onClick={(e) => e.stopPropagation()}
+            className="text-blue-600 text-sm hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium transition-colors"
+            aria-label={`Requisitions for ${project.name}${outstandingCount > 0 ? `, ${outstandingCount} pending` : ''}`}
+          >
               <FileText size={14} />
               Requisitions
               {outstandingCount > 0 && (
@@ -123,7 +132,6 @@ export default function ProjectCard({ project, onEdit, onClick }: ProjectCardPro
                   {outstandingCount}
                 </Badge>
               )}
-            </div>
           </Link>
         </div>
       </CardFooter>

@@ -1,7 +1,9 @@
-import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Project, Supplier, ProjectPreferredSuppliers } from "@shared/schema";
+import { can } from "@shared/permissions";
+import { getApiErrorMessage, parseDateOnly } from "@/components/requisitions/requisitionHelpers";
+import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,8 +11,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProjectDeliveryManager } from "./ProjectDeliveryManager";
 
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { apiRequest } from "@/lib/queryClient";
@@ -33,42 +33,37 @@ import { format } from "date-fns";
 interface ProjectDetailViewProps {
   project: Project;
   onBack: () => void;
-  onEdit: (project: Project) => void;
+  onEdit?: (project: Project) => void;
 }
 
 export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDetailViewProps) {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   
-  // Check if user is finance or admin
-  const isFinanceOrAdmin = user?.role === 'admin' || user?.role === 'finance';
+  const canEditMasterData = can(user?.role, 'editMasterData');
 
   // Get project preferred suppliers
   const { data: preferredSuppliers = [] } = useQuery<(ProjectPreferredSuppliers & { supplier: Supplier })[]>({
     queryKey: [`/api/projects/${project.id}/preferred-suppliers`],
   });
 
-  // Get all suppliers for the dropdown
-  const { data: suppliers = [] } = useQuery<Supplier[]>({
-    queryKey: ['/api/suppliers'],
-  });
-
   // Get purchase orders for this project
-  const { data: purchaseOrders = [] } = useQuery({
+  const { data: purchaseOrders = [] } = useQuery<any[], Error, any[]>({
     queryKey: ['/api/purchase-orders'],
-    select: (data: any[]) => data.filter(po => po.project?.id === project.id),
+    select: (data) => data.filter(po => po.project?.id === project.id),
   });
 
-  // Get requisitions for this project
-  const { data: requisitions = [] } = useQuery({
-    queryKey: ['/api/requisitions'],
-    select: (data: any[]) => data.filter(req => req.projectId === project.id),
+  // Requisition count for this project from the paginated endpoint
+  const { data: totalRequisitions = 0 } = useQuery<number>({
+    queryKey: ['/api/requisitions', 'project-count', project.id],
+    queryFn: async () => {
+      const res = await apiRequest('GET', `/api/requisitions?projectId=${project.id}&pageSize=1`);
+      const data = await res.json();
+      return data?.totalCount ?? 0;
+    },
   });
-
-  // Mutations
-
 
   const updatePreferredSupplierMutation = useMutation({
     mutationFn: async (data: { id: number; isEnabled: boolean }) => {
@@ -80,12 +75,11 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update preferred supplier",
+        description: getApiErrorMessage(error, "Failed to update preferred supplier"),
         variant: "destructive",
       });
     },
   });
-
 
 
 
@@ -117,7 +111,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update suppliers",
+        description: getApiErrorMessage(error, "Failed to update suppliers"),
         variant: "destructive",
       });
     },
@@ -158,9 +152,14 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
     }
   };
 
-  const totalProjectValue = purchaseOrders.reduce((sum, po) => sum + parseFloat(po.totalAmount || "0"), 0);
-  const totalRequisitions = requisitions.length;
+  const activePurchaseOrders = purchaseOrders.filter(po => po.status !== 'cancelled');
+  const totalProjectValue = activePurchaseOrders.reduce((sum, po) => sum + (parseFloat(po.totalAmount || "0") || 0), 0);
   const totalPurchaseOrders = purchaseOrders.length;
+  const formatDay = (value: string | null | undefined) => {
+    const date = parseDateOnly(value);
+    return date ? format(date, 'PPP') : 'Not set';
+  };
+  const supplierToggleBusy = bulkUpdateMutation.isPending || updatePreferredSupplierMutation.isPending;
 
   return (
     <div className="space-y-6">
@@ -180,10 +179,12 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
           <Badge className={getStatusColor(project.status)}>
             {project.status}
           </Badge>
-          <Button onClick={() => onEdit(project)}>
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Project
-          </Button>
+          {onEdit && (
+            <Button onClick={() => onEdit(project)}>
+              <Edit className="h-4 w-4 mr-2" />
+              Edit Project
+            </Button>
+          )}
         </div>
       </div>
 
@@ -195,9 +196,9 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
             <PoundSterling className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">£{totalProjectValue.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{formatCurrency(totalProjectValue)}</div>
             <p className="text-xs text-muted-foreground">
-              From {totalPurchaseOrders} purchase orders
+              From {activePurchaseOrders.length} purchase orders (excluding cancelled)
             </p>
           </CardContent>
         </Card>
@@ -255,7 +256,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               <Label className="text-sm font-medium text-muted-foreground">Start Date</Label>
               <p className="text-sm flex items-center gap-1">
                 <Calendar className="h-4 w-4" />
-                {format(new Date(project.startDate), 'PPP')}
+                {formatDay(project.startDate)}
               </p>
             </div>
             {project.endDate && (
@@ -263,7 +264,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                 <Label className="text-sm font-medium text-muted-foreground">End Date</Label>
                 <p className="text-sm flex items-center gap-1">
                   <Calendar className="h-4 w-4" />
-                  {format(new Date(project.endDate), 'PPP')}
+                  {formatDay(project.endDate)}
                 </p>
               </div>
             )}
@@ -296,24 +297,16 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
               <Star className="h-5 w-5" />
               Preferred Suppliers
             </CardTitle>
-            <div className="flex items-center gap-2">
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={handleEnableAll}
-                disabled={bulkUpdateMutation.isPending || updatePreferredSupplierMutation.isPending}
-              >
-                Enable All
-              </Button>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={handleDisableAll}
-                disabled={bulkUpdateMutation.isPending || updatePreferredSupplierMutation.isPending}
-              >
-                Disable All
-              </Button>
-            </div>
+            {canEditMasterData && (
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={handleEnableAll} disabled={supplierToggleBusy}>
+                  Enable All
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleDisableAll} disabled={supplierToggleBusy}>
+                  Disable All
+                </Button>
+              </div>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -322,14 +315,19 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {preferredSuppliers.map((ps) => (
-                <div 
-                  key={ps.id} 
-                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-150 ${
+                <button
+                  type="button"
+                  key={ps.id}
+                  role="switch"
+                  aria-checked={ps.isEnabled}
+                  aria-label={`${ps.supplier.name} preferred supplier`}
+                  disabled={!canEditMasterData || supplierToggleBusy}
+                  className={`flex items-center justify-between p-3 rounded-lg text-left transition-all duration-150 disabled:cursor-default ${
                     ps.isEnabled 
                       ? 'border-2 border-green-200 bg-green-50 hover:bg-green-100 shadow-sm' 
                       : 'border-2 border-border bg-muted hover:bg-muted opacity-60'
-                  } ${updatePreferredSupplierMutation.isPending ? 'pointer-events-none opacity-50' : ''}`}
-                  onClick={() => !updatePreferredSupplierMutation.isPending && handleToggleSupplier(ps.id, ps.isEnabled)}
+                  } ${supplierToggleBusy ? 'opacity-50' : ''} ${canEditMasterData ? 'cursor-pointer' : ''}`}
+                  onClick={() => handleToggleSupplier(ps.id, ps.isEnabled)}
                 >
                   <div className="flex-1 min-w-0">
                     <p className={`font-medium text-sm truncate ${
@@ -356,7 +354,7 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                       </div>
                     )}
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -381,11 +379,9 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Recent Purchase Orders</CardTitle>
-            {isFinanceOrAdmin && (
-              <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
-                View All Orders
-              </Button>
-            )}
+            <Button variant="outline" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
+              View All Orders
+            </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -398,16 +394,16 @@ export default function ProjectDetailView({ project, onBack, onEdit }: ProjectDe
                   <div>
                     <p className="font-medium">{po.poNumber}</p>
                     <p className="text-sm text-muted-foreground">
-                      {po.supplier?.name} • {format(new Date(po.issueDate), 'PPP')}
+                      {po.supplier?.name} • {po.issueDate ? formatDay(po.issueDate) : 'Not issued'}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-medium">£{parseFloat(po.totalAmount || "0").toLocaleString()}</p>
+                    <p className="font-medium">{formatCurrency(parseFloat(po.totalAmount || "0") || 0)}</p>
                     <Badge variant="secondary">{po.status}</Badge>
                   </div>
                 </div>
               ))}
-              {purchaseOrders.length > 5 && isFinanceOrAdmin && (
+              {purchaseOrders.length > 5 && (
                 <Button variant="outline" className="w-full" onClick={() => setLocation(`/orders?projectId=${project.id}`)}>
                   View {purchaseOrders.length - 5} more orders
                 </Button>
