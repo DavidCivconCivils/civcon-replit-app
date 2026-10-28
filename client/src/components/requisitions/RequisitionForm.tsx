@@ -16,6 +16,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency } from "@/lib/utils";
+import { format, addDays } from "date-fns";
+import { getApiErrorMessage } from "./requisitionHelpers";
 import { Plus, Trash2, ArrowLeft, ArrowRight, Send, PlusCircle, Star } from "lucide-react";
 import RequisitionPreview from "./RequisitionPreview";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
@@ -107,9 +109,9 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       supplierDepotId: undefined,
       projectDeliveryAddressId: undefined,
       worksType: undefined,
-      requestDate: new Date().toISOString().split('T')[0],
+      requestDate: format(new Date(), 'yyyy-MM-dd'),
       // Set a default delivery date to 7 days from now
-      deliveryDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      deliveryDate: format(addDays(new Date(), 7), 'yyyy-MM-dd'),
       deliveryMethod: "delivered",
       deliveryAddress: "",
       deliveryInstructions: "",
@@ -347,9 +349,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Form submission handler
   const createRequisition = async (values: FormValues, emailToFinance = false) => {
-    const project = projects.find(p => p.id === values.projectId);
-    const supplier = suppliers.find(s => s.id === values.supplierId);
-
     console.log("createRequisition called with items:", values.items);
 
     // Filter out empty or invalid items before submission
@@ -386,10 +385,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     return await apiRequest("POST", "/api/requisitions", {
       ...values,
       items: validItems,
-      status: "Pending",
-      project,
-      supplier,
-      user: user,
       emailToFinance,
     });
   };
@@ -432,10 +427,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       // Invalidate queries to refresh the list
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Submission Failed",
-        description: "Your requisition could not be submitted. Please check your details and try again.",
+        description: getApiErrorMessage(error, "Your requisition could not be submitted. Please check your details and try again."),
         variant: "destructive",
       });
     },
@@ -1198,8 +1193,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                 <Input 
                                   {...field} 
                                   type="number" 
-                                  min="0.01"
-                                  step="0.01"
+                                  min="0.001"
+                                  step="0.001"
                                   className="block w-20 border-0 p-0 focus:ring-0 text-sm text-foreground text-center mx-auto" 
                                   placeholder="Qty"
                                   onChange={(e) => {
@@ -1477,8 +1472,8 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
                                 <Input 
                                   {...field} 
                                   type="number" 
-                                  min="0.01"
-                                  step="0.01"
+                                  min="0.001"
+                                  step="0.001"
                                   className="text-sm"
                                   placeholder="Qty"
                                   onChange={(e) => {
