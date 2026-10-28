@@ -69,7 +69,7 @@ export default function CompanySwitcher() {
             data-testid={`menu-company-${company.id}`}
           >
             <Check className={cn("mr-2 h-4 w-4", company.id === activeCompanyId ? "opacity-100" : "opacity-0")} />
-            <span className="truncate">{company.name}</span>
+            <span className="break-words">{company.name}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

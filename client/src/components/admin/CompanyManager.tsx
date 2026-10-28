@@ -151,7 +151,7 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+        <DialogHeader className="pr-10">
           <DialogTitle>{company ? `Edit ${company.name}` : "Add company"}</DialogTitle>
           <DialogDescription>These details appear on the company's PDFs and supplier emails.</DialogDescription>
         </DialogHeader>
@@ -269,7 +269,7 @@ function CompanyAccessDialog({ company, onClose }: { company: AdminCompany; onCl
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col">
-        <DialogHeader>
+        <DialogHeader className="pr-10">
           <DialogTitle>Access to {company.name}</DialogTitle>
           <DialogDescription>
             Tick the users who can sign in to and work in this company. {withAccess} of {users.length} have access.
