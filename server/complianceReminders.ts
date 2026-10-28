@@ -6,6 +6,8 @@ import { and, eq, gte } from "drizzle-orm";
 import { format } from "date-fns";
 import { getReportConfig, resolveReportRecipients } from "./reportSettings";
 import { buildExpiredCardsEmail, type ExpiredCard } from "./trainingExpiryEmail";
+import { currentCompanyId } from "./companyContext";
+import { getCurrentCompany } from "./companies";
 
 function daysUntil(dateVal: string | Date): number {
   const today = new Date();
@@ -52,7 +54,7 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
     const alreadySent = await db
       .select({ id: emailLogs.id })
       .from(emailLogs)
-      .where(and(eq(emailLogs.emailType, 'compliance_reminder'), gte(emailLogs.sentAt, today)))
+      .where(and(eq(emailLogs.emailType, 'compliance_reminder'), eq(emailLogs.companyId, currentCompanyId()), gte(emailLogs.sentAt, today)))
       .limit(1);
     if (alreadySent.length > 0) {
       console.log("[Compliance] Reminder already sent today — skipping.");
@@ -196,7 +198,8 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
     if (expiringDocs.length > 0) subjectParts.push(`${expiringDocs.length} insurance doc${expiringDocs.length !== 1 ? 's' : ''}`);
     if (expiringMots.length > 0) subjectParts.push(`${expiringMots.length} MOT${expiringMots.length !== 1 ? 's' : ''}`);
     if (expiringCerts.length > 0) subjectParts.push(`${expiringCerts.length} training cert${expiringCerts.length !== 1 ? 's' : ''}`);
-    const subject = `Daily Compliance Report: ${subjectParts.join(', ')} expiring soon`;
+    const companyName = (await getCurrentCompany())?.name ?? 'Civcon Civils';
+    const subject = `Daily Compliance Report (${companyName}): ${subjectParts.join(', ')} expiring soon`;
 
     // ── HTML email ───────────────────────────────────────────────────────────
     const html = `
@@ -210,7 +213,7 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
           ${insuranceSection}
           ${motSection}
           ${trainingSection}
-          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated reminder from the Civcon Civils Procurement Portal.</p>
+          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated reminder from the ${companyName} Procurement Portal.</p>
         </div>
       </div>`;
 
@@ -302,9 +305,9 @@ async function runExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
     // queue for email_logs, so check both.
     const [queued, sent] = await Promise.all([
       db.select({ id: emailQueue.id }).from(emailQueue)
-        .where(and(eq(emailQueue.emailType, EXPIRED_CARDS_EMAIL_TYPE), gte(emailQueue.createdAt, startOfToday))).limit(1),
+        .where(and(eq(emailQueue.emailType, EXPIRED_CARDS_EMAIL_TYPE), eq(emailQueue.companyId, currentCompanyId()), gte(emailQueue.createdAt, startOfToday))).limit(1),
       db.select({ id: emailLogs.id }).from(emailLogs)
-        .where(and(eq(emailLogs.emailType, EXPIRED_CARDS_EMAIL_TYPE), gte(emailLogs.sentAt, startOfToday))).limit(1),
+        .where(and(eq(emailLogs.emailType, EXPIRED_CARDS_EMAIL_TYPE), eq(emailLogs.companyId, currentCompanyId()), gte(emailLogs.sentAt, startOfToday))).limit(1),
     ]);
     if (queued.length > 0 || sent.length > 0) {
       console.log("[Expired cards] Alert already sent today — skipping.");

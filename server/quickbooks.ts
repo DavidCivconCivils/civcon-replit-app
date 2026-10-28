@@ -1,6 +1,7 @@
 import OAuthClient from 'intuit-oauth';
 import * as crypto from 'crypto';
 import { storage } from './storage';
+import { currentCompanyId } from './companyContext';
 
 // QuickBooks OAuth configuration
 const getRedirectUri = () => {
@@ -17,12 +18,29 @@ const getRedirectUri = () => {
   throw new Error('QB_REDIRECT_URI or REPLIT_DEV_DOMAIN must be set');
 };
 
-const oauthClient = new OAuthClient({
+const createOAuthClient = () => new OAuthClient({
   clientId: process.env.QB_CLIENT_ID || '',
   clientSecret: process.env.QB_CLIENT_SECRET || '',
   environment: (process.env.QB_ENVIRONMENT || 'sandbox') as 'sandbox' | 'production',
   redirectUri: getRedirectUri()
 });
+
+// Used only to build the consent URL (holds no tokens).
+const oauthClient = createOAuthClient();
+
+// Each company connects its own QuickBooks file. The OAuth client holds the current token,
+// so every company gets its own client — a shared one could send one company's request
+// with another company's token when both are busy at once.
+const companyClients = new Map<number, OAuthClient>();
+function companyClient(): OAuthClient {
+  const companyId = currentCompanyId();
+  let client = companyClients.get(companyId);
+  if (!client) {
+    client = createOAuthClient();
+    companyClients.set(companyId, client);
+  }
+  return client;
+}
 
 export interface QBTokens {
   access_token: string;
@@ -52,17 +70,19 @@ function signState(payload: string): string {
   return crypto.createHmac('sha256', getStateSecret()).update(payload).digest('base64url');
 }
 
-export function createOAuthState(userId: string): string {
+// The state also carries the company being connected, since the callback has no session.
+export function createOAuthState(userId: string, companyId: number): string {
   const payload = Buffer.from(JSON.stringify({
     userId,
+    companyId,
     exp: Date.now() + OAUTH_STATE_TTL_MS,
     nonce: crypto.randomBytes(16).toString('hex'),
   })).toString('base64url');
   return `${payload}.${signState(payload)}`;
 }
 
-// Returns the initiating user id, or null if the state is missing, tampered with or expired.
-export function verifyOAuthState(state: unknown): { userId: string } | null {
+// Returns the initiating user and company, or null if the state is missing, tampered with or expired.
+export function verifyOAuthState(state: unknown): { userId: string; companyId: number } | null {
   if (typeof state !== 'string') return null;
 
   const [payload, signature] = state.split('.');
@@ -77,8 +97,9 @@ export function verifyOAuthState(state: unknown): { userId: string } | null {
   try {
     const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (typeof decoded.userId !== 'string' || typeof decoded.exp !== 'number') return null;
+    if (!Number.isInteger(decoded.companyId) || decoded.companyId <= 0) return null;
     if (Date.now() > decoded.exp) return null;
-    return { userId: decoded.userId };
+    return { userId: decoded.userId, companyId: decoded.companyId };
   } catch {
     return null;
   }
@@ -104,7 +125,7 @@ export async function createToken(url: string) {
     console.log('=== CREATING QUICKBOOKS TOKEN ===');
     console.log('Creating QuickBooks token from URL:', url);
 
-    const authResponse = await oauthClient.createToken(url);
+    const authResponse = await companyClient().createToken(url);
     const token = authResponse.getToken();
     // intuit-oauth sets realmId on the token object (this.getToken().realmId), not on
     // the AuthResponse itself — authResponse.realmId is always undefined. See
@@ -153,7 +174,7 @@ export async function createToken(url: string) {
 // Refresh access token
 export async function refreshToken() {
   try {
-    const authResponse = await oauthClient.refresh();
+    const authResponse = await companyClient().refresh();
     const token = authResponse.getToken();
 
     if (!token.access_token || !token.refresh_token || !token.realmId || !token.expires_in) {
@@ -208,7 +229,7 @@ async function runQuery(query: string): Promise<any> {
 
   // NOTE: makeApiCall spreads the AuthResponse, so prototype helpers like getJson()
   // are not available on the result — the parsed body is the `json` own-property.
-  const response: any = await oauthClient.makeApiCall({ url });
+  const response: any = await companyClient().makeApiCall({ url });
   return response?.json ?? null;
 }
 
@@ -339,7 +360,7 @@ export async function ensureQuickBooksTokenFresh(): Promise<
     return { connected: false };
   }
 
-  oauthClient.setToken({
+  companyClient().setToken({
     access_token: stored.accessToken,
     refresh_token: stored.refreshToken,
     realmId: stored.realmId,
