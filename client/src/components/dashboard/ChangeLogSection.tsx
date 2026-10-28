@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { format } from 'date-fns';
+import { parseDateOnly } from "@/components/requisitions/requisitionHelpers";
 import { useToast } from '@/hooks/use-toast';
 
 interface ChangeLog {
@@ -313,6 +314,15 @@ export default function ChangeLogSection() {
                         hover:shadow-[0_4px_12px_rgba(0,0,0,0.1)] transition-all duration-200
                         ${!item.isRead ? 'border-blue-200 bg-blue-50/50' : 'border-border'}`}
                       onClick={() => handleItemClick(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleItemClick(item);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open update: ${item.title}`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1 min-w-0">
@@ -340,7 +350,7 @@ export default function ChangeLogSection() {
                             
                             {/* Time ago format */}
                             <span className="text-xs text-muted-foreground">
-                              {format(new Date(item.releaseDate), 'MMM d')}
+                              {format(parseDateOnly(item.releaseDate) ?? new Date(), 'MMM d')}
                             </span>
                           </div>
                         </div>
@@ -355,8 +365,9 @@ export default function ChangeLogSection() {
                             }}
                             disabled={emailChangeLogMutation.isPending}
                             className="flex-shrink-0 h-8 w-8 p-0"
+                            aria-label={`Email "${item.title}" to users`}
                           >
-                            {emailChangeLogMutation.isPending ? (
+                            {emailChangeLogMutation.isPending && emailChangeLogMutation.variables === item.id ? (
                               <Clock className="h-4 w-4 animate-spin" />
                             ) : (
                               <Mail className="h-4 w-4" />
@@ -427,7 +438,7 @@ export default function ChangeLogSection() {
                 </Badge>
                 <Badge variant="outline">
                   <Calendar className="h-3 w-3 mr-1" />
-                  {format(new Date(selectedChangeLog.releaseDate), 'MMMM d, yyyy')}
+                  {format(parseDateOnly(selectedChangeLog.releaseDate) ?? new Date(), 'MMMM d, yyyy')}
                 </Badge>
                 <Badge variant="outline">
                   <Users className="h-3 w-3 mr-1" />

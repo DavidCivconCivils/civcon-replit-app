@@ -9,7 +9,6 @@ import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
-  ShoppingCart, 
   TrendingUp, 
   FileText,
   PoundSterling,
@@ -21,13 +20,12 @@ import {
   Package,
   ChevronDown,
   ChevronUp,
-  Eye
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 
 interface AgingRequisition {
@@ -84,11 +82,10 @@ export default function Dashboard() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
-  const [lastUpdated, setLastUpdated] = useState(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showChangeLogs, setShowChangeLogs] = useState(false);
 
-  const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery<DashboardStats>({
+  const { data: stats, isLoading: statsLoading, isError: statsError, dataUpdatedAt } = useQuery<DashboardStats>({
     queryKey: ['/api/dashboard/stats'],
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -121,8 +118,7 @@ export default function Dashboard() {
     await queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     await queryClient.invalidateQueries({ queryKey: ['/api/projects'] });
     await queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
-    setLastUpdated(new Date());
-    setTimeout(() => setIsRefreshing(false), 500);
+    setIsRefreshing(false);
   };
 
   const getUrgencyBadge = (daysAging: number) => {
@@ -145,7 +141,7 @@ export default function Dashboard() {
         actions={
           <>
             <span className="text-xs text-muted-foreground">
-              Last updated: {format(lastUpdated, 'h:mm a')}
+              Last updated: {format(dataUpdatedAt || Date.now(), 'h:mm a')}
             </span>
             <Button
               variant="ghost"
@@ -166,7 +162,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatsCard
           title="Monthly Spend"
-          value={`£${stats.monthlySpend.toLocaleString()}`}
+          value={formatCurrency(stats.monthlySpend)}
           icon={PoundSterling}
           description="Current month expenditure"
         />
@@ -200,7 +196,7 @@ export default function Dashboard() {
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Normal Works</p>
                   <p className="text-2xl font-bold text-foreground">{stats.worksTypeBreakdown.normalWorksCount}</p>
-                  <p className="text-xs text-muted-foreground mt-1">£{stats.worksTypeBreakdown.normalWorksAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatCurrency(stats.worksTypeBreakdown.normalWorksAmount)} total</p>
                 </div>
                 <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium badge-soft-neutral">
                   Normal Works
@@ -214,7 +210,7 @@ export default function Dashboard() {
                 <div>
                   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Compensation Events (CE)</p>
                   <p className="text-2xl font-bold text-warning">{stats.worksTypeBreakdown.ceCount}</p>
-                  <p className="text-xs text-muted-foreground mt-1">£{stats.worksTypeBreakdown.ceAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })} total</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatCurrency(stats.worksTypeBreakdown.ceAmount)} total</p>
                 </div>
                 <span className="inline-flex items-center px-2.5 py-1 rounded-full text-sm font-medium badge-soft-warning">
                   CE
@@ -264,10 +260,11 @@ export default function Dashboard() {
             ) : (
               <div className="space-y-2">
                 {stats.agingRequisitions.map((req) => (
-                  <div 
+                  <button
+                    type="button"
                     key={req.id} 
-                    className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
-                    onClick={() => handleNavigation('/requisitions')}
+                    className="w-full text-left flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
+                    onClick={() => handleNavigation('/requisitions?status=pending')}
                     data-testid={`aging-req-${req.id}`}
                   >
                     <div className="min-w-0 flex-1">
@@ -277,14 +274,14 @@ export default function Dashboard() {
                     <div className="flex items-center gap-2 ml-2">
                       {getUrgencyBadge(req.daysAging)}
                     </div>
-                  </div>
+                  </button>
                 ))}
                 {stats.agingRequisitions.length > 0 && (
                   <Button 
                     variant="ghost" 
                     size="sm" 
                     className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
-                    onClick={() => handleNavigation('/requisitions')}
+                    onClick={() => handleNavigation('/requisitions?status=pending')}
                   >
                     View all pending
                   </Button>
@@ -317,9 +314,10 @@ export default function Dashboard() {
             ) : (
               <div className="space-y-2">
                 {stats.expiringCertifications.map((cert) => (
-                  <div 
+                  <button
+                    type="button"
                     key={cert.id} 
-                    className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
                     onClick={() => handleNavigation('/training-matrix')}
                     data-testid={`expiring-cert-${cert.id}`}
                   >
@@ -330,7 +328,7 @@ export default function Dashboard() {
                     <div className="flex items-center gap-2 ml-2">
                       {getExpiryBadge(cert.status, cert.daysUntilExpiry)}
                     </div>
-                  </div>
+                  </button>
                 ))}
                 {stats.expiringCertifications.length > 0 && (
                   <Button 
@@ -370,9 +368,10 @@ export default function Dashboard() {
             ) : (
               <div className="space-y-2">
                 {requisitionsAwaitingPO.map((req) => (
-                  <div 
+                  <button
+                    type="button"
                     key={req.id} 
-                    className="flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
+                    className="w-full text-left flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
                     onClick={() => handleNavigation('/orders')}
                     data-testid={`req-awaiting-po-${req.id}`}
                   >
@@ -385,7 +384,7 @@ export default function Dashboard() {
                         {req.daysSinceApproval}d ago
                       </Badge>
                     </div>
-                  </div>
+                  </button>
                 ))}
                 {requisitionsAwaitingPO.length > 0 && (
                   <Button 
@@ -417,6 +416,7 @@ export default function Dashboard() {
         <Button
           variant="ghost"
           onClick={() => setShowChangeLogs(!showChangeLogs)}
+          aria-expanded={showChangeLogs}
           className="w-full flex items-center justify-between p-4 bg-card border border-border rounded-xl shadow-sm hover:bg-muted h-auto"
         >
           <span className="text-sm font-medium text-muted-foreground">System Updates</span>
@@ -429,7 +429,7 @@ export default function Dashboard() {
       <FloatingActionButton 
         icon={Plus}
         label="Create New Requisition"
-        onClick={() => handleNavigation('/requisitions')}
+        onClick={() => handleNavigation('/requisitions?new=true')}
         size="lg"
         pulsing={true}
         variant="primary"
