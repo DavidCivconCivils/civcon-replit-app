@@ -587,6 +587,7 @@ export type EmailQueue = typeof emailQueue.$inferSelect;
 // Global Error Log table - captures all errors from all users
 export const errorLogs = pgTable("error_logs", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id), // null for errors outside any company (e.g. before sign-in)
   userId: varchar("user_id").references(() => users.id), // nullable for unauthenticated errors
   userEmail: varchar("user_email"), // for quick reference
   errorType: varchar("error_type", { length: 100 }).notNull(), // "console", "api", "server", "validation", etc.
@@ -600,6 +601,7 @@ export const errorLogs = pgTable("error_logs", {
 
 export const insertErrorLogSchema = createInsertSchema(errorLogs).omit({
   id: true,
+  companyId: true,
   timestamp: true,
 });
 

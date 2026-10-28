@@ -111,6 +111,10 @@ export class NotInCompanyError extends Error {
   }
 }
 
+// Error logs an admin of the active company may see: their company's, plus ones
+// raised outside any company (e.g. before sign-in).
+const companyErrorLogs = () => or(eq(errorLogs.companyId, cid()), sql`${errorLogs.companyId} IS NULL`);
+
 // ILIKE pattern matching `text` literally anywhere (escapes % _ and \).
 function likePattern(text: string): string {
   return `%${text.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
@@ -2231,8 +2235,9 @@ export class DatabaseStorage implements IStorage {
       return await db
         .select()
         .from(errorLogs)
+        .where(companyErrorLogs())
         .orderBy(desc(errorLogs.timestamp))
-        .limit(limit);
+        .limit(Math.min(Math.max(1, limit), 1000));
     } catch (error) {
       console.error("Error fetching error logs:", error);
       return [];
@@ -2242,14 +2247,14 @@ export class DatabaseStorage implements IStorage {
   async createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog> {
     const [newErrorLog] = await db
       .insert(errorLogs)
-      .values(errorLog)
+      .values({ ...withoutCompany(errorLog), companyId: maybeCompanyId() ?? null })
       .returning();
     return newErrorLog;
   }
 
   async deleteErrorLog(id: number): Promise<boolean> {
     try {
-      const result = await db.delete(errorLogs).where(eq(errorLogs.id, id));
+      const result = await db.delete(errorLogs).where(and(eq(errorLogs.id, id), companyErrorLogs()));
       return (result.rowCount ?? 0) > 0;
     } catch (error) {
       console.error("Error deleting error log:", error);
@@ -2259,7 +2264,7 @@ export class DatabaseStorage implements IStorage {
 
   async clearErrorLogs(): Promise<void> {
     try {
-      await db.delete(errorLogs);
+      await db.delete(errorLogs).where(companyErrorLogs());
     } catch (error) {
       console.error("Error clearing error logs:", error);
       throw error;

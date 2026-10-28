@@ -9,6 +9,7 @@ import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
+import { databaseSsl } from "./db";
 import rateLimit from "express-rate-limit";
 import type { RequestHandler } from "express";
 import { companyContextMiddleware, getUserCompanySummaries, getDefaultCompanyId, addUserToCompany } from "./companies";
@@ -64,7 +65,7 @@ export function setupAuth(app: Express) {
   // connect-pg-simple requires a traditional pg.Pool, not Neon's HTTP client
   const pgPool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.DATABASE_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined
+    ssl: databaseSsl()
   });
 
   // Use PostgreSQL-backed session store for persistent sessions

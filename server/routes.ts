@@ -20,7 +20,7 @@ import { notificationService } from "./notificationService";
 import { txDb as db, inTransaction, advisoryLock } from './dbTransaction';
 import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
-import ErrorLogger from './errorLogger';
+import ErrorLogger, { redact } from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
 import { getReportSettings, saveReportSettings } from "./reportSettings";
@@ -5887,6 +5887,16 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  // What the browser may report about a client-side error.
+  const clientErrorLogSchema = z.object({
+    errorType: z.string().trim().min(1).max(100),
+    errorMessage: z.string().max(5000),
+    errorStack: z.string().max(20000).nullable().optional(),
+    errorDetails: z.unknown().optional(),
+    url: z.string().max(2000).nullable().optional(),
+    userAgent: z.string().max(1000).nullable().optional(),
+  });
+
   // Per-user rate limit: max 20 error logs per minute to prevent DB spam
   const errorLogCounts = new Map<string, { count: number; resetAt: number }>();
   app.post('/api/error-logs', isAuthenticated, async (req: any, res) => {
@@ -5901,30 +5911,26 @@ All updates are now active in your Civcon Office system.
         bucket.count++;
       } else {
         errorLogCounts.set(userId, { count: 1, resetAt: now + 60_000 });
+        // Drop expired buckets so the map doesn't grow without bound.
+        if (errorLogCounts.size > 1000) {
+          errorLogCounts.forEach((b, key) => { if (b.resetAt <= now) errorLogCounts.delete(key); });
+        }
       }
 
-      const errorLogData = req.body;
-      const userEmail = req.user?.email || null;
-      const errorLog = await storage.createErrorLog({ ...errorLogData, userId: req.user?.id || null, userEmail });
-      res.json(errorLog);
+      const parsed = clientErrorLogSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid error log" });
+      }
+      const errorLog = await storage.createErrorLog({
+        ...parsed.data,
+        errorDetails: redact(parsed.data.errorDetails ?? null) as any,
+        userId: req.user?.id || null,
+        userEmail: req.user?.email || null,
+      });
+      res.status(201).json({ id: errorLog.id });
     } catch (error) {
       console.error("Error creating error log:", error);
       res.status(500).json({ message: "Failed to create error log" });
-    }
-  });
-
-  app.delete('/api/error-logs', isAuthenticated, async (req: any, res) => {
-    try {
-      // Only admin users can clear error logs
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: "Only admin users can clear error logs" });
-      }
-
-      await storage.clearErrorLogs();
-      res.json({ message: "Error logs cleared successfully" });
-    } catch (error) {
-      console.error("Error clearing error logs:", error);
-      res.status(500).json({ message: "Failed to clear error logs" });
     }
   });
 
@@ -7032,23 +7038,21 @@ All updates are now active in your Civcon Office system.
   // Global error handler (should be last middleware)
   app.use(ErrorLogger.errorMiddleware());
   
-  // Final catch-all error handler
+  // Final catch-all error handler. ErrorLogger.errorMiddleware has already logged it.
   app.use((err: any, req: Request, res: Response, next: any) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof ZodError) {
+      return res.status(400).json({ message: fromZodError(err).message });
+    }
+    if (err instanceof NotInCompanyError) {
+      return res.status(400).json({ message: err.message });
+    }
+    if (err instanceof InUseError) {
+      return res.status(409).json({ message: err.message });
+    }
     const statusCode = err.statusCode || err.status || 500;
-    const message = err.message || 'Internal Server Error';
-    
-    // Log the error if not already logged
-    ErrorLogger.logError(err, (req as any).user?.id, (req as any).user?.email, req.originalUrl, {
-      endpoint: req.path,
-      method: req.method,
-      statusCode,
-      requestBody: req.body,
-      queryParams: req.query,
-      headers: req.headers,
-      userAgent: req.headers['user-agent'] as string,
-      ip: getClientIp(req),
-    }).catch(console.error);
-
+    // Server errors can carry SQL or internal details, so only client errors keep their message.
+    const message = statusCode >= 500 ? 'Internal Server Error' : (err.message || 'Request failed');
     res.status(statusCode).json({
       message,
       error: process.env.NODE_ENV === 'development' ? err.stack : undefined,
