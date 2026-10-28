@@ -2533,11 +2533,13 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         // On Financial Controller approval, auto-create a "Pending PO" carrying a snapshot of
         // the FC allocation note. It sits in the Purchase Orders queue awaiting Finance, who
         // reads the note, keys the item into QuickBooks correctly, then issues it.
-        if (status === 'financial_controller_approved' && (!existingPO || existingPO.status === 'cancelled')) {
+        // Final approval also repairs a requisition whose Pending PO was never created.
+        const needsPo = status === 'financial_controller_approved' || status === 'approved';
+        if (needsPo && (!existingPO || existingPO.status === 'cancelled')) {
           createdPo = await storage.createPurchaseOrder({
             requisitionId: id,
             status: 'pending',
-            financialControllerNote,
+            financialControllerNote: financialControllerNote || updated.financialControllerNote,
             totalAmount: updated.totalAmount,
           } as any);
         }
