@@ -12,7 +12,7 @@ function htmlEscape(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-import { storage, NotInCompanyError } from "./storage";
+import { storage, NotInCompanyError, EmergencyLimitError } from "./storage";
 import { vendorForRequisition, requesterForRequisition } from "./pdfData";
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
@@ -49,6 +49,9 @@ async function companyComplianceEmail(): Promise<string> {
   const company = await getCurrentCompany();
   return company?.complianceEmail || await companyProcurementEmail();
 }
+
+// Emergency POs a user may raise per week when no personal limit is set.
+const DEFAULT_EMERGENCY_LIMIT = 3;
 
 // Optional list of company ids sent with a user create/update form.
 const userCompanyIdsSchema = z.array(z.number().int().positive()).max(100).optional();
@@ -6289,8 +6292,7 @@ All updates are now active in your Civcon Office system.
 
   app.get('/api/emergency-pos/awaiting-reconciliation', isAuthenticated, async (req: any, res) => {
     try {
-      // Only finance or admin can see reconciliation list
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!can(req.user.role, 'reconcileEmergencyPos')) {
         return res.status(403).json({ message: "Unauthorized to view reconciliation list" });
       }
       const emergencyPos = await storage.getEmergencyPosAwaitingReconciliation();
@@ -6306,7 +6308,7 @@ All updates are now active in your Civcon Office system.
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
-      const limit = user?.emergencyLimit || 3;
+      const limit = user?.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT;
       
       res.json({
         used: usedThisWeek,
@@ -6340,9 +6342,9 @@ All updates are now active in your Civcon Office system.
         firstName: user.firstName,
         lastName: user.lastName,
         role: user.role,
-        emergencyLimit: user.emergencyLimit || 3,
+        emergencyLimit: user.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT,
         usedThisWeek: usageByUser[user.id] || 0,
-        remaining: Math.max(0, (user.emergencyLimit || 3) - (usageByUser[user.id] || 0))
+        remaining: Math.max(0, (user.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT) - (usageByUser[user.id] || 0))
       }));
       
       res.json(usersWithUsage);
@@ -6370,50 +6372,36 @@ All updates are now active in your Civcon Office system.
     }
   });
 
+  const EMERGENCY_PO_MAX_COST = 25000;
+  const emergencyPoRequestSchema = z.object({
+    projectId: z.coerce.number().int().positive(),
+    supplierId: z.coerce.number().int().positive(),
+    supplierDepotId: z.coerce.number().int().positive().nullable().optional(),
+    plantAsset: z.string().trim().min(1, "Plant/asset is required").max(255),
+    breakdownDescription: z.string().trim().min(1, "Breakdown description is required").max(5000),
+    estimatedCost: z.string().or(z.number()).transform(v => String(v).trim())
+      .refine(v => /^\d+(\.\d{1,2})?$/.test(v), "Estimated cost must be a number with at most 2 decimal places")
+      .refine(v => Number(v) > 0, "Estimated cost must be a positive number")
+      .refine(v => Number(v) <= EMERGENCY_PO_MAX_COST, `Estimated cost cannot exceed £${EMERGENCY_PO_MAX_COST.toLocaleString()} for an emergency PO. Please contact HQ for authorisation.`),
+    confirmationChecked: z.literal(true, { errorMap: () => ({ message: "You must confirm the breakdown statement" }) }),
+  });
+
   app.post('/api/emergency-pos', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
-      
-      // Check quota
-      const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
-      const limit = user?.emergencyLimit || 3;
-      
-      if (usedThisWeek >= limit) {
-        return res.status(403).json({ 
-          message: "Weekly Emergency Limit Reached. Call HQ.",
-          code: "QUOTA_EXCEEDED"
-        });
-      }
 
-      const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost, confirmationChecked } = req.body;
-
-      // Validate required fields
-      if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost) {
-        return res.status(400).json({ message: "Missing required fields" });
+      const parsed = emergencyPoRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
       }
+      const { projectId, supplierId, supplierDepotId, plantAsset, breakdownDescription, estimatedCost } = parsed.data;
 
-      if (!confirmationChecked) {
-        return res.status(400).json({ message: "You must confirm the breakdown statement" });
-      }
-
-      // Validate cost: must be a positive number and not exceed the emergency PO cap (£25,000)
-      const costValue = parseFloat(estimatedCost);
-      if (isNaN(costValue) || costValue <= 0) {
-        return res.status(400).json({ message: "Estimated cost must be a positive number" });
-      }
-      const EMERGENCY_PO_MAX_COST = 25000;
-      if (costValue > EMERGENCY_PO_MAX_COST) {
-        return res.status(400).json({
-          message: `Estimated cost cannot exceed £${EMERGENCY_PO_MAX_COST.toLocaleString()} for an emergency PO. Please contact HQ for authorisation.`
-        });
-      }
-
-      // Get project and supplier details
       const project = await storage.getProject(projectId);
+      if (!project) {
+        return res.status(400).json({ message: "Project not found" });
+      }
       const supplier = await storage.getSupplier(supplierId);
-
-      // Server-side validation: supplier must have Plant Maintenance category
       if (!supplier) {
         return res.status(400).json({ message: "Supplier not found" });
       }
@@ -6422,18 +6410,29 @@ All updates are now active in your Civcon Office system.
       }
       const createdByName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
 
-      const emergencyPo = await storage.createEmergencyPo({
-        projectId,
-        supplierId,
-        supplierDepotId: supplierDepotId || null,
-        createdById: userId,
-        createdByName,
-        plantAsset,
-        breakdownDescription,
-        estimatedCost: String(estimatedCost),
-        confirmationChecked: true,
-        status: 'issued'
-      });
+      let emergencyPo;
+      try {
+        emergencyPo = await storage.createEmergencyPo({
+          projectId,
+          supplierId,
+          supplierDepotId: supplierDepotId || null,
+          createdById: userId,
+          createdByName,
+          plantAsset,
+          breakdownDescription,
+          estimatedCost,
+          confirmationChecked: true,
+          status: 'issued'
+        }, user?.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT);
+      } catch (createError) {
+        if (createError instanceof EmergencyLimitError) {
+          return res.status(403).json({ message: "Weekly Emergency Limit Reached. Call HQ.", code: "QUOTA_EXCEEDED" });
+        }
+        if (createError instanceof NotInCompanyError) {
+          return res.status(400).json({ message: createError.message });
+        }
+        throw createError;
+      }
 
       // Log the emergency PO creation to system logs
       try {
@@ -6461,16 +6460,18 @@ All updates are now active in your Civcon Office system.
 
       // Create notification for all finance users
       try {
-        const financeUsers = await storage.getUsersByRole('finance');
-        const adminUsers = await storage.getUsersByRole('admin');
-        const allFinanceUsers = [...financeUsers, ...adminUsers];
+        const allFinanceUsers = [
+          ...await storage.getUsersByRole('finance'),
+          ...await storage.getUsersByRole('financial_controller'),
+          ...await storage.getUsersByRole('admin'),
+        ];
 
         for (const financeUser of allFinanceUsers) {
           await storage.createNotification({
             userId: financeUser.id,
             type: 'emergency_po_created',
             title: 'Emergency PO Created',
-            message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project?.name || 'Unknown Project'}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
+            message: `${createdByName} created emergency PO ${emergencyPo.epoNumber} for ${plantAsset} at ${project.name}. Estimated cost: £${parseFloat(estimatedCost).toFixed(2)}`,
             actionUrl: `/orders?tab=emergency&id=${emergencyPo.id}`,
             isRead: false
           });
@@ -6488,7 +6489,7 @@ All updates are now active in your Civcon Office system.
             emailType: 'emergency_po',
             entityId: emergencyPo.id,
             createdBy: req.user.id,
-            subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - Civcon Civils`,
+            subject: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber} - ${await companyName()}`,
             text: `URGENT: Emergency Breakdown PO ${emergencyPo.epoNumber}. Site/Project: ${project?.name || 'Unknown'} (${project?.contractNumber || 'N/A'}). Plant/Asset: ${plantAsset}. Description: ${breakdownDescription}. Not-To-Exceed: £${parseFloat(estimatedCost).toFixed(2)}. Requested By: ${createdByName}. Please respond immediately and proceed with repairs. Quote this PO number on all correspondence and invoices.`,
             html: `
               <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -6534,7 +6535,7 @@ All updates are now active in your Civcon Office system.
                 </div>
                 
                 <div style="padding: 15px; background-color: #1f2937; color: white; text-align: center; font-size: 12px;">
-                  <p style="margin: 0;">Civcon Civils Ltd - Procurement System</p>
+                  <p style="margin: 0;">${htmlEscape(await companyName())} - Procurement System</p>
                 </div>
               </div>
             `
@@ -6566,14 +6567,20 @@ All updates are now active in your Civcon Office system.
 
   app.patch('/api/emergency-pos/:id/reconcile', isAuthenticated, async (req: any, res) => {
     try {
-      // Only finance or admin can reconcile
-      if (req.user.role !== 'admin' && req.user.role !== 'finance') {
+      if (!can(req.user.role, 'reconcileEmergencyPos')) {
         return res.status(403).json({ message: "Unauthorized to reconcile" });
       }
 
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid emergency PO ID" });
+      }
+      const existing = await storage.getEmergencyPo(id);
+      if (!existing) {
+        return res.status(404).json({ message: "Emergency PO not found" });
+      }
+      if (existing.reconciledInQuickbooks) {
+        return res.status(409).json({ message: `Already reconciled by ${existing.reconciledByName || 'another user'}` });
       }
 
       const user = await storage.getUser(req.user.id);

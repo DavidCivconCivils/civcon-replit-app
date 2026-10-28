@@ -87,7 +87,7 @@ import type {
   InsertSystemLog
 } from "@shared/schema";
 import { txDb as db, inTransaction, advisoryLock } from "./dbTransaction";
-import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "drizzle-orm";
+import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike, ne } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
 import ErrorLogger from "./errorLogger";
@@ -108,6 +108,16 @@ export class NotInCompanyError extends Error {
   constructor(entity: string, id: number) {
     super(`${entity} with ID ${id} does not exist`);
     this.name = "NotInCompanyError";
+  }
+}
+
+// Monday 00:00 of the current week in UK time, for weekly limits.
+const ukWeekStart = sql`(date_trunc('week', now() AT TIME ZONE 'Europe/London') AT TIME ZONE 'Europe/London')`;
+
+export class EmergencyLimitError extends Error {
+  constructor(public limit: number) {
+    super(`Weekly emergency PO limit of ${limit} reached`);
+    this.name = "EmergencyLimitError";
   }
 }
 
@@ -1634,46 +1644,42 @@ export class DatabaseStorage implements IStorage {
       throw new NotInCompanyError('Requisition', purchaseOrderData.requisitionId);
     }
 
-    if (!poNumber) {
-      const year = new Date().getFullYear();
-      const prefix = await numberPrefix();
-      const maxAttempts = 5;
-
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    return inTransaction(async () => {
+      if (!poNumber) {
+        // PO numbers are unique across all companies, so the sequence is read across
+        // every company sharing this prefix, under a lock.
+        const year = new Date().getFullYear();
+        const numberPattern = `${await numberPrefix()}PO-${year}-%`;
+        await advisoryLock(`po-number:${numberPattern}`);
         const [{ max }] = await db.select({
           max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
-        }).from(purchaseOrders).where(and(
-          eq(purchaseOrders.companyId, cid()),
-          sql`${purchaseOrders.poNumber} LIKE ${prefix + 'PO-' + year + '-%'}`
-        ));
-
-        const baseSequence = max ? parseInt(max) + 1 : 1;
-        const sequence = baseSequence + attempt;
-        poNumber = `${prefix}PO-${year}-${sequence.toString().padStart(5, '0')}`;
-
-        if (!(await this.poNumberTaken(poNumber))) break;
-
-        if (attempt === maxAttempts - 1) {
-          throw new Error(`Unable to generate a unique PO number after ${maxAttempts} attempts. Please try again.`);
-        }
-      }
-    } else {
-      // Check if manually-provided PO number already exists
-      if (await this.poNumberTaken(poNumber)) {
+        }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${numberPattern}`);
+        const sequence = max ? parseInt(max) + 1 : 1;
+        poNumber = numberPattern.replace('%', sequence.toString().padStart(5, '0'));
+      } else if (await this.poNumberTaken(poNumber)) {
         throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
       }
-    }
 
-    const [newPurchaseOrder] = await db
-      .insert(purchaseOrders)
-      .values({
-        ...withoutCompany(purchaseOrderData),
-        companyId: cid(),
-        poNumber,
-      })
-      .returning();
+      // One live PO per requisition.
+      await advisoryLock(`requisition:${purchaseOrderData.requisitionId}`);
+      const [existing] = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(and(
+        eq(purchaseOrders.requisitionId, purchaseOrderData.requisitionId),
+        ne(purchaseOrders.status, 'cancelled'),
+      ));
+      if (existing) {
+        throw new Error('This requisition already has a purchase order');
+      }
 
-    return newPurchaseOrder;
+      const [newPurchaseOrder] = await db
+        .insert(purchaseOrders)
+        .values({
+          ...withoutCompany(purchaseOrderData),
+          companyId: cid(),
+          poNumber: poNumber!,
+        })
+        .returning();
+      return newPurchaseOrder;
+    });
   }
 
   async updatePurchaseOrder(id: number, purchaseOrderData: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined> {
@@ -1689,7 +1695,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deletePurchaseOrder(id: number, deletionReason?: string, userInfo?: { userId: string, userName: string, ipAddress?: string, userAgent?: string }): Promise<boolean> {
-    try {
+    return inTransaction(async () => {
       // First get the purchase order with full details for audit trail
       const purchaseOrder = await this.getPurchaseOrder(id);
       if (!purchaseOrder) {
@@ -1733,35 +1739,42 @@ export class DatabaseStorage implements IStorage {
         });
       }
 
-      // Delete the purchase order
       const result = await db
         .delete(purchaseOrders)
         .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid())))
         .returning();
 
-      // If deletion was successful, revert the requisition status back to 'pending'
+      // The requisition goes back to the start of the approval chain, with the old
+      // approvals cleared so they can't be mistaken for fresh ones.
       if (result.length > 0 && requisition) {
         await db
           .update(requisitions)
-          .set({ 
+          .set({
             status: 'pending',
+            contractsApprovedById: null,
+            contractsApprovedByName: null,
+            contractsApprovedAt: null,
+            financialControllerApprovedById: null,
+            financialControllerApprovedByName: null,
+            financialControllerApprovedAt: null,
+            financialControllerNote: null,
             updatedAt: new Date()
           })
           .where(and(eq(requisitions.id, purchaseOrder.requisitionId), eq(requisitions.companyId, cid())));
       }
 
       return result.length > 0;
-    } catch (error) {
-      console.error('Error deleting purchase order:', error);
-      return false;
-    }
+    });
   }
 
   async getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined> {
     const [purchaseOrder] = await db
       .select()
       .from(purchaseOrders)
-      .where(and(eq(purchaseOrders.requisitionId, requisitionId), eq(purchaseOrders.companyId, cid())));
+      .where(and(eq(purchaseOrders.requisitionId, requisitionId), eq(purchaseOrders.companyId, cid())))
+      // A requisition may have cancelled POs from earlier attempts; the live one wins.
+      .orderBy(sql`${purchaseOrders.status} = 'cancelled'`, desc(purchaseOrders.id))
+      .limit(1);
     
     // If purchase order exists, get the related requisition and depot information
     if (purchaseOrder) {
@@ -2756,15 +2769,30 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async createEmergencyPo(epoData: InsertEmergencyPo): Promise<EmergencyPo> {
+  // Creates an emergency PO, enforcing the user's weekly limit and numbering under
+  // locks so parallel requests can neither exceed the limit nor share a number.
+  async createEmergencyPo(epoData: InsertEmergencyPo, weeklyLimit?: number): Promise<EmergencyPo> {
     try {
       if (!(await this.getProject(epoData.projectId))) throw new NotInCompanyError('Project', epoData.projectId);
       if (!(await this.getSupplier(epoData.supplierId))) throw new NotInCompanyError('Supplier', epoData.supplierId);
-      const epoNumber = await this.generateEmergencyPoNumber();
-      const [epo] = await db.insert(emergencyPos).values({ ...withoutCompany(epoData), companyId: cid(), epoNumber }).returning();
-      return epo;
+      if (epoData.supplierDepotId) {
+        const depot = await this.getSupplierDepot(epoData.supplierDepotId);
+        if (!depot || depot.supplierId !== epoData.supplierId) throw new NotInCompanyError('Supplier depot', epoData.supplierDepotId);
+      }
+      return await inTransaction(async () => {
+        if (weeklyLimit !== undefined && epoData.createdById) {
+          await advisoryLock(`epo-user:${epoData.createdById}`);
+          const used = await this.getUserEmergencyPoCountThisWeek(epoData.createdById);
+          if (used >= weeklyLimit) throw new EmergencyLimitError(weeklyLimit);
+        }
+        const epoNumber = await this.generateEmergencyPoNumber();
+        const [epo] = await db.insert(emergencyPos).values({ ...withoutCompany(epoData), companyId: cid(), epoNumber }).returning();
+        return epo;
+      });
     } catch (error) {
-      await ErrorLogger.logDatabaseError('createEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, undefined, epoData);
+      if (!(error instanceof EmergencyLimitError)) {
+        await ErrorLogger.logDatabaseError('createEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { projectId: epoData.projectId, supplierId: epoData.supplierId });
+      }
       throw error;
     }
   }
@@ -2785,14 +2813,6 @@ export class DatabaseStorage implements IStorage {
 
   async getUserEmergencyPoCountThisWeek(userId: string): Promise<number> {
     try {
-      // Get start of current week (Monday)
-      const now = new Date();
-      const dayOfWeek = now.getDay();
-      const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Adjust for Monday start
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - diff);
-      weekStart.setHours(0, 0, 0, 0);
-
       const result = await db
         .select({ count: count() })
         .from(emergencyPos)
@@ -2800,7 +2820,7 @@ export class DatabaseStorage implements IStorage {
           and(
             eq(emergencyPos.createdById, userId),
             eq(emergencyPos.companyId, cid()),
-            gte(emergencyPos.createdAt, weekStart)
+            sql`${emergencyPos.createdAt} >= ${ukWeekStart}`
           )
         );
       
@@ -2813,20 +2833,13 @@ export class DatabaseStorage implements IStorage {
 
   async getAllUsersEmergencyPoCountsThisWeek(): Promise<{ userId: string; count: number }[]> {
     try {
-      const now = new Date();
-      const dayOfWeek = now.getDay();
-      const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - diff);
-      weekStart.setHours(0, 0, 0, 0);
-
       const result = await db
         .select({ 
           userId: emergencyPos.createdById,
           count: count() 
         })
         .from(emergencyPos)
-        .where(and(gte(emergencyPos.createdAt, weekStart), eq(emergencyPos.companyId, cid())))
+        .where(and(sql`${emergencyPos.createdAt} >= ${ukWeekStart}`, eq(emergencyPos.companyId, cid())))
         .groupBy(emergencyPos.createdById);
       
       return result.map(r => ({ userId: r.userId ?? '', count: r.count }));
@@ -2836,53 +2849,20 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Format: <COMPANY CODE>-EPO-DDMMYY-XXX (e.g. CCE-EPO-281026-001), dated in UK time.
+  // Call inside a transaction so the lock holds until the new row is inserted.
   async generateEmergencyPoNumber(): Promise<string> {
-    try {
-      // Format: <COMPANY CODE>-EPO-DDMMYY-XXX (e.g. CCE-EPO-281026-001)
-      const today = new Date();
-      const dateStr = format(today, 'ddMMyy');
-      const company = await getCompany(cid());
-      const prefix = `${company?.code ?? 'CCE'}-EPO-${dateStr}`;
-
-      // Get the highest sequence number for today
-      const todayStart = new Date(today);
-      todayStart.setHours(0, 0, 0, 0);
-      const todayEnd = new Date(today);
-      todayEnd.setHours(23, 59, 59, 999);
-
-      const existingPos = await db
-        .select({ epoNumber: emergencyPos.epoNumber })
-        .from(emergencyPos)
-        .where(
-          and(
-            eq(emergencyPos.companyId, cid()),
-            gte(emergencyPos.createdAt, todayStart),
-            lte(emergencyPos.createdAt, todayEnd)
-          )
-        );
-
-      let nextSequence = 1;
-      if (existingPos.length > 0) {
-        // Extract sequence numbers and find max
-        const sequences = existingPos
-          .map(po => {
-            const parts = po.epoNumber.split('-');
-            return parseInt(parts[3] || '0', 10);
-          })
-          .filter(n => !isNaN(n));
-        
-        if (sequences.length > 0) {
-          nextSequence = Math.max(...sequences) + 1;
-        }
-      }
-
-      // Format sequence as 3-digit string (001, 002, etc.)
-      const sequenceStr = String(nextSequence).padStart(3, '0');
-      return `${prefix}-${sequenceStr}`;
-    } catch (error) {
-      await ErrorLogger.logDatabaseError('generateEmergencyPoNumber', error instanceof Error ? error : new Error(String(error)));
-      throw error;
-    }
+    const [day, month, year] = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: '2-digit',
+    }).format(new Date()).split('/');
+    const company = await getCompany(cid());
+    const prefix = `${company?.code ?? 'CCE'}-EPO-${day}${month}${year}`;
+    await advisoryLock(`epo-number:${prefix}`);
+    const [{ max }] = await db.select({
+      max: sql<string>`MAX(SUBSTRING(${emergencyPos.epoNumber} FROM '[0-9]+$')::integer)`
+    }).from(emergencyPos).where(sql`${emergencyPos.epoNumber} LIKE ${prefix + '-%'}`);
+    const nextSequence = max ? parseInt(max) + 1 : 1;
+    return `${prefix}-${String(nextSequence).padStart(3, '0')}`;
   }
 
   async getEmergencyPosAwaitingReconciliation(): Promise<EmergencyPo[]> {
