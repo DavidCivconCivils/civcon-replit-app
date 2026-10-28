@@ -16,16 +16,14 @@ interface PurchaseOrderPreviewProps {
   onExportPdf?: () => void;
   onEmail?: () => void;
   onExportWCS?: () => void;
+  isEmailing?: boolean;
 }
 
-export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExportWCS }: PurchaseOrderPreviewProps) {
-  console.log("PurchaseOrderPreview data:", data);
-  
+export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExportWCS, isEmailing = false }: PurchaseOrderPreviewProps) {
   const items = data.items || [];
   const requisition = data.requisition || {} as Requisition;
   const project = data.project || {} as Project;
   const supplier = data.supplier || {} as Supplier;
-  const user = data.user || {} as User;
   const totalAmount = data.totalAmount?.toString() || "0";
 
   const netTotal = items.reduce((sum, item) => {
@@ -33,14 +31,6 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
     const unitPrice = parseFloat(item.unitPrice || "0") || 0;
     return sum + (quantity * unitPrice);
   }, 0);
-  
-  console.log("Detailed purchase order data:", { 
-    project, 
-    supplier, 
-    requisition, 
-    items, 
-    approver: user 
-  });
   
   return (
     <div className="print-container">
@@ -76,7 +66,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         </div>
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Date Issued:</p>
-          <p className="text-sm sm:text-base font-medium">{data.issueDate ? formatDate(data.issueDate) : "Not specified"}</p>
+          <p className="text-sm sm:text-base font-medium">{data.issueDate ? formatDate(data.issueDate) : "Not issued"}</p>
         </div>
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Purchase Order Number:</p>
@@ -120,7 +110,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           const totalPrice = parseFloat(item.totalPrice || "0") || (quantity * unitPrice);
           
           return (
-            <div key={index} className="bg-card border border-border rounded-lg p-3">
+            <div key={item.id ?? index} className="bg-card border border-border rounded-lg p-3">
               <div className="flex justify-between items-start mb-2">
                 <span className="text-xs text-muted-foreground">#{index + 1}</span>
                 <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
@@ -161,7 +151,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           <tbody className="bg-card divide-y divide-border">
             {items.length > 0 ? (
               items.map((item, index) => (
-                <tr key={index}>
+                <tr key={item.id ?? index}>
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
                   <td className="px-4 py-2 text-sm text-foreground">{item.description}</td>
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{item.quantity}</td>
@@ -226,7 +216,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
                   : "Finance Team"}
             </p>
             <p className="text-xs text-muted-foreground">Finance Team</p>
-            <p className="text-xs text-muted-foreground">{data.issueDate ? formatDate(data.issueDate) : "N/A"}</p>
+            <p className="text-xs text-muted-foreground">{data.issueDate ? formatDate(data.issueDate) : "Not issued"}</p>
           </div>
           <div>
             <p className="text-xs sm:text-sm text-muted-foreground">Original Requisition:</p>
@@ -267,11 +257,12 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         {onEmail && (
           <Button 
             onClick={onEmail}
+            disabled={isEmailing}
             className="w-full sm:w-auto h-11 sm:h-10"
             data-testid="button-email"
           >
             <Mail className="mr-2 h-4 w-4" />
-            Email
+            {isEmailing ? "Sending..." : "Email"}
           </Button>
         )}
       </div>

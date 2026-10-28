@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Requisition, Project, Supplier } from "@shared/schema";
+import { can } from "@shared/permissions";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
+import { getRequisitionActions } from "@/components/requisitions/requisitionHelpers";
 import { Button } from "@/components/ui/button";
 import {
   ResponsiveTable,
@@ -20,7 +21,7 @@ import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skele
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { ClipboardCheck, CheckCircle, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -28,14 +29,16 @@ export default function AwaitingFC() {
   const { user } = useAuth();
   const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
   const [showApprovalDialog, setShowApprovalDialog] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 50;
 
   // Intended for the Financial Controller (and admin acting as FC).
-  const canAccess = user?.role === "financial_controller" || user?.role === "admin";
+  const canAccess = can(user?.role, "approveFinancialController");
 
   // Same query shape as the Requisitions page, filtered to the Awaiting-FC queue.
   const queryParams = new URLSearchParams();
-  queryParams.set("page", "1");
-  queryParams.set("pageSize", "100");
+  queryParams.set("page", String(page));
+  queryParams.set("pageSize", String(pageSize));
   queryParams.set("status", "contracts_approved");
 
   const { data, isLoading } = useQuery<{
@@ -43,7 +46,7 @@ export default function AwaitingFC() {
     totalCount: number;
     statusCounts: { contracts_approved: number; [key: string]: number };
   }>({
-    queryKey: ["/api/requisitions", "awaiting-fc"],
+    queryKey: ["/api/requisitions", "awaiting-fc", page],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/requisitions?${queryParams.toString()}`);
       return await response.json();
@@ -56,11 +59,6 @@ export default function AwaitingFC() {
     refetchOnWindowFocus: true,
     refetchOnMount: true,
     refetchOnReconnect: true,
-  });
-
-  useAutoRefresh({
-    queryKey: ["/api/requisitions", "awaiting-fc"],
-    interval: 2 * 60 * 1000,
   });
 
   const { data: projects = [] } = useQuery<Project[]>({
@@ -82,6 +80,12 @@ export default function AwaitingFC() {
   });
 
   const requisitions = data?.requisitions ?? [];
+  const totalCount = data?.totalCount ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  useEffect(() => {
+    if (data && page > totalPages) setPage(totalPages);
+  }, [data, page, totalPages]);
+  const reviewLabel = (req: Requisition) => (getRequisitionActions(req, user).canApprove ? "Review & Approve" : "Review");
 
   const handleReview = (id: number) => {
     setRequisitionToApprove(id);
@@ -165,7 +169,7 @@ export default function AwaitingFC() {
                             data-testid={`button-fc-review-${req.id}`}
                           >
                             <CheckCircle className="h-4 w-4 mr-1.5" />
-                            Review &amp; Approve
+                            {reviewLabel(req)}
                           </Button>
                         </ResponsiveTableActions>
                       </ResponsiveTableCell>
@@ -220,13 +224,29 @@ export default function AwaitingFC() {
                         data-testid={`button-mobile-fc-review-${req.id}`}
                       >
                         <CheckCircle className="h-5 w-5 mr-2" />
-                        Review &amp; Approve
+                        {reviewLabel(req)}
                       </Button>
                     </div>
                   </div>
                 </MobileCardItem>
               ))}
             </MobileCardList>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between px-5 py-4 border-t border-border bg-muted/50">
+                <span className="text-sm text-muted-foreground">
+                  Page <span className="font-medium">{page}</span> of <span className="font-medium">{totalPages}</span> ({totalCount} requisitions)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
+                    Previous
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <EmptyState

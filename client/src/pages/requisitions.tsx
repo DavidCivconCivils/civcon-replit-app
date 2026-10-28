@@ -606,7 +606,7 @@ export default function Requisitions() {
                                 <ResponsiveTableCell essential className="text-foreground text-truncate-responsive min-w-[160px] max-w-[240px]">{projectName(req.projectId)}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive min-w-[140px] max-w-[220px]">{supplierName(req.supplierId, `Supplier ${req.supplierId}`)}</ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile>
-                                  <WorksTypeTag req={req} canTag={actions.canTagWorksType} onTag={handleTagWorksType} />
+                                  <WorksTypeTag requisitionId={req.id} worksType={req.worksType} label={req.requisitionNumber} canTag={actions.canTagWorksType} onTag={handleTagWorksType} />
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-muted-foreground whitespace-nowrap">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-foreground">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
@@ -658,7 +658,7 @@ export default function Requisitions() {
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
                                   <StatusBadge status={req.status} variant="compact" />
-                                  <WorksTypeTag req={req} canTag={actions.canTagWorksType} onTag={handleTagWorksType} align="end" />
+                                  <WorksTypeTag requisitionId={req.id} worksType={req.worksType} label={req.requisitionNumber} canTag={actions.canTagWorksType} onTag={handleTagWorksType} align="end" />
                                 </div>
                               </div>
 

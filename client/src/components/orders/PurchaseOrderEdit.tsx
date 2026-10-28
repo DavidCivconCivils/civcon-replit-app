@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,18 +18,19 @@ import type { Project, Supplier } from "@shared/schema";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 
 const purchaseOrderEditSchema = z.object({
   projectId: z.number().positive("Project is required"),
   poNumber: z.string().min(1, "PO number is required"),
-  issueDate: z.string().min(1, "Issue date is required"),
-  status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]),
+  issueDate: z.string().optional(),
+  status: z.enum(["pending", "issued", "cancelled"]),
   items: z.array(z.object({
     id: z.number().optional(),
     description: z.string().min(1, "Description is required"),
-    quantity: z.coerce.number().positive("Quantity must be positive"),
+    quantity: z.coerce.number().min(0.001, "Quantity must be at least 0.001"),
     unit: z.string().min(1, "Unit is required"),
-    unitPrice: z.coerce.number().positive("Unit price must be positive"),
+    unitPrice: z.coerce.number().min(0, "Unit price cannot be negative"),
   })).min(1, "At least one item is required"),
 });
 
@@ -49,12 +50,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const { data: orderData, isLoading } = useQuery({
     queryKey: ['/api/purchase-orders', purchaseOrderId],
     queryFn: async () => {
-      const response = await fetch(`/api/purchase-orders/${purchaseOrderId}`, {
-        credentials: 'include'
-      });
-      if (!response.ok) {
-        throw new Error('Failed to fetch purchase order');
-      }
+      const response = await apiRequest('GET', `/api/purchase-orders/${purchaseOrderId}`);
       return response.json();
     },
   });
@@ -74,7 +70,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       projectId: 0,
       poNumber: "",
       issueDate: "",
-      status: "draft",
+      status: "pending",
       items: [],
     },
   });
@@ -84,9 +80,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     name: "items"
   });
 
-  // Populate form with purchase order data
+  // Populate the form once per order so background refetches don't overwrite edits
+  const initialisedForId = useRef<number | null>(null);
   useEffect(() => {
-    if (orderData) {
+    if (orderData && initialisedForId.current !== purchaseOrderId) {
+      initialisedForId.current = purchaseOrderId;
       // Get items from the purchase order response
       const items = orderData.items || [];
       
@@ -97,7 +95,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         projectId: projectId,
         poNumber: orderData.poNumber || "",
         issueDate: orderData.issueDate ? orderData.issueDate.split('T')[0] : "",
-        status: orderData.status || "draft",
+        status: ["pending", "issued", "cancelled"].includes(orderData.status) ? orderData.status : "pending",
         items: items.map((item: any) => ({
           id: item.id,
           description: item.description || "",
@@ -106,10 +104,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
         })),
       });
-      
-      console.log("PurchaseOrderEdit - Form values after reset:", form.getValues());
     }
-  }, [orderData, form]);
+  }, [orderData, form, purchaseOrderId]);
 
   // Update purchase order mutation
   const updatePurchaseOrderMutation = useMutation({
@@ -122,7 +118,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       const updateData = {
         projectId: data.projectId,
         poNumber: data.poNumber,
-        issueDate: data.issueDate,
+        ...(data.issueDate ? { issueDate: data.issueDate } : {}),
         status: data.status,
         totalAmount: totalAmount.toFixed(2),
         items: data.items.map(item => ({
@@ -146,25 +142,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update purchase order",
+        description: getApiErrorMessage(error, "Failed to update purchase order"),
         variant: "destructive",
       });
     },
   });
-
-  // Calculate totals automatically
-  const calculateTotals = () => {
-    const items = form.getValues("items");
-    let grandTotal = 0;
-
-    items.forEach((item) => {
-      const quantity = parseFloat(item.quantity?.toString() || "0");
-      const unitPrice = parseFloat(item.unitPrice?.toString() || "0");
-      const totalPrice = quantity * unitPrice;
-      
-      grandTotal += totalPrice;
-    });
-  };
 
   const onSubmit = (data: PurchaseOrderEditFormValues) => {
     updatePurchaseOrderMutation.mutate(data);
@@ -189,6 +171,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const project = orderData?.project;
   const supplier = orderData?.supplier;
   const requisition = orderData?.requisition;
+  // Issuing goes through POST /issue, so 'issued' is only selectable when already issued.
+  const isAlreadyIssued = orderData?.status === "issued";
 
   return (
     <Form {...form}>
@@ -201,7 +185,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
               Editing PO #{orderData?.poNumber || 'Unknown'} for Requisition #{requisition?.requisitionNumber || 'Unknown'}
             </p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -235,9 +219,9 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   name="issueDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Issue Date</FormLabel>
+                      <FormLabel>Issue Date (optional)</FormLabel>
                       <FormControl>
-                        <Input {...field} type="date" />
+                        <Input {...field} value={field.value ?? ""} type="date" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -257,13 +241,9 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent className="max-w-[calc(100vw-2rem)] max-h-[40vh] overflow-y-auto">
-                          <SelectItem value="draft">Draft</SelectItem>
-                          <SelectItem value="issued">Issued</SelectItem>
-                          <SelectItem value="confirmed">Confirmed</SelectItem>
-                          <SelectItem value="delivered">Delivered</SelectItem>
-                          <SelectItem value="completed">Completed</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="issued" disabled={!isAlreadyIssued}>Issued</SelectItem>
                           <SelectItem value="cancelled">Cancelled</SelectItem>
-                          <SelectItem value="on_hold">On Hold</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -337,14 +317,15 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                                       );
                                     })
                                     .map((project) => (
-                                    <div
+                                    <CommandItem
                                       key={project.id}
-                                      onClick={() => {
+                                      value={String(project.id)}
+                                      onSelect={() => {
                                         field.onChange(project.id);
                                         setProjectSearchOpen(false);
                                         setProjectSearchTerm("");
                                       }}
-                                      className="relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                                      className="cursor-pointer"
                                     >
                                       <Check
                                         className={cn(
@@ -360,7 +341,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                                           {project.contractNumber}
                                         </span>
                                       </div>
-                                    </div>
+                                    </CommandItem>
                                   ))}
                                 </CommandGroup>
                               </CommandList>
@@ -432,7 +413,6 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                   size="sm"
                   onClick={() => {
                     append({ description: "", quantity: 1, unit: "", unitPrice: 0 });
-                    calculateTotals();
                   }}
                 >
                   <Plus className="h-4 w-4 mr-1" />
@@ -473,7 +453,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                             <FormItem>
                               <FormLabel>Quantity</FormLabel>
                               <FormControl>
-                                <Input {...field} type="number" min="1" />
+                                <Input {...field} type="number" min="0.001" step="0.001" />
                               </FormControl>
                               <FormMessage />
                             </FormItem>
@@ -520,6 +500,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                           size="sm"
                           onClick={() => remove(index)}
                           className="text-red-600 hover:text-red-700 w-full md:w-auto"
+                          aria-label={`Remove item ${index + 1}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

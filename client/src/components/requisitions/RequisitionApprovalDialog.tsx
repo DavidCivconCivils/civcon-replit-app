@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
   Dialog, 
@@ -23,7 +23,6 @@ interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
   isOpen: boolean;
   onClose: () => void;
-  shouldSendEmail?: boolean;
   startWithReject?: boolean;
 }
 
@@ -31,7 +30,6 @@ export default function RequisitionApprovalDialog({
   requisitionId,
   isOpen,
   onClose,
-  shouldSendEmail = false,
   startWithReject = false,
 }: RequisitionApprovalDialogProps) {
   const [financialControllerNote, setFinancialControllerNote] = useState("");
@@ -39,11 +37,6 @@ export default function RequisitionApprovalDialog({
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const { toast } = useToast();
 
-  // Use a ref to always have access to the latest shouldSendEmail value in callbacks
-  const shouldSendEmailRef = useRef(shouldSendEmail);
-  useEffect(() => {
-    shouldSendEmailRef.current = shouldSendEmail;
-  }, [shouldSendEmail]);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -79,9 +72,7 @@ export default function RequisitionApprovalDialog({
       return `As Financial Controller, add a note for the finance team explaining how to allocate this, then approve. A Pending PO is created automatically for Finance to enter into QuickBooks and issue.`;
     }
     if (stage === 'final') {
-      return shouldSendEmail
-        ? "Give final approval and email the purchase order to the supplier."
-        : "Give final approval to this requisition.";
+      return "Give final approval to this requisition.";
     }
     if (canReject) return "You can reject this requisition, but approving it at this stage is not available to you.";
     return "You have no approval actions available for this requisition at its current stage.";
@@ -90,7 +81,7 @@ export default function RequisitionApprovalDialog({
   const getApprovalButtonText = () => {
     if (stage === 'contracts') return "Approve (Send to Financial Controller)";
     if (stage === 'financial_controller') return "Approve (Send to Finance)";
-    return shouldSendEmail ? "Final Approval & Send PO" : "Final Approval";
+    return "Final Approval";
   };
 
   const approveMutation = useMutation({
@@ -137,27 +128,6 @@ export default function RequisitionApprovalDialog({
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();
-
-      if (shouldSendEmailRef.current && data?.purchaseOrder) {
-        (async () => {
-          try {
-            const emailResponse = await apiRequest("POST", `/api/purchase-orders/${data.purchaseOrder.id}/email`);
-            const emailData = await emailResponse.json();
-            toast({
-              title: "Email queued",
-              description: `Sending the purchase order to ${emailData.recipientName || 'supplier'} in the background.`,
-              variant: "default",
-            });
-            queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
-          } catch (error) {
-            toast({
-              title: "Email failed",
-              description: getApiErrorMessage(error, "Purchase order was created but email sending failed."),
-              variant: "destructive",
-            });
-          }
-        })();
-      }
     },
     onError: (error: Error) => {
       toast({

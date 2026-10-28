@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Calendar, DollarSign, FileText, Package, Truck, User, AlertTriangle } from 'lucide-react';
 import type { PurchaseOrder } from '@shared/schema';
+import { format } from 'date-fns';
+import { parseDateOnly } from '@/components/requisitions/requisitionHelpers';
 
 interface PurchaseOrderDeleteConfirmationProps {
   isOpen: boolean;
@@ -43,11 +45,8 @@ export default function PurchaseOrderDeleteConfirmation({
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
+    const date = parseDateOnly(dateString);
+    return date ? format(date, 'dd/MM/yyyy') : '—';
   };
 
   const getStatusBadgeVariant = (status: string) => {
@@ -98,7 +97,7 @@ export default function PurchaseOrderDeleteConfirmation({
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium">Issue Date:</span>
-                <span>{purchaseOrder.issueDate ? formatDate(purchaseOrder.issueDate) : '—'}</span>
+                <span>{purchaseOrder.issueDate ? formatDate(purchaseOrder.issueDate) : 'Not issued'}</span>
               </div>
 
               {purchaseOrder.project && (

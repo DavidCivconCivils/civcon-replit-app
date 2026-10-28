@@ -50,35 +50,38 @@ export function getStageHighlight(stage: ApprovalStage | null) {
 }
 
 export function WorksTypeTag({
-  req,
+  requisitionId,
+  worksType,
+  label,
   canTag,
   onTag,
   align = "start",
 }: {
-  req: Requisition;
+  requisitionId: number | null | undefined;
+  worksType: string | null | undefined;
+  label: string;
   canTag: boolean;
   onTag: (id: number, worksType: string | null) => void;
   align?: "start" | "end";
 }) {
-  const worksType = (req as any).worksType as string | null | undefined;
-  if (!canTag) return <WorksTypeBadge worksType={worksType} />;
+  if (!canTag || !requisitionId) return <WorksTypeBadge worksType={worksType} />;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
           className="cursor-pointer hover:opacity-80 transition-opacity"
-          aria-label={`Change works type for ${req.requisitionNumber}`}
+          aria-label={`Change works type for ${label}`}
           onClick={(e) => e.stopPropagation()}
         >
           <WorksTypeBadge worksType={worksType} />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={() => onTag(req.id, "normal_works")}>Normal Works</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onTag(req.id, "ce")}>CE</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onTag(requisitionId, "normal_works")}>Normal Works</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onTag(requisitionId, "ce")}>CE</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onTag(req.id, null)}>Clear</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onTag(requisitionId, null)}>Clear</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
