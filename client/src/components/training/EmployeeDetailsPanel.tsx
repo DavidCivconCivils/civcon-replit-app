@@ -1,4 +1,4 @@
-import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX, Ban, Pause } from "lucide-react";
+import { X, Award, UserCheck, UserX } from "lucide-react";
 import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { useAuth } from "@/hooks/useAuth";
 import { can } from "@shared/permissions";
@@ -6,66 +6,14 @@ import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { daysUntil, getCertificationStatus, getCertificationStatusConfig, parseDateOnly } from "@/lib/utils";
+import { daysUntil, getCertificationStatus, parseDateOnly } from "@/lib/utils";
 import EditEmployeeModal from "./EditEmployeeModal";
 import EditEmployeeCertificationModal from "./EditEmployeeCertificationModal";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
-
-type Employee = {
-  id: number;
-  employeeNumber: string;
-  firstName: string;
-  lastName: string;
-  email: string | null;
-  phone: string | null;
-  role: string;
-  department: string | null;
-  startDate: string | null;
-  status: string;
-};
-
-type CertificationType = {
-  id: number;
-  name: string;
-  description: string | null;
-  scheme: string | null;
-  category: string | null;
-  variant: string | null;
-  validityPeriodMonths: number | null;
-  isRequired: boolean;
-  sortOrder: number;
-};
-
-type EmployeeCertification = {
-  id: number;
-  employeeId: number;
-  certificationTypeId: number;
-  certificateNumber: string | null;
-  issueDate: string;
-  expiryDate: string;
-  status: string;
-  documentUrl: string | null;
-  notes: string | null;
-  employee: Employee;
-  certificationType: CertificationType;
-};
+import { EmployeeActionButtons } from "./EmployeeActionButtons";
+import { EmployeeCertificationCard } from "./EmployeeCertificationCard";
+import { DeleteEmployeeDialog, RemoveCertificationDialog, SendReminderDialog } from "./EmployeeDetailsDialogs";
+import type { Employee, EmployeeCertification } from "./trainingTypes";
 
 interface EmployeeDetailsPanelProps {
   employee: Employee | null;
@@ -210,29 +158,6 @@ export default function EmployeeDetailsPanel({
   });
   const expiredCerts = nonCompliantCerts;
 
-  const getStatusBadge = (cert: EmployeeCertification) => {
-    const status = getCertificationStatus(cert);
-    const config = getCertificationStatusConfig(status);
-    
-    const getIcon = () => {
-      switch (status) {
-        case 'Expired': return <XCircle className="w-3 h-3" />;
-        case 'Expiring Soon': return <AlertCircle className="w-3 h-3" />;
-        case 'Valid': return <CheckCircle className="w-3 h-3" />;
-        case 'Revoked': return <Ban className="w-3 h-3" />;
-        case 'Suspended': return <Pause className="w-3 h-3" />;
-        default: return <CheckCircle className="w-3 h-3" />;
-      }
-    };
-    
-    return (
-      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${config.bgColor} ${config.darkBgColor} ${config.textColor} ${config.darkTextColor}`}>
-        {getIcon()}
-        {config.label}
-      </span>
-    );
-  };
-
   const getDaysUntilExpiry = (expiryDate: string) => {
     const days = daysUntil(expiryDate) ?? 0;
     if (days < 0) {
@@ -343,68 +268,11 @@ export default function EmployeeDetailsPanel({
 
           {/* Action Buttons */}
           {canManage && (
-          <div className="px-6 py-4 border-b border-border dark:border-border bg-white dark:bg-muted">
-            {/* Desktop: Inline Buttons */}
-            <div className="hidden md:flex gap-3">
-              <button
-                onClick={() => setIsEditModalOpen(true)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
-                data-testid="button-edit-employee"
-              >
-                <Edit className="w-4 h-4" />
-                Edit
-              </button>
-              <button
-                onClick={() => setIsSendReminderConfirmOpen(true)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-colors"
-                data-testid="button-send-reminder"
-              >
-                <Mail className="w-4 h-4" />
-                Send Reminder
-              </button>
-              <button
-                onClick={() => setIsDeleteConfirmOpen(true)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
-                data-testid="button-delete-employee"
-              >
-                <Trash2 className="w-4 h-4" />
-                Delete
-              </button>
-            </div>
-
-            {/* Mobile: Full-width Edit + Overflow Menu */}
-            <div className="flex md:hidden gap-3">
-              <button
-                onClick={() => setIsEditModalOpen(true)}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
-                data-testid="button-edit-employee-mobile"
-              >
-                <Edit className="w-4 h-4" />
-                Edit
-              </button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="flex items-center justify-center p-3 bg-muted dark:bg-muted hover:bg-muted dark:hover:bg-muted text-foreground dark:text-muted-foreground rounded-lg transition-colors"
-                    aria-label="More actions"
-                    data-testid="button-more-actions"
-                  >
-                    <MoreVertical className="w-5 h-5" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => setIsSendReminderConfirmOpen(true)} data-testid="menu-send-reminder">
-                    <Mail className="w-4 h-4 mr-2" />
-                    Send Reminder
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setIsDeleteConfirmOpen(true)} className="text-red-600 dark:text-red-400" data-testid="menu-delete-employee">
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Delete Employee
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+            <EmployeeActionButtons
+              onEdit={() => setIsEditModalOpen(true)}
+              onSendReminder={() => setIsSendReminderConfirmOpen(true)}
+              onDelete={() => setIsDeleteConfirmOpen(true)}
+            />
           )}
 
           {/* Certifications List */}
@@ -430,79 +298,13 @@ export default function EmployeeDetailsPanel({
                 {employeeCerts
                   .sort((a, b) => (parseDateOnly(a.expiryDate)?.getTime() ?? 0) - (parseDateOnly(b.expiryDate)?.getTime() ?? 0))
                   .map((cert) => (
-                    <div
+                    <EmployeeCertificationCard
                       key={cert.id}
-                      className="border-2 border-border dark:border-border rounded-xl p-4 hover:border-blue-300 dark:hover:border-blue-700 transition-colors"
-                      data-testid={`certification-card-${cert.id}`}
-                    >
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1">
-                          <h4 className="font-bold text-foreground dark:text-white text-base">
-                            {cert.certificationType.name}
-                          </h4>
-                          {cert.certificateNumber && (
-                            <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
-                              #{cert.certificateNumber}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {getStatusBadge(cert)}
-                          {canManage && (
-                          <>
-                          <button
-                            onClick={() => setCertToEdit(cert)}
-                            aria-label="Edit certification"
-                            className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors group"
-                            title="Edit certification"
-                            data-testid={`button-edit-cert-${cert.id}`}
-                          >
-                            <Pencil className="w-4 h-4 text-muted-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400" />
-                          </button>
-                          <button
-                            onClick={() => setCertToDelete(cert)}
-                            aria-label="Remove certification"
-                            className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
-                            title="Remove certification"
-                            data-testid={`button-delete-cert-${cert.id}`}
-                          >
-                            <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
-                          </button>
-                          </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3 mt-3">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground mb-1">
-                            <Calendar className="w-3.5 h-3.5" />
-                            <span className="font-medium">Issue Date</span>
-                          </div>
-                          <p className="text-sm font-semibold text-foreground dark:text-white">
-                            {cert.issueDate}
-                          </p>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground dark:text-muted-foreground mb-1">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span className="font-medium">Expiry Date</span>
-                          </div>
-                          <p className="text-sm font-semibold">
-                            <ExpiryDateDisplay date={cert.expiryDate} showDaysRemaining />
-                          </p>
-                        </div>
-                      </div>
-
-                      {cert.notes && (
-                        <div className="mt-3 pt-3 border-t border-border dark:border-border">
-                          <p className="text-xs text-muted-foreground dark:text-muted-foreground">
-                            {cert.notes}
-                          </p>
-                        </div>
-                      )}
-                    </div>
+                      cert={cert}
+                      canManage={canManage}
+                      onEdit={setCertToEdit}
+                      onDelete={setCertToDelete}
+                    />
                   ))}
               </div>
             )}
@@ -510,47 +312,13 @@ export default function EmployeeDetailsPanel({
         </div>
       </div>
 
-      <AlertDialog open={!!certToDelete} onOpenChange={(open) => !open && setCertToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
-              <Trash2 className="w-5 h-5" />
-              Remove Certification
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {certToDelete && (
-                <div className="space-y-2">
-                  <p>
-                    Are you sure you want to remove <strong>{certToDelete.certificationType.name}</strong> from{" "}
-                    <strong>{employee?.firstName} {employee?.lastName}</strong>?
-                  </p>
-                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                    This action cannot be undone. The certification record will be permanently deleted from the system.
-                  </p>
-                </div>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              disabled={deleteMutation.isPending}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-              data-testid="button-confirm-delete"
-            >
-              {deleteMutation.isPending ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  Removing...
-                </>
-              ) : (
-                "Remove Certification"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <RemoveCertificationDialog
+        certToDelete={certToDelete}
+        employee={employee}
+        onCancel={() => setCertToDelete(null)}
+        onConfirm={handleDeleteConfirm}
+        isPending={deleteMutation.isPending}
+      />
 
       {/* Edit Employee Modal */}
       <EditEmployeeModal
@@ -560,100 +328,25 @@ export default function EmployeeDetailsPanel({
       />
 
       {/* Delete Employee Confirmation */}
-      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
-              <Trash2 className="w-5 h-5" />
-              Delete Employee
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <div className="space-y-2">
-                <p>
-                  Are you sure you want to delete <strong>{employee?.firstName} {employee?.lastName}</strong>?
-                </p>
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                  This will permanently delete the employee and all {employeeCerts.length} certification records. This action cannot be undone.
-                </p>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-delete-employee">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => deleteEmployeeMutation.mutate()}
-              disabled={deleteEmployeeMutation.isPending}
-              className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-              data-testid="button-confirm-delete-employee"
-            >
-              {deleteEmployeeMutation.isPending ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  Deleting...
-                </>
-              ) : (
-                "Delete Employee"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteEmployeeDialog
+        open={isDeleteConfirmOpen}
+        onOpenChange={setIsDeleteConfirmOpen}
+        employee={employee}
+        certificationCount={employeeCerts.length}
+        onConfirm={() => deleteEmployeeMutation.mutate()}
+        isPending={deleteEmployeeMutation.isPending}
+      />
 
       {/* Send Reminder Confirmation */}
-      <AlertDialog open={isSendReminderConfirmOpen} onOpenChange={setIsSendReminderConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-green-600 dark:text-green-400">
-              <Mail className="w-5 h-5" />
-              Send Certification Reminder
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <div className="space-y-2">
-                <p>
-                  Send a certification status email to <strong>{employee?.firstName} {employee?.lastName}</strong>?
-                </p>
-                {employee?.email ? (
-                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                    Email will be sent to: <strong>{employee.email}</strong>
-                    <br />
-                    CC: adam/alex jones
-                  </p>
-                ) : (
-                  <p className="text-sm text-red-500 dark:text-red-400">
-                    <strong>Warning:</strong> This employee has no email address on file.
-                  </p>
-                )}
-                {(expiredCerts.length > 0 || expiringSoonCerts.length > 0) && (
-                  <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-                    The email will include:
-                    {expiredCerts.length > 0 && ` ${expiredCerts.length} expired certification(s)`}
-                    {expiredCerts.length > 0 && expiringSoonCerts.length > 0 && ' and'}
-                    {expiringSoonCerts.length > 0 && ` ${expiringSoonCerts.length} expiring soon`}
-                  </p>
-                )}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-send-reminder">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => sendReminderMutation.mutate()}
-              disabled={sendReminderMutation.isPending || !employee?.email}
-              className="bg-green-600 hover:bg-green-700 focus:ring-green-600"
-              data-testid="button-confirm-send-reminder"
-            >
-              {sendReminderMutation.isPending ? (
-                <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                  Sending...
-                </>
-              ) : (
-                "Send Reminder"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <SendReminderDialog
+        open={isSendReminderConfirmOpen}
+        onOpenChange={setIsSendReminderConfirmOpen}
+        employee={employee}
+        expiredCount={expiredCerts.length}
+        expiringSoonCount={expiringSoonCerts.length}
+        onConfirm={() => sendReminderMutation.mutate()}
+        isPending={sendReminderMutation.isPending}
+      />
 
       {/* Edit Certification Modal */}
       <EditEmployeeCertificationModal

@@ -1,49 +1,22 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useDialogA11y } from "@/hooks/useDialogA11y";
-import { X, ChevronDown, Plus, CheckCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { insertEmployeeCertificationSchema } from "@shared/schema";
-import { z } from "zod";
-import { DropdownPortal } from "@/components/ui/dropdown-portal";
-import { CERTIFICATION_SCHEMES, CERTIFICATION_CATEGORIES, COMMON_VARIANTS } from "@shared/certificationConstants";
-import { addMonths } from "date-fns";
-import { parseDateOnly, toDateOnlyString } from "@/lib/utils";
-
-// addMonths clamps to the month's last day (31 Jan + 1 month = 28/29 Feb).
-function expiryFromIssue(issueDate: string, months: string | number | null | undefined): string | null {
-  const issue = parseDateOnly(issueDate);
-  const count = Number(months);
-  if (!issue || !Number.isFinite(count) || count <= 0) return null;
-  return toDateOnlyString(addMonths(issue, count));
-}
-
-type Employee = {
-  id: number;
-  employeeNumber: string;
-  firstName: string;
-  lastName: string;
-  role: string;
-  status: string;
-};
-
-type CertificationType = {
-  id: number;
-  scheme: string | null;
-  category: string | null;
-  variant: string | null;
-  name: string;
-  description: string | null;
-  validityPeriodMonths: number | null;
-};
-
-type EmployeeCertification = {
-  id: number;
-  employeeId: number;
-  certificationTypeId: number;
-  certificationType: CertificationType;
-};
+import {
+  type CertificationType,
+  type Employee,
+  type EmployeeCertification,
+  emptyAddCertificationForm,
+  expiryFromIssue,
+  filterActiveEmployees,
+  getAllSchemes,
+  getAvailableCategories,
+  hasDuplicateCertification,
+} from "./addCertificationShared";
+import { CategoryPickerField, EmployeePickerField, SchemePickerField } from "./AddCertificationPickers";
+import { AddCertificationDetailsFields } from "./AddCertificationDetailsFields";
+import { AddCertificationFooter, AddCertificationHeader } from "./AddCertificationLayout";
 
 type AddCertificationModalProps = {
   isOpen: boolean;
@@ -52,49 +25,22 @@ type AddCertificationModalProps = {
 
 export default function AddCertificationModal({ isOpen, onClose }: AddCertificationModalProps) {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
-    employeeId: "",
-    scheme: "",
-    category: "",
-    variant: "",
-    certificateNumber: "",
-    issueDate: "",
-    expiryDate: "",
-    status: "Valid",
-    documentUrl: "",
-    notes: "",
-    validityPeriodMonths: ""
-  });
+  const [formData, setFormData] = useState(emptyAddCertificationForm);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [employeeDropdownOpen, setEmployeeDropdownOpen] = useState(false);
   const [employeeInput, setEmployeeInput] = useState("");
-  const employeeTriggerRef = useRef<HTMLInputElement>(null);
   const [schemeDropdownOpen, setSchemeDropdownOpen] = useState(false);
   const [schemeInput, setSchemeInput] = useState("");
-  const schemeTriggerRef = useRef<HTMLInputElement>(null);
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [categoryInput, setCategoryInput] = useState("");
-  const categoryTriggerRef = useRef<HTMLInputElement>(null);
   const [isEmployeeLocked, setIsEmployeeLocked] = useState(false);
   const [addedCount, setAddedCount] = useState(0);
   const [lastAddedCertName, setLastAddedCertName] = useState("");
 
   const handleClose = () => {
-    setFormData({
-      employeeId: "",
-      scheme: "",
-      category: "",
-      variant: "",
-      certificateNumber: "",
-      issueDate: "",
-      expiryDate: "",
-      status: "Valid",
-      documentUrl: "",
-      notes: "",
-      validityPeriodMonths: ""
-    });
+    setFormData(emptyAddCertificationForm());
     setEmployeeInput("");
     setSchemeInput("");
     setCategoryInput("");
@@ -138,39 +84,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     enabled: isOpen,
   });
 
-  const filteredEmployees = employees
-    .filter(e => e.status === "active")
-    .filter(emp => {
-      const searchText = employeeInput.toLowerCase();
-      const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
-      const empNum = (emp.employeeNumber ?? "").toLowerCase();
-      const role = (emp.role ?? "").toLowerCase();
-      return fullName.includes(searchText) || empNum.includes(searchText) || role.includes(searchText);
-    });
+  const filteredEmployees = filterActiveEmployees(employees, employeeInput);
 
-  const allSchemes = (() => {
-    const customSchemes = certificationTypes
-      .filter(ct => ct.scheme && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === ct.scheme?.toLowerCase()))
-      .map(ct => ct.scheme!)
-      .filter((scheme, index, arr) => arr.indexOf(scheme) === index);
-    return [...CERTIFICATION_SCHEMES, ...customSchemes];
-  })();
+  const allSchemes = getAllSchemes(certificationTypes);
 
   const filteredSchemes = allSchemes.filter(scheme =>
     scheme.toLowerCase().includes(schemeInput.toLowerCase())
   );
 
-  const availableCategories = formData.scheme 
-    ? (() => {
-        const predefinedCategories = CERTIFICATION_CATEGORIES[formData.scheme] || [];
-        const customCategories = certificationTypes
-          .filter(ct => ct.scheme?.toLowerCase() === formData.scheme.toLowerCase() && ct.category)
-          .map(ct => ct.category!)
-          .filter(cat => !predefinedCategories.some(p => p.toLowerCase() === cat.toLowerCase()));
-        const uniqueCustomCategories = [...new Set(customCategories)];
-        return [...predefinedCategories, ...uniqueCustomCategories];
-      })()
-    : [];
+  const availableCategories = getAvailableCategories(formData.scheme, certificationTypes);
 
   const filteredCategories = availableCategories.filter(cat =>
     cat.toLowerCase().includes(categoryInput.toLowerCase())
@@ -309,21 +231,13 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       const employeeId = Number(formData.employeeId);
       const effectiveVariant = formData.variant?.trim() || null;
       
-      const hasDuplicate = existingCertifications.some(cert => {
-        if (cert.employeeId !== employeeId) return false;
-        
-        const certScheme = cert.certificationType?.scheme?.toLowerCase() || "";
-        const certCategory = cert.certificationType?.category?.toLowerCase() || "";
-        const certVariant = cert.certificationType?.variant?.toLowerCase() || "";
-        
-        const matchesScheme = certScheme === effectiveScheme.toLowerCase();
-        const matchesCategory = certCategory === effectiveCategory.toLowerCase();
-        const matchesVariant = effectiveVariant 
-          ? certVariant === effectiveVariant.toLowerCase()
-          : certVariant === "";
-        
-        return matchesScheme && matchesCategory && matchesVariant;
-      });
+      const hasDuplicate = hasDuplicateCertification(
+        existingCertifications,
+        employeeId,
+        effectiveScheme,
+        effectiveCategory,
+        effectiveVariant,
+      );
       
       if (hasDuplicate) {
         newErrors.duplicate = "This employee already holds this certification. Please edit the existing record instead.";
@@ -424,485 +338,81 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
           aria-modal="true"
           aria-labelledby="add-certification-title"
         >
-          <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 id="add-certification-title" className="text-2xl font-bold text-foreground dark:text-white">Add Certification</h2>
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
-                  {isEmployeeLocked 
-                    ? `Adding certifications for ${employeeInput}` 
-                    : "Assign a UK Construction certification to an employee"
-                  }
-                </p>
-              </div>
-              <button
-                onClick={handleClose}
-                aria-label="Close"
-                className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
-                data-testid="button-close-modal"
-              >
-                <X className="w-6 h-6 text-muted-foreground" />
-              </button>
-            </div>
-            
-            {addedCount > 0 && (
-              <div className="mt-4 flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl">
-                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
-                <span className="text-sm text-green-800 dark:text-green-300">
-                  <span className="font-semibold">{addedCount}</span> certification{addedCount > 1 ? 's' : ''} added
-                  {lastAddedCertName && <span className="text-green-600 dark:text-green-400"> (last: {lastAddedCertName})</span>}
-                </span>
-              </div>
-            )}
-            
-            {errors.duplicate && (
-              <div className="mt-4 flex items-start gap-2 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl">
-                <X className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
-                <span className="text-sm text-red-800 dark:text-red-300">
-                  {errors.duplicate}
-                </span>
-              </div>
-            )}
-          </div>
+          <AddCertificationHeader
+            isEmployeeLocked={isEmployeeLocked}
+            employeeInput={employeeInput}
+            addedCount={addedCount}
+            lastAddedCertName={lastAddedCertName}
+            duplicateError={errors.duplicate}
+            onClose={handleClose}
+          />
 
           <form onSubmit={handleSubmit} className="p-8">
             <div className="space-y-6">
               {/* Employee Selection */}
-              <div className="relative">
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Employee <span className="text-red-500">*</span>
-                  {isEmployeeLocked && (
-                    <span className="ml-2 text-xs text-blue-600 dark:text-blue-400 font-normal">(locked for batch add)</span>
-                  )}
-                </label>
-                {isEmployeeLocked ? (
-                  <div className="w-full px-4 py-3 border-2 border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-foreground dark:text-white font-medium">
-                    {employeeInput}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEmployeeLocked(false);
-                        setFormData(prev => ({ ...prev, employeeId: "" }));
-                        setEmployeeInput("");
-                        setAddedCount(0);
-                        setLastAddedCertName("");
-                      }}
-                      className="ml-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                      data-testid="button-change-employee"
-                    >
-                      Change
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <div className="relative">
-                      <input
-                        ref={employeeTriggerRef}
-                        type="text"
-                        value={employeeInput}
-                        onChange={(e) => {
-                          setEmployeeInput(e.target.value);
-                          setEmployeeDropdownOpen(true);
-                          if (e.target.value === "") {
-                            setFormData(prev => ({ ...prev, employeeId: "" }));
-                          }
-                        }}
-                        onFocus={() => setEmployeeDropdownOpen(true)}
-                        placeholder={isLoadingEmployees ? "Loading employees..." : "Search employees..."}
-                        disabled={isLoadingEmployees}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
-                          errors.employeeId 
-                            ? 'border-red-300 focus:border-red-500' 
-                            : 'border-border dark:border-border focus:border-blue-500'
-                        } ${isLoadingEmployees ? 'opacity-50 cursor-wait' : ''}`}
-                        data-testid="input-employee"
-                      />
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
-                    </div>
-
-                    {employeeDropdownOpen && !isLoadingEmployees && (
-                      <DropdownPortal
-                        isOpen={employeeDropdownOpen}
-                        triggerRef={employeeTriggerRef}
-                        onClose={() => setEmployeeDropdownOpen(false)}
-                      >
-                        <div className="max-h-[280px] overflow-y-auto">
-                          {filteredEmployees.length > 0 ? (
-                            filteredEmployees.map((employee) => (
-                              <button
-                                key={employee.id}
-                                type="button"
-                                onClick={() => handleSelectEmployee(employee)}
-                                className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
-                                data-testid={`option-employee-${employee.id}`}
-                              >
-                                <div className="font-medium">{employee.firstName} {employee.lastName}</div>
-                                <div className="text-xs text-muted-foreground dark:text-muted-foreground mt-0.5">
-                                  {employee.role} • {employee.employeeNumber}
-                                </div>
-                              </button>
-                            ))
-                          ) : (
-                            <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
-                              No employees found
-                            </div>
-                          )}
-                        </div>
-                      </DropdownPortal>
-                    )}
-                  </>
-                )}
-                
-                {errors.employeeId && (
-                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.employeeId}</p>
-                )}
-              </div>
+              <EmployeePickerField
+                isEmployeeLocked={isEmployeeLocked}
+                employeeInput={employeeInput}
+                setEmployeeInput={setEmployeeInput}
+                employeeDropdownOpen={employeeDropdownOpen}
+                setEmployeeDropdownOpen={setEmployeeDropdownOpen}
+                isLoadingEmployees={isLoadingEmployees}
+                filteredEmployees={filteredEmployees}
+                error={errors.employeeId}
+                onSelect={handleSelectEmployee}
+                onChangeEmployee={() => {
+                  setIsEmployeeLocked(false);
+                  setFormData(prev => ({ ...prev, employeeId: "" }));
+                  setEmployeeInput("");
+                  setAddedCount(0);
+                  setLastAddedCertName("");
+                }}
+                onClearEmployee={() => setFormData(prev => ({ ...prev, employeeId: "" }))}
+              />
 
               {/* Scheme Selection */}
-              <div className="relative">
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Certification Scheme <span className="text-red-500">*</span>
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      ref={schemeTriggerRef}
-                      type="text"
-                      value={schemeInput}
-                      onChange={(e) => {
-                        setSchemeInput(e.target.value);
-                        setFormData(prev => ({ ...prev, scheme: e.target.value, category: "", variant: "" }));
-                        setCategoryInput("");
-                        setSchemeDropdownOpen(true);
-                      }}
-                      onFocus={() => setSchemeDropdownOpen(true)}
-                      placeholder="Type to search (NPORS, CPCS, CSCS, etc.)"
-                      className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
-                        errors.scheme 
-                          ? 'border-red-300 focus:border-red-500' 
-                          : 'border-border dark:border-border focus:border-blue-500'
-                      }`}
-                      data-testid="input-scheme"
-                    />
-                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
-                  </div>
-                  {schemeInput.trim() && !CERTIFICATION_SCHEMES.some(s => s.toLowerCase() === schemeInput.trim().toLowerCase()) && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        handleSelectScheme(schemeInput.trim());
-                      }}
-                      className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl flex items-center gap-1 cursor-pointer"
-                      data-testid="button-add-scheme"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Add
-                    </button>
-                  )}
-                </div>
-
-                {schemeDropdownOpen && (
-                  <DropdownPortal
-                    isOpen={schemeDropdownOpen}
-                    triggerRef={schemeTriggerRef}
-                    onClose={() => setSchemeDropdownOpen(false)}
-                  >
-                    <div className="max-h-[280px] overflow-y-auto">
-                      {filteredSchemes.length > 0 ? (
-                        filteredSchemes.map((scheme) => (
-                          <button
-                            key={scheme}
-                            type="button"
-                            onClick={() => handleSelectScheme(scheme)}
-                            className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
-                            data-testid={`option-scheme-${scheme}`}
-                          >
-                            <div className="font-medium">{scheme}</div>
-                          </button>
-                        ))
-                      ) : (
-                        <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
-                          No matching schemes - click "+ Add" to use this custom scheme.
-                        </div>
-                      )}
-                    </div>
-                  </DropdownPortal>
-                )}
-                
-                {errors.scheme && (
-                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.scheme}</p>
-                )}
-              </div>
+              <SchemePickerField
+                schemeInput={schemeInput}
+                onSchemeInputChange={(value) => {
+                  setSchemeInput(value);
+                  setFormData(prev => ({ ...prev, scheme: value, category: "", variant: "" }));
+                  setCategoryInput("");
+                  setSchemeDropdownOpen(true);
+                }}
+                schemeDropdownOpen={schemeDropdownOpen}
+                setSchemeDropdownOpen={setSchemeDropdownOpen}
+                filteredSchemes={filteredSchemes}
+                error={errors.scheme}
+                onSelect={handleSelectScheme}
+              />
 
               {/* Category Selection */}
               {formData.scheme && (
-                <div className="relative">
-                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                    Category <span className="text-red-500">*</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <input
-                        ref={categoryTriggerRef}
-                        type="text"
-                        value={categoryInput}
-                        onChange={(e) => {
-                          setCategoryInput(e.target.value);
-                          setFormData(prev => ({ ...prev, category: e.target.value }));
-                          setCategoryDropdownOpen(true);
-                        }}
-                        onFocus={() => setCategoryDropdownOpen(true)}
-                        placeholder={availableCategories.length > 0 ? "Select or type category..." : "Enter category..."}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white pr-10 ${
-                          errors.category 
-                            ? 'border-red-300 focus:border-red-500' 
-                            : 'border-border dark:border-border focus:border-blue-500'
-                        }`}
-                        data-testid="input-category"
-                      />
-                      {availableCategories.length > 0 && (
-                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground pointer-events-none" />
-                      )}
-                    </div>
-                    {categoryInput.trim() && !availableCategories.some(c => c.toLowerCase() === categoryInput.trim().toLowerCase()) && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          handleSelectCategory(categoryInput.trim());
-                        }}
-                        className="shrink-0 px-4 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium rounded-xl flex items-center gap-1 cursor-pointer"
-                        data-testid="button-add-category"
-                      >
-                        <Plus className="w-4 h-4" />
-                        Add
-                      </button>
-                    )}
-                  </div>
-
-                  {categoryDropdownOpen && availableCategories.length > 0 && (
-                    <DropdownPortal
-                      isOpen={categoryDropdownOpen}
-                      triggerRef={categoryTriggerRef}
-                      onClose={() => setCategoryDropdownOpen(false)}
-                    >
-                      <div className="max-h-[280px] overflow-y-auto">
-                        {filteredCategories.length > 0 ? (
-                          filteredCategories.map((category) => (
-                            <button
-                              key={category}
-                              type="button"
-                              onClick={() => handleSelectCategory(category)}
-                              className="w-full text-left px-4 py-3 hover:bg-muted dark:hover:bg-muted text-foreground dark:text-white border-b border-border dark:border-border last:border-0"
-                              data-testid={`option-category-${category}`}
-                            >
-                              <div className="font-medium text-sm">{category}</div>
-                            </button>
-                          ))
-                        ) : (
-                          <div className="px-4 py-3 text-muted-foreground dark:text-muted-foreground text-sm text-center">
-                            No matching categories - click "+ Add" to use this custom category.
-                          </div>
-                        )}
-                      </div>
-                    </DropdownPortal>
-                  )}
-                  
-                  {errors.category && (
-                    <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.category}</p>
-                  )}
-                </div>
+                <CategoryPickerField
+                  categoryInput={categoryInput}
+                  onCategoryInputChange={(value) => {
+                    setCategoryInput(value);
+                    setFormData(prev => ({ ...prev, category: value }));
+                    setCategoryDropdownOpen(true);
+                  }}
+                  categoryDropdownOpen={categoryDropdownOpen}
+                  setCategoryDropdownOpen={setCategoryDropdownOpen}
+                  availableCategories={availableCategories}
+                  filteredCategories={filteredCategories}
+                  error={errors.category}
+                  onSelect={handleSelectCategory}
+                />
               )}
 
-              {/* Variant/Restriction (Optional) */}
-              {formData.scheme && formData.category && (
-                <div>
-                  <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                    Variant/Restriction <span className="text-muted-foreground text-xs">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="variant"
-                    value={formData.variant}
-                    onChange={handleChange}
-                    placeholder="e.g., All Sizes, Up to 5 Tonnes, Wheeled Only"
-                    className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                    data-testid="input-variant"
-                  />
-                  <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
-                    Common: {COMMON_VARIANTS.slice(0, 3).join(", ")}
-                  </p>
-                </div>
-              )}
-
-              {/* Certificate Number */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Certificate Number
-                </label>
-                <input
-                  type="text"
-                  name="certificateNumber"
-                  value={formData.certificateNumber}
-                  onChange={handleChange}
-                  placeholder="Enter certificate number"
-                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                  data-testid="input-certificate-number"
-                />
-              </div>
-
-              {/* Validity Period */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Validity Period (Months)
-                </label>
-                <input
-                  type="number"
-                  name="validityPeriodMonths"
-                  value={formData.validityPeriodMonths}
-                  onChange={handleChange}
-                  placeholder="e.g., 12, 36, 60"
-                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                  data-testid="input-validity-months"
-                />
-                <p className="text-xs text-muted-foreground dark:text-muted-foreground mt-1">
-                  Will auto-calculate expiry date from issue date
-                </p>
-              </div>
-
-              {/* Issue Date */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Issue Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  name="issueDate"
-                  value={formData.issueDate}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white ${
-                    errors.issueDate 
-                      ? 'border-red-300 focus:border-red-500' 
-                      : 'border-border dark:border-border focus:border-blue-500'
-                  }`}
-                  data-testid="input-issue-date"
-                />
-                {errors.issueDate && (
-                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.issueDate}</p>
-                )}
-              </div>
-
-              {/* Expiry Date */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Expiry Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  name="expiryDate"
-                  value={formData.expiryDate}
-                  onChange={handleChange}
-                  className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none bg-white dark:bg-muted text-foreground dark:text-white ${
-                    errors.expiryDate 
-                      ? 'border-red-300 focus:border-red-500' 
-                      : 'border-border dark:border-border focus:border-blue-500'
-                  }`}
-                  data-testid="input-expiry-date"
-                />
-                {errors.expiryDate && (
-                  <p className="text-red-600 dark:text-red-400 text-sm mt-1">{errors.expiryDate}</p>
-                )}
-              </div>
-
-              {/* Status */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Status
-                </label>
-                <select
-                  name="status"
-                  value={formData.status}
-                  onChange={handleChange}
-                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                  data-testid="select-status"
-                >
-                  <option value="Valid">Valid</option>
-                  <option value="Expired">Expired</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Revoked">Revoked</option>
-                </select>
-              </div>
-
-              {/* Document URL */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Document URL
-                </label>
-                <input
-                  type="url"
-                  name="documentUrl"
-                  value={formData.documentUrl}
-                  onChange={handleChange}
-                  placeholder="https://..."
-                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                  data-testid="input-document-url"
-                />
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
-                  Notes
-                </label>
-                <textarea
-                  name="notes"
-                  value={formData.notes}
-                  onChange={handleChange}
-                  rows={3}
-                  placeholder="Add any additional notes..."
-                  className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
-                  data-testid="input-notes"
-                />
-              </div>
+              <AddCertificationDetailsFields formData={formData} errors={errors} handleChange={handleChange} />
             </div>
 
-            <div className="flex flex-col gap-3 mt-8 pt-6 border-t border-border dark:border-border">
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="flex-1 px-6 py-3 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:bg-muted dark:hover:bg-muted rounded-xl font-semibold"
-                  data-testid="button-cancel"
-                >
-                  {addedCount > 0 ? "Done" : "Cancel"}
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleSubmit(e, false)}
-                  disabled={isSubmitting}
-                  className="flex-1 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-                  data-testid="button-submit"
-                >
-                  {isSubmitting ? "Adding..." : "Save & Close"}
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={(e) => handleSubmit(e, true)}
-                disabled={isSubmitting}
-                className="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                data-testid="button-add-another"
-              >
-                <Plus className="w-5 h-5" />
-                {isSubmitting ? "Adding..." : "Save & Add Another"}
-              </button>
-              <p className="text-xs text-center text-muted-foreground dark:text-muted-foreground">
-                Use "Save & Add Another" to quickly add multiple certifications for the same employee
-              </p>
-            </div>
+            <AddCertificationFooter
+              addedCount={addedCount}
+              isSubmitting={isSubmitting}
+              onCancel={handleClose}
+              onSubmit={handleSubmit}
+            />
           </form>
         </div>
       </div>
