@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
-import { getApiErrorMessage, parseDateOnly } from "@/components/requisitions/requisitionHelpers";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
+import { parseDateOnly } from "@/lib/utils";
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),

@@ -8,7 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BookOpen, Sparkles, Bug, Shield, TrendingUp, Calendar, Users, AlertCircle, CheckCircle2, Clock, Mail } from 'lucide-react';
 import { format } from 'date-fns';
-import { parseDateOnly } from "@/components/requisitions/requisitionHelpers";
+import { parseDateOnly } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
 
 interface ChangeLog {

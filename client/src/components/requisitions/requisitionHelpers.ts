@@ -1,4 +1,3 @@
-import { parseISO } from "date-fns";
 import { can, canCancelRequisition, isOpenRequisitionStatus } from "@shared/permissions";
 
 type ActionUser = { id: string; role?: string | null } | null | undefined;
@@ -69,15 +68,6 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   } catch {
     return match[1] || fallback;
   }
-}
-
-// Parse a date-only 'YYYY-MM-DD' (or ISO timestamp) without the UTC-midnight
-// shift that `new Date('YYYY-MM-DD')` causes.
-export function parseDateOnly(value: string | Date | null | undefined): Date | null {
-  if (!value) return null;
-  if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
-  const date = parseISO(value);
-  return isNaN(date.getTime()) ? null : date;
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string) {

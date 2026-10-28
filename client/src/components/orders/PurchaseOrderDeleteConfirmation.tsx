@@ -7,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import { Calendar, DollarSign, FileText, Package, Truck, User, AlertTriangle } from 'lucide-react';
 import type { PurchaseOrder } from '@shared/schema';
 import { format } from 'date-fns';
-import { parseDateOnly } from '@/components/requisitions/requisitionHelpers';
+import { parseDateOnly } from '@/lib/utils';
 
 interface PurchaseOrderDeleteConfirmationProps {
   isOpen: boolean;
