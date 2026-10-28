@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -25,7 +25,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { 
   Plus,
   Truck,
@@ -52,7 +52,10 @@ import {
   RefreshCw
 } from "lucide-react";
 import type { Vehicle, InsertVehicle } from "@shared/schema";
-import { format, differenceInDays, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { daysUntil, parseDateOnly } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 
 const vehicleFormSchema = z.object({
   registration: z.string().min(1, "Registration is required").max(20),
@@ -99,8 +102,21 @@ interface VehicleMotData {
   motTests: MotTest[];
 }
 
+// Shared by the stats cards and the list so both agree on "due today".
+function getDateStatus(dateStr: string | null): "expired" | "expiring-soon" | "ok" {
+  const diff = daysUntil(dateStr);
+  if (diff === null) return "ok";
+  if (diff < 0) return "expired";
+  if (diff <= 30) return "expiring-soon";
+  return "ok";
+}
+
 export default function FleetPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canEdit = can(user?.role, "editMasterData");
+  const canDelete = can(user?.role, "deleteMasterData");
+  const selectedVehicleIdRef = useRef<number | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
@@ -127,7 +143,7 @@ export default function FleetPage() {
       toast({ title: "Vehicle added", description: "New vehicle has been added to the fleet." });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to add vehicle", variant: "destructive" });
+      toast({ title: "Error", description: formatApiError(error, "Failed to add vehicle"), variant: "destructive" });
     }
   });
 
@@ -142,7 +158,7 @@ export default function FleetPage() {
       toast({ title: "Vehicle updated", description: "Vehicle details have been updated." });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to update vehicle", variant: "destructive" });
+      toast({ title: "Error", description: formatApiError(error, "Failed to update vehicle"), variant: "destructive" });
     }
   });
 
@@ -156,7 +172,7 @@ export default function FleetPage() {
       toast({ title: "Vehicle deleted", description: "Vehicle has been removed from the fleet." });
     },
     onError: (error: any) => {
-      toast({ title: "Error", description: error.message || "Failed to delete vehicle", variant: "destructive" });
+      toast({ title: "Error", description: formatApiError(error, "Failed to delete vehicle"), variant: "destructive" });
     }
   });
 
@@ -176,7 +192,7 @@ export default function FleetPage() {
       toast({ title: "MOT date updated", description: `${registration} — new expiry: ${motExpiry}` });
     },
     onError: (error: any, { registration }) => {
-      toast({ title: "Refresh failed", description: `${registration}: ${error.message}`, variant: "destructive" });
+      toast({ title: "Refresh failed", description: `${registration}: ${formatApiError(error, "DVSA lookup failed")}`, variant: "destructive" });
     },
     onSettled: (_, __, { id }) => {
       setRefreshingIds(prev => { const s = new Set(prev); s.delete(id); return s; });
@@ -190,7 +206,12 @@ export default function FleetPage() {
 
   // Handle opening the vehicle details drawer
   // Opens instantly with cached MOT data if available, otherwise shows basic vehicle data
+  // Responses for a vehicle that is no longer selected are ignored, so a slow
+  // lookup can't overwrite the drawer after the user switched vehicles.
+  const isStillSelected = (id: number) => selectedVehicleIdRef.current === id;
+
   const handleViewVehicleDetails = async (vehicle: Vehicle) => {
+    selectedVehicleIdRef.current = vehicle.id;
     setSelectedVehicle(vehicle);
     
     // Check if we have cached MOT data stored in the vehicle record
@@ -214,7 +235,7 @@ export default function FleetPage() {
       // Still fetch in background to check for updates (server handles smart refresh)
       apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`)
         .then(response => response.ok ? response.json() : null)
-        .then(data => { if (data) setVehicleMotData(data); })
+        .then(data => { if (data && isStillSelected(vehicle.id)) setVehicleMotData(data); })
         .catch(() => {}); // Silently fail - cached data is already displayed
     } else {
       // No cached data - show basic info and fetch
@@ -236,12 +257,12 @@ export default function FleetPage() {
         const response = await apiRequest('GET', `/api/vehicles/${vehicle.id}/mot-data`);
         if (response.ok) {
           const data = await response.json();
-          setVehicleMotData(data);
+          if (isStillSelected(vehicle.id)) setVehicleMotData(data);
         }
-      } catch (error: any) {
+      } catch {
         // Silently fail - basic info is already displayed
       } finally {
-        setIsLoadingMotData(false);
+        if (isStillSelected(vehicle.id)) setIsLoadingMotData(false);
       }
     }
   };
@@ -250,6 +271,7 @@ export default function FleetPage() {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && selectedVehicle) {
+        selectedVehicleIdRef.current = null;
         setSelectedVehicle(null);
         setVehicleMotData(null);
       }
@@ -259,26 +281,9 @@ export default function FleetPage() {
   }, [selectedVehicle]);
 
   const stats = useMemo(() => {
-    const today = new Date();
-    const thirtyDaysFromNow = new Date(today);
-    thirtyDaysFromNow.setDate(today.getDate() + 30);
-
-    const motExpired = vehicles.filter(v => {
-      if (!v.motDate) return false;
-      return parseISO(v.motDate) < today;
-    }).length;
-
-    const motDueSoon = vehicles.filter(v => {
-      if (!v.motDate) return false;
-      const motDate = parseISO(v.motDate);
-      return motDate >= today && motDate <= thirtyDaysFromNow;
-    }).length;
-
-    const serviceActions = vehicles.filter(v => {
-      if (!v.serviceDate) return false;
-      const serviceDate = parseISO(v.serviceDate);
-      return serviceDate <= thirtyDaysFromNow;
-    }).length;
+    const motExpired = vehicles.filter(v => getDateStatus(v.motDate) === "expired").length;
+    const motDueSoon = vehicles.filter(v => getDateStatus(v.motDate) === "expiring-soon").length;
+    const serviceActions = vehicles.filter(v => getDateStatus(v.serviceDate) !== "ok").length;
 
     return {
       total: vehicles.length,
@@ -327,8 +332,8 @@ export default function FleetPage() {
       } else if (sortField === "make") {
         comparison = (a.make || "").localeCompare(b.make || "");
       } else if (sortField === "motDate") {
-        const dateA = a.motDate ? parseISO(a.motDate).getTime() : 0;
-        const dateB = b.motDate ? parseISO(b.motDate).getTime() : 0;
+        const dateA = parseDateOnly(a.motDate)?.getTime() ?? 0;
+        const dateB = parseDateOnly(b.motDate)?.getTime() ?? 0;
         comparison = dateA - dateB;
       }
       return sortDirection === "asc" ? comparison : -comparison;
@@ -342,10 +347,12 @@ export default function FleetPage() {
           <Truck className="h-8 w-8 text-primary" />
           <h1 className="text-2xl font-bold">Fleet Management</h1>
         </div>
-        <Button onClick={() => setIsAddModalOpen(true)} data-testid="button-add-vehicle">
-          <Plus className="h-4 w-4 mr-2" />
-          Add Vehicle
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setIsAddModalOpen(true)} data-testid="button-add-vehicle">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Vehicle
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -418,13 +425,13 @@ export default function FleetPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {stats.motExpired > 0 && (
+          {canEdit && stats.motExpired > 0 && (
             <Button
               variant="outline"
               size="sm"
               className="border-red-300 text-red-700 hover:bg-red-50"
               onClick={() => {
-                const expired = vehicles.filter(v => v.motDate && differenceInDays(parseISO(v.motDate), new Date()) < 0 && v.status === 'active');
+                const expired = vehicles.filter(v => getDateStatus(v.motDate) === "expired" && v.status === 'active');
                 expired.forEach(v => handleRefreshMot(v));
               }}
               disabled={refreshingIds.size > 0}
@@ -471,10 +478,10 @@ export default function FleetPage() {
       ) : (
         <FleetList
           vehicles={sortedVehicles}
-          onEdit={setEditingVehicle}
-          onDelete={setDeleteConfirmId}
+          onEdit={canEdit ? setEditingVehicle : undefined}
+          onDelete={canDelete ? setDeleteConfirmId : undefined}
           onViewDetails={handleViewVehicleDetails}
-          onRefreshMot={handleRefreshMot}
+          onRefreshMot={canEdit ? handleRefreshMot : undefined}
           refreshingIds={refreshingIds}
           sortField={sortField}
           sortDirection={sortDirection}
@@ -522,6 +529,7 @@ export default function FleetPage() {
       <VehicleDetailDrawer
         isOpen={!!selectedVehicle}
         onClose={() => {
+          selectedVehicleIdRef.current = null;
           setSelectedVehicle(null);
           setVehicleMotData(null);
         }}
@@ -535,10 +543,10 @@ export default function FleetPage() {
 
 interface FleetListProps {
   vehicles: Vehicle[];
-  onEdit: (vehicle: Vehicle) => void;
-  onDelete: (id: number) => void;
+  onEdit?: (vehicle: Vehicle) => void;
+  onDelete?: (id: number) => void;
   onViewDetails: (vehicle: Vehicle) => void;
-  onRefreshMot: (vehicle: Vehicle) => void;
+  onRefreshMot?: (vehicle: Vehicle) => void;
   refreshingIds: Set<number>;
   sortField: SortField;
   sortDirection: SortDirection;
@@ -546,16 +554,6 @@ interface FleetListProps {
 }
 
 function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, refreshingIds, sortField, sortDirection, onSort }: FleetListProps) {
-  const today = new Date();
-
-  const getDateStatus = (dateStr: string | null): "expired" | "expiring-soon" | "ok" => {
-    if (!dateStr) return "ok";
-    const diff = differenceInDays(parseISO(dateStr), today);
-    if (diff < 0) return "expired";
-    if (diff <= 30) return "expiring-soon";
-    return "ok";
-  };
-
   const formatDateDisplay = (dateStr: string | null) => {
     if (!dateStr) return "-";
     return format(parseISO(dateStr), "dd/MM/yyyy");
@@ -641,7 +639,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                         }>
                           {formatDateDisplay(vehicle.motDate)}
                         </span>
-                        {getDateStatus(vehicle.motDate) === "expired" && (
+                        {onRefreshMot && getDateStatus(vehicle.motDate) === "expired" && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -670,22 +668,28 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                     </ResponsiveTableCell>
                     <ResponsiveTableCell essential className="text-right">
                       <ResponsiveTableActions className="justify-end">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onEdit(vehicle)}
-                          data-testid={`button-edit-${vehicle.id}`}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onDelete(vehicle.id)}
-                          data-testid={`button-delete-${vehicle.id}`}
-                        >
-                          <Trash2 className="h-4 w-4 text-red-500" />
-                        </Button>
+                        {onEdit && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => onEdit(vehicle)}
+                            aria-label={`Edit ${vehicle.registration}`}
+                            data-testid={`button-edit-${vehicle.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {onDelete && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => onDelete(vehicle.id)}
+                            aria-label={`Delete ${vehicle.registration}`}
+                            data-testid={`button-delete-${vehicle.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-red-500" />
+                          </Button>
+                        )}
                       </ResponsiveTableActions>
                     </ResponsiveTableCell>
                   </ResponsiveTableRow>
@@ -746,7 +750,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                             }>
                               {formatDateDisplay(vehicle.motDate)}
                             </span>
-                            {motStatus === "expired" && (
+                            {onRefreshMot && motStatus === "expired" && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -774,7 +778,9 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                         </div>
                       </div>
 
+                      {(onEdit || onDelete) && (
                       <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                        {onEdit && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -788,6 +794,8 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                           <Edit className="h-4 w-4 mr-1.5" />
                           Edit
                         </Button>
+                        )}
+                        {onDelete && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -801,7 +809,9 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
                           <Trash2 className="h-4 w-4 mr-1.5" />
                           Delete
                         </Button>
+                        )}
                       </div>
+                      )}
                     </div>
                   </MobileCardItem>
                 );
