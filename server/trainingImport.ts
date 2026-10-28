@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { db as Database } from "./db";
 import { employees, jobRoles, certificationTypes, employeeCertifications } from "@shared/schema";
+import { currentCompanyId } from "./companyContext";
 import {
   TRAINING_IMPORT_MAX_ROWS,
   buildCertificationName,
@@ -321,10 +322,14 @@ export async function runTrainingImport(
   request: TrainingImportRequest,
   today: string,
 ): Promise<TrainingImportSummary> {
+  // Imports only match and create employees of the active company.
+  const companyId = currentCompanyId();
   return database.transaction(async (tx) => {
+    const companyEmployeeIds = tx.select({ id: employees.id }).from(employees).where(eq(employees.companyId, companyId));
     const ctx: ImportContext = {
       today,
-      employees: await tx.select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName }).from(employees),
+      employees: await tx.select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName }).from(employees)
+        .where(eq(employees.companyId, companyId)),
       certificationTypes: await tx
         .select({ id: certificationTypes.id, scheme: certificationTypes.scheme, category: certificationTypes.category, variant: certificationTypes.variant })
         .from(certificationTypes)
@@ -339,7 +344,8 @@ export async function runTrainingImport(
           expiryDate: employeeCertifications.expiryDate,
           notes: employeeCertifications.notes,
         })
-        .from(employeeCertifications),
+        .from(employeeCertifications)
+        .where(inArray(employeeCertifications.employeeId, companyEmployeeIds)),
     };
 
     const { summary, writes } = planTrainingImport(request.rows, ctx, request);
@@ -362,7 +368,7 @@ export async function runTrainingImport(
       }
       const [created] = await tx
         .insert(employees)
-        .values({ firstName: ref.firstName, lastName: ref.lastName, jobRoleId, status: "active" })
+        .values({ companyId, firstName: ref.firstName, lastName: ref.lastName, jobRoleId, status: "active" })
         .returning({ id: employees.id });
       employeeIds.set(ref.newKey, created.id);
       return created.id;
@@ -385,7 +391,7 @@ export async function runTrainingImport(
         await tx
           .update(employeeCertifications)
           .set({ ...write.values, updatedAt: new Date() })
-          .where(eq(employeeCertifications.id, write.existingCertificationId));
+          .where(and(eq(employeeCertifications.id, write.existingCertificationId), inArray(employeeCertifications.employeeId, companyEmployeeIds)));
       } else {
         await tx.insert(employeeCertifications).values({
           employeeId: await resolveEmployee(write.employee),

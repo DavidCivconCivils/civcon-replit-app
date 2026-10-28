@@ -10,6 +10,9 @@ import { User as SelectUser } from "@shared/schema";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
 import rateLimit from "express-rate-limit";
+import type { RequestHandler } from "express";
+import { companyContextMiddleware, getUserCompanySummaries, getDefaultCompanyId, addUserToCompany } from "./companies";
+import { runWithCompany } from "./companyContext";
 
 declare global {
   namespace Express {
@@ -31,6 +34,9 @@ async function comparePasswords(supplied: string, stored: string) {
   const suppliedBuf = (await scryptAsync(supplied, salt, 64)) as Buffer;
   return timingSafeEqual(hashedBuf, suppliedBuf);
 }
+
+// Exposed so the WebSocket server can read the session (and its active company) on upgrade.
+export let sessionMiddleware: RequestHandler | undefined;
 
 export function setupAuth(app: Express) {
   // Validate JWT secret exists
@@ -69,10 +75,14 @@ export function setupAuth(app: Express) {
 
   app.set("trust proxy", 1);
   
-  app.use(session(sessionSettings));
+  sessionMiddleware = session(sessionSettings);
+  app.use(sessionMiddleware);
   
   app.use(passport.initialize());
   app.use(passport.session());
+
+  // Every authenticated request runs inside its active company's data scope.
+  app.use(companyContextMiddleware);
 
   passport.use(
     new LocalStrategy({ usernameField: 'email' }, async (email, password, done) => {
@@ -147,6 +157,10 @@ export function setupAuth(app: Express) {
         role: "requester", // Default role
       });
 
+      // Self-registered users start with access to the main company; admins can change this.
+      const defaultCompanyId = await getDefaultCompanyId();
+      if (defaultCompanyId) await addUserToCompany(user.id, defaultCompanyId);
+
       // Log the user in automatically
       req.login(user, (err) => {
         if (err) return next(err);
@@ -161,7 +175,7 @@ export function setupAuth(app: Express) {
   });
 
   app.post("/api/login", (req, res, next) => {
-    passport.authenticate("local", (err: any, user: any, info: any) => {
+    passport.authenticate("local", async (err: any, user: any, info: any) => {
       if (err) {
         console.error("Authentication error:", err);
         return next(err);
@@ -169,6 +183,34 @@ export function setupAuth(app: Express) {
 
       if (!user) {
         return res.status(401).json({ message: info?.message || "Authentication failed" });
+      }
+
+      // Work out which company this session is for before creating it.
+      let companies;
+      try {
+        companies = await getUserCompanySummaries(user.id);
+      } catch (error) {
+        return next(error);
+      }
+      if (companies.length === 0) {
+        return res.status(403).json({
+          code: "NO_COMPANY_ACCESS",
+          message: "Your account doesn't have access to any company. Please contact an administrator.",
+        });
+      }
+      const requestedCompanyId = req.body?.companyId !== undefined && req.body?.companyId !== null && req.body?.companyId !== ""
+        ? Number(req.body.companyId)
+        : undefined;
+      let activeCompany = companies[0];
+      if (requestedCompanyId !== undefined) {
+        const match = companies.find(c => c.id === requestedCompanyId);
+        if (!match) {
+          return res.status(403).json({
+            code: "COMPANY_ACCESS_DENIED",
+            message: "You don't have access to that company. Choose another company or contact an administrator.",
+          });
+        }
+        activeCompany = match;
       }
 
       // Regenerate session before login to prevent session fixation attacks
@@ -184,13 +226,15 @@ export function setupAuth(app: Express) {
             return next(err);
           }
 
+          req.session.activeCompanyId = activeCompany.id;
+
           // Update last login time and log the login event
           const loginTime = new Date();
           try {
             await storage.updateUser(user.id, { lastLoginAt: loginTime });
 
             // Log the login to system logs
-            await storage.createSystemLog({
+            await runWithCompany(activeCompany.id, () => storage.createSystemLog({
               userId: user.id,
               userName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
               userEmail: user.email,
@@ -202,14 +246,14 @@ export function setupAuth(app: Express) {
               },
               ipAddress: req.ip || 'unknown',
               userAgent: req.headers['user-agent'] || undefined
-            });
+            }));
           } catch (error) {
             console.error("Error updating last login time:", error);
           }
 
           // Don't send password back to client — include updated lastLoginAt
           const { password, ...userWithoutPassword } = { ...user, lastLoginAt: loginTime };
-          res.json(userWithoutPassword);
+          res.json({ ...userWithoutPassword, activeCompanyId: activeCompany.id });
         });
       });
     })(req, res, next);
