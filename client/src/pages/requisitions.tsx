@@ -1,44 +1,95 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation, useSearch } from "wouter";
-import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Requisition, Project, Supplier } from "@shared/schema";
+import { can, Capability } from "@shared/permissions";
 import RequisitionForm from "@/components/requisitions/RequisitionForm";
 import RequisitionPreview from "@/components/requisitions/RequisitionPreview";
 import RequisitionApprovalDialog from "@/components/requisitions/RequisitionApprovalDialog";
-import RequisitionEdit from "@/components/requisitions/RequisitionEdit";
 import RequisitionViewEditLightweight from "@/components/requisitions/RequisitionViewEditLightweight";
+import { RequisitionDesktopActions, RequisitionMobileActions, WorksTypeTag, getStageHighlight } from "@/components/requisitions/RequisitionRowActions";
+import { getApiErrorMessage, getRequisitionActions, triggerBlobDownload } from "@/components/requisitions/requisitionHelpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PerformanceBadge } from "@/components/ui/performance-badge";
-import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
-import { Plus, Search, Eye, Edit, Printer, FileText, Mail, XCircle, CheckCircle, ArrowLeft, MoreVertical, Filter } from "lucide-react";
+import { Plus, Search, FileText, XCircle, CheckCircle, ArrowLeft, Filter } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 
-const statusTabLabels: Record<string, string> = {
-  all: "All",
-  pending: "Pending",
-  awaiting_fc: "Awaiting FC",
-  ready_for_po: "Awaiting Finance",
-  approved: "Processed",
-  rejected: "Rejected",
-  cancelled: "Cancelled",
+type StatusCounts = {
+  pending: number;
+  contracts_approved: number;
+  financial_controller_approved: number;
+  approved: number;
+  processed?: number;
+  rejected: number;
+  cancelled: number;
+  all: number;
 };
+
+type StatusTab = {
+  value: string;
+  label: string;
+  status?: string;
+  count: (c: StatusCounts) => number;
+  activeBadge: string;
+  capability?: Capability;
+};
+
+const STATUS_TABS: StatusTab[] = [
+  { value: "all", label: "All", count: (c) => c.all, activeBadge: "bg-muted text-foreground" },
+  { value: "pending", label: "Pending", status: "pending", count: (c) => c.pending, activeBadge: "bg-amber-100 text-amber-700", capability: "approveContracts" },
+  { value: "awaiting_fc", label: "Awaiting FC", status: "contracts_approved", count: (c) => c.contracts_approved, activeBadge: "bg-blue-100 text-blue-700", capability: "approveFinancialController" },
+  { value: "ready_for_po", label: "Awaiting Finance", status: "financial_controller_approved", count: (c) => c.financial_controller_approved, activeBadge: "bg-indigo-100 text-indigo-700", capability: "approveFinal" },
+  { value: "processed", label: "Processed", status: "processed", count: (c) => c.processed ?? c.approved, activeBadge: "bg-emerald-100 text-emerald-700" },
+  { value: "rejected", label: "Rejected", status: "rejected", count: (c) => c.rejected, activeBadge: "bg-red-100 text-red-700" },
+  { value: "cancelled", label: "Cancelled", status: "cancelled", count: (c) => c.cancelled, activeBadge: "bg-muted text-muted-foreground" },
+];
+
+const EMPTY_COUNTS: StatusCounts = {
+  pending: 0,
+  contracts_approved: 0,
+  financial_controller_approved: 0,
+  approved: 0,
+  rejected: 0,
+  cancelled: 0,
+  all: 0,
+};
+
+const WORKS_TYPE_LABELS: Record<string, string> = { normal_works: "Normal Works", ce: "CE" };
+
+// Color-coded left border for quick visual scanning
+function getStatusBorderClass(status: string) {
+  switch (status.toLowerCase()) {
+    case "pending":
+      return "border-l-4 border-l-amber-400";
+    case "contracts_approved":
+      return "border-l-4 border-l-blue-400";
+    case "financial_controller_approved":
+      return "border-l-4 border-l-indigo-400";
+    case "approved":
+    case "processed":
+      return "border-l-4 border-l-emerald-400";
+    case "rejected":
+    case "denied":
+      return "border-l-4 border-l-red-400";
+    case "cancelled":
+      return "border-l-4 border-l-slate-300";
+    default:
+      return "";
+  }
+}
 
 function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -65,19 +116,20 @@ export default function Requisitions() {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 50;
-  
+
   const [selectedRequisition, setSelectedRequisition] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
-  const [showApprovalDialog, setShowApprovalDialog] = useState(false);
   const [requisitionToCancel, setRequisitionToCancel] = useState<Requisition | null>(null);
-  const [requisitionToApprove, setRequisitionToApprove] = useState<number | null>(null);
+  const [approvalTarget, setApprovalTarget] = useState<{ id: number; reject: boolean } | null>(null);
   const [projectFilter, setProjectFilter] = useState<string | null>(null);
   const [worksTypeFilter, setWorksTypeFilter] = useState<string>("all");
   const [editingRequisition, setEditingRequisition] = useState<number | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
+
+  const visibleTabs = STATUS_TABS.filter((t) => !t.capability || can(user?.role, t.capability));
 
   // Active-filter awareness for the "clear filters" affordances + chips.
   const hasActiveFilters =
@@ -99,75 +151,48 @@ export default function Requisitions() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Reset page when tab changes
+  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTab, projectFilter]);
+  }, [activeTab, projectFilter, worksTypeFilter]);
 
   // Check URL params
   useEffect(() => {
     const searchParams = new URLSearchParams(search);
-    
-    // Check if we should show the form
-    if (searchParams.has('new') && searchParams.get('new') === 'true') {
+
+    if (searchParams.get('new') === 'true') {
       setShowForm(true);
-      // Clear the query parameter
       setLocation('/requisitions', { replace: true });
     }
-    
-    // Check if a status filter is specified
-    if (searchParams.has('status')) {
-      const status = searchParams.get('status');
-      if (status === 'pending' || status === 'approved' || status === 'rejected' || status === 'all') {
-        setActiveTab(status);
+
+    const status = searchParams.get('status');
+    if (status) {
+      const tab = status === 'approved' ? 'processed' : status;
+      if (STATUS_TABS.some((t) => t.value === tab)) {
+        setActiveTab(tab);
       }
     }
-    
-    // Check if a project filter is specified
-    if (searchParams.has('projectId')) {
-      setProjectFilter(searchParams.get('projectId'));
-    } else {
-      setProjectFilter(null);
-    }
+
+    setProjectFilter(searchParams.get('projectId'));
   }, [search, setLocation]);
 
   // Build query parameters for pagination
   const queryParams = new URLSearchParams();
   queryParams.set('page', currentPage.toString());
   queryParams.set('pageSize', pageSize.toString());
-  if (activeTab !== 'all') {
-    const statusMap: Record<string, string> = {
-      'pending': 'pending',
-      'awaiting_fc': 'contracts_approved',
-      'ready_for_po': 'financial_controller_approved',
-      'approved': 'approved',
-      'rejected': 'rejected',
-      'cancelled': 'cancelled'
-    };
-    queryParams.set('status', statusMap[activeTab]);
-  }
-  if (projectFilter) {
-    queryParams.set('projectId', projectFilter);
-  }
-  if (debouncedSearchTerm) {
-    queryParams.set('search', debouncedSearchTerm);
-  }
+  const tabStatus = STATUS_TABS.find((t) => t.value === activeTab)?.status;
+  if (tabStatus) queryParams.set('status', tabStatus);
+  if (projectFilter) queryParams.set('projectId', projectFilter);
+  if (debouncedSearchTerm) queryParams.set('search', debouncedSearchTerm);
+  if (worksTypeFilter !== 'all') queryParams.set('worksType', worksTypeFilter);
 
   // Paginated requisitions with server-side filtering
   const { data: requisitionsData, isLoading } = useQuery<{
     requisitions: Requisition[];
     totalCount: number;
-    statusCounts: {
-      pending: number;
-      contracts_approved: number;
-      financial_controller_approved: number;
-      approved: number;
-      rejected: number;
-      cancelled: number;
-      all: number;
-    };
+    statusCounts: StatusCounts;
   }>({
-    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm],
+    queryKey: ['/api/requisitions', currentPage, activeTab, projectFilter, debouncedSearchTerm, worksTypeFilter],
     queryFn: async () => {
       const response = await apiRequest('GET', `/api/requisitions?${queryParams.toString()}`);
       return await response.json();
@@ -181,12 +206,6 @@ export default function Requisitions() {
     refetchOnReconnect: true,
   });
 
-  // Smart auto-refresh with balanced performance (2 minutes)
-  useAutoRefresh({
-    queryKey: ['/api/requisitions', String(currentPage), activeTab, projectFilter ?? "", debouncedSearchTerm],
-    interval: 2 * 60 * 1000 // 2 minutes - balanced updates with good performance
-  });
-
   const tagWorksTypeMutation = useMutation({
     mutationFn: ({ id, worksType }: { id: number; worksType: string | null }) =>
       apiRequest('PATCH', `/api/requisitions/${id}/works-type`, { worksType }),
@@ -194,43 +213,32 @@ export default function Requisitions() {
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
       toast({ title: "Works type updated" });
     },
-    onError: () => toast({ title: "Failed to update works type", variant: "destructive" }),
+    onError: (error: Error) =>
+      toast({ title: "Failed to update works type", description: getApiErrorMessage(error, ""), variant: "destructive" }),
   });
 
-  const allRequisitions = requisitionsData?.requisitions || [];
-  const requisitions = worksTypeFilter === "all"
-    ? allRequisitions
-    : allRequisitions.filter((r: any) => r.worksType === worksTypeFilter);
+  const requisitions = requisitionsData?.requisitions || [];
   const totalCount = requisitionsData?.totalCount || 0;
-  const statusCounts = requisitionsData?.statusCounts || {
-    pending: 0,
-    contracts_approved: 0,
-    financial_controller_approved: 0,
-    approved: 0,
-    rejected: 0,
-    cancelled: 0,
-    all: 0
-  };
+  const statusCounts = requisitionsData?.statusCounts || EMPTY_COUNTS;
   const totalPages = Math.ceil(totalCount / pageSize);
-  
+
   // Long-term caching for static data that rarely changes
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
-    staleTime: 15 * 60 * 1000, // 15 minutes - projects change infrequently
-    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    staleTime: 15 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
   });
 
   const { data: suppliers = [] } = useQuery<Supplier[]>({
     queryKey: ['/api/suppliers'],
-    staleTime: 15 * 60 * 1000, // 15 minutes - suppliers change infrequently  
-    gcTime: 30 * 60 * 1000, // 30 minutes in memory
+    staleTime: 15 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
   });
 
-  // Mutation for cancelling requisitions
   const cancelRequisitionMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await apiRequest("PUT", `/api/requisitions/${id}/status`, { status: "cancelled" });
@@ -248,49 +256,28 @@ export default function Requisitions() {
     onError: (error: Error) => {
       toast({
         title: "Error cancelling requisition",
-        description: error.message,
+        description: getApiErrorMessage(error, "The requisition could not be cancelled."),
         variant: "destructive",
       });
     }
   });
 
-  // Optimized requisition details with smart caching
   const { data: requisitionDetails, isLoading: isLoadingDetails } = useQuery<any>({
-    queryKey: ['/api/requisitions', selectedRequisition],
+    queryKey: ['/api/requisitions', selectedRequisition, 'with-items'],
     queryFn: async () => {
-      if (!selectedRequisition) return null;
-      console.log("Fetching details for requisition ID:", selectedRequisition);
-      
-      // Fetch requisition data and items in parallel using apiRequest
       const [requisitionResponse, itemsResponse] = await Promise.all([
         apiRequest('GET', `/api/requisitions/${selectedRequisition}`),
         apiRequest('GET', `/api/requisitions/${selectedRequisition}/items`)
       ]);
-      
       const requisitionData = await requisitionResponse.json();
       const itemsData = await itemsResponse.json();
-      
-      // Combine requisition data with items
-      const combined = {
-        ...requisitionData,
-        items: itemsData
-      };
-      
-      console.log("Received combined requisition data with items:", combined);
-      return combined;
+      return { ...requisitionData, items: itemsData };
     },
     enabled: selectedRequisition !== null
   });
 
-  // No longer needed - server-side filtering handles this
-
-  const handleShowForm = () => {
-    setShowForm(true);
-  };
-
-  const handleCloseForm = () => {
-    setShowForm(false);
-  };
+  const handleShowForm = () => setShowForm(true);
+  const handleCloseForm = () => setShowForm(false);
 
   const handlePreviewRequisition = (id: number) => {
     setSelectedRequisition(id);
@@ -302,7 +289,6 @@ export default function Requisitions() {
     setSelectedRequisition(null);
   };
 
-  // Email requisition mutation
   const emailRequisitionMutation = useMutation({
     mutationFn: async (requisitionId: number) => {
       const res = await apiRequest("POST", `/api/requisitions/${requisitionId}/email`);
@@ -318,93 +304,64 @@ export default function Requisitions() {
     onError: (error: Error) => {
       toast({
         title: "Failed to queue email",
-        description: error.message || "There was an error queuing the email. Please try again.",
+        description: getApiErrorMessage(error, "There was an error queuing the email. Please try again."),
         variant: "destructive"
       });
     }
   });
+  const emailPendingId = emailRequisitionMutation.isPending ? emailRequisitionMutation.variables ?? null : null;
 
   const handleExportPdf = async () => {
     if (!selectedRequisition) return;
-    
     try {
-      // Call the PDF export endpoint and trigger a download using apiRequest
       const response = await apiRequest('GET', `/api/requisitions/${selectedRequisition}/pdf`);
-      const blob = await response.blob();
-      
-      // Create a download link for the blob
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = `requisition-${selectedRequisition}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      
+      triggerBlobDownload(await response.blob(), `requisition-${selectedRequisition}.pdf`);
       toast({
         title: "PDF exported",
         description: "The requisition PDF has been downloaded.",
       });
     } catch (error) {
-      console.error('PDF export error:', error);
       toast({
         title: "PDF Generation Failed",
-        description: error instanceof Error ? error.message : "Unknown error occurred",
+        description: getApiErrorMessage(error, "Unknown error occurred"),
         variant: "destructive"
       });
     }
   };
-  
+
   const handleEmailRequisition = () => {
-    if (selectedRequisition) {
+    if (selectedRequisition && !emailRequisitionMutation.isPending) {
       emailRequisitionMutation.mutate(selectedRequisition);
     }
   };
-  
-  const handleEditRequisition = (id: number) => {
-    // Open edit dialog instead of creation form
-    setEditingRequisition(id);
-  };
-  
-  const handleApproveRequisition = (id: number) => {
-    setRequisitionToApprove(id);
-    setShowApprovalDialog(true);
-  };
-  
-  const handleCloseApprovalDialog = () => {
-    setShowApprovalDialog(false);
-    setRequisitionToApprove(null);
-  };
 
-  // Get the filtered project details if filtering by project
+  const rowHandlers = {
+    onView: handlePreviewRequisition,
+    onApprove: (id: number) => setApprovalTarget({ id, reject: false }),
+    onReject: (id: number) => setApprovalTarget({ id, reject: true }),
+    onEdit: (id: number) => setEditingRequisition(id),
+    onEmail: (id: number) => {
+      if (!emailRequisitionMutation.isPending) emailRequisitionMutation.mutate(id);
+    },
+    onCancel: (req: Requisition) => {
+      setRequisitionToCancel(req);
+      setShowCancelDialog(true);
+    },
+    emailPendingId,
+  };
+  const handleTagWorksType = (id: number, worksType: string | null) => tagWorksTypeMutation.mutate({ id, worksType });
+
   const filteredProject = projectFilter ? projects.find(p => p.id === parseInt(projectFilter)) : null;
+  const projectName = (id: number | null) => projects.find(p => p.id === id)?.name || `Project ${id}`;
+  const supplierName = (id: number | null, fallback: string) => suppliers.find(s => s.id === id)?.name || fallback;
 
-  // Get color-coded left border class based on status for quick visual scanning
-  const getStatusBorderClass = (status: string) => {
-    const normalizedStatus = status.toLowerCase();
-    switch (normalizedStatus) {
-      case 'pending':
-        return 'border-l-4 border-l-amber-400';
-      case 'contracts_approved':
-        return 'border-l-4 border-l-blue-400';
-      case 'financial_controller_approved':
-        return 'border-l-4 border-l-indigo-400';
-      case 'approved':
-        return 'border-l-4 border-l-emerald-400';
-      case 'rejected':
-      case 'denied':
-        return 'border-l-4 border-l-red-400';
-      case 'cancelled':
-        return 'border-l-4 border-l-slate-300';
-      default:
-        return '';
-    }
+  const countBadge = (tab: StatusTab, className: string) => {
+    const count = tab.count(statusCounts);
+    return count > 0 ? <span className={className}>{count}</span> : null;
   };
 
   return (
     <div className="space-y-5">
-      {/* Enhanced Page Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-4 min-w-0">
           {filteredProject && (
@@ -442,8 +399,8 @@ export default function Requisitions() {
             )}
           </div>
         </div>
-        <Button 
-          className="shrink-0 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg px-5 py-2.5 font-medium" 
+        <Button
+          className="shrink-0 flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md hover:shadow-lg px-5 py-2.5 font-medium"
           onClick={handleShowForm}
         >
           <Plus className="h-4 w-4" />
@@ -451,114 +408,35 @@ export default function Requisitions() {
           <span className="sm:hidden">New</span>
         </Button>
       </div>
-      
+
       {showForm ? (
         <RequisitionForm onSuccess={handleCloseForm} />
       ) : (
         <>
-          {/* Tabs for filtering by status */}
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            {/* Desktop Filters - Refined Design */}
+            {/* Desktop Filters */}
             <div className="hidden md:block bg-card rounded-xl shadow-sm border border-border p-5">
               <div className="flex flex-wrap justify-between items-center gap-x-6 gap-y-3">
                 <TabsList className="bg-muted/80 p-1 rounded-lg gap-1 h-auto flex-wrap">
-                  <TabsTrigger 
-                    value="all" 
-                    data-testid="tab-all"
-                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                  >
-                    All
-                    {statusCounts.all > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground px-1.5">
-                        {statusCounts.all}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                  {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
-                    <TabsTrigger 
-                      value="pending" 
-                      data-testid="tab-pending"
-                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                    >
-                      Pending
-                      {statusCounts.pending > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-700 px-1.5">
-                          {statusCounts.pending}
-                        </span>
-                      )}
-                    </TabsTrigger>
-                  )}
-                  {(user?.role === 'admin' || user?.role === 'financial_controller') && (
+                  {visibleTabs.map((tab) => (
                     <TabsTrigger
-                      value="awaiting_fc"
-                      data-testid="tab-awaiting-fc"
+                      key={tab.value}
+                      value={tab.value}
+                      data-testid={`tab-${tab.value.replace(/_/g, '-')}`}
                       className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
                     >
-                      Awaiting FC
-                      {statusCounts.contracts_approved > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700 px-1.5">
-                          {statusCounts.contracts_approved}
-                        </span>
-                      )}
+                      {tab.label}
+                      {countBadge(tab, `ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full text-xs font-semibold px-1.5 ${tab.activeBadge}`)}
                     </TabsTrigger>
-                  )}
-                  {(user?.role === 'admin' || user?.role === 'finance') && (
-                    <TabsTrigger
-                      value="ready_for_po"
-                      data-testid="tab-ready-for-po"
-                      className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                    >
-                      Awaiting Finance
-                      {statusCounts.financial_controller_approved > 0 && (
-                        <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 px-1.5">
-                          {statusCounts.financial_controller_approved}
-                        </span>
-                      )}
-                    </TabsTrigger>
-                  )}
-                  <TabsTrigger 
-                    value="approved" 
-                    data-testid="tab-approved"
-                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                  >
-                    Processed
-                    {statusCounts.approved > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-emerald-100 text-xs font-semibold text-emerald-700 px-1.5">
-                        {statusCounts.approved}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="rejected" 
-                    data-testid="tab-rejected"
-                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                  >
-                    Rejected
-                    {statusCounts.rejected > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-100 text-xs font-semibold text-red-700 px-1.5">
-                        {statusCounts.rejected}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="cancelled" 
-                    data-testid="tab-cancelled"
-                    className="data-[state=active]:bg-card data-[state=active]:shadow-sm px-4 py-2 rounded-md font-medium"
-                  >
-                    Cancelled
-                    {statusCounts.cancelled > 0 && (
-                      <span className="ml-2 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground px-1.5">
-                        {statusCounts.cancelled}
-                      </span>
-                    )}
-                  </TabsTrigger>
+                  ))}
                 </TabsList>
-                
+
                 <div className="flex items-center gap-3">
                   <div className="relative w-72">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search by REQ number, project..."
+                      placeholder="Search by REQ number..."
+                      aria-label="Search requisitions"
                       className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
@@ -566,6 +444,7 @@ export default function Requisitions() {
                     />
                   </div>
                   <select
+                    aria-label="Filter by works type"
                     value={worksTypeFilter}
                     onChange={(e) => setWorksTypeFilter(e.target.value)}
                     className="h-10 rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-card focus:border-blue-300 focus:outline-none"
@@ -583,135 +462,67 @@ export default function Requisitions() {
               <div className="flex items-center justify-between gap-3">
                 <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                   <SheetTrigger asChild>
-                    <Button 
-                      variant="outline" 
+                    <Button
+                      variant="outline"
                       className="flex items-center gap-2 border-border bg-muted hover:bg-muted"
                       data-testid="button-mobile-filters"
                     >
                       <Filter className="h-4 w-4 text-muted-foreground" />
                       <span className="font-medium">Filters</span>
-                      {activeTab !== 'all' && (
+                      {(activeTab !== 'all' || worksTypeFilter !== 'all') && (
                         <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-blue-600 text-xs font-semibold text-white px-1.5">
-                          1
+                          {(activeTab !== 'all' ? 1 : 0) + (worksTypeFilter !== 'all' ? 1 : 0)}
                         </span>
                       )}
                     </Button>
                   </SheetTrigger>
-                  <SheetContent side="bottom" className="h-[80vh]">
+                  <SheetContent side="bottom" className="h-[80vh] overflow-y-auto">
                     <SheetHeader>
                       <SheetTitle>Filter Requisitions</SheetTitle>
                     </SheetHeader>
-                    <div className="mt-6 space-y-4">
+                    <div className="mt-6 space-y-6">
                       <div>
                         <Label className="text-sm font-semibold text-foreground mb-3 block">Status</Label>
                         <div className="space-y-2">
-                          <Button
-                            variant={activeTab === 'all' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'all' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                            onClick={() => { setActiveTab('all'); setMobileFiltersOpen(false); }}
-                            data-testid="button-filter-all"
-                          >
-                            <span className="font-medium">All</span>
-                            {statusCounts.all > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-muted text-foreground'}`}>
-                                {statusCounts.all}
-                              </span>
-                            )}
-                          </Button>
-                          {(user?.role === 'admin' || user?.role === 'contracts_manager') && (
-                            <Button
-                              variant={activeTab === 'pending' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'pending' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                              onClick={() => { setActiveTab('pending'); setMobileFiltersOpen(false); }}
-                              data-testid="button-filter-pending"
-                            >
-                              <span className="font-medium">Pending</span>
-                              {statusCounts.pending > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'pending' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
-                                  {statusCounts.pending}
-                                </span>
-                              )}
-                            </Button>
-                          )}
-                          {(user?.role === 'admin' || user?.role === 'financial_controller') && (
-                            <Button
-                              variant={activeTab === 'awaiting_fc' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'awaiting_fc' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                              onClick={() => { setActiveTab('awaiting_fc'); setMobileFiltersOpen(false); }}
-                              data-testid="button-filter-awaiting-fc"
-                            >
-                              <span className="font-medium">Awaiting FC</span>
-                              {statusCounts.contracts_approved > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'awaiting_fc' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}`}>
-                                  {statusCounts.contracts_approved}
-                                </span>
-                              )}
-                            </Button>
-                          )}
-                          {(user?.role === 'admin' || user?.role === 'finance') && (
-                            <Button
-                              variant={activeTab === 'ready_for_po' ? 'default' : 'outline'}
-                              className={`w-full justify-between h-12 ${activeTab === 'ready_for_po' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                              onClick={() => { setActiveTab('ready_for_po'); setMobileFiltersOpen(false); }}
-                              data-testid="button-filter-ready-for-po"
-                            >
-                              <span className="font-medium">Awaiting Finance</span>
-                              {statusCounts.financial_controller_approved > 0 && (
-                                <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'ready_for_po' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'}`}>
-                                  {statusCounts.financial_controller_approved}
-                                </span>
-                              )}
-                            </Button>
-                          )}
-                          <Button
-                            variant={activeTab === 'approved' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'approved' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                            onClick={() => { setActiveTab('approved'); setMobileFiltersOpen(false); }}
-                            data-testid="button-filter-approved"
-                          >
-                            <span className="font-medium">Processed</span>
-                            {statusCounts.approved > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'approved' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'}`}>
-                                {statusCounts.approved}
-                              </span>
-                            )}
-                          </Button>
-                          <Button
-                            variant={activeTab === 'rejected' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'rejected' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                            onClick={() => { setActiveTab('rejected'); setMobileFiltersOpen(false); }}
-                            data-testid="button-filter-rejected"
-                          >
-                            <span className="font-medium">Rejected</span>
-                            {statusCounts.rejected > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'rejected' ? 'bg-white/20 text-white' : 'bg-red-100 text-red-700'}`}>
-                                {statusCounts.rejected}
-                              </span>
-                            )}
-                          </Button>
-                          <Button
-                            variant={activeTab === 'cancelled' ? 'default' : 'outline'}
-                            className={`w-full justify-between h-12 ${activeTab === 'cancelled' ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
-                            onClick={() => { setActiveTab('cancelled'); setMobileFiltersOpen(false); }}
-                            data-testid="button-filter-cancelled"
-                          >
-                            <span className="font-medium">Cancelled</span>
-                            {statusCounts.cancelled > 0 && (
-                              <span className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${activeTab === 'cancelled' ? 'bg-white/20 text-white' : 'bg-muted text-muted-foreground'}`}>
-                                {statusCounts.cancelled}
-                              </span>
-                            )}
-                          </Button>
+                          {visibleTabs.map((tab) => {
+                            const active = activeTab === tab.value;
+                            return (
+                              <Button
+                                key={tab.value}
+                                variant={active ? 'default' : 'outline'}
+                                className={`w-full justify-between h-12 ${active ? 'bg-blue-600 hover:bg-blue-700' : 'border-border hover:bg-muted'}`}
+                                onClick={() => { setActiveTab(tab.value); setMobileFiltersOpen(false); }}
+                                data-testid={`button-filter-${tab.value.replace(/_/g, '-')}`}
+                              >
+                                <span className="font-medium">{tab.label}</span>
+                                {countBadge(tab, `inline-flex h-6 min-w-[24px] items-center justify-center rounded-full text-xs font-semibold px-2 ${active ? 'bg-white/20 text-white' : tab.activeBadge}`)}
+                              </Button>
+                            );
+                          })}
                         </div>
+                      </div>
+                      <div>
+                        <Label htmlFor="mobile-works-type" className="text-sm font-semibold text-foreground mb-3 block">Works Type</Label>
+                        <select
+                          id="mobile-works-type"
+                          value={worksTypeFilter}
+                          onChange={(e) => setWorksTypeFilter(e.target.value)}
+                          className="h-12 w-full rounded-lg border border-border bg-muted px-3 text-sm text-foreground focus:bg-card focus:border-blue-300 focus:outline-none"
+                        >
+                          <option value="all">All Works Types</option>
+                          <option value="normal_works">Normal Works</option>
+                          <option value="ce">CE</option>
+                        </select>
                       </div>
                     </div>
                   </SheetContent>
                 </Sheet>
-                
+
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input 
-                    placeholder="Search REQ#..." 
+                  <Input
+                    placeholder="Search REQ#..."
+                    aria-label="Search requisitions"
                     className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -727,7 +538,7 @@ export default function Requisitions() {
                   <span className="text-xs font-medium text-muted-foreground">Filters:</span>
                   {activeTab !== "all" && (
                     <FilterChip
-                      label={statusTabLabels[activeTab] ?? activeTab}
+                      label={STATUS_TABS.find((t) => t.value === activeTab)?.label ?? activeTab}
                       onRemove={() => setActiveTab("all")}
                     />
                   )}
@@ -742,7 +553,7 @@ export default function Requisitions() {
                   )}
                   {worksTypeFilter !== "all" && (
                     <FilterChip
-                      label={`Works: ${worksTypeFilter}`}
+                      label={`Works: ${WORKS_TYPE_LABELS[worksTypeFilter] ?? worksTypeFilter}`}
                       onRemove={() => setWorksTypeFilter("all")}
                     />
                   )}
@@ -760,16 +571,14 @@ export default function Requisitions() {
               <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
                 {isLoading ? (
                   <>
-                    {/* Desktop skeleton */}
                     <div className="hidden sm:block p-4">
                       <LoadingTableRows rowCount={8} columnCount={6} />
                     </div>
-                    {/* Mobile skeleton */}
                     <div className="block sm:hidden p-4">
                       <LoadingCardGrid cardCount={4} />
                     </div>
                   </>
-                ) : requisitions && requisitions.length > 0 ? (
+                ) : requisitions.length > 0 ? (
                   <>
                     {/* Desktop Table */}
                     <div className="hidden sm:block">
@@ -789,28 +598,15 @@ export default function Requisitions() {
                         </ResponsiveTableHeader>
                         <ResponsiveTableBody>
                           {requisitions.map((req) => {
-                            const { bg, text } = getStatusColor(req.status);
                             const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-                            const borderClass = getStatusBorderClass(req.status);
+                            const actions = getRequisitionActions(req, user);
                             return (
-                              <ResponsiveTableRow key={req.id} className={`${borderClass} hover:bg-muted/50`}>
+                              <ResponsiveTableRow key={req.id} className={`${getStatusBorderClass(req.status)} hover:bg-muted/50`}>
                                 <ResponsiveTableCell essential className="font-semibold font-mono text-foreground text-truncate-responsive">{req.requisitionNumber}</ResponsiveTableCell>
-                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive min-w-[160px] max-w-[240px]">{projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive min-w-[140px] max-w-[220px]">{suppliers.find(s => s.id === req.supplierId)?.name || `Supplier ${req.supplierId}`}</ResponsiveTableCell>
-                                <ResponsiveTableCell hideOnMobile onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-                                  <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                      <button className="cursor-pointer hover:opacity-80 transition-opacity">
-                                        <WorksTypeBadge worksType={(req as any).worksType} />
-                                      </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start">
-                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
-                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
+                                <ResponsiveTableCell essential className="text-foreground text-truncate-responsive min-w-[160px] max-w-[240px]">{projectName(req.projectId)}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile className="text-muted-foreground text-truncate-responsive min-w-[140px] max-w-[220px]">{supplierName(req.supplierId, `Supplier ${req.supplierId}`)}</ResponsiveTableCell>
+                                <ResponsiveTableCell hideOnMobile>
+                                  <WorksTypeTag req={req} canTag={actions.canTagWorksType} onTag={handleTagWorksType} />
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell hideOnMobile className="text-muted-foreground whitespace-nowrap">{formatDate(req.requestDate)}</ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="font-semibold text-foreground">{formatCurrency(parseFloat(req.totalAmount.toString()))}</ResponsiveTableCell>
@@ -826,188 +622,7 @@ export default function Requisitions() {
                                 </ResponsiveTableCell>
                                 <ResponsiveTableCell essential className="text-right action-column-fixed">
                                   <ResponsiveTableActions>
-                                    <TooltipProvider>
-                                      {/* Primary Action: View Details (always visible) */}
-                                      <Tooltip>
-                                        <TooltipTrigger asChild>
-                                          <Button 
-                                            variant="ghost" 
-                                            size="icon" 
-                                            className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
-                                            onClick={() => handlePreviewRequisition(req.id)}
-                                            data-testid={`button-preview-${req.id}`}
-                                          >
-                                            <Eye size={16} />
-                                          </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>View Details</TooltipContent>
-                                      </Tooltip>
-
-                                      {/* Context-aware approval actions (visible for pending items) */}
-                                      {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
-                                        <>
-                                          <Tooltip>
-                                            <TooltipTrigger asChild>
-                                              <Button 
-                                                variant="ghost" 
-                                                size="icon" 
-                                                className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                                                onClick={() => handleApproveRequisition(req.id)}
-                                                data-testid={`button-approve-${req.id}`}
-                                              >
-                                                <CheckCircle size={16} />
-                                              </Button>
-                                            </TooltipTrigger>
-                                            <TooltipContent>Approve Requisition</TooltipContent>
-                                          </Tooltip>
-                                        </>
-                                      )}
-
-                                      {/* Financial Controller review for contracts_approved items */}
-                                      {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <Button
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-8 w-8 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg"
-                                              onClick={() => handleApproveRequisition(req.id)}
-                                              data-testid={`button-fc-approve-${req.id}`}
-                                            >
-                                              <CheckCircle size={16} />
-                                            </Button>
-                                          </TooltipTrigger>
-                                          <TooltipContent>Financial Controller Approval</TooltipContent>
-                                        </Tooltip>
-                                      )}
-
-                                      {/* Finance approval for financial_controller_approved items */}
-                                      {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <Button
-                                              variant="ghost"
-                                              size="icon"
-                                              className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                                              onClick={() => handleApproveRequisition(req.id)}
-                                              data-testid={`button-final-approve-${req.id}`}
-                                            >
-                                              <CheckCircle size={16} />
-                                            </Button>
-                                          </TooltipTrigger>
-                                          <TooltipContent>Final Approval - Create PO</TooltipContent>
-                                        </Tooltip>
-                                      )}
-
-                                      {/* Secondary Actions: Dropdown Menu */}
-                                      <DropdownMenu>
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <DropdownMenuTrigger asChild>
-                                              <Button 
-                                                variant="ghost" 
-                                                size="icon" 
-                                                className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
-                                                data-testid={`button-actions-${req.id}`}
-                                              >
-                                                <MoreVertical size={16} />
-                                              </Button>
-                                            </DropdownMenuTrigger>
-                                          </TooltipTrigger>
-                                          <TooltipContent>More Actions</TooltipContent>
-                                        </Tooltip>
-                                        <DropdownMenuContent align="end" className="w-48">
-                                          {/* Edit action */}
-                                          {(
-                                            user?.role === "admin" || 
-                                            (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance"))
-                                          ) && (
-                                            <DropdownMenuItem onClick={() => handleEditRequisition(req.id)}>
-                                              <Edit size={14} className="mr-2" />
-                                              Edit Requisition
-                                            </DropdownMenuItem>
-                                          )}
-
-                                          {/* Email action */}
-                                          {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
-                                            <DropdownMenuItem onClick={() => {
-                                              setSelectedRequisition(req.id);
-                                              emailRequisitionMutation.mutate(req.id);
-                                            }}>
-                                              <Mail size={14} className="mr-2" />
-                                              Email Requisition
-                                            </DropdownMenuItem>
-                                          )}
-
-                                          {/* Separator before destructive actions */}
-                                          {((req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin")) ||
-                                            (req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin")) ||
-                                            (req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller") ||
-                                            (req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin"))) && (
-                                            <DropdownMenuSeparator />
-                                          )}
-
-                                          {/* Deny/Reject actions */}
-                                          {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
-                                            <DropdownMenuItem 
-                                              className="text-destructive focus:text-destructive"
-                                              onClick={() => {
-                                                setRequisitionToApprove(req.id);
-                                                setShowApprovalDialog(true);
-                                              }}
-                                              data-testid={`button-deny-${req.id}`}
-                                            >
-                                              <XCircle size={14} className="mr-2" />
-                                              Deny Requisition
-                                            </DropdownMenuItem>
-                                          )}
-
-                                          {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
-                                            <DropdownMenuItem
-                                              className="text-destructive focus:text-destructive"
-                                              onClick={() => {
-                                                setRequisitionToApprove(req.id);
-                                                setShowApprovalDialog(true);
-                                              }}
-                                              data-testid={`button-fc-deny-${req.id}`}
-                                            >
-                                              <XCircle size={14} className="mr-2" />
-                                              Deny Requisition
-                                            </DropdownMenuItem>
-                                          )}
-
-                                          {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                            <DropdownMenuItem
-                                              className="text-destructive focus:text-destructive"
-                                              onClick={() => {
-                                                setRequisitionToApprove(req.id);
-                                                setShowApprovalDialog(true);
-                                              }}
-                                              data-testid={`button-final-deny-${req.id}`}
-                                            >
-                                              <XCircle size={14} className="mr-2" />
-                                              Deny Requisition
-                                            </DropdownMenuItem>
-                                          )}
-
-                                          {/* Cancel action */}
-                                          {req.status.toLowerCase() === "pending" && (
-                                            req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin"
-                                          ) && (
-                                            <DropdownMenuItem 
-                                              className="text-destructive focus:text-destructive"
-                                              onClick={() => {
-                                                setRequisitionToCancel(req);
-                                                setShowCancelDialog(true);
-                                              }}
-                                            >
-                                              <XCircle size={14} className="mr-2" />
-                                              Cancel Requisition
-                                            </DropdownMenuItem>
-                                          )}
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    </TooltipProvider>
+                                    <RequisitionDesktopActions req={req} actions={actions} {...rowHandlers} />
                                   </ResponsiveTableActions>
                                 </ResponsiveTableCell>
                               </ResponsiveTableRow>
@@ -1021,59 +636,36 @@ export default function Requisitions() {
                     <MobileCardList>
                       {requisitions.map((req) => {
                         const performance = req.createdAt && req.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-                        const borderClass = getStatusBorderClass(req.status);
-                        const needsContractsApproval = req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin");
-                        const needsFcApproval = req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller";
-                        const needsFinanceApproval = req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin");
-                        const needsAction = needsContractsApproval || needsFcApproval || needsFinanceApproval;
-                        const actionCardClass = needsContractsApproval
-                          ? "ring-2 ring-amber-400 border-amber-300 bg-amber-50/30"
-                          : needsFcApproval
-                            ? "ring-2 ring-indigo-400 border-indigo-300 bg-indigo-50/30"
-                            : needsFinanceApproval
-                            ? "ring-2 ring-blue-400 border-blue-300 bg-blue-50/30"
-                            : "bg-card border-border";
+                        const actions = getRequisitionActions(req, user);
+                        const highlight = getStageHighlight(actions.approvalStage);
                         return (
-                          <MobileCardItem key={req.id} onClick={() => handlePreviewRequisition(req.id)} className={`${borderClass} ${actionCardClass} rounded-xl shadow-sm border`}>
+                          <MobileCardItem
+                            key={req.id}
+                            onClick={() => handlePreviewRequisition(req.id)}
+                            className={`${getStatusBorderClass(req.status)} ${highlight?.card ?? "bg-card border-border"} rounded-xl shadow-sm border`}
+                          >
                             <div className="space-y-3">
-                              {/* Action needed banner for cards requiring approval */}
-                              {needsAction && (
-                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${needsContractsApproval ? 'bg-amber-500 text-white' : needsFcApproval ? 'bg-indigo-500 text-white' : 'bg-blue-500 text-white'}`}>
+                              {highlight && (
+                                <div className={`-mx-4 -mt-4 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-t-xl ${highlight.bannerClass}`}>
                                   <CheckCircle className="h-3.5 w-3.5" />
-                                  {needsContractsApproval ? 'Awaiting Your Approval' : needsFcApproval ? 'Awaiting Your Review' : 'Ready for Final Approval'}
+                                  {highlight.banner}
                                 </div>
                               )}
                               <div className="flex justify-between items-start">
                                 <div>
                                   <p className="text-sm font-semibold font-mono text-foreground">{req.requisitionNumber}</p>
-                                  <p className="text-xs text-muted-foreground mt-0.5">
-                                    {projects.find(p => p.id === req.projectId)?.name || `Project ${req.projectId}`}
-                                  </p>
+                                  <p className="text-xs text-muted-foreground mt-0.5">{projectName(req.projectId)}</p>
                                 </div>
                                 <div className="flex flex-col items-end gap-1">
                                   <StatusBadge status={req.status} variant="compact" />
-                                  <div onClick={(e) => e.stopPropagation()}>
-                                    <DropdownMenu>
-                                      <DropdownMenuTrigger asChild>
-                                        <button className="cursor-pointer hover:opacity-80 transition-opacity">
-                                          <WorksTypeBadge worksType={(req as any).worksType} />
-                                        </button>
-                                      </DropdownMenuTrigger>
-                                      <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'normal_works' })}>Normal Works</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: 'ce' })}>CE</DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem onClick={() => tagWorksTypeMutation.mutate({ id: req.id, worksType: null })}>Clear</DropdownMenuItem>
-                                      </DropdownMenuContent>
-                                    </DropdownMenu>
-                                  </div>
+                                  <WorksTypeTag req={req} canTag={actions.canTagWorksType} onTag={handleTagWorksType} align="end" />
                                 </div>
                               </div>
 
                               <div className="grid grid-cols-2 gap-3 text-xs">
                                 <div>
                                   <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Supplier</p>
-                                  <p className="truncate text-foreground mt-0.5">{suppliers.find(s => s.id === req.supplierId)?.name || 'Unknown'}</p>
+                                  <p className="truncate text-foreground mt-0.5">{supplierName(req.supplierId, 'Unknown')}</p>
                                 </div>
                                 <div>
                                   <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Total</p>
@@ -1091,155 +683,13 @@ export default function Requisitions() {
                                 )}
                               </div>
 
-                              {/* Quick actions row - hide when approval buttons are shown to avoid clutter */}
-                              {!needsAction && (
-                                <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                                  <Button 
-                                    variant="outline" 
-                                    size="sm" 
-                                    className="h-10 px-3 text-blue-600 border-blue-200 hover:bg-blue-50 rounded-lg font-medium"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handlePreviewRequisition(req.id);
-                                    }}
-                                  >
-                                    <Eye className="h-4 w-4 mr-1.5" />
-                                    View
-                                  </Button>
-                                  {(
-                                    user?.role === "admin" || 
-                                    (req.status.toLowerCase() === "pending" && (req.requestedById === user?.id || user?.role === "finance" || user?.role === "contracts_manager"))
-                                  ) && (
-                                    <Button 
-                                      variant="outline" 
-                                      size="sm" 
-                                      className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleEditRequisition(req.id);
-                                      }}
-                                    >
-                                      <Edit className="h-4 w-4 mr-1.5" />
-                                      Edit
-                                    </Button>
-                                  )}
-                                  {(req.requestedById === user?.id || user?.role === "finance" || user?.role === "admin" || user?.role === "contracts_manager") && (
-                                    <Button 
-                                      variant="outline" 
-                                      size="sm" 
-                                      className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSelectedRequisition(req.id);
-                                        emailRequisitionMutation.mutate(req.id);
-                                      }}
-                                    >
-                                      <Mail className="h-4 w-4 mr-1.5" />
-                                      Email
-                                    </Button>
-                                  )}
-                                </div>
-                              )}
-                              
-                              {/* Prominent approval actions for pending requisitions - Contracts Manager / Admin */}
-                              {req.status.toLowerCase() === "pending" && (user?.role === "contracts_manager" || user?.role === "admin") && (
-                                <div className="flex gap-3 pt-3 border-t border-amber-200 mt-2">
-                                  <Button 
-                                    variant="default"
-                                    className="flex-1 h-14 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold rounded-xl shadow-md active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleApproveRequisition(req.id);
-                                    }}
-                                    data-testid={`button-mobile-approve-${req.id}`}
-                                  >
-                                    <CheckCircle className="h-5 w-5 mr-2" />
-                                    Approve
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    className="flex-1 h-14 border-2 border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 text-base font-semibold rounded-xl active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRequisitionToApprove(req.id);
-                                      setShowApprovalDialog(true);
-                                    }}
-                                    data-testid={`button-mobile-deny-${req.id}`}
-                                  >
-                                    <XCircle className="h-5 w-5 mr-2" />
-                                    Deny
-                                  </Button>
-                                </div>
-                              )}
-                              
-                              {/* Prominent review actions for contracts_approved requisitions - Financial Controller (note + send to finance) */}
-                              {req.status.toLowerCase() === "contracts_approved" && user?.role === "financial_controller" && (
-                                <div className="flex gap-3 pt-3 border-t border-indigo-200 mt-2">
-                                  <Button
-                                    variant="default"
-                                    className="flex-1 h-14 bg-indigo-600 hover:bg-indigo-700 text-white text-base font-semibold rounded-xl shadow-md active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleApproveRequisition(req.id);
-                                    }}
-                                    data-testid={`button-mobile-fc-approve-${req.id}`}
-                                  >
-                                    <CheckCircle className="h-5 w-5 mr-2" />
-                                    Approve & Add Note
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    className="flex-1 h-14 border-2 border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 text-base font-semibold rounded-xl active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRequisitionToApprove(req.id);
-                                      setShowApprovalDialog(true);
-                                    }}
-                                    data-testid={`button-mobile-fc-deny-${req.id}`}
-                                  >
-                                    <XCircle className="h-5 w-5 mr-2" />
-                                    Deny
-                                  </Button>
-                                </div>
-                              )}
-
-                              {/* Prominent approval actions for financial_controller_approved requisitions - Finance / Admin (Final approval + PO) */}
-                              {req.status.toLowerCase() === "financial_controller_approved" && (user?.role === "finance" || user?.role === "admin") && (
-                                <div className="flex gap-3 pt-3 border-t border-blue-200 mt-2">
-                                  <Button
-                                    variant="default"
-                                    className="flex-1 h-14 bg-emerald-600 hover:bg-emerald-700 text-white text-base font-semibold rounded-xl shadow-md active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleApproveRequisition(req.id);
-                                    }}
-                                    data-testid={`button-mobile-final-approve-${req.id}`}
-                                  >
-                                    <CheckCircle className="h-5 w-5 mr-2" />
-                                    Approve & Create PO
-                                  </Button>
-                                  <Button
-                                    variant="outline"
-                                    className="flex-1 h-14 border-2 border-red-300 text-red-600 hover:bg-red-50 hover:border-red-400 text-base font-semibold rounded-xl active:scale-95 transition-transform"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setRequisitionToApprove(req.id);
-                                      setShowApprovalDialog(true);
-                                    }}
-                                    data-testid={`button-mobile-final-deny-${req.id}`}
-                                  >
-                                    <XCircle className="h-5 w-5 mr-2" />
-                                    Deny
-                                  </Button>
-                                </div>
-                              )}
+                              <RequisitionMobileActions req={req} actions={actions} {...rowHandlers} />
                             </div>
                           </MobileCardItem>
                         );
                       })}
                     </MobileCardList>
 
-                    {/* Pagination Controls */}
                     {totalPages > 1 && (
                       <div className="flex items-center justify-between px-5 py-4 border-t border-border bg-muted/50">
                         <div className="text-sm text-muted-foreground">
@@ -1291,7 +741,6 @@ export default function Requisitions() {
                   />
                 )}
 
-                {/* Results count when showing all on one page */}
                 {totalCount > 0 && totalPages <= 1 && (
                   <div className="text-sm text-muted-foreground px-5 py-3 border-t border-border bg-muted/50">
                     Showing all <span className="font-medium text-foreground">{totalCount}</span> requisitions
@@ -1300,8 +749,7 @@ export default function Requisitions() {
               </div>
             </TabsContent>
           </Tabs>
-          
-          {/* Requisition Preview Dialog */}
+
           <Dialog open={isPreviewOpen} onOpenChange={handleClosePreview}>
             <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
               <DialogHeader>
@@ -1313,8 +761,8 @@ export default function Requisitions() {
                   <p className="mt-2 text-muted-foreground">Loading details...</p>
                 </div>
               ) : requisitionDetails ? (
-                <RequisitionPreview 
-                  requisition={requisitionDetails} 
+                <RequisitionPreview
+                  requisition={requisitionDetails}
                   onExportPdf={handleExportPdf}
                   onEmail={handleEmailRequisition}
                 />
@@ -1323,8 +771,7 @@ export default function Requisitions() {
               )}
             </DialogContent>
           </Dialog>
-          
-          {/* Cancel Requisition Dialog */}
+
           <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
             <DialogContent>
               <DialogHeader>
@@ -1333,22 +780,22 @@ export default function Requisitions() {
                   Are you sure you want to cancel this requisition? This action cannot be undone.
                 </DialogDescription>
               </DialogHeader>
-              
+
               {requisitionToCancel && (
                 <div className="py-4">
                   <p className="text-sm font-semibold">Requisition Details:</p>
                   <div className="mt-2 space-y-1 text-sm">
                     <p>Requisition #: <span className="font-mono">{requisitionToCancel.requisitionNumber}</span></p>
-                    <p>Project: {projects.find(p => p.id === requisitionToCancel.projectId)?.name || `Project ${requisitionToCancel.projectId}`}</p>
-                    <p>Supplier: {suppliers.find(s => s.id === requisitionToCancel.supplierId)?.name || `Supplier ${requisitionToCancel.supplierId}`}</p>
+                    <p>Project: {projectName(requisitionToCancel.projectId)}</p>
+                    <p>Supplier: {supplierName(requisitionToCancel.supplierId, `Supplier ${requisitionToCancel.supplierId}`)}</p>
                     <p>Total: {formatCurrency(parseFloat(requisitionToCancel.totalAmount.toString()))}</p>
                   </div>
                 </div>
               )}
-              
+
               <DialogFooter className="gap-2 sm:gap-0">
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setShowCancelDialog(false);
                     setRequisitionToCancel(null);
@@ -1356,8 +803,8 @@ export default function Requisitions() {
                 >
                   No, Keep it
                 </Button>
-                <Button 
-                  variant="destructive" 
+                <Button
+                  variant="destructive"
                   onClick={() => requisitionToCancel && cancelRequisitionMutation.mutate(requisitionToCancel.id)}
                   disabled={cancelRequisitionMutation.isPending}
                 >
@@ -1373,24 +820,23 @@ export default function Requisitions() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-          
-          {/* Approval Dialog */}
-          <RequisitionApprovalDialog 
-            isOpen={showApprovalDialog} 
-            onClose={handleCloseApprovalDialog} 
-            requisitionId={requisitionToApprove} 
+
+          <RequisitionApprovalDialog
+            isOpen={approvalTarget !== null}
+            onClose={() => setApprovalTarget(null)}
+            requisitionId={approvalTarget?.id ?? null}
+            startWithReject={approvalTarget?.reject}
           />
 
-          {/* Requisition Edit Dialog */}
           <Dialog open={!!editingRequisition} onOpenChange={() => setEditingRequisition(null)}>
             <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Edit Requisition</DialogTitle>
               </DialogHeader>
               {editingRequisition && (
-                <RequisitionViewEditLightweight 
-                  requisitionId={editingRequisition} 
-                  onClose={() => setEditingRequisition(null)} 
+                <RequisitionViewEditLightweight
+                  requisitionId={editingRequisition}
+                  onClose={() => setEditingRequisition(null)}
                   allowEdit={true}
                 />
               )}
