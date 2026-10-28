@@ -2,7 +2,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
-import { Printer, FileDown, Mail } from "lucide-react";
+import { FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 
 interface PurchaseOrderPreviewProps {

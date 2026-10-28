@@ -1,7 +1,7 @@
 import { formatCurrency, formatDate } from "@/lib/utils";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Printer, FileDown, Mail } from "lucide-react";
+import { FileDown, Mail } from "lucide-react";
 import { User } from "@shared/schema";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 

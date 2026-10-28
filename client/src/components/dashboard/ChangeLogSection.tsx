@@ -6,22 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { 
-  BookOpen, 
-  Sparkles, 
-  Bug, 
-  Shield, 
-  TrendingUp, 
-  Calendar,
-  Users,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Bell,
-  ExternalLink,
-  Mail
-} from 'lucide-react';
-import { apiRequest } from '@/lib/queryClient';
+import { BookOpen, Sparkles, Bug, Shield, TrendingUp, Calendar, Users, AlertCircle, CheckCircle2, Clock, Mail } from 'lucide-react';
 import { format } from 'date-fns';
 import { parseDateOnly } from "@/components/requisitions/requisitionHelpers";
 import { useToast } from '@/hooks/use-toast';

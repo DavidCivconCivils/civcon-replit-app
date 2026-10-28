@@ -1,4 +1,4 @@
-import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX, Eye } from "lucide-react";
+import { Mail, Clock, MailX, Eye } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
