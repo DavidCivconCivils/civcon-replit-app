@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,10 @@ import { AlertTriangle, MapPin, Truck, FileText, Zap, CheckCircle, XCircle, Chev
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Project, Supplier, SupplierDepot } from "@shared/schema";
+import { formatCurrency } from "@/lib/utils";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
+
+const MAX_EMERGENCY_COST = 25000;
 
 interface EmergencyBreakdownWizardProps {
   isOpen: boolean;
@@ -89,12 +93,12 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
         title: "Emergency PO Created",
         description: `${data.epoNumber} has been generated and sent to the supplier.`,
       });
-      handleClose();
+      resetAndClose();
     },
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create emergency PO",
+        description: getApiErrorMessage(error, "Failed to create emergency PO"),
         variant: "destructive",
       });
     },
@@ -108,7 +112,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
     .filter(s => s.status === 'active' && s.categories?.includes('Plant Maintenance'))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const handleClose = () => {
+  const resetAndClose = () => {
     setStep(1);
     setProjectId("");
     setPlantAsset("");
@@ -120,8 +124,24 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
     onClose();
   };
 
+  // Ignore close requests while the PO is being created so the result isn't lost.
+  const handleClose = () => {
+    if (!createEmergencyPoMutation.isPending) resetAndClose();
+  };
+
+  const costValue = parseFloat(estimatedCost);
+  const costError = estimatedCost === ""
+    ? null
+    : !Number.isFinite(costValue) || costValue <= 0
+      ? "Enter a cost greater than £0."
+      : costValue > MAX_EMERGENCY_COST
+        ? `Emergency POs are limited to ${formatCurrency(MAX_EMERGENCY_COST)}. Raise a normal requisition instead.`
+        : null;
+  const isCostValid = estimatedCost !== "" && costError === null;
+
   const handleSubmit = () => {
-    if (!projectId || !supplierId || !plantAsset || !breakdownDescription || !estimatedCost || !confirmationChecked) {
+    if (createEmergencyPoMutation.isPending) return;
+    if (!projectId || !supplierId || !plantAsset.trim() || !breakdownDescription.trim() || !isCostValid || !confirmationChecked) {
       toast({
         title: "Missing Information",
         description: "Please complete all required fields",
@@ -141,9 +161,9 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
     });
   };
 
-  const canProceedStep1 = projectId && plantAsset;
+  const canProceedStep1 = projectId && plantAsset.trim();
   const canProceedStep2 = supplierId;
-  const canProceedStep3 = breakdownDescription && estimatedCost && confirmationChecked;
+  const canProceedStep3 = breakdownDescription.trim() && isCostValid && confirmationChecked;
 
   const selectedProject = activeProjects.find(p => p.id.toString() === projectId);
   const selectedSupplier = plantMaintenanceSuppliers.find(s => s.id.toString() === supplierId);
@@ -345,12 +365,20 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
                 <Input
                   id="cost"
                   type="number"
+                  min="0.01"
+                  max={MAX_EMERGENCY_COST}
+                  step="0.01"
                   value={estimatedCost}
                   onChange={(e) => setEstimatedCost(e.target.value)}
                   placeholder="0.00"
                   className="h-12 pl-8"
+                  aria-invalid={costError !== null}
+                  aria-describedby="cost-help"
                 />
               </div>
+              <p id="cost-help" className={`text-xs ${costError ? "text-destructive" : "text-muted-foreground"}`}>
+                {costError ?? `Up to ${formatCurrency(MAX_EMERGENCY_COST)}.`}
+              </p>
             </div>
 
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
@@ -392,7 +420,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Estimated Cost:</span>
-                <span className="font-medium">£{parseFloat(estimatedCost || '0').toFixed(2)}</span>
+                <span className="font-medium">{formatCurrency(Number.isFinite(costValue) ? costValue : 0)}</span>
               </div>
             </div>
 
@@ -410,6 +438,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose }: EmergencyB
             <Button
               variant="outline"
               onClick={() => setStep(step - 1)}
+              disabled={createEmergencyPoMutation.isPending}
               className="flex-1 h-12"
             >
               <ChevronLeft className="h-4 w-4 mr-2" />
