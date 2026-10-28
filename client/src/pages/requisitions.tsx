@@ -435,7 +435,7 @@ export default function Requisitions() {
                   <div className="relative w-72">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search by REQ number..."
+                      placeholder="Search REQ number, project, supplier or requester..."
                       aria-label="Search requisitions"
                       className="pl-10 bg-muted border-border focus:bg-card focus:border-blue-300 rounded-lg"
                       value={searchTerm}
