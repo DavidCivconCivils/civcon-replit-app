@@ -1,4 +1,4 @@
-CREATE TABLE "change_logs" (
+CREATE TABLE IF NOT EXISTS "change_logs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"version" varchar(50) NOT NULL,
 	"type" varchar(50) NOT NULL,
@@ -15,7 +15,7 @@ CREATE TABLE "change_logs" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "email_logs" (
+CREATE TABLE IF NOT EXISTS "email_logs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" varchar,
 	"to" varchar(255) NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE "email_logs" (
 	"queue_id" integer
 );
 --> statement-breakpoint
-CREATE TABLE "email_queue" (
+CREATE TABLE IF NOT EXISTS "email_queue" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"to" varchar(255) NOT NULL,
 	"cc" varchar(500),
@@ -57,7 +57,7 @@ CREATE TABLE "email_queue" (
 	"entity_id" integer
 );
 --> statement-breakpoint
-CREATE TABLE "email_tracking" (
+CREATE TABLE IF NOT EXISTS "email_tracking" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"email_log_id" integer NOT NULL,
 	"tracking_token" varchar(100) NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE "email_tracking" (
 	"timestamp" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "error_logs" (
+CREATE TABLE IF NOT EXISTS "error_logs" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" varchar,
 	"user_email" varchar,
@@ -83,7 +83,7 @@ CREATE TABLE "error_logs" (
 	"timestamp" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "notifications" (
+CREATE TABLE IF NOT EXISTS "notifications" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" text NOT NULL,
 	"type" varchar(50) NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE "notifications" (
 	"read_at" timestamp
 );
 --> statement-breakpoint
-CREATE TABLE "project_delivery_addresses" (
+CREATE TABLE IF NOT EXISTS "project_delivery_addresses" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"project_id" integer NOT NULL,
 	"name" varchar(255) NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE "project_delivery_addresses" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "project_preferred_suppliers" (
+CREATE TABLE IF NOT EXISTS "project_preferred_suppliers" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"project_id" integer NOT NULL,
 	"supplier_id" integer NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE "project_preferred_suppliers" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "projects" (
+CREATE TABLE IF NOT EXISTS "projects" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" varchar(255) NOT NULL,
 	"contract_number" varchar(50) NOT NULL,
@@ -143,7 +143,7 @@ CREATE TABLE "projects" (
 	CONSTRAINT "projects_contract_number_unique" UNIQUE("contract_number")
 );
 --> statement-breakpoint
-CREATE TABLE "purchase_order_audit_trail" (
+CREATE TABLE IF NOT EXISTS "purchase_order_audit_trail" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"purchase_order_id" integer,
 	"po_number" varchar(50) NOT NULL,
@@ -158,7 +158,7 @@ CREATE TABLE "purchase_order_audit_trail" (
 	"metadata" jsonb
 );
 --> statement-breakpoint
-CREATE TABLE "purchase_orders" (
+CREATE TABLE IF NOT EXISTS "purchase_orders" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"po_number" varchar(50) NOT NULL,
 	"requisition_id" integer NOT NULL,
@@ -172,7 +172,7 @@ CREATE TABLE "purchase_orders" (
 	CONSTRAINT "purchase_orders_po_number_unique" UNIQUE("po_number")
 );
 --> statement-breakpoint
-CREATE TABLE "quickbooks_sync" (
+CREATE TABLE IF NOT EXISTS "quickbooks_sync" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"entity_type" varchar(50) NOT NULL,
 	"entity_id" integer NOT NULL,
@@ -184,7 +184,7 @@ CREATE TABLE "quickbooks_sync" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "quickbooks_tokens" (
+CREATE TABLE IF NOT EXISTS "quickbooks_tokens" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"access_token" text NOT NULL,
 	"refresh_token" text NOT NULL,
@@ -194,7 +194,7 @@ CREATE TABLE "quickbooks_tokens" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "requisition_items" (
+CREATE TABLE IF NOT EXISTS "requisition_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"requisition_id" integer NOT NULL,
 	"description" text NOT NULL,
@@ -206,7 +206,7 @@ CREATE TABLE "requisition_items" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "requisitions" (
+CREATE TABLE IF NOT EXISTS "requisitions" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"requisition_number" varchar(50) NOT NULL,
 	"project_id" integer NOT NULL,
@@ -231,13 +231,13 @@ CREATE TABLE "requisitions" (
 	CONSTRAINT "requisitions_requisition_number_unique" UNIQUE("requisition_number")
 );
 --> statement-breakpoint
-CREATE TABLE "sessions" (
+CREATE TABLE IF NOT EXISTS "sessions" (
 	"sid" varchar PRIMARY KEY NOT NULL,
 	"sess" jsonb NOT NULL,
 	"expire" timestamp NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "subcontractor_certifications" (
+CREATE TABLE IF NOT EXISTS "subcontractor_certifications" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"subcontractor_id" integer NOT NULL,
 	"certification_name" varchar(255) NOT NULL,
@@ -247,7 +247,7 @@ CREATE TABLE "subcontractor_certifications" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "subcontractors" (
+CREATE TABLE IF NOT EXISTS "subcontractors" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" varchar(255) NOT NULL,
 	"contact_person" varchar(255),
@@ -264,7 +264,7 @@ CREATE TABLE "subcontractors" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "supplier_audit_trail" (
+CREATE TABLE IF NOT EXISTS "supplier_audit_trail" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"supplier_id" integer NOT NULL,
 	"user_id" text NOT NULL,
@@ -278,7 +278,7 @@ CREATE TABLE "supplier_audit_trail" (
 	"timestamp" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "supplier_depots" (
+CREATE TABLE IF NOT EXISTS "supplier_depots" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"supplier_id" integer NOT NULL,
 	"name" varchar(255) NOT NULL,
@@ -291,7 +291,7 @@ CREATE TABLE "supplier_depots" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "supplier_items" (
+CREATE TABLE IF NOT EXISTS "supplier_items" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"supplier_id" integer NOT NULL,
 	"item_name" varchar(255) NOT NULL,
@@ -303,7 +303,7 @@ CREATE TABLE "supplier_items" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "suppliers" (
+CREATE TABLE IF NOT EXISTS "suppliers" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"name" varchar(255) NOT NULL,
 	"address" text NOT NULL,
@@ -318,14 +318,14 @@ CREATE TABLE "suppliers" (
 	"updated_at" timestamp DEFAULT now()
 );
 --> statement-breakpoint
-CREATE TABLE "user_change_log_reads" (
+CREATE TABLE IF NOT EXISTS "user_change_log_reads" (
 	"user_id" varchar NOT NULL,
 	"change_log_id" integer NOT NULL,
 	"read_at" timestamp DEFAULT now(),
 	CONSTRAINT "user_change_log_reads_user_id_change_log_id_pk" PRIMARY KEY("user_id","change_log_id")
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
+CREATE TABLE IF NOT EXISTS "users" (
 	"id" varchar PRIMARY KEY NOT NULL,
 	"email" varchar NOT NULL,
 	"password" varchar(255) NOT NULL,
@@ -339,35 +339,159 @@ CREATE TABLE "users" (
 	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
-ALTER TABLE "change_logs" ADD CONSTRAINT "change_logs_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_sent_by_users_id_fk" FOREIGN KEY ("sent_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_queue_id_email_queue_id_fk" FOREIGN KEY ("queue_id") REFERENCES "public"."email_queue"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "email_queue" ADD CONSTRAINT "email_queue_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "email_tracking" ADD CONSTRAINT "email_tracking_email_log_id_email_logs_id_fk" FOREIGN KEY ("email_log_id") REFERENCES "public"."email_logs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "error_logs" ADD CONSTRAINT "error_logs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "project_delivery_addresses" ADD CONSTRAINT "project_delivery_addresses_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "project_preferred_suppliers" ADD CONSTRAINT "project_preferred_suppliers_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "project_preferred_suppliers" ADD CONSTRAINT "project_preferred_suppliers_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "projects" ADD CONSTRAINT "projects_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchase_order_audit_trail" ADD CONSTRAINT "purchase_order_audit_trail_performed_by_users_id_fk" FOREIGN KEY ("performed_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_requisition_id_requisitions_id_fk" FOREIGN KEY ("requisition_id") REFERENCES "public"."requisitions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_approved_by_id_users_id_fk" FOREIGN KEY ("approved_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisition_items" ADD CONSTRAINT "requisition_items_requisition_id_requisitions_id_fk" FOREIGN KEY ("requisition_id") REFERENCES "public"."requisitions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_supplier_depot_id_supplier_depots_id_fk" FOREIGN KEY ("supplier_depot_id") REFERENCES "public"."supplier_depots"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_project_delivery_address_id_project_delivery_addresses_id_fk" FOREIGN KEY ("project_delivery_address_id") REFERENCES "public"."project_delivery_addresses"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_requested_by_id_users_id_fk" FOREIGN KEY ("requested_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_contracts_approved_by_id_users_id_fk" FOREIGN KEY ("contracts_approved_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "subcontractor_certifications" ADD CONSTRAINT "subcontractor_certifications_subcontractor_id_subcontractors_id_fk" FOREIGN KEY ("subcontractor_id") REFERENCES "public"."subcontractors"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "supplier_audit_trail" ADD CONSTRAINT "supplier_audit_trail_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "supplier_audit_trail" ADD CONSTRAINT "supplier_audit_trail_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "supplier_depots" ADD CONSTRAINT "supplier_depots_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "supplier_items" ADD CONSTRAINT "supplier_items_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "suppliers" ADD CONSTRAINT "suppliers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "suppliers" ADD CONSTRAINT "suppliers_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_change_log_reads" ADD CONSTRAINT "user_change_log_reads_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_change_log_reads" ADD CONSTRAINT "user_change_log_reads_change_log_id_change_logs_id_fk" FOREIGN KEY ("change_log_id") REFERENCES "public"."change_logs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "IDX_session_expire" ON "sessions" USING btree ("expire");
+DO $$ BEGIN
+  ALTER TABLE "change_logs" ADD CONSTRAINT "change_logs_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_sent_by_users_id_fk" FOREIGN KEY ("sent_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "email_logs" ADD CONSTRAINT "email_logs_queue_id_email_queue_id_fk" FOREIGN KEY ("queue_id") REFERENCES "public"."email_queue"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "email_queue" ADD CONSTRAINT "email_queue_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "email_tracking" ADD CONSTRAINT "email_tracking_email_log_id_email_logs_id_fk" FOREIGN KEY ("email_log_id") REFERENCES "public"."email_logs"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "error_logs" ADD CONSTRAINT "error_logs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "notifications" ADD CONSTRAINT "notifications_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "project_delivery_addresses" ADD CONSTRAINT "project_delivery_addresses_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "project_preferred_suppliers" ADD CONSTRAINT "project_preferred_suppliers_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "project_preferred_suppliers" ADD CONSTRAINT "project_preferred_suppliers_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "projects" ADD CONSTRAINT "projects_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "purchase_order_audit_trail" ADD CONSTRAINT "purchase_order_audit_trail_performed_by_users_id_fk" FOREIGN KEY ("performed_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_requisition_id_requisitions_id_fk" FOREIGN KEY ("requisition_id") REFERENCES "public"."requisitions"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "purchase_orders" ADD CONSTRAINT "purchase_orders_approved_by_id_users_id_fk" FOREIGN KEY ("approved_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisition_items" ADD CONSTRAINT "requisition_items_requisition_id_requisitions_id_fk" FOREIGN KEY ("requisition_id") REFERENCES "public"."requisitions"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."projects"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_supplier_depot_id_supplier_depots_id_fk" FOREIGN KEY ("supplier_depot_id") REFERENCES "public"."supplier_depots"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_project_delivery_address_id_project_delivery_addresses_id_fk" FOREIGN KEY ("project_delivery_address_id") REFERENCES "public"."project_delivery_addresses"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_requested_by_id_users_id_fk" FOREIGN KEY ("requested_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "requisitions" ADD CONSTRAINT "requisitions_contracts_approved_by_id_users_id_fk" FOREIGN KEY ("contracts_approved_by_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "subcontractor_certifications" ADD CONSTRAINT "subcontractor_certifications_subcontractor_id_subcontractors_id_fk" FOREIGN KEY ("subcontractor_id") REFERENCES "public"."subcontractors"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "supplier_audit_trail" ADD CONSTRAINT "supplier_audit_trail_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "supplier_audit_trail" ADD CONSTRAINT "supplier_audit_trail_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "supplier_depots" ADD CONSTRAINT "supplier_depots_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "supplier_items" ADD CONSTRAINT "supplier_items_supplier_id_suppliers_id_fk" FOREIGN KEY ("supplier_id") REFERENCES "public"."suppliers"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "suppliers" ADD CONSTRAINT "suppliers_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "suppliers" ADD CONSTRAINT "suppliers_created_by_users_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "user_change_log_reads" ADD CONSTRAINT "user_change_log_reads_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  ALTER TABLE "user_change_log_reads" ADD CONSTRAINT "user_change_log_reads_change_log_id_change_logs_id_fk" FOREIGN KEY ("change_log_id") REFERENCES "public"."change_logs"("id") ON DELETE cascade ON UPDATE no action;
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "sessions" USING btree ("expire");

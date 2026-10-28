@@ -94,6 +94,7 @@ export const projects = pgTable("projects", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   unique("projects_company_contract_number_unique").on(table.companyId, table.contractNumber),
+  index("idx_projects_company_id").on(table.companyId),
 ]);
 
 // Project Delivery Addresses table
@@ -132,7 +133,9 @@ export const suppliers = pgTable("suppliers", {
   createdBy: varchar("created_by").references(() => users.id), // User who created this supplier
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_suppliers_company_id").on(table.companyId),
+]);
 
 // Supplier Depots table
 export const supplierDepots = pgTable("supplier_depots", {
@@ -146,7 +149,9 @@ export const supplierDepots = pgTable("supplier_depots", {
   isMain: boolean("is_main").default(false).notNull(), // One depot can be marked as main
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_supplier_depots_supplier_id").on(table.supplierId),
+]);
 
 // Requisitions table
 export const requisitions = pgTable("requisitions", {
@@ -178,7 +183,12 @@ export const requisitions = pgTable("requisitions", {
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_requisitions_company_id").on(table.companyId),
+  index("idx_requisitions_project_id").on(table.projectId),
+  index("idx_requisitions_supplier_id").on(table.supplierId),
+  index("idx_requisitions_status").on(table.companyId, table.status),
+]);
 
 // Requisition items table
 export const requisitionItems = pgTable("requisition_items", {
@@ -191,7 +201,9 @@ export const requisitionItems = pgTable("requisition_items", {
   totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_requisition_items_requisition_id").on(table.requisitionId),
+]);
 
 // Purchase Orders table
 export const purchaseOrders = pgTable("purchase_orders", {
@@ -211,7 +223,10 @@ export const purchaseOrders = pgTable("purchase_orders", {
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_purchase_orders_company_id").on(table.companyId),
+  index("idx_purchase_orders_requisition_id").on(table.requisitionId),
+]);
 
 // Supplier Items table
 export const supplierItems = pgTable("supplier_items", {
@@ -224,7 +239,9 @@ export const supplierItems = pgTable("supplier_items", {
   keywords: text("keywords"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_supplier_items_supplier_id").on(table.supplierId),
+]);
 
 // Email logs table (enhanced for comprehensive logging)
 export const emailLogs = pgTable("email_logs", {
@@ -247,7 +264,11 @@ export const emailLogs = pgTable("email_logs", {
   sentAt: timestamp("sent_at").defaultNow(),
   sentBy: varchar("sent_by").references(() => users.id), // Who sent the email
   queueId: integer("queue_id").references(() => emailQueue.id), // Link to queue record if applicable
-});
+}, (table) => [
+  index("idx_email_logs_company_id").on(table.companyId),
+  index("idx_email_logs_tracking_token").on(table.trackingToken),
+  index("idx_email_logs_entity").on(table.emailType, table.entityId),
+]);
 
 // QuickBooks integration tables
 export const quickbooksTokens = pgTable("quickbooks_tokens", {
@@ -259,7 +280,9 @@ export const quickbooksTokens = pgTable("quickbooks_tokens", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_quickbooks_tokens_company_id").on(table.companyId),
+]);
 
 export const quickbooksSync = pgTable("quickbooks_sync", {
   id: serial("id").primaryKey(),
@@ -288,7 +311,10 @@ export const notifications = pgTable("notifications", {
   priority: varchar("priority", { length: 20 }).default("normal"), // 'low', 'normal', 'high', 'urgent'
   createdAt: timestamp("created_at").defaultNow(),
   readAt: timestamp("read_at"),
-});
+}, (table) => [
+  index("idx_notifications_company_id").on(table.companyId),
+  index("idx_notifications_user_unread").on(table.userId, table.isRead),
+]);
 
 // Subcontractors table
 export const subcontractors = pgTable("subcontractors", {
@@ -310,7 +336,9 @@ export const subcontractors = pgTable("subcontractors", {
   status: varchar("status", { length: 20 }).default("active").notNull(), // active, inactive
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_subcontractors_company_id").on(table.companyId),
+]);
 
 // Subcontractor certifications table
 export const subcontractorCertifications = pgTable("subcontractor_certifications", {
@@ -331,7 +359,9 @@ export const projectPreferredSuppliers = pgTable("project_preferred_suppliers", 
   isEnabled: boolean("is_enabled").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_project_preferred_suppliers_project_supplier").on(table.projectId, table.supplierId),
+]);
 
 // Valid user roles
 // site_manager ranks one above requester: same access, plus the daily expired-cards alert.
@@ -571,7 +601,10 @@ export const emailQueue = pgTable("email_queue", {
   emailType: varchar("email_type", { length: 100 }), // requisition, purchase_order, subcontractor, etc.
   entityId: integer("entity_id"), // ID of the related entity
   trackingToken: varchar("tracking_token", { length: 100 }), // Token embedded in pixel URL so processed emails can be tracked
-});
+}, (table) => [
+  index("idx_email_queue_company_id").on(table.companyId),
+  index("idx_email_queue_status_scheduled").on(table.status, table.scheduledAt),
+]);
 
 // Email Queue schema
 export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
@@ -597,7 +630,9 @@ export const errorLogs = pgTable("error_logs", {
   url: varchar("url"), // page/endpoint where error occurred
   userAgent: text("user_agent"), // browser info for client errors
   timestamp: timestamp("timestamp").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_error_logs_company_id").on(table.companyId),
+]);
 
 export const insertErrorLogSchema = createInsertSchema(errorLogs).omit({
   id: true,
@@ -704,7 +739,9 @@ export const purchaseOrderAuditTrail = pgTable("purchase_order_audit_trail", {
   userAgent: text("user_agent"),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
   metadata: jsonb("metadata"), // Additional context like project, supplier info
-});
+}, (table) => [
+  index("idx_purchase_order_audit_trail_company_id").on(table.companyId),
+]);
 
 export const insertPurchaseOrderAuditTrailSchema = createInsertSchema(purchaseOrderAuditTrail).omit({
   companyId: true,
@@ -803,7 +840,9 @@ export const employees = pgTable("employees", {
   status: varchar("status", { length: 20 }).default("active").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_employees_company_id").on(table.companyId),
+]);
 
 export const certificationTypes = pgTable("certification_types", {
   id: serial("id").primaryKey(),
@@ -831,7 +870,9 @@ export const employeeCertifications = pgTable("employee_certifications", {
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_employee_certifications_employee_type").on(table.employeeId, table.certificationTypeId),
+]);
 
 // Emergency POs table - for bypassed breakdown orders
 export const emergencyPos = pgTable("emergency_pos", {
@@ -858,7 +899,9 @@ export const emergencyPos = pgTable("emergency_pos", {
   financeNotificationSentAt: timestamp("finance_notification_sent_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_emergency_pos_company_id").on(table.companyId),
+]);
 
 export const insertEmergencyPoSchema = createInsertSchema(emergencyPos).omit({
   companyId: true,
@@ -941,6 +984,7 @@ export const vehicles = pgTable("vehicles", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   unique("vehicles_company_registration_unique").on(table.companyId, table.registration),
+  index("idx_vehicles_company_id").on(table.companyId),
 ]);
 
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
@@ -972,6 +1016,7 @@ export const systemLogs = pgTable("system_logs", {
   index("idx_system_logs_user_id").on(table.userId),
   index("idx_system_logs_action").on(table.action),
   index("idx_system_logs_timestamp").on(table.timestamp),
+  index("idx_system_logs_company_id").on(table.companyId),
 ]);
 
 export const insertSystemLogSchema = createInsertSchema(systemLogs).omit({
@@ -998,7 +1043,9 @@ export const insuranceDocuments = pgTable("insurance_documents", {
   addedById: varchar("added_by_id").references(() => users.id, { onDelete: 'set null' }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_insurance_documents_company_id").on(table.companyId),
+]);
 
 export const insertInsuranceDocumentSchema = createInsertSchema(insuranceDocuments).omit({
   companyId: true,
@@ -1020,6 +1067,7 @@ export const appSettings = pgTable("app_settings", {
   updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
 }, (table) => [
   primaryKey({ columns: [table.companyId, table.key] }),
+  index("idx_app_settings_company_id").on(table.companyId),
 ]);
 
 export type AppSetting = typeof appSettings.$inferSelect;
