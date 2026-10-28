@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -35,6 +34,8 @@ interface EmailTrackingData {
   subject: string;
   recipientEmail: string;
   sentAt: Date;
+  // 'purchase_order' | 'requisition' | 'subcontractor' ... (when the server provides it)
+  emailType?: string | null;
   opens: Array<{
     timestamp: Date;
     recipientEmail: string;
@@ -89,16 +90,7 @@ export default function EmailTracking() {
     });
   };
   
-  // Add auto-refresh for real-time updates
-  useAutoRefresh({ 
-    queryKey: '/api/tracking/stats', 
-    interval: 30000 
-  });
-  useAutoRefresh({ 
-    queryKey: '/api/tracking/emails', 
-    interval: 30000 
-  });
-
+  // Polled every 30s; tracking events over the socket also invalidate these.
   // Fetch overall tracking statistics
   const { data: overallStats, isLoading: statsLoading } = useQuery<TrackingStats>({
     queryKey: ['/api/tracking/stats'],
@@ -121,13 +113,11 @@ export default function EmailTracking() {
     return { level: "Low", color: "bg-red-100 text-red-800" };
   };
 
-  const filteredTrackingData = emailTrackingData?.filter(email => {
-    if (selectedEntityType !== 'all') {
-      // We could add entity type filtering here if we expose that data
-      return true;
-    }
-    return true;
-  });
+  // The type filter is only offered once the data says what type each email is.
+  const canFilterByType = !!emailTrackingData?.some(email => !!email.emailType);
+  const filteredTrackingData = emailTrackingData?.filter(email =>
+    !canFilterByType || selectedEntityType === 'all' || email.emailType === selectedEntityType
+  );
 
   const entityTypes = ['all', 'purchase_order', 'requisition', 'subcontractor'];
 
@@ -194,11 +184,13 @@ export default function EmailTracking() {
       </div>
 
       {/* Filters */}
+      {canFilterByType && (
       <div className="flex flex-wrap gap-2">
         <div className="flex items-center space-x-2">
-          <BarChart3 className="h-4 w-4" />
-          <span className="text-sm font-medium">Filter by type:</span>
+          <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          <label htmlFor="filter-entity-type" className="text-sm font-medium">Filter by type:</label>
           <select 
+            id="filter-entity-type"
             value={selectedEntityType} 
             onChange={(e) => setSelectedEntityType(e.target.value)}
             className="px-3 py-1 border rounded-md text-sm"
@@ -212,6 +204,7 @@ export default function EmailTracking() {
           </select>
         </div>
       </div>
+      )}
 
       {/* Main Content */}
       <Tabs defaultValue="tracking" className="w-full">
