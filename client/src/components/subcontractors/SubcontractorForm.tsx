@@ -14,7 +14,13 @@ import { Separator } from "@/components/ui/separator";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
-import { formatDate } from "@/lib/utils";
+import { daysUntil, formatDate, parseDateOnly, toDateOnlyString } from "@/lib/utils";
+
+// Value for a date input: the stored timestamp's local calendar day.
+const toDateInput = (value: Date | string | null | undefined) => {
+  const date = parseDateOnly(value);
+  return date ? toDateOnlyString(date) : "";
+};
 import { Plus, Trash2, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -47,10 +53,7 @@ type CertificationFormData = z.infer<typeof certificationFormSchema>;
 const getExpiryStatus = (expiryDate: string | null) => {
   if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "default" as const };
   
-  const expiry = new Date(expiryDate);
-  const today = new Date();
-  const timeDiff = expiry.getTime() - today.getTime();
-  const daysUntilExpiry = Math.ceil(timeDiff / (1000 * 3600 * 24));
+  const daysUntilExpiry = daysUntil(expiryDate) ?? 0;
 
   if (daysUntilExpiry < 0) {
     return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
@@ -97,15 +100,11 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
         // Public Liability Insurance (Required)
         status: (subcontractor.status as "active" | "inactive") || "active",
         publicLiabilityPolicyNumber: subcontractor.publicLiabilityPolicyNumber || "",
-        publicLiabilityExpiryDate: subcontractor.publicLiabilityExpiryDate
-          ? new Date(subcontractor.publicLiabilityExpiryDate).toISOString().split('T')[0]
-          : "",
+        publicLiabilityExpiryDate: toDateInput(subcontractor.publicLiabilityExpiryDate),
         publicLiabilityCoverAmount: subcontractor.publicLiabilityCoverAmount || "",
         // Employer Liability Insurance (Required)
         employerLiabilityPolicyNumber: subcontractor.employerLiabilityPolicyNumber || "",
-        employerLiabilityExpiryDate: subcontractor.employerLiabilityExpiryDate 
-          ? new Date(subcontractor.employerLiabilityExpiryDate).toISOString().split('T')[0] 
-          : "",
+        employerLiabilityExpiryDate: toDateInput(subcontractor.employerLiabilityExpiryDate),
         employerLiabilityCoverAmount: subcontractor.employerLiabilityCoverAmount || "",
       });
     }
