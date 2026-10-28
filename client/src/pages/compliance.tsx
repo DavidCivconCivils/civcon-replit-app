@@ -24,8 +24,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
+import { daysUntil, parseDateOnly } from "@/lib/utils";
 import {
   Plus,
   ShieldCheck,
@@ -70,16 +72,12 @@ interface InsuranceDocument {
 }
 
 function getDaysRemaining(expiryDate: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate.includes('T') ? expiryDate : expiryDate + 'T00:00:00');
-  return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  return daysUntil(expiryDate) ?? 0;
 }
 
 function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
-  return d.toLocaleDateString("en-GB");
+  const d = parseDateOnly(dateStr);
+  return d ? d.toLocaleDateString("en-GB") : "-";
 }
 
 function DaysRemainingBadge({ expiryDate }: { expiryDate: string }) {
@@ -115,8 +113,7 @@ export default function CompliancePage() {
   const [editingDocument, setEditingDocument] = useState<InsuranceDocument | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
-  const canWrite =
-    user?.role === "admin" || user?.role === "compliance";
+  const canWrite = can(user?.role, "manageCompliance");
 
   const { data: documents = [], isLoading } = useQuery<InsuranceDocument[]>({
     queryKey: ["/api/compliance/insurance"],
@@ -138,7 +135,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add document",
+        description: formatApiError(error, "Failed to add document"),
         variant: "destructive",
       });
     },
@@ -160,7 +157,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update document",
+        description: formatApiError(error, "Failed to update document"),
         variant: "destructive",
       });
     },
@@ -181,7 +178,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete document",
+        description: formatApiError(error, "Failed to delete document"),
         variant: "destructive",
       });
     },
@@ -201,7 +198,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to send reminders",
+        description: formatApiError(error, "Failed to send reminders"),
         variant: "destructive",
       });
     },
@@ -312,6 +309,7 @@ export default function CompliancePage() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => setEditingDocument(doc)}
+                                  aria-label={`Edit ${doc.name}`}
                                   data-testid={`button-edit-${doc.id}`}
                                 >
                                   <Edit className="h-4 w-4" />
@@ -320,6 +318,7 @@ export default function CompliancePage() {
                                   variant="ghost"
                                   size="icon"
                                   onClick={() => setDeleteConfirmId(doc.id)}
+                                  aria-label={`Delete ${doc.name}`}
                                   data-testid={`button-delete-${doc.id}`}
                                 >
                                   <Trash2 className="h-4 w-4 text-red-500" />
