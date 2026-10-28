@@ -111,6 +111,12 @@ export class NotInCompanyError extends Error {
   }
 }
 
+// A date or timestamp as its UK calendar date, YYYY-MM-DD (sorts as a string).
+function ukDate(value: Date | string): string {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
+}
+
 // Spend figures count only POs actually issued to suppliers.
 const issuedPo = () => eq(purchaseOrders.status, 'issued');
 
@@ -2024,21 +2030,27 @@ export class DatabaseStorage implements IStorage {
       return { compliant: false, issues: ['Subcontractor not found'] };
     }
 
-    const today = new Date();
+    // A policy or certificate is valid through the whole of its expiry day (UK time).
+    const today = ukDate(new Date());
     const issues: string[] = [];
+    const display = (d: string) => d.split('-').reverse().join('/');
 
-    if (new Date(subcontractor.publicLiabilityExpiryDate) < today) {
-      issues.push(`Public Liability Insurance expired on ${new Date(subcontractor.publicLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    const publicLiability = ukDate(subcontractor.publicLiabilityExpiryDate);
+    if (publicLiability < today) {
+      issues.push(`Public Liability Insurance expired on ${display(publicLiability)}`);
     }
 
-    if (new Date(subcontractor.employerLiabilityExpiryDate) < today) {
-      issues.push(`Employer Liability Insurance expired on ${new Date(subcontractor.employerLiabilityExpiryDate).toLocaleDateString('en-GB')}`);
+    const employerLiability = ukDate(subcontractor.employerLiabilityExpiryDate);
+    if (employerLiability < today) {
+      issues.push(`Employer Liability Insurance expired on ${display(employerLiability)}`);
     }
 
     const certifications = await this.getSubcontractorCertifications(id);
     for (const cert of certifications) {
-      if (cert.expiryDate && new Date(cert.expiryDate) < today) {
-        issues.push(`Certification "${cert.certificationName}" expired on ${new Date(cert.expiryDate).toLocaleDateString('en-GB')}`);
+      if (!cert.expiryDate) continue;
+      const expiry = ukDate(cert.expiryDate);
+      if (expiry < today) {
+        issues.push(`Certification "${cert.certificationName}" expired on ${display(expiry)}`);
       }
     }
 
@@ -2051,7 +2063,8 @@ export class DatabaseStorage implements IStorage {
     status?: string;
     emailType?: string;
   } = {}): Promise<any[]> {
-    const { limit = 100, status, emailType } = options;
+    const { status, emailType } = options;
+    const limit = Math.min(500, Math.max(1, options.limit ?? 100));
     
     const conditions = [eq(emailQueue.companyId, cid())];
     if (status) {
@@ -3020,15 +3033,21 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
+  // Documents expiring within daysAhead (UK dates), including expired ones that
+  // haven't been replaced by a later document of the same type.
   async getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const future = new Date(today);
-    future.setDate(future.getDate() + daysAhead);
+    const cutoff = sql`((now() AT TIME ZONE 'Europe/London')::date + ${daysAhead}::int)`;
     return db.select().from(insuranceDocuments)
       .where(and(
         eq(insuranceDocuments.companyId, cid()),
-        lte(insuranceDocuments.expiryDate, future.toISOString().split('T')[0])
+        sql`${insuranceDocuments.expiryDate} <= ${cutoff}`,
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${insuranceDocuments} newer
+          WHERE newer.company_id = ${insuranceDocuments.companyId}
+            AND newer.type = ${insuranceDocuments.type}
+            AND newer.expiry_date > ${insuranceDocuments.expiryDate}
+            AND ${insuranceDocuments.expiryDate} < (now() AT TIME ZONE 'Europe/London')::date
+        )`
       ))
       .orderBy(insuranceDocuments.expiryDate);
   }

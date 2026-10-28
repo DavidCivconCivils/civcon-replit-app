@@ -1667,6 +1667,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid subcontractor or certification ID" });
       }
       
+      // The certification must belong to the subcontractor in the URL.
+      const certifications = await storage.getSubcontractorCertifications(subcontractorId);
+      if (!certifications.some(cert => cert.id === certificationId)) {
+        return res.status(404).json({ message: "Certification not found" });
+      }
       const success = await storage.deleteSubcontractorCertification(certificationId);
       if (!success) {
         return res.status(404).json({ message: "Certification not found" });
@@ -1685,6 +1690,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid subcontractor ID" });
+      }
+      if (!(await storage.getSubcontractor(id))) {
+        return res.status(404).json({ message: "Subcontractor not found" });
       }
       const compliance = await storage.getSubcontractorComplianceStatus(id);
       res.json(compliance);
@@ -6843,10 +6851,6 @@ All updates are now active in your Civcon Office system.
         storage.getSubcontractors().catch(e => { console.error('[calendar] getSubcontractors failed:', e); return []; }),
       ]);
 
-      console.log(`[calendar] rows — vehicles:${vehicles.length} certs:${certifications.length} insurance:${insuranceDocs.length} subs:${subcontractorList.length}`);
-      if (vehicles.length === 0 && certifications.length === 0 && insuranceDocs.length === 0 && subcontractorList.length === 0) {
-        console.warn('[calendar] All source tables returned 0 rows — database may be empty or unreachable. Check employee_certifications, vehicles, insurance_documents, subcontractors tables.');
-      }
 
       const events: {
         id: string;
@@ -6858,21 +6862,20 @@ All updates are now active in your Civcon Office system.
         link: string;
       }[] = [];
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      // All dates are UK calendar dates, whatever timezone the server runs in.
+      const today = ukDateString();
 
       // Handles both string ("YYYY-MM-DD") and Date objects (timestamp columns)
       const toDateString = (val: string | Date | null | undefined): string | null => {
         if (!val) return null;
-        if (val instanceof Date) return val.toISOString().split('T')[0];
+        if (val instanceof Date) return ukDateString(val);
         return val.includes('T') ? val.split('T')[0] : val;
       };
 
       const daysUntil = (val: string | Date | null | undefined): number => {
         const dateStr = toDateString(val);
         if (!dateStr) return Infinity;
-        const d = new Date(dateStr + 'T00:00:00');
-        return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        return Math.round((Date.parse(`${dateStr}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / (1000 * 60 * 60 * 24));
       };
 
       // Fleet events — skip inactive/sold vehicles
@@ -6892,15 +6895,16 @@ All updates are now active in your Civcon Office system.
         if (dateStr) events.push({ id: `cert-${c.id}`, title: `${certName} — ${name}`, date: dateStr, type: 'certification', category: 'training', daysUntil: daysUntil(c.expiryDate), link: '/training-matrix' });
       }
 
-      // Compliance events — deduplicate: per doc type keep only the one with the latest expiryDate
-      const latestByType = new Map<string, typeof insuranceDocs[0]>();
+      // Compliance events: every current policy is shown; an expired one only when
+      // nothing of the same type has replaced it.
+      const latestExpiryByType = new Map<string, number>();
       for (const doc of insuranceDocs) {
-        const existing = latestByType.get(doc.type);
-        if (!existing || daysUntil(doc.expiryDate) > daysUntil(existing.expiryDate)) {
-          latestByType.set(doc.type, doc);
-        }
+        latestExpiryByType.set(doc.type, Math.max(latestExpiryByType.get(doc.type) ?? -Infinity, daysUntil(doc.expiryDate)));
       }
-      for (const doc of latestByType.values()) {
+      const currentDocs = insuranceDocs.filter(doc =>
+        daysUntil(doc.expiryDate) >= 0 || daysUntil(doc.expiryDate) === latestExpiryByType.get(doc.type)
+      );
+      for (const doc of currentDocs) {
         const dateStr = toDateString(doc.expiryDate);
         if (dateStr) events.push({ id: `comp-${doc.id}`, title: `${doc.name} (${doc.type})`, date: dateStr, type: 'compliance', category: 'compliance', daysUntil: daysUntil(doc.expiryDate), link: '/compliance' });
       }
