@@ -1,7 +1,7 @@
 import { createElement, useEffect } from "react";
 import { subscribeToServerEvents } from "@/hooks/useWebSocket";
 import { toast } from "@/hooks/use-toast";
-import { ToastAction } from "@/components/ui/toast";
+import { ToastAction, type ToastActionElement } from "@/components/ui/toast";
 
 // Each server start sends a new deployId in its `server_hello`. When it
 // changes, offer a reload instead of forcing one, so unsaved forms aren't lost.
@@ -26,7 +26,7 @@ export function useDeploymentReload() {
           ToastAction,
           { altText: "Reload the page", onClick: () => window.location.reload() },
           "Reload",
-        ),
+        ) as unknown as ToastActionElement,
       });
     });
   }, []);
