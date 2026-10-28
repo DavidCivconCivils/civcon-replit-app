@@ -28,7 +28,6 @@ import {
   vehicles,
   systemLogs,
   insuranceDocuments,
-  quickbooksTokens,
   userCompanies,
   type User,
   type Project, 
@@ -208,8 +207,6 @@ export interface IStorage {
 
   // Supplier Items operations
   getSupplierItems(supplierId: number): Promise<SupplierItem[]>;
-  getSupplierItem(id: number): Promise<SupplierItem | undefined>;
-  getAllSupplierItemsWithSupplier(): Promise<(SupplierItem & { supplier: Supplier })[]>;
   getCatalogItemsPaginated(options: {
     limit?: number;
     offset?: number;
@@ -226,8 +223,6 @@ export interface IStorage {
   updateSupplierItem(id: number, item: Partial<InsertSupplierItem>): Promise<SupplierItem | undefined>;
   deleteSupplierItem(id: number): Promise<boolean>;
 
-  // Requisition operations
-  getRequisitions(): Promise<Requisition[]>;
   getRequisitionsPaginated(options: {
     page?: number;
     pageSize?: number;
@@ -249,8 +244,6 @@ export interface IStorage {
     };
   }>;
   getRequisition(id: number): Promise<Requisition | undefined>;
-  getRequisitionByNumber(number: string): Promise<Requisition | undefined>;
-  getRequisitionsByUser(userId: string): Promise<Requisition[]>;
   createRequisition(requisition: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition>;
   updateRequisition(id: number, requisition: Partial<InsertRequisition>): Promise<Requisition | undefined>;
   transitionRequisitionStatus(id: number, expectedStatuses: string[], data: Partial<InsertRequisition>): Promise<Requisition | undefined>;
@@ -259,10 +252,7 @@ export interface IStorage {
   createRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void>;
   deleteRequisitionItems(requisitionId: number): Promise<void>;
 
-  // Purchase Order operations
-  getPurchaseOrders(): Promise<PurchaseOrder[]>;
   getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
-  getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined>;
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   transitionPurchaseOrderStatus(id: number, expectedStatus: string, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
@@ -295,8 +285,6 @@ export interface IStorage {
   updateSubcontractor(id: number, subcontractor: Partial<InsertSubcontractor>): Promise<Subcontractor | undefined>;
   deleteSubcontractor(id: number): Promise<boolean>;
 
-  // Project preferred suppliers operations
-  getProjectPreferredSuppliers(projectId: number): Promise<ProjectPreferredSuppliers[]>;
   addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers>;
   updateProjectPreferredSupplier(id: number, data: Partial<InsertProjectPreferredSuppliers>): Promise<ProjectPreferredSuppliers | undefined>;
   removeProjectPreferredSupplier(id: number): Promise<boolean>;
@@ -311,11 +299,6 @@ export interface IStorage {
   updateSubcontractorCertification(id: number, certification: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined>;
   deleteSubcontractorCertification(id: number): Promise<boolean>;
   getSubcontractorComplianceStatus(id: number): Promise<{ compliant: boolean; issues: string[] }>;
-
-  // Error Log operations
-  getErrorLogs(limit?: number): Promise<ErrorLog[]>;
-  createErrorLog(errorLog: InsertErrorLog): Promise<ErrorLog>;
-  clearErrorLogs(): Promise<void>;
 
   // Email Log operations
   createEmailLog(emailLogData: InsertEmailLog & { companyId?: number | null }): Promise<EmailLog>;
@@ -334,19 +317,6 @@ export interface IStorage {
   deleteErrorLog(id: number): Promise<boolean>;
   clearErrorLogs(): Promise<void>;
 
-  // Email Tracking operations
-  createEmailTracking(trackingData: InsertEmailTracking): Promise<EmailTracking>;
-  getEmailTrackingByToken(trackingToken: string): Promise<EmailTracking | undefined>;
-  getEmailTrackingEvents(emailLogId?: number, limit?: number): Promise<EmailTracking[]>;
-  getTrackingStats(entityType?: string, entityId?: number): Promise<{
-    totalEmails: number;
-    totalOpens: number;
-    totalDownloads: number;
-    openRate: number;
-    downloadRate: number;
-  }>;
-  createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string>;
-
   // Training Matrix - Job Role operations
   getJobRoles(): Promise<JobRole[]>;
   createJobRole(jobRole: InsertJobRole): Promise<JobRole>;
@@ -360,7 +330,6 @@ export interface IStorage {
 
   // Training Matrix - Certification Type operations
   getCertificationTypes(): Promise<CertificationType[]>;
-  getCertificationType(id: number): Promise<CertificationType | undefined>;
   createCertificationType(certType: InsertCertificationType): Promise<CertificationType>;
   updateCertificationType(id: number, certType: Partial<InsertCertificationType>): Promise<CertificationType | undefined>;
   deleteCertificationType(id: number): Promise<boolean>;
@@ -377,7 +346,6 @@ export interface IStorage {
   // Emergency PO operations
   getEmergencyPos(): Promise<EmergencyPo[]>;
   getEmergencyPo(id: number): Promise<EmergencyPo | undefined>;
-  getEmergencyPoByNumber(epoNumber: string): Promise<EmergencyPo | undefined>;
   createEmergencyPo(emergencyPo: InsertEmergencyPo): Promise<EmergencyPo>;
   updateEmergencyPo(id: number, emergencyPo: Partial<InsertEmergencyPo>): Promise<EmergencyPo | undefined>;
   getUserEmergencyPoCountThisWeek(userId: string): Promise<number>;
@@ -411,22 +379,9 @@ export interface IStorage {
   updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument | undefined>;
   deleteInsuranceDocument(id: number): Promise<boolean>;
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
-  getAllUserEmails(): Promise<string[]>;
   getUsersByRole(role: string): Promise<User[]>;
   getAppSetting<T = unknown>(key: string): Promise<T | undefined>;
   setAppSetting(key: string, value: unknown, updatedBy?: string): Promise<void>;
-
-  // QuickBooks token persistence
-  saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]>;
-  updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void>;
-}
-
-// Shape used by the QuickBooks OAuth flow (snake_case to match the OAuth client)
-export interface QuickBooksTokenInput {
-  access_token: string;
-  refresh_token: string;
-  realmId: string;
-  expires_at: Date;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1051,28 +1006,6 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.supplierId, companySupplierIds())));
   }
 
-  async getSupplierItem(id: number): Promise<SupplierItem | undefined> {
-    const [item] = await db.select().from(supplierItems).where(and(eq(supplierItems.id, id), inArray(supplierItems.supplierId, companySupplierIds())));
-    return item;
-  }
-
-  async getAllSupplierItemsWithSupplier(): Promise<(SupplierItem & { supplier: Supplier })[]> {
-    const results = await db
-      .select({
-        item: supplierItems,
-        supplier: suppliers
-      })
-      .from(supplierItems)
-      .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
-      .where(eq(suppliers.companyId, cid()))
-      .orderBy(suppliers.name, supplierItems.itemName);
-    
-    return results.map(row => ({
-      ...row.item,
-      supplier: row.supplier!
-    }));
-  }
-
   async getCatalogItemsPaginated(options: {
     limit?: number;
     offset?: number;
@@ -1193,21 +1126,6 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
-  // Requisition operations
-  // Get requisitions by user
-  async getRequisitionsByUser(userId: string): Promise<Requisition[]> {
-    return db.select().from(requisitions)
-      .where(and(eq(requisitions.requestedById, userId), eq(requisitions.companyId, cid())))
-      .orderBy(desc(requisitions.createdAt));
-  }
-
-  async getRequisitions(): Promise<Requisition[]> {
-    return db.select().from(requisitions)
-      .where(eq(requisitions.companyId, cid()))
-      .orderBy(desc(requisitions.createdAt));
-      // Removed limit to show all requisitions
-  }
-
   async getRequisitionsPaginated(options: {
     page?: number;
     pageSize?: number;
@@ -1321,11 +1239,6 @@ export class DatabaseStorage implements IStorage {
       }
     }
     
-    return requisition;
-  }
-
-  async getRequisitionByNumber(number: string): Promise<Requisition | undefined> {
-    const [requisition] = await db.select().from(requisitions).where(and(eq(requisitions.requisitionNumber, number), eq(requisitions.companyId, cid())));
     return requisition;
   }
 
@@ -1491,14 +1404,6 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(requisitionItems.requisitionId, requisitionId), inArray(requisitionItems.requisitionId, companyRequisitionIds())));
   }
 
-  // Purchase Order operations
-  async getPurchaseOrders(): Promise<PurchaseOrder[]> {
-    const poList = await db.select().from(purchaseOrders)
-      .where(eq(purchaseOrders.companyId, cid()))
-      .orderBy(desc(purchaseOrders.createdAt));
-    return poList;
-  }
-
   async getPurchaseOrdersEnriched(): Promise<any[]> {
     const results = await db
       .select({
@@ -1562,11 +1467,6 @@ export class DatabaseStorage implements IStorage {
       }
     }
     
-    return purchaseOrder;
-  }
-
-  async getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined> {
-    const [purchaseOrder] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.poNumber, poNumber), eq(purchaseOrders.companyId, cid())));
     return purchaseOrder;
   }
 
@@ -2126,13 +2026,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // Project preferred suppliers operations
-  async getProjectPreferredSuppliers(projectId: number): Promise<ProjectPreferredSuppliers[]> {
-    return await db.select().from(projectPreferredSuppliers)
-      .where(and(eq(projectPreferredSuppliers.projectId, projectId), inArray(projectPreferredSuppliers.projectId, companyProjectIds())))
-      .orderBy(desc(projectPreferredSuppliers.createdAt));
-  }
-
   async addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers> {
     if (!(await this.getProject(data.projectId))) throw new NotInCompanyError('Project', data.projectId);
     if (!(await this.getSupplier(data.supplierId))) throw new NotInCompanyError('Supplier', data.supplierId);
@@ -2289,109 +2182,6 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  // Email Tracking operations
-  async createEmailTracking(trackingData: InsertEmailTracking): Promise<EmailTracking> {
-    try {
-      const [tracking] = await db.insert(emailTracking).values(trackingData).returning();
-      return tracking;
-    } catch (error) {
-      console.error("Error creating email tracking:", error);
-      throw error;
-    }
-  }
-
-  async getEmailTrackingByToken(trackingToken: string): Promise<EmailTracking | undefined> {
-    try {
-      const [tracking] = await db
-        .select()
-        .from(emailTracking)
-        .where(eq(emailTracking.trackingToken, trackingToken))
-        .limit(1);
-      return tracking;
-    } catch (error) {
-      console.error("Error fetching email tracking by token:", error);
-      throw error;
-    }
-  }
-
-  async getEmailTrackingEvents(emailLogId?: number, limit: number = 100): Promise<EmailTracking[]> {
-    try {
-      const inCompany = inArray(emailTracking.emailLogId, companyEmailLogIds());
-      const result = await db
-        .select()
-        .from(emailTracking)
-        .where(emailLogId ? and(inCompany, eq(emailTracking.emailLogId, emailLogId)) : inCompany)
-        .orderBy(desc(emailTracking.timestamp))
-        .limit(limit);
-      
-      return result;
-    } catch (error) {
-      console.error("Error fetching email tracking events:", error);
-      throw error;
-    }
-  }
-
-  async getTrackingStats(entityType?: string, entityId?: number): Promise<{
-    totalEmails: number;
-    totalOpens: number;
-    totalDownloads: number;
-    openRate: number;
-    downloadRate: number;
-  }> {
-    try {
-      // Build base query for emails
-      const emailWhereClause = (entityType && entityId)
-        ? and(eq(emailLogs.companyId, cid()), eq(emailLogs.emailType, entityType), eq(emailLogs.entityId, entityId))
-        : eq(emailLogs.companyId, cid());
-      
-      const [emailCount] = await db.select({ count: count() }).from(emailLogs).where(emailWhereClause);
-      const totalEmails = emailCount.count;
-      
-      // Build query for tracking events
-      const trackingInCompany = inArray(emailTracking.emailLogId, companyEmailLogIds());
-      const trackingWhereClause = (entityType && entityId)
-        ? and(trackingInCompany, eq(emailTracking.entityType, entityType), eq(emailTracking.entityId, entityId))
-        : trackingInCompany;
-      
-      const trackingCounts = await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).where(trackingWhereClause).groupBy(emailTracking.eventType);
-      
-      const totalOpens = trackingCounts.find(t => t.eventType === 'opened')?.count || 0;
-      const totalDownloads = trackingCounts.find(t => t.eventType === 'pdf_downloaded')?.count || 0;
-      
-      return {
-        totalEmails,
-        totalOpens,
-        totalDownloads,
-        openRate: totalEmails > 0 ? (totalOpens / totalEmails) * 100 : 0,
-        downloadRate: totalEmails > 0 ? (totalDownloads / totalEmails) * 100 : 0
-      };
-    } catch (error) {
-      console.error("Error fetching tracking stats:", error);
-      throw error;
-    }
-  }
-
-  async createTrackingToken(emailLogId: number, entityType: string, entityId: number, recipientEmail: string): Promise<string> {
-    try {
-      const trackingToken = crypto.randomUUID();
-      
-      // Create a placeholder tracking record to link the token to the email log
-      await db.insert(emailTracking).values({
-        emailLogId,
-        trackingToken,
-        eventType: 'opened', // This will be the event type when an actual tracking event occurs
-        entityType,
-        entityId,
-        recipientEmail
-      });
-      
-      return trackingToken;
-    } catch (error) {
-      console.error("Error creating tracking token:", error);
-      throw error;
-    }
-  }
-
   async getJobRoles(): Promise<JobRole[]> {
     try {
       return await db.select().from(jobRoles).orderBy(jobRoles.name);
@@ -2505,16 +2295,6 @@ export class DatabaseStorage implements IStorage {
       return await db.select().from(certificationTypes).orderBy(certificationTypes.sortOrder, certificationTypes.name);
     } catch (error) {
       await ErrorLogger.logDatabaseError('getCertificationTypes', error instanceof Error ? error : new Error(String(error)));
-      throw error;
-    }
-  }
-
-  async getCertificationType(id: number): Promise<CertificationType | undefined> {
-    try {
-      const [certType] = await db.select().from(certificationTypes).where(eq(certificationTypes.id, id));
-      return certType;
-    } catch (error) {
-      await ErrorLogger.logDatabaseError('getCertificationType', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
       throw error;
     }
   }
@@ -2762,16 +2542,6 @@ export class DatabaseStorage implements IStorage {
       return epo;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
-      throw error;
-    }
-  }
-
-  async getEmergencyPoByNumber(epoNumber: string): Promise<EmergencyPo | undefined> {
-    try {
-      const [epo] = await db.select().from(emergencyPos).where(and(eq(emergencyPos.epoNumber, epoNumber), eq(emergencyPos.companyId, cid())));
-      return epo;
-    } catch (error) {
-      await ErrorLogger.logDatabaseError('getEmergencyPoByNumber', error instanceof Error ? error : new Error(String(error)), undefined, epoNumber);
       throw error;
     }
   }
@@ -3052,11 +2822,6 @@ export class DatabaseStorage implements IStorage {
       .orderBy(insuranceDocuments.expiryDate);
   }
 
-  async getAllUserEmails(): Promise<string[]> {
-    const result = await db.select({ email: users.email }).from(users).where(eq(users.isActive, true));
-    return result.map(r => r.email).filter(Boolean) as string[];
-  }
-
   async getUsersByRole(role: string): Promise<User[]> {
     return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true), inArray(users.id, companyUserIds())));
   }
@@ -3072,38 +2837,7 @@ export class DatabaseStorage implements IStorage {
       .onConflictDoUpdate({ target: [appSettings.companyId, appSettings.key], set: { value, updatedBy: updatedBy ?? null, updatedAt: new Date() } });
   }
 
-  // QuickBooks token persistence
-  async saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]> {
-    // One QuickBooks connection per company; replace this company's existing tokens
-    await db.delete(quickbooksTokens).where(eq(quickbooksTokens.companyId, cid()));
 
-    const inserted = await db
-      .insert(quickbooksTokens)
-      .values({
-        companyId: cid(),
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        realmId: tokens.realmId,
-        expiresAt: tokens.expires_at,
-        updatedAt: new Date(),
-      })
-      .returning({ id: quickbooksTokens.id });
-
-    return inserted;
-  }
-
-  async updateQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<void> {
-    await db
-      .update(quickbooksTokens)
-      .set({
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        realmId: tokens.realmId,
-        expiresAt: tokens.expires_at,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(quickbooksTokens.realmId, tokens.realmId), eq(quickbooksTokens.companyId, cid())));
-  }
 }
 
 export const storage = new DatabaseStorage();

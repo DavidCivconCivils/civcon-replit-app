@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { emailQueue, emailLogs, type EmailQueue } from "@shared/schema";
 import { eq, and, lte, lt, gte, inArray, count, min } from "drizzle-orm";
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter, type SendMailOptions } from 'nodemailer';
 import { notificationService } from "./notificationService";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
 import { getTrackingBaseUrl } from "./appUrl";
@@ -50,7 +50,7 @@ async function addTrackingPixel(html: string): Promise<{ html: string; trackingT
 // Background email processing service. Rows are claimed atomically (FOR UPDATE SKIP LOCKED),
 // so several app instances can share one queue without sending an email twice.
 class EmailQueueService {
-  private transporter: nodemailer.Transporter | null = null;
+  private transporter: Transporter | null = null;
   private configError: string | null = null;
   private isProcessing = false;
   private rerunRequested = false;
@@ -88,7 +88,7 @@ class EmailQueueService {
     });
   }
 
-  private async deliver(mail: Omit<nodemailer.SendMailOptions, 'from'>): Promise<string | undefined> {
+  private async deliver(mail: Omit<SendMailOptions, 'from'>): Promise<string | undefined> {
     if (!this.transporter) throw new Error(this.configError ?? 'Email is not configured');
     const result = await this.transporter.sendMail({ from: process.env.EMAIL_FROM || process.env.EMAIL_USER, ...mail });
     return result.messageId;
