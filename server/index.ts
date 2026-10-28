@@ -29,7 +29,22 @@ app.set("trust proxy", 1);
 // Card/ticket imports can carry a few thousand rows, more than the 100kb default.
 app.use('/api/training/import', express.json({ limit: '5mb' }));
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// The app only sends JSON. Not parsing form bodies means a cross-site HTML form
+// can't deliver data to the API, and changing requests from another origin are refused.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  if (origin) {
+    let sameHost = false;
+    try {
+      sameHost = new URL(origin).host === req.headers.host;
+    } catch {
+      sameHost = false;
+    }
+    if (!sameHost) return res.status(403).json({ message: "Cross-site request refused" });
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   const start = Date.now();

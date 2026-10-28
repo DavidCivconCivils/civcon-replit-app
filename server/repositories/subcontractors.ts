@@ -1,10 +1,10 @@
 // Subcontractors and their certifications.
-import { subcontractors, subcontractorCertifications } from "@shared/schema";
+import { subcontractors, subcontractorCertifications, requisitions } from "@shared/schema";
 import type { Subcontractor, SubcontractorCertification, InsertSubcontractor, InsertSubcontractorCertification } from "@shared/schema";
 import { txDb as db } from "../dbTransaction";
 import { eq, and, inArray } from "drizzle-orm";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
-import { companySubcontractorIds, NotInCompanyError, ukDate } from "./common";
+import { companySubcontractorIds, NotInCompanyError, ukDate, InUseError } from "./common";
 import { UserStorage } from "./users";
 
 export class SubcontractorStorage extends UserStorage {
@@ -36,6 +36,8 @@ export class SubcontractorStorage extends UserStorage {
   }
 
   async deleteSubcontractor(id: number): Promise<boolean> {
+    const [used] = await db.select({ id: requisitions.id }).from(requisitions).where(eq(requisitions.subcontractorId, id)).limit(1);
+    if (used) throw new InUseError("This subcontractor has requisitions on record, so it can't be deleted. Mark it inactive instead.");
     const result = await db.delete(subcontractors).where(and(eq(subcontractors.id, id), eq(subcontractors.companyId, cid()))).returning();
     return result.length > 0;
   }

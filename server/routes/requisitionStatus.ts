@@ -153,14 +153,12 @@ export function registerRequisitionStatusRoutes(app: Express) {
             await storage.getSupplierDepot(requisition.supplierDepotId);
           }
 
-          if (project && supplier && requester && user && purchaseOrder) {
-            console.log(`Purchase order ${purchaseOrder.poNumber} created - email sending will be handled by explicit user action`);
-
+          if (project && supplier && requester?.email && user && purchaseOrder) {
             const { emailQueueService } = await import('../emailQueue');
             const requesterEmailQueueId = await emailQueueService.queueEmail({
-              to: requester.email || 'requester@example.com',
+              to: requester.email,
               subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
-              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
+              text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved. Purchase Order ${purchaseOrder.poNumber} has been raised and Finance will issue it to the supplier.`,
               html: `
                 <h1>Requisition Approved</h1>
                 <p>Dear ${htmlEscape(String(requester.firstName || 'User'))},</p>
@@ -172,7 +170,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
                   <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
                   <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
                 </ul>
-                <p>A purchase order has been generated. The purchase order will be sent to the supplier when you choose to email it.</p>
+                <p>Purchase order ${htmlEscape(String(purchaseOrder.poNumber))} has been raised. Finance will issue it and send it to the supplier.</p>
                 <p>Regards,<br>${htmlEscape(await companyName())}</p>
               `,
               emailType: 'requisition_approval',

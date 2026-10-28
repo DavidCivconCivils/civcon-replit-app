@@ -1,7 +1,7 @@
 // Subcontractors, their certifications and insurance reminders.
 import { type Express } from "express";
 import { escapeHtml as htmlEscape } from "../htmlEscape";
-import { storage } from "../storage";
+import { storage, InUseError } from "../storage";
 import { isAuthenticated } from "../auth";
 import { insertSubcontractorSchema, insertSubcontractorCertificationSchema } from "@shared/schema";
 import { ZodError } from "zod";
@@ -92,6 +92,9 @@ export function registerSubcontractorsRoutes(app: Express) {
       
       res.status(204).end();
     } catch (error) {
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Error deleting subcontractor:", error);
       res.status(500).json({ message: "Failed to delete subcontractor" });
     }

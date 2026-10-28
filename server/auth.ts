@@ -70,6 +70,10 @@ export function setupAuth(app: Express) {
     ssl: databaseSsl()
   });
 
+  pgPool.on('error', (err) => {
+    console.error('[sessions] idle connection error (pool will reconnect):', err.message);
+  });
+
   // Use PostgreSQL-backed session store for persistent sessions
   const PgStore = connectPgSimple(session);
   

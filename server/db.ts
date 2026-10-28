@@ -35,6 +35,12 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
 });
 
+// Hosted Postgres drops idle connections; without a listener that 'error' event
+// would crash the process. The pool replaces the connection on next use.
+pool.on('error', (err) => {
+  console.error('[db] idle connection error (pool will reconnect):', err.message);
+});
+
 export const db = drizzle(pool, { schema });
 
 // Startup banner so it's obvious which driver the running process uses.

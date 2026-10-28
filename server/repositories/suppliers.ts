@@ -4,7 +4,7 @@ import type { Supplier, SupplierDepot, SupplierItem, SupplierAuditTrail, InsertS
 import { txDb as db, inTransaction } from "../dbTransaction";
 import { eq, and, or, desc, sql, count, inArray, ilike, ne } from "drizzle-orm";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
-import { companySupplierIds, NotInCompanyError, issuedPo, InUseError } from "./common";
+import { companySupplierIds, NotInCompanyError, issuedPo, InUseError, likePattern } from "./common";
 import { SubcontractorStorage } from "./subcontractors";
 
 export class SupplierStorage extends SubcontractorStorage {
@@ -52,8 +52,8 @@ export class SupplierStorage extends SubcontractorStorage {
         or(
           ...searchTerms.map(term =>
             or(
-              sql`LOWER(${supplierItems.itemName}) LIKE ${'%' + term + '%'}`,
-              sql`LOWER(${supplierItems.description}) LIKE ${'%' + term + '%'}`
+              sql`${supplierItems.itemName} ILIKE ${likePattern(term)} ESCAPE '\\'`,
+              sql`${supplierItems.description} ILIKE ${likePattern(term)} ESCAPE '\\'`
             )
           )
         )
@@ -78,8 +78,8 @@ export class SupplierStorage extends SubcontractorStorage {
           // Also search supplier name and email directly
           ...searchTerms.map(term =>
             or(
-              sql`LOWER(${suppliers.name}) LIKE ${'%' + term + '%'}`,
-              sql`LOWER(${suppliers.email}) LIKE ${'%' + term + '%'}`
+              sql`${suppliers.name} ILIKE ${likePattern(term)} ESCAPE '\\'`,
+              sql`${suppliers.email} ILIKE ${likePattern(term)} ESCAPE '\\'`
             )
           )
         )
@@ -293,18 +293,19 @@ export class SupplierStorage extends SubcontractorStorage {
       nextOffset: number | null;
     };
   }> {
-    const limitVal = options.limit || 25;
-    const offsetVal = options.offset || 0;
+    const limitVal = Math.min(100, Math.max(1, options.limit || 25));
+    const offsetVal = Math.max(0, options.offset || 0);
     const search = options.search?.trim();
+    const pattern = search ? likePattern(search) : '';
 
     // Build where conditions for search using proper parameterized queries
     const searchConditions = and(
       eq(suppliers.companyId, cid()),
       search
         ? or(
-            ilike(supplierItems.itemName, `%${search}%`),
-            ilike(supplierItems.description, `%${search}%`),
-            ilike(suppliers.name, `%${search}%`)
+            sql`${supplierItems.itemName} ILIKE ${pattern} ESCAPE '\\'`,
+            sql`${supplierItems.description} ILIKE ${pattern} ESCAPE '\\'`,
+            sql`${suppliers.name} ILIKE ${pattern} ESCAPE '\\'`
           )
         : undefined
     );
@@ -335,7 +336,7 @@ export class SupplierStorage extends SubcontractorStorage {
           .from(supplierItems)
           .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
           .where(searchConditions)
-          .orderBy(suppliers.name, supplierItems.itemName)
+          .orderBy(suppliers.name, supplierItems.itemName, supplierItems.id)
           .limit(limitVal)
           .offset(offsetVal)
       : db
@@ -345,7 +346,7 @@ export class SupplierStorage extends SubcontractorStorage {
           })
           .from(supplierItems)
           .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
-          .orderBy(suppliers.name, supplierItems.itemName)
+          .orderBy(suppliers.name, supplierItems.itemName, supplierItems.id)
           .limit(limitVal)
           .offset(offsetVal)
     );
