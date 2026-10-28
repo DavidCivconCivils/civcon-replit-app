@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/utils";
+import { daysUntil, getCertificationStatus, getCertificationStatusConfig, parseDateOnly } from "@/lib/utils";
 import EditEmployeeModal from "./EditEmployeeModal";
 import EditEmployeeCertificationModal from "./EditEmployeeCertificationModal";
 import {
@@ -193,10 +193,6 @@ export default function EmployeeDetailsPanel({
 
   if (!employee) return null;
 
-  // Normalize to start-of-day to avoid time-of-day comparison issues
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
   const employeeCerts = certifications.filter(cert => cert.employeeId === employee.id);
 
   const expiringSoonCerts = employeeCerts.filter(cert => getCertificationStatus(cert) === 'Expiring Soon');
@@ -231,7 +227,7 @@ export default function EmployeeDetailsPanel({
   };
 
   const getDaysUntilExpiry = (expiryDate: string) => {
-    const days = Math.ceil((new Date(expiryDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    const days = daysUntil(expiryDate) ?? 0;
     if (days < 0) {
       return `${Math.abs(days)} days ago`;
     }
@@ -416,7 +412,7 @@ export default function EmployeeDetailsPanel({
             ) : (
               <div className="space-y-3">
                 {employeeCerts
-                  .sort((a, b) => new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime())
+                  .sort((a, b) => (parseDateOnly(a.expiryDate)?.getTime() ?? 0) - (parseDateOnly(b.expiryDate)?.getTime() ?? 0))
                   .map((cert) => (
                     <div
                       key={cert.id}

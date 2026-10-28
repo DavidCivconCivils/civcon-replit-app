@@ -7,6 +7,16 @@ import { insertEmployeeCertificationSchema } from "@shared/schema";
 import { z } from "zod";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
 import { CERTIFICATION_SCHEMES, CERTIFICATION_CATEGORIES, COMMON_VARIANTS } from "@shared/certificationConstants";
+import { addMonths } from "date-fns";
+import { parseDateOnly, toDateOnlyString } from "@/lib/utils";
+
+// addMonths clamps to the month's last day (31 Jan + 1 month = 28/29 Feb).
+function expiryFromIssue(issueDate: string, months: string | number | null | undefined): string | null {
+  const issue = parseDateOnly(issueDate);
+  const count = Number(months);
+  if (!issue || !Number.isFinite(count) || count <= 0) return null;
+  return toDateOnlyString(addMonths(issue, count));
+}
 
 type Employee = {
   id: number;
@@ -216,17 +226,13 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     setFormData(prev => ({ ...prev, [name]: value }));
     
     if (name === "issueDate" && value && formData.validityPeriodMonths) {
-      const issue = new Date(value);
-      const expiry = new Date(issue);
-      expiry.setMonth(expiry.getMonth() + Number(formData.validityPeriodMonths));
-      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
+      const expiry = expiryFromIssue(value, formData.validityPeriodMonths);
+      if (expiry) setFormData(prev => ({ ...prev, expiryDate: expiry }));
     }
 
     if (name === "validityPeriodMonths" && value && formData.issueDate) {
-      const issue = new Date(formData.issueDate);
-      const expiry = new Date(issue);
-      expiry.setMonth(expiry.getMonth() + Number(value));
-      setFormData(prev => ({ ...prev, expiryDate: expiry.toISOString().split('T')[0] }));
+      const expiry = expiryFromIssue(formData.issueDate, value);
+      if (expiry) setFormData(prev => ({ ...prev, expiryDate: expiry }));
     }
     
     if (errors[name]) {
