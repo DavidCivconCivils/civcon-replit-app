@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,28 +12,14 @@ import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Save, X, Plus, Trash2, ChevronDown, Check } from "lucide-react";
+import { Save, X, ChevronDown, Check } from "lucide-react";
 import type { Project, Supplier } from "@shared/schema";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
-
-const purchaseOrderEditSchema = z.object({
-  projectId: z.number().positive("Project is required"),
-  poNumber: z.string().min(1, "PO number is required"),
-  issueDate: z.string().optional(),
-  status: z.enum(["pending", "issued", "cancelled"]),
-  items: z.array(z.object({
-    id: z.number().optional(),
-    description: z.string().min(1, "Description is required"),
-    quantity: z.coerce.number().min(0.001, "Quantity must be at least 0.001"),
-    unit: z.string().min(1, "Unit is required"),
-    unitPrice: z.coerce.number().min(0, "Unit price cannot be negative"),
-  })).min(1, "At least one item is required"),
-});
-
-type PurchaseOrderEditFormValues = z.infer<typeof purchaseOrderEditSchema>;
+import { purchaseOrderEditSchema, type PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
+import { PurchaseOrderEditItems } from "./PurchaseOrderEditItems";
 
 interface PurchaseOrderEditProps {
   purchaseOrderId: number;
@@ -403,114 +388,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           </div>
 
           {/* Editable Items */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex justify-between items-center">
-                Edit Items
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    append({ description: "", quantity: 1, unit: "", unitPrice: 0 });
-                  }}
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Add Item
-                </Button>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {fields.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-muted-foreground">No items added yet. Click "Add Item" to start.</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {fields.map((field, index) => (
-                    <div key={field.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 p-4 border rounded-lg">
-                      <div className="sm:col-span-2 md:col-span-2">
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.description`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Description</FormLabel>
-                              <FormControl>
-                                <Input {...field} placeholder="Item description" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div>
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.quantity`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Quantity</FormLabel>
-                              <FormControl>
-                                <Input {...field} type="number" min="0.001" step="0.001" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div>
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.unit`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Unit</FormLabel>
-                              <FormControl>
-                                <Input {...field} placeholder="e.g., each, kg, m" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div>
-                        <FormField
-                          control={form.control}
-                          name={`items.${index}.unitPrice`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Unit Price</FormLabel>
-                              <FormControl>
-                                <Input {...field} type="number" step="0.01" min="0" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div className="flex items-end sm:col-span-2 md:col-span-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => remove(index)}
-                          className="text-red-600 hover:text-red-700 w-full md:w-auto"
-                          aria-label={`Remove item ${index + 1}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <PurchaseOrderEditItems form={form} fields={fields} append={append} remove={remove} />
 
           {/* Delivery Information */}
           {requisition && (

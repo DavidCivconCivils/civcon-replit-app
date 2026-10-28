@@ -1,0 +1,127 @@
+import type { UseFormReturn, UseFieldArrayReturn } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Plus, Trash2 } from "lucide-react";
+import type { PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
+
+interface PurchaseOrderEditItemsProps {
+  form: UseFormReturn<PurchaseOrderEditFormValues>;
+  fields: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["fields"];
+  append: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["append"];
+  remove: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["remove"];
+}
+
+export function PurchaseOrderEditItems({ form, fields, append, remove }: PurchaseOrderEditItemsProps) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex justify-between items-center">
+          Edit Items
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              append({ description: "", quantity: 1, unit: "", unitPrice: 0 });
+            }}
+          >
+            <Plus className="h-4 w-4 mr-1" />
+            Add Item
+          </Button>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {fields.length === 0 ? (
+          <div className="text-center py-8">
+            <p className="text-muted-foreground">No items added yet. Click "Add Item" to start.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {fields.map((field, index) => (
+              <div key={field.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 p-4 border rounded-lg">
+                <div className="sm:col-span-2 md:col-span-2">
+                  <FormField
+                    control={form.control}
+                    name={`items.${index}.description`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Description</FormLabel>
+                        <FormControl>
+                          <Input {...field} placeholder="Item description" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                      
+                <div>
+                  <FormField
+                    control={form.control}
+                    name={`items.${index}.quantity`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Quantity</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" min="0.001" step="0.001" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                      
+                <div>
+                  <FormField
+                    control={form.control}
+                    name={`items.${index}.unit`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Unit</FormLabel>
+                        <FormControl>
+                          <Input {...field} placeholder="e.g., each, kg, m" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                      
+                <div>
+                  <FormField
+                    control={form.control}
+                    name={`items.${index}.unitPrice`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Unit Price</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="number" step="0.01" min="0" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                      
+                <div className="flex items-end sm:col-span-2 md:col-span-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => remove(index)}
+                    className="text-red-600 hover:text-red-700 w-full md:w-auto"
+                    aria-label={`Remove item ${index + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
