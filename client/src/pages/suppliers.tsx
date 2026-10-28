@@ -134,11 +134,14 @@ export default function Suppliers() {
       setSelectedSupplier(null);
     },
     onError: (error: Error) => {
+      // e.g. 409: the supplier is used on requisitions; the message suggests archiving.
       toast({
-        title: "Error",
+        title: "Couldn't delete supplier",
         description: formatApiError(error, "Failed to delete supplier"),
         variant: "destructive",
       });
+      setDeleteSupplier(null);
+      setCascadeMessage(null);
     },
   });
 
