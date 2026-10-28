@@ -25,7 +25,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertSupplierDepotSchema, type SupplierDepot, type InsertSupplierDepot } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, formatApiError } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { can } from "@shared/permissions";
 
@@ -65,7 +65,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create supplier depot",
+        description: formatApiError(error, "Failed to create supplier depot"),
         variant: "destructive",
       });
     },
@@ -87,7 +87,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update supplier depot",
+        description: formatApiError(error, "Failed to update supplier depot"),
         variant: "destructive",
       });
     },
@@ -107,7 +107,7 @@ export function SupplierDepotManager({ supplierId, supplierName }: SupplierDepot
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete supplier depot",
+        description: formatApiError(error, "Failed to delete supplier depot"),
         variant: "destructive",
       });
     },

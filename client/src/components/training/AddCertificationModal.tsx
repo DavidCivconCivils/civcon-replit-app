@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X, ChevronDown, Plus, CheckCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeCertificationSchema } from "@shared/schema";
 import { z } from "zod";
@@ -397,7 +397,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to add certification. Please try again.",
+        description: formatApiError(error, "Failed to add certification. Please try again."),
       });
     } finally {
       setIsSubmitting(false);

@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { formatDate } from "@/lib/utils";
 import { Plus, Trash2, AlertTriangle, CheckCircle, Clock } from "lucide-react";
 import { HelpTooltip } from "@/components/ui/help-tooltip";
@@ -135,7 +135,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || `Failed to ${subcontractor ? 'update' : 'create'} subcontractor`,
+        description: formatApiError(error, `Failed to ${subcontractor ? 'update' : 'create'} subcontractor`),
         variant: "destructive",
       });
     },
@@ -171,7 +171,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add certification",
+        description: formatApiError(error, "Failed to add certification"),
         variant: "destructive",
       });
     },
@@ -195,7 +195,7 @@ export default function SubcontractorForm({ subcontractor, onSuccess, onCancel }
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete certification",
+        description: formatApiError(error, "Failed to delete certification"),
         variant: "destructive",
       });
     },

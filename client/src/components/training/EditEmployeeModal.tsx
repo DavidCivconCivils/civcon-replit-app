@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 type Employee = {
@@ -73,7 +73,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to update employee. Please try again.",
+        description: formatApiError(error, "Failed to update employee. Please try again."),
       });
     },
   });

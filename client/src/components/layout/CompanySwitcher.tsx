@@ -1,4 +1,5 @@
 import { Building2, Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import { formatApiError } from "@/lib/queryClient";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,7 +62,7 @@ export default function CompanySwitcher() {
               switchCompany(company.id, {
                 onError: (error: Error) => toast({
                   title: "Couldn't switch company",
-                  description: error.message,
+                  description: formatApiError(error, "Please try again."),
                   variant: "destructive",
                 }),
               });

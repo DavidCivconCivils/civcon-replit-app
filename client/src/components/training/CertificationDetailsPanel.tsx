@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { can } from "@shared/permissions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 import {
@@ -90,7 +90,7 @@ export default function CertificationDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to remove certification. Please try again.",
+        description: formatApiError(error, "Failed to remove certification. Please try again."),
       });
     },
   });

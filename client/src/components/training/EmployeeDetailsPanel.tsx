@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { can } from "@shared/permissions";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { daysUntil, getCertificationStatus, getCertificationStatusConfig, parseDateOnly } from "@/lib/utils";
 import EditEmployeeModal from "./EditEmployeeModal";
@@ -110,7 +110,7 @@ export default function EmployeeDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to remove certification. Please try again.",
+        description: formatApiError(error, "Failed to remove certification. Please try again."),
       });
     },
   });
@@ -139,7 +139,7 @@ export default function EmployeeDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to delete employee. Please try again.",
+        description: formatApiError(error, "Failed to delete employee. Please try again."),
       });
     },
   });
@@ -159,7 +159,7 @@ export default function EmployeeDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to send reminder. Please try again.",
+        description: formatApiError(error, "Failed to send reminder. Please try again."),
       });
     },
   });
@@ -189,7 +189,7 @@ export default function EmployeeDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to update status. Please try again.",
+        description: formatApiError(error, "Failed to update status. Please try again."),
       });
     },
   });

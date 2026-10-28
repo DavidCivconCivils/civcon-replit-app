@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 type CertificationType = {
@@ -75,7 +75,7 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to update certification. Please try again.",
+        description: formatApiError(error, "Failed to update certification. Please try again."),
       });
     },
   });
