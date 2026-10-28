@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useSearch } from "wouter";
-import { PurchaseOrder as BasePurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
+import { Project, Supplier } from "@shared/schema";
 import { can } from "@shared/permissions";
 import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
 import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
@@ -10,36 +10,22 @@ import PurchaseOrderDeleteConfirmation from "@/components/orders/PurchaseOrderDe
 import PendingPurchaseOrders from "@/components/orders/PendingPurchaseOrders";
 import PurchaseOrderFilters, { EMPTY_PO_FILTERS, PurchaseOrderFilterValues } from "@/components/orders/PurchaseOrderFilters";
 import { exportPurchaseOrderItems } from "@/components/orders/purchaseOrderExport";
-import { EmailDeliveryIndicator } from "@/components/orders/EmailDeliveryIndicator";
+import { PurchaseOrderTable } from "@/components/orders/PurchaseOrderTable";
+import { PurchaseOrderMobileCards } from "@/components/orders/PurchaseOrderMobileCards";
+import { PurchaseOrderToolbar } from "@/components/orders/PurchaseOrderToolbar";
+import { usePurchaseOrderMutations } from "@/components/orders/usePurchaseOrderMutations";
+import { byName, type PurchaseOrderWithRelations as PurchaseOrder, type PurchaseOrderEmailStatusMap } from "@/components/orders/purchaseOrderListTypes";
 import { WorksTypeTag } from "@/components/requisitions/RequisitionRowActions";
-import { getApiErrorMessage, triggerBlobDownload } from "@/components/requisitions/requisitionHelpers";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, ResponsiveTableActions, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrency, formatDate } from "@/lib/utils";
-import { PerformanceBadge } from "@/components/ui/performance-badge";
-import { calculateOrderPerformance } from "@/lib/orderPerformance";
-import { Filter, Search, Eye, Edit, Mail, Square, CheckSquare, Send, Trash2, Loader2, Download, MoreVertical } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
-
-// Extended type to include server-added fields
-type PurchaseOrder = BasePurchaseOrder & {
-  approvedByName?: string | null;
-  supplier?: Supplier | null;
-  project?: Project | null;
-  requisition?: Requisition | null;
-};
-
-const byName = <T extends { name?: string | null }>(a: T, b: T) =>
-  (a.name || '').toLowerCase().localeCompare((b.name || '').toLowerCase());
 
 export default function Orders() {
   const { user } = useAuth();
@@ -111,13 +97,7 @@ export default function Orders() {
     refetchOnMount: false,
   });
 
-  const { data: emailStatus = {} } = useQuery<Record<number, {
-    status: 'sent' | 'failed' | 'pending';
-    lastSentAt?: Date;
-    recipient?: string;
-    messageId?: string;
-    errorMessage?: string;
-  }>>({
+  const { data: emailStatus = {} } = useQuery<PurchaseOrderEmailStatusMap>({
     queryKey: ['/api/purchase-orders/email-status'],
     staleTime: 60 * 1000,
     gcTime: 10 * 60 * 1000,
@@ -156,17 +136,21 @@ export default function Orders() {
     setDisplayedCount(100);
   }, [debouncedSearchTerm, filters]);
 
-  const tagWorksTypeMutation = useMutation({
-    mutationFn: ({ requisitionId, worksType }: { requisitionId: number; worksType: string | null }) =>
-      apiRequest('PATCH', `/api/requisitions/${requisitionId}/works-type`, { worksType }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      toast({ title: "Works type updated" });
+  const {
+    tagWorksTypeMutation,
+    generatePdfMutation,
+    generateWCSMutation,
+    emailPurchaseOrderMutation,
+    deletePurchaseOrderMutation,
+    bulkEmailMutation,
+  } = usePurchaseOrderMutations({
+    onDeleted: () => setOrderToDelete(null),
+    onBulkEmailed: () => {
+      setSelectedOrders([]);
+      setIsMultiSelectMode(false);
     },
-    onError: (error: Error) =>
-      toast({ title: "Failed to update works type", description: getApiErrorMessage(error, ""), variant: "destructive" }),
   });
+
   const handleTagWorksType = (requisitionId: number, worksType: string | null) =>
     tagWorksTypeMutation.mutate({ requisitionId, worksType });
 
@@ -212,96 +196,10 @@ export default function Orders() {
     return Array.from(approverMap.entries()).map(([id, name]) => ({ id, name })).sort(byName);
   }, [purchaseOrders]);
 
-  const generatePdfMutation = useMutation({
-    mutationFn: async (orderId: number) => {
-      const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/pdf`);
-      triggerBlobDownload(await response.blob(), `PO-${orderId}.pdf`);
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error generating PDF", description: getApiErrorMessage(error, "PDF could not be generated."), variant: "destructive" });
-    }
-  });
-
-  const generateWCSMutation = useMutation({
-    mutationFn: async (orderId: number) => {
-      const response = await apiRequest("GET", `/api/purchase-orders/${orderId}/wcs-export`);
-      triggerBlobDownload(await response.blob(), `PO-${orderId}_WCS_Export.xlsx`);
-    },
-    onSuccess: () => {
-      toast({ title: "WCS Export Generated", description: "Excel file has been downloaded successfully" });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error generating WCS export", description: getApiErrorMessage(error, "Export failed."), variant: "destructive" });
-    }
-  });
-
-  const emailPurchaseOrderMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const res = await apiRequest("POST", `/api/purchase-orders/${id}/email`);
-      const data = await res.json();
-      if (data?.success === false) {
-        throw new Error(data.message || data.error || "Failed to send email");
-      }
-      return data;
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Email queued",
-        description: `Sending the purchase order to ${data.recipientName || 'supplier'} in the background.`,
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Email failed",
-        description: getApiErrorMessage(error, "Failed to send purchase order email."),
-        variant: "destructive",
-        duration: 7000,
-      });
-    },
-  });
   const emailingId = emailPurchaseOrderMutation.isPending ? emailPurchaseOrderMutation.variables : null;
   const emailOrder = (id: number) => {
     if (!emailPurchaseOrderMutation.isPending) emailPurchaseOrderMutation.mutate(id);
   };
-
-  const deletePurchaseOrderMutation = useMutation({
-    mutationFn: async ({ id, reason }: { id: number; reason: string }) => {
-      return apiRequest("DELETE", `/api/purchase-orders/${id}`, { reason });
-    },
-    onSuccess: () => {
-      toast({
-        title: "Purchase order deleted",
-        description: "Purchase order has been deleted and the requisition has been reverted to pending status. Audit trail recorded.",
-      });
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      setOrderToDelete(null);
-    },
-    onError: (error: Error) => {
-      toast({ title: "Delete failed", description: getApiErrorMessage(error, "Failed to delete purchase order."), variant: "destructive" });
-    },
-  });
-
-  const bulkEmailMutation = useMutation({
-    mutationFn: async (orderIds: number[]) => {
-      const res = await apiRequest("POST", `/api/purchase-orders/bulk-email`, { orderIds });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({
-        title: "Emails queued",
-        description: `${data.queued ?? 0} purchase orders have been queued for sending. ${data.failed || 0} failed.`,
-        variant: data.failed ? "destructive" : "default",
-      });
-      setSelectedOrders([]);
-      setIsMultiSelectMode(false);
-      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Bulk email failed", description: getApiErrorMessage(error, "Failed to queue bulk emails."), variant: "destructive" });
-    },
-  });
 
   const handlePreview = (orderId: number) => {
     setSelectedOrder(orderId);
@@ -345,12 +243,6 @@ export default function Orders() {
     }
   };
 
-  const performanceFor = (order: PurchaseOrder) => {
-    const req = order.requisition;
-    return req?.createdAt && req?.deliveryDate ? calculateOrderPerformance(req.createdAt, req.deliveryDate) : null;
-  };
-  const requisitionLabel = (order: PurchaseOrder) => order.requisition?.requisitionNumber || `#${order.requisitionId}`;
-  const issueDateLabel = (order: PurchaseOrder) => (order.issueDate ? formatDate(order.issueDate) : "Not issued");
   const worksTypeTag = (order: PurchaseOrder, align: "start" | "end" = "start") => (
     <WorksTypeTag
       requisitionId={order.requisitionId}
@@ -404,94 +296,25 @@ export default function Orders() {
         </TabsList>
 
         <TabsContent value="orders" className="space-y-3 sm:space-y-4">
-          <div className="bg-card rounded-lg shadow p-3 sm:p-4">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 sm:gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant={showFilters ? "default" : "outline"}
-                  className="flex items-center gap-2 text-xs sm:text-sm"
-                  onClick={() => setShowFilters(!showFilters)}
-                  aria-expanded={showFilters}
-                >
-                  <Filter className="h-3 w-3 sm:h-4 sm:w-4" />
-                  Filter
-                </Button>
-
-                <Button
-                  variant={isMultiSelectMode ? "default" : "outline"}
-                  className="flex items-center gap-2 text-xs sm:text-sm"
-                  onClick={() => {
-                    setIsMultiSelectMode(!isMultiSelectMode);
-                    setSelectedOrders([]);
-                  }}
-                >
-                  {isMultiSelectMode ? <CheckSquare className="h-3 w-3 sm:h-4 sm:w-4" /> : <Square className="h-3 w-3 sm:h-4 sm:w-4" />}
-                  <span className="hidden sm:inline">Multi-Select</span>
-                  <span className="sm:hidden">Multi</span>
-                </Button>
-
-                {isMultiSelectMode && selectedOrders.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm text-muted-foreground">{selectedOrders.length} selected</span>
-                    {canManagePurchaseOrders && (
-                      <Button
-                        size="sm"
-                        className="flex items-center gap-2 text-xs sm:text-sm"
-                        onClick={() => bulkEmailMutation.mutate(selectedOrders)}
-                        disabled={bulkEmailMutation.isPending}
-                      >
-                        {bulkEmailMutation.isPending ? <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 animate-spin" /> : <Send className="h-3 w-3 sm:h-4 sm:w-4" />}
-                        <span className="hidden sm:inline">Email Selected</span>
-                        <span className="sm:hidden">Email</span>
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex items-center gap-2 text-xs sm:text-sm"
-                      onClick={handleExcelExport}
-                      disabled={isExporting}
-                      aria-label="Export selected to Excel"
-                      data-testid="button-export-selected"
-                    >
-                      <Download className="h-3 w-3 sm:h-4 sm:w-4" />
-                      <span className="hidden sm:inline">Export</span>
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setSelectedOrders([])} className="text-xs sm:text-sm">
-                      Clear
-                    </Button>
-                  </div>
-                )}
-
-                {!isMultiSelectMode && filteredOrders.length > 0 && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex items-center gap-2 text-xs sm:text-sm"
-                    onClick={handleExcelExport}
-                    disabled={isExporting}
-                    data-testid="button-export-filtered"
-                  >
-                    {isExporting ? <Loader2 className="h-3 w-3 sm:h-4 sm:w-4 animate-spin" /> : <Download className="h-3 w-3 sm:h-4 sm:w-4" />}
-                    <span className="hidden sm:inline">Export to Excel</span>
-                    <span className="sm:hidden">Export</span>
-                  </Button>
-                )}
-              </div>
-
-              <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search orders..."
-                  aria-label="Search purchase orders"
-                  className="pl-10"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {showFilters && (
+          <PurchaseOrderToolbar
+            showFilters={showFilters}
+            onToggleFilters={() => setShowFilters(!showFilters)}
+            isMultiSelectMode={isMultiSelectMode}
+            onToggleMultiSelect={() => {
+              setIsMultiSelectMode(!isMultiSelectMode);
+              setSelectedOrders([]);
+            }}
+            selectedCount={selectedOrders.length}
+            canManage={canManagePurchaseOrders}
+            onBulkEmail={() => bulkEmailMutation.mutate(selectedOrders)}
+            isBulkEmailing={bulkEmailMutation.isPending}
+            onExport={handleExcelExport}
+            isExporting={isExporting}
+            onClearSelection={() => setSelectedOrders([])}
+            hasOrders={filteredOrders.length > 0}
+            searchTerm={searchTerm}
+            onSearchChange={setSearchTerm}
+            filtersPanel={
               <PurchaseOrderFilters
                 values={filters}
                 onChange={setFilters}
@@ -503,8 +326,8 @@ export default function Orders() {
                 projects={sortedProjects}
                 approvers={sortedApprovers}
               />
-            )}
-          </div>
+            }
+          />
 
           <div className="bg-card rounded-lg shadow overflow-hidden">
             <div ref={tableContainerRef} className="max-h-[70vh] overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
@@ -530,254 +353,40 @@ export default function Orders() {
                 </>
               ) : filteredOrders.length > 0 ? (
                 <>
-                  <div className="hidden sm:block">
-                    <ResponsiveTable>
-                      <ResponsiveTableHeader>
-                        <ResponsiveTableRow>
-                          {isMultiSelectMode && (
-                            <ResponsiveTableHeaderCell essential className="w-12">
-                              <button
-                                type="button"
-                                onClick={toggleSelectAll}
-                                className="p-1 touch-target-44"
-                                aria-label={allDisplayedSelected ? "Deselect all orders" : "Select all orders"}
-                              >
-                                {allDisplayedSelected ? <CheckSquare className="icon-responsive-sm" /> : <Square className="icon-responsive-sm" />}
-                              </button>
-                            </ResponsiveTableHeaderCell>
-                          )}
-                          <ResponsiveTableHeaderCell essential>PO #</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnMobile>Requisition #</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnMobile>Works Type</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnTablet>Project Contract</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnMobile>Issue Date</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell essential>Total</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnMobile>Email Status</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell hideOnTablet>Performance</ResponsiveTableHeaderCell>
-                          <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>
-                        </ResponsiveTableRow>
-                      </ResponsiveTableHeader>
-                      <ResponsiveTableBody>
-                        {displayedOrders.map((order) => {
-                          const performance = performanceFor(order);
-                          const isSelected = selectedOrders.includes(order.id);
-                          return (
-                            <ResponsiveTableRow key={order.id}>
-                              {isMultiSelectMode && (
-                                <ResponsiveTableCell essential>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSelectOrder(order.id)}
-                                    className="p-1 touch-target-44"
-                                    aria-label={`${isSelected ? 'Deselect' : 'Select'} ${order.poNumber}`}
-                                    aria-pressed={isSelected}
-                                  >
-                                    {isSelected ? <CheckSquare className="icon-responsive-sm text-primary" /> : <Square className="icon-responsive-sm" />}
-                                  </button>
-                                </ResponsiveTableCell>
-                              )}
-                              <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{order.poNumber}</ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnMobile className="font-mono">{requisitionLabel(order)}</ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="font-medium text-truncate-responsive">{order.supplier?.name || 'Unknown'}</ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnMobile>{worksTypeTag(order)}</ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnTablet className="font-mono">{order.project?.contractNumber || 'N/A'}</ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnMobile>{issueDateLabel(order)}</ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnMobile className="min-w-[140px]">
-                                <EmailDeliveryIndicator purchaseOrderId={order.id} emailStatus={emailStatus[order.id]} />
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell hideOnTablet>
-                                {performance ? <PerformanceBadge performance={performance} /> : <span className="text-xs text-muted-foreground">N/A</span>}
-                              </ResponsiveTableCell>
-                              <ResponsiveTableCell essential className="text-right action-column-fixed">
-                                <ResponsiveTableActions>
-                                  <TooltipProvider>
-                                    <Tooltip>
-                                      <TooltipTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          className="btn-action"
-                                          onClick={() => handlePreview(order.id)}
-                                          aria-label={`View ${order.poNumber}`}
-                                          data-testid={`button-preview-order-${order.id}`}
-                                        >
-                                          <Eye className="icon-responsive-sm" />
-                                        </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>View Details</TooltipContent>
-                                    </Tooltip>
+                  <PurchaseOrderTable
+                    orders={displayedOrders}
+                    isMultiSelectMode={isMultiSelectMode}
+                    selectedOrders={selectedOrders}
+                    onSelectOrder={handleSelectOrder}
+                    onPreview={handlePreview}
+                    onEdit={setEditPurchaseOrderId}
+                    onEmail={emailOrder}
+                    onDelete={setOrderToDelete}
+                    emailingId={emailingId}
+                    isDeleting={deletePurchaseOrderMutation.isPending}
+                    canManage={canManagePurchaseOrders}
+                    emailStatus={emailStatus}
+                    renderWorksTypeTag={worksTypeTag}
+                    allSelected={allDisplayedSelected}
+                    onToggleSelectAll={toggleSelectAll}
+                  />
 
-                                    {canManagePurchaseOrders && (
-                                      <DropdownMenu>
-                                        <Tooltip>
-                                          <TooltipTrigger asChild>
-                                            <DropdownMenuTrigger asChild>
-                                              <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                className="btn-action"
-                                                aria-label={`More actions for ${order.poNumber}`}
-                                                data-testid={`button-actions-order-${order.id}`}
-                                              >
-                                                <MoreVertical className="icon-responsive-sm" />
-                                              </Button>
-                                            </DropdownMenuTrigger>
-                                          </TooltipTrigger>
-                                          <TooltipContent>More Actions</TooltipContent>
-                                        </Tooltip>
-                                        <DropdownMenuContent align="end" className="w-48">
-                                          <DropdownMenuItem onClick={() => setEditPurchaseOrderId(order.id)}>
-                                            <Edit size={14} className="mr-2" />
-                                            Edit Purchase Order
-                                          </DropdownMenuItem>
-                                          <DropdownMenuItem disabled={emailingId === order.id} onClick={() => emailOrder(order.id)}>
-                                            <Mail size={14} className="mr-2" />
-                                            {emailingId === order.id ? "Sending..." : "Email Purchase Order"}
-                                          </DropdownMenuItem>
-                                          <DropdownMenuSeparator />
-                                          <DropdownMenuItem
-                                            className="text-destructive focus:text-destructive"
-                                            onClick={() => setOrderToDelete(order)}
-                                            disabled={deletePurchaseOrderMutation.isPending}
-                                          >
-                                            <Trash2 size={14} className="mr-2" />
-                                            Delete Purchase Order
-                                          </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                      </DropdownMenu>
-                                    )}
-                                  </TooltipProvider>
-                                </ResponsiveTableActions>
-                              </ResponsiveTableCell>
-                            </ResponsiveTableRow>
-                          );
-                        })}
-                      </ResponsiveTableBody>
-                    </ResponsiveTable>
-                  </div>
+                  <PurchaseOrderMobileCards
+                    orders={displayedOrders}
+                    isMultiSelectMode={isMultiSelectMode}
+                    selectedOrders={selectedOrders}
+                    onSelectOrder={handleSelectOrder}
+                    onPreview={handlePreview}
+                    onEdit={setEditPurchaseOrderId}
+                    onEmail={emailOrder}
+                    onDelete={setOrderToDelete}
+                    emailingId={emailingId}
+                    isDeleting={deletePurchaseOrderMutation.isPending}
+                    canManage={canManagePurchaseOrders}
+                    emailStatus={emailStatus}
+                    renderWorksTypeTag={worksTypeTag}
+                  />
 
-                  <MobileCardList>
-                    {displayedOrders.map((order) => {
-                      const performance = performanceFor(order);
-                      const isSelected = selectedOrders.includes(order.id);
-                      return (
-                        <MobileCardItem key={order.id} onClick={() => handlePreview(order.id)}>
-                          <div className="space-y-3">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>
-                                <p className="text-responsive-xs text-muted-foreground">{order.supplier?.name || 'Unknown Supplier'}</p>
-                              </div>
-                              {isMultiSelectMode && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleSelectOrder(order.id);
-                                  }}
-                                  className="p-1 touch-target-44"
-                                  aria-label={`${isSelected ? 'Deselect' : 'Select'} ${order.poNumber}`}
-                                  aria-pressed={isSelected}
-                                >
-                                  {isSelected ? <CheckSquare className="icon-responsive-sm text-primary" /> : <Square className="icon-responsive-sm" />}
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-3 text-responsive-xs">
-                              <div>
-                                <p className="text-muted-foreground">Requisition #</p>
-                                <p className="font-mono">{requisitionLabel(order)}</p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground">Total</p>
-                                <p className="font-medium">{formatCurrency(parseFloat(order.totalAmount.toString()))}</p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground">Issue Date</p>
-                                <p>{issueDateLabel(order)}</p>
-                              </div>
-                              <div>
-                                <p className="text-muted-foreground mb-1">Works Type</p>
-                                {worksTypeTag(order)}
-                              </div>
-                              {performance && (
-                                <div>
-                                  <p className="text-muted-foreground">Performance</p>
-                                  <PerformanceBadge performance={performance} />
-                                </div>
-                              )}
-                              <div className="col-span-2">
-                                <p className="text-muted-foreground mb-1">Email Status</p>
-                                <EmailDeliveryIndicator purchaseOrderId={order.id} emailStatus={emailStatus[order.id]} className="scale-90 origin-left" />
-                              </div>
-                            </div>
-
-                            <div className="flex justify-end">
-                              <ResponsiveTableActions>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="btn-action"
-                                  aria-label={`View ${order.poNumber}`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handlePreview(order.id);
-                                  }}
-                                >
-                                  <Eye className="icon-responsive-sm" />
-                                </Button>
-                                {canManagePurchaseOrders && (
-                                  <>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="btn-action"
-                                      aria-label={`Edit ${order.poNumber}`}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditPurchaseOrderId(order.id);
-                                      }}
-                                    >
-                                      <Edit className="icon-responsive-sm" />
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="btn-action"
-                                      aria-label={`Email ${order.poNumber}`}
-                                      disabled={emailingId === order.id}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        emailOrder(order.id);
-                                      }}
-                                    >
-                                      {emailingId === order.id ? <Loader2 className="icon-responsive-sm animate-spin" /> : <Mail className="icon-responsive-sm" />}
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="btn-action text-red-600 hover:text-red-700 hover:bg-red-50"
-                                      aria-label={`Delete ${order.poNumber}`}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setOrderToDelete(order);
-                                      }}
-                                      disabled={deletePurchaseOrderMutation.isPending}
-                                    >
-                                      <Trash2 className="icon-responsive-sm" />
-                                    </Button>
-                                  </>
-                                )}
-                              </ResponsiveTableActions>
-                            </div>
-                          </div>
-                        </MobileCardItem>
-                      );
-                    })}
-                  </MobileCardList>
 
                   {isLoadingMore && (
                     <div className="p-4 text-center border-t">
