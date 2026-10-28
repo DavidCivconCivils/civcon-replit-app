@@ -55,7 +55,7 @@ export const HELP_CONTENT = {
 
   // Process explanations
   processes: {
-    requisitionFlow: "Requisitions follow this process: Draft → Submit for Approval → Pending → Approved/Rejected → Convert to Purchase Order",
+    requisitionFlow: "Requisitions follow this process: Submitted (Pending) → Contracts Manager approval → Financial Controller approval (with a note for Finance) → Finance raises the PO with its number (Processed). Any approver can reject an open requisition.",
     purchaseOrderFlow: "Purchase orders follow: Draft → Issue to Supplier → Confirmed → Delivered → Completed",
     approvalWorkflow: "Only users with Finance or Admin roles can approve requisitions and create purchase orders.",
     deliveryMethod: "Choose how items will be delivered: to site, to office, or collected by your team."

@@ -6,6 +6,7 @@ import { currentCompanyId } from "./companyContext";
 import {
   TRAINING_IMPORT_MAX_ROWS,
   buildCertificationName,
+  certificationStatusFor,
   normalizeDate,
   normalizeKey,
   normalizeText,
@@ -56,6 +57,7 @@ export type ImportContext = {
     issueDate: string;
     expiryDate: string;
     notes: string | null;
+    status?: string | null;
   }[];
 };
 
@@ -72,6 +74,7 @@ export type PlannedWrite = {
     issueDate: string;
     expiryDate: string;
     notes: string | null;
+    status?: string;
   };
 };
 
@@ -87,6 +90,8 @@ type Candidate = {
   expiryDate: string;
   notes: string;
 };
+
+const MANUAL_STATUSES = new Set(["revoked", "suspended"]);
 
 const typeKey = (scheme: string | null, category: string | null, variant: string | null) =>
   `${normalizeKey(scheme)}|${normalizeKey(category)}|${normalizeKey(variant)}`;
@@ -251,7 +256,13 @@ export function planTrainingImport(
         employee: c.employee,
         certType: c.certType,
         existingCertificationId: null,
-        values: { certificateNumber: c.cardNumber || null, issueDate: c.issueDate ?? ctx.today, expiryDate: c.expiryDate, notes: notes || null },
+        values: {
+          certificateNumber: c.cardNumber || null,
+          issueDate: c.issueDate ?? ctx.today,
+          expiryDate: c.expiryDate,
+          notes: notes || null,
+          status: certificationStatusFor(c.expiryDate, ctx.today),
+        },
       });
       const extras = [isNewEmployee && "new employee", isNewType && "new certification type"].filter(Boolean);
       results.set(c.row.rowNumber, {
@@ -294,6 +305,8 @@ export function planTrainingImport(
         issueDate: c.issueDate ?? existing.issueDate,
         expiryDate: c.expiryDate,
         notes: c.notes || existing.notes,
+        // A revoked or suspended card keeps that status; otherwise it follows the new expiry.
+        ...(MANUAL_STATUSES.has(normalizeKey(existing.status)) ? {} : { status: certificationStatusFor(c.expiryDate, ctx.today) }),
       },
     });
     results.set(c.row.rowNumber, { ...result, action: "update", message: `Update: ${changes.join(", ")}` });
@@ -343,6 +356,7 @@ export async function runTrainingImport(
           issueDate: employeeCertifications.issueDate,
           expiryDate: employeeCertifications.expiryDate,
           notes: employeeCertifications.notes,
+          status: employeeCertifications.status,
         })
         .from(employeeCertifications)
         .where(inArray(employeeCertifications.employeeId, companyEmployeeIds)),
@@ -396,8 +410,8 @@ export async function runTrainingImport(
         await tx.insert(employeeCertifications).values({
           employeeId: await resolveEmployee(write.employee),
           certificationTypeId: await resolveCertType(write.certType),
-          status: "Valid",
           ...write.values,
+          status: write.values.status ?? certificationStatusFor(write.values.expiryDate, today),
         });
       }
     }

@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from "react";
-import { usePermissions } from "@/hooks/usePermissions";
+import { useState, useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
   Dialog, 
@@ -17,182 +16,116 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Requisition } from "@shared/schema";
 import { ApprovalStepper } from "@/components/ui/approval-stepper";
+import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
   isOpen: boolean;
   onClose: () => void;
-  shouldSendEmail?: boolean;
+  startWithReject?: boolean;
 }
 
 export default function RequisitionApprovalDialog({
   requisitionId,
   isOpen,
   onClose,
-  shouldSendEmail = false
+  startWithReject = false,
 }: RequisitionApprovalDialogProps) {
   const [poNumber, setPoNumber] = useState("");
   const [financialControllerNote, setFinancialControllerNote] = useState("");
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const { toast } = useToast();
-  
-  // Use a ref to always have access to the latest shouldSendEmail value in callbacks
-  const shouldSendEmailRef = useRef(shouldSendEmail);
-  useEffect(() => {
-    shouldSendEmailRef.current = shouldSendEmail;
-  }, [shouldSendEmail]);
+
   const { user } = useAuth();
   const { can } = usePermissions();
-  
-  // Check user permissions for the new workflow
-  const isFinanceOrAdmin = can('requisitions.raise_po'); // final approval / raise PO
-  const isContractsManager = can('requisitions.approve_contracts'); // contracts step
-  const isFinancialController = can('requisitions.approve_financial'); // financial controller step
-  const canApprove = isFinanceOrAdmin || isContractsManager || isFinancialController;
-  
-  // Fetch requisition data to check if current user is the requester
+
+  useEffect(() => {
+    if (isOpen) setShowRejectionForm(startWithReject);
+  }, [isOpen, startWithReject]);
+
   const { data: requisition, isLoading: isLoadingRequisition } = useQuery<Requisition>({
     queryKey: ['/api/requisitions', requisitionId],
     queryFn: async () => {
-      if (!requisitionId) return null;
-      const response = await fetch(`/api/requisitions/${requisitionId}`);
-      if (!response.ok) {
-        throw new Error(`Failed to fetch requisition: ${response.statusText}`);
-      }
+      const response = await apiRequest('GET', `/api/requisitions/${requisitionId}`);
       return response.json();
     },
     enabled: requisitionId !== null && isOpen,
   });
-  
-  // Determine if current user is the requester
-  const isRequester = user && requisition ? requisition.requestedById === user.id : false;
-  
-  // Set dialog title based on user role and requisition status
+
+  const actions = requisition ? getRequisitionActions(requisition, user, can) : null;
+  const stage = actions?.approvalStage ?? null;
+  const canReject = actions?.canReject ?? false;
+
   const getDialogTitle = () => {
-    // For admins, show appropriate workflow based on requisition status
-    if (user?.role === 'admin') {
-      if (requisition?.status === 'financial_controller_approved') {
-        return "Raise Purchase Order - Admin";
-      } else if (requisition?.status === 'pending') {
-        return "Contracts Manager Approval (Admin)";
-      } else {
-        return "Process Requisition - Admin";
-      }
-    } else if (user?.role === 'finance') {
-      return requisition?.status === 'financial_controller_approved'
-        ? "Raise Purchase Order - Finance"
-        : "Process Requisition - Finance";
-    } else if (user?.role === 'contracts_manager') {
-      return "Contracts Manager Approval";
-    } else if (user?.role === 'financial_controller') {
-      return "Financial Controller Approval";
-    } else {
-      return "Process Your Requisition";
-    }
+    if (stage === 'contracts') return user?.role === 'admin' ? "Contracts Manager Approval (Admin)" : "Contracts Manager Approval";
+    if (stage === 'financial_controller') return "Financial Controller Approval";
+    if (stage === 'final') return user?.role === 'admin' ? "Raise Purchase Order - Admin" : "Raise Purchase Order";
+    return "Review Requisition";
   };
-  
-  const dialogTitle = getDialogTitle();
-  
-  // Helper function for approval description
+
   const getApprovalDescription = () => {
-    if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
+    if (stage === 'contracts') {
       const roleText = user?.role === 'admin' ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
       return `As ${roleText}, approve this requisition to send it to the Financial Controller for review.`;
-    } else if (isFinancialController && requisition?.status?.toLowerCase() === 'contracts_approved') {
+    }
+    if (stage === 'financial_controller') {
       return `As Financial Controller, add a note for the finance team explaining how to allocate this, then approve. It is then sent to Finance to raise the PO.`;
-    } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'financial_controller_approved') {
-      const roleText = user?.role === 'admin' ? 'Administrator' : 'Finance';
-      return `As ${roleText}, enter the PO number to raise the purchase order. Use "Raise & send to supplier" to also email it to the supplier.`;
-    } else {
-      return "Review this requisition and take appropriate action.";
     }
+    if (stage === 'final') {
+      return `Enter the PO number to raise the purchase order. Use "Raise & send to supplier" to also email it to the supplier.`;
+    }
+    if (canReject) return "You can reject this requisition, but approving it at this stage is not available to you.";
+    return "You have no approval actions available for this requisition at its current stage.";
   };
-  
-  // Helper function for approval button text
+
   const getApprovalButtonText = () => {
-    if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
-      return "Approve (Send to Financial Controller)";
-    } else if (isFinancialController && requisition?.status?.toLowerCase() === 'contracts_approved') {
-      return "Approve (Send to Finance)";
-    } else if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'financial_controller_approved') {
-      // Show different button text based on whether we're sending email or not
-      return shouldSendEmail ? "Final Approval & Send PO" : "Final Approval & Create PO";
-    } else {
-      return "Approve";
-    }
+    if (stage === 'contracts') return "Approve (Send to Financial Controller)";
+    if (stage === 'financial_controller') return "Approve (Send to Finance)";
+    return "Final Approval";
   };
-  
+
   const approveMutation = useMutation({
-    mutationFn: async ({ requisitionId, poNumber, financialControllerNote, sendToSupplier }: { requisitionId: number, poNumber?: string, financialControllerNote?: string, sendToSupplier?: boolean }) => {
-      // Finance raising the PO on an FC-approved requisition: the PO is entered MANUALLY here
-      // (no auto-generation). This creates the purchase order and completes the requisition.
-      if (isFinanceOrAdmin && requisition?.status?.toLowerCase() === 'financial_controller_approved') {
+    mutationFn: async ({ requisitionId, financialControllerNote, poNumber, sendToSupplier }: { requisitionId: number, financialControllerNote?: string, poNumber?: string, sendToSupplier?: boolean }) => {
+      // Finance raises the PO manually on an FC-approved requisition; this also completes it.
+      if (stage === 'final') {
         if (!poNumber?.trim()) {
           throw new Error('Purchase Order number is required to raise the PO');
         }
         const response = await apiRequest("POST", "/api/purchase-orders", {
           requisitionId,
           poNumber: poNumber.trim(),
-          issueDate: new Date().toISOString().split('T')[0],
-          status: 'issued',
-          totalAmount: requisition?.totalAmount ?? '0',
           sendToSupplier: sendToSupplier === true,
         });
-        const data = await response.json();
-        if (!response.ok) {
-          if (data.error === 'DUPLICATE_PO_NUMBER' || (data.message && data.message.includes('already exists'))) {
-            throw new Error(`PO number ${poNumber} is already in use. Please use a different PO number.`);
-          }
-          throw new Error(data.message || 'Failed to raise purchase order');
-        }
-        return { purchaseOrder: data, raisedPo: true, sentToSupplier: sendToSupplier === true };
+        return { purchaseOrder: await response.json(), raisedPo: true, sentToSupplier: sendToSupplier === true };
       }
 
-      // Otherwise this is a status transition (Contracts → FC, or FC review).
-      let nextStatus: string;
-      const requestBody: any = {};
+      const requestBody: Record<string, string> = {};
 
-      if (isContractsManager && requisition?.status?.toLowerCase() === 'pending') {
-        // Contracts manager approving pending requisition → goes to Financial Controller
-        nextStatus = 'contracts_approved';
-      } else if (isFinancialController && requisition?.status?.toLowerCase() === 'contracts_approved') {
-        // Financial controller approving with an allocation note for finance
-        nextStatus = 'financial_controller_approved';
+      if (stage === 'contracts') {
+        requestBody.status = 'contracts_approved';
+      } else if (stage === 'financial_controller') {
         if (!financialControllerNote?.trim()) {
           throw new Error('A note for the finance team is required');
         }
+        requestBody.status = 'financial_controller_approved';
         requestBody.financialControllerNote = financialControllerNote.trim();
       } else {
-        throw new Error('Invalid approval workflow state');
+        throw new Error('You cannot approve this requisition at its current stage');
       }
 
-      requestBody.status = nextStatus;
-
-      const response = await apiRequest(
-        "PUT",
-        `/api/requisitions/${requisitionId}/status`,
-        requestBody
-      );
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.message || 'Failed to approve requisition');
-      }
-
-      return data;
+      const response = await apiRequest("PUT", `/api/requisitions/${requisitionId}/status`, requestBody);
+      return response.json();
     },
     onSuccess: (data) => {
-      // Finance raised the PO manually
       if (data?.raisedPo) {
+        const number = data.purchaseOrder?.poNumber || 'Purchase order';
         toast({
           title: "Purchase order raised",
-          description: data.sentToSupplier
-            ? `${data.purchaseOrder?.poNumber || 'Purchase order'} created — being sent to the supplier in the background.`
-            : `${data.purchaseOrder?.poNumber || 'Purchase order'} created.`,
-          variant: "default",
+          description: data.sentToSupplier ? `${number} created — being sent to the supplier in the background.` : `${number} created.`,
         });
         queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
         queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
@@ -200,43 +133,33 @@ export default function RequisitionApprovalDialog({
         handleClose();
         return;
       }
+      // CM/FC approvals return the bare requisition.
+      const updated = data?.requisition ?? data;
+      const newStatus = updated?.status;
 
-      const newStatus = data.requisition?.status;
-      const isContractsApproval = newStatus === 'contracts_approved';
-      const isFcApproval = newStatus === 'financial_controller_approved';
-
-      const title = isContractsApproval
+      const title = newStatus === 'contracts_approved'
         ? "Contracts Approval Completed"
-        : isFcApproval
+        : newStatus === 'financial_controller_approved'
           ? "Financial Controller Approval Completed"
           : "Requisition Approved";
-      const description = isContractsApproval
+      const description = newStatus === 'contracts_approved'
         ? "Requisition approved by Contracts and sent to the Financial Controller for review."
-        : isFcApproval
+        : newStatus === 'financial_controller_approved'
           ? "Requisition approved and sent to Finance to raise the PO."
           : "Requisition approved.";
 
       toast({ title, description, variant: "default" });
 
-      // Close dialog immediately
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();
     },
     onError: (error: Error) => {
-      // Highlight duplicate PO errors specifically
-      const isDuplicatePO = error.message.includes('already in use') || error.message.includes('already exists');
-      
       toast({
-        title: isDuplicatePO ? "Duplicate PO Number" : "Approval failed",
-        description: error.message,
+        title: "Approval failed",
+        description: getApiErrorMessage(error, "Failed to approve requisition"),
         variant: "destructive",
       });
-      
-      // If it's a duplicate PO error, keep the dialog open and clear the PO field
-      if (isDuplicatePO) {
-        setPoNumber("");
-      }
     },
   });
 
@@ -259,12 +182,13 @@ export default function RequisitionApprovalDialog({
         variant: "default",
       });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       handleClose();
     },
     onError: (error: Error) => {
       toast({
         title: "Rejection failed",
-        description: error.message,
+        description: getApiErrorMessage(error, "Failed to reject requisition"),
         variant: "destructive",
       });
     },
@@ -273,12 +197,7 @@ export default function RequisitionApprovalDialog({
   const handleApprove = (sendToSupplier?: boolean) => {
     if (!requisitionId) return;
 
-    // Finance raising the PO manually on an FC-approved requisition
-    const isFinanceRaise = isFinanceOrAdmin && requisition?.status === 'financial_controller_approved';
-    // Check if a finance note is required (financial controller step)
-    const needsFcNote = isFinancialController && requisition?.status === 'contracts_approved';
-
-    if (isFinanceRaise && !poNumber.trim()) {
+    if (stage === 'final' && !poNumber.trim()) {
       toast({
         title: "Error",
         description: "Please enter a purchase order number to raise the PO",
@@ -287,6 +206,7 @@ export default function RequisitionApprovalDialog({
       return;
     }
 
+    const needsFcNote = stage === 'financial_controller';
     if (needsFcNote && !financialControllerNote.trim()) {
       toast({
         title: "Error",
@@ -298,9 +218,9 @@ export default function RequisitionApprovalDialog({
 
     approveMutation.mutate({
       requisitionId,
-      poNumber: isFinanceRaise ? poNumber : undefined,
       financialControllerNote: needsFcNote ? financialControllerNote : undefined,
-      sendToSupplier: isFinanceRaise ? sendToSupplier === true : undefined,
+      poNumber: stage === 'final' ? poNumber : undefined,
+      sendToSupplier: stage === 'final' ? sendToSupplier === true : undefined,
     });
   };
 
@@ -391,22 +311,18 @@ export default function RequisitionApprovalDialog({
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>{dialogTitle}</DialogTitle>
-                <DialogDescription>
-                  {isRequester
-                    ? "As the requisition creator, you can process this requisition."
-                    : getApprovalDescription()}
-                </DialogDescription>
+                <DialogTitle>{getDialogTitle()}</DialogTitle>
+                <DialogDescription>{getApprovalDescription()}</DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
             {/* Inline approval pipeline so every approver sees where it is + what's next */}
             {requisition && (
               <div className="rounded-lg border border-border bg-muted/40 px-3 py-3">
-                <ApprovalStepper status={requisition.status} />
+                <ApprovalStepper status={requisition.status === 'processed' ? 'approved' : requisition.status} />
               </div>
             )}
             {/* Financial Controller: required allocation note for the finance team */}
-            {isFinancialController && requisition?.status === 'contracts_approved' && (
+            {stage === 'financial_controller' && (
               <div className="grid gap-2">
                 <Label htmlFor="financialControllerNote">Note for Finance Team (how to allocate)</Label>
                 <Textarea
@@ -420,8 +336,21 @@ export default function RequisitionApprovalDialog({
                 <p className="text-xs text-muted-foreground">This note is required. It is sent to Finance, who reads it before raising the PO.</p>
               </div>
             )}
+            {stage === 'final' && (
+              <div className="grid gap-2">
+                <Label htmlFor="poNumber">Purchase Order Number</Label>
+                <Input
+                  id="poNumber"
+                  placeholder="Enter the PO number"
+                  value={poNumber}
+                  onChange={(e) => setPoNumber(e.target.value)}
+                  disabled={isLoading}
+                  maxLength={50}
+                />
+              </div>
+            )}
             {/* Finance/Admin: show the Financial Controller's allocation note read-only */}
-            {isFinanceOrAdmin && requisition?.status === 'financial_controller_approved' && (requisition as any)?.financialControllerNote && (
+            {requisition?.status === 'financial_controller_approved' && (requisition as any)?.financialControllerNote && (
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-md">
                 <p className="text-sm text-indigo-900">
                   <strong>Allocation note from Financial Controller{(requisition as any)?.financialControllerApprovedByName ? ` (${(requisition as any).financialControllerApprovedByName})` : ''}:</strong>
@@ -429,21 +358,8 @@ export default function RequisitionApprovalDialog({
                 <p className="text-sm text-indigo-900 mt-1 whitespace-pre-wrap">{(requisition as any).financialControllerNote}</p>
               </div>
             )}
-            {/* Show PO number input only for final finance approval */}
-            {isFinanceOrAdmin && requisition?.status === 'financial_controller_approved' && (
-              <div className="grid gap-2">
-                <Label htmlFor="poNumber">Purchase Order Number</Label>
-                <Input
-                  id="poNumber"
-                  placeholder="Enter PO number"
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  disabled={isLoading}
-                />
-              </div>
-            )}
             {/* Show status info for contracts manager */}
-            {isContractsManager && requisition?.status === 'pending' && (
+            {stage === 'contracts' && (
               <div className="p-3 bg-blue-50 rounded-md">
                 <p className="text-sm text-blue-800">
                   <strong>Contracts Manager Approval:</strong> Approving this requisition will send it to the Financial Controller for review.
@@ -456,14 +372,14 @@ export default function RequisitionApprovalDialog({
                 <strong>Current Status:</strong> {requisition.status === 'pending' ? 'Pending Contracts Approval' :
                                                  requisition.status === 'contracts_approved' ? 'Awaiting Financial Controller Review' :
                                                  requisition.status === 'financial_controller_approved' ? 'Awaiting Finance Approval' :
+                                                 requisition.status === 'processed' ? 'PO Issued' :
                                                  requisition.status}
               </div>
             )}
           </div>
           <DialogFooter className="flex justify-between sm:justify-between">
             <div>
-              {/* Contracts managers, finance, and admin can reject requisitions */}
-              {(canApprove) && (
+              {canReject && (
                 <Button
                   type="button"
                   variant="destructive"
@@ -475,43 +391,27 @@ export default function RequisitionApprovalDialog({
               )}
             </div>
             <div className="flex flex-wrap gap-2 justify-end">
-              <Button
-                variant="outline"
+              <Button 
+                variant="outline" 
                 onClick={handleClose}
                 disabled={isLoading}
               >
                 Cancel
               </Button>
-              {isFinanceOrAdmin && requisition?.status === 'financial_controller_approved' ? (
+              {stage === 'final' ? (
                 <>
-                  <Button
-                    variant="secondary"
-                    onClick={() => handleApprove(false)}
-                    disabled={isLoading}
-                  >
-                    {approveMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : null}
+                  <Button variant="secondary" onClick={() => handleApprove(false)} disabled={isLoading}>
+                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     Raise PO
                   </Button>
-                  <Button
-                    onClick={() => handleApprove(true)}
-                    disabled={isLoading}
-                  >
-                    {approveMutation.isPending ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : null}
+                  <Button onClick={() => handleApprove(true)} disabled={isLoading}>
+                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                     Raise &amp; send to supplier
                   </Button>
                 </>
-              ) : (
-                <Button
-                  onClick={() => handleApprove()}
-                  disabled={isLoading}
-                >
-                  {approveMutation.isPending ? (
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  ) : null}
+              ) : stage && (
+                <Button onClick={() => handleApprove()} disabled={isLoading}>
+                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                   {getApprovalButtonText()}
                 </Button>
               )}

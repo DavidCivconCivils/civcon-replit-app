@@ -1,39 +1,26 @@
 // Email functionality is now handled by the background email queue service
 import { emailQueueService } from './emailQueue';
+import { describeRecipients, errorMessage, type EmailOptions } from './emailQueuePolicy';
 
-export interface EmailOptions {
-  to: string;
-  cc?: string;
-  bcc?: string;
-  subject: string;
-  text: string;
-  html: string;
-  attachments?: {
-    filename: string;
-    content: Buffer;
-  }[];
-}
+export type { EmailOptions };
 
-// Legacy send email function that now uses the queue system
-export async function sendEmail(options: EmailOptions & { 
+/**
+ * Queues an email for background sending. Never throws: callers must check `success`
+ * (false when there is no valid recipient or the queue insert failed).
+ */
+export async function sendEmail(options: EmailOptions & {
   emailType?: string;
   entityId?: number;
   createdBy?: string;
-}): Promise<{success: boolean, error?: any, queueId?: number}> {
+}): Promise<{ success: boolean; error?: string; queueId?: number }> {
   try {
-    console.log(`Attempting to send email to: ${options.to}${options.cc ? `, CC: ${options.cc}` : ''}, Subject: ${options.subject}`);
-    
     const queueId = await emailQueueService.queueEmail({
       ...options,
       emailType: options.emailType || 'general',
-      entityId: options.entityId,
-      createdBy: options.createdBy
     });
-
-    console.log(`Email queued successfully with ID: ${queueId}`);
     return { success: true, queueId };
   } catch (error) {
-    console.error("Failed to queue email:", error);
-    return { success: false, error };
+    console.error(`Failed to queue email (type=${options.emailType || 'general'}, ${describeRecipients(options.to, options.cc, options.bcc)}):`, errorMessage(error));
+    return { success: false, error: errorMessage(error) };
   }
 }

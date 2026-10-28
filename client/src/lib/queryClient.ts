@@ -1,20 +1,52 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+// A 401 from these endpoints means "wrong credentials" or "not allowed", not an
+// expired session, so the server's message must reach the user.
+const AUTH_ENDPOINTS = ["/api/login", "/api/register", "/api/reset-password"];
+
+function isAuthEndpoint(url: string): boolean {
+  const path = url.split("?")[0];
+  return AUTH_ENDPOINTS.some((endpoint) => path === endpoint || path.endsWith(endpoint));
+}
+
+let redirectingToLogin = false;
+
+function handleSessionExpired(): void {
+  if (redirectingToLogin) return;
+  redirectingToLogin = true;
+  queryClient.clear();
+  window.location.href = "/login?session_expired=true";
+}
+
+// Errors keep the `${status}: ${body}` message format existing callers parse,
+// plus a typed status for new code.
+export class ApiError extends Error {
+  constructor(public status: number, body: string) {
+    super(`${status}: ${body}`);
+    this.name = "ApiError";
+  }
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
-    
-    // Handle 401 specifically - likely session expired after deployment
-    if (res.status === 401) {
-      console.log('Session expired, clearing cache and redirecting to login');
-      // Clear all cached data
-      queryClient.clear();
-      // Force a hard refresh to login page with session expired flag
-      window.location.href = '/login?session_expired=true';
-      return;
-    }
-    
-    throw new Error(`${res.status}: ${text}`);
+    throw new ApiError(res.status, text);
+  }
+}
+
+// Turns `400: {"message":"..."}` into just the message for display.
+export function formatApiError(error: unknown, fallback = "Something went wrong"): string {
+  if (!(error instanceof Error)) return fallback;
+  const match = error.message.match(/^\d{3}: (.*)$/s);
+  if (!match) return error.message || fallback;
+  const body = match[1];
+  try {
+    const parsed = JSON.parse(body);
+    if (typeof parsed?.message === "string" && parsed.message) return parsed.message;
+    if (typeof parsed?.error === "string" && parsed.error) return parsed.error;
+    return fallback;
+  } catch {
+    return body.length > 200 || body.trimStart().startsWith("<") ? fallback : body;
   }
 }
 
@@ -30,14 +62,9 @@ export async function apiRequest(
     credentials: "include",
   });
 
-  // Handle 401 errors (session expired after deployment)
-  if (res.status === 401) {
-    console.log('API request failed: Session expired after deployment');
-    // Clear all cached data
-    queryClient.clear();
-    // Force redirect to login with session expired flag
-    window.location.href = '/login?session_expired=true';
-    throw new Error('Session expired');
+  if (res.status === 401 && !isAuthEndpoint(url)) {
+    handleSessionExpired();
+    throw new ApiError(401, JSON.stringify({ message: "Session expired" }));
   }
 
   await throwIfResNotOk(res);
@@ -58,12 +85,8 @@ export const getQueryFn: <T>(options: {
       if (unauthorizedBehavior === "returnNull") {
         return null;
       }
-      
-      // Handle session expiry after deployment
-      console.log('Query failed: Session expired after deployment');
-      queryClient.clear();
-      window.location.href = '/login?session_expired=true';
-      throw new Error('Session expired');
+      handleSessionExpired();
+      throw new ApiError(401, JSON.stringify({ message: "Session expired" }));
     }
 
     await throwIfResNotOk(res);

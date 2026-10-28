@@ -8,26 +8,40 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Bell, Check, CheckCheck, Trash2, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { AnimatedButton } from "@/components/ui/animated-button";
+import { useLocation } from "wouter";
+
+// Only in-app paths are followed; anything else (absolute or protocol-relative
+// URLs) is ignored rather than navigated to.
+function toInAppPath(url: string | null | undefined): string | null {
+  const value = url?.trim();
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
 
 export function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const { toast } = useToast();
+  const { isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
 
-  // Fetch notifications
+  // Fetch notifications (live updates arrive over the socket; polling is a fallback)
   const { data: notifications = [], isLoading } = useQuery<Notification[]>({
     queryKey: ['/api/notifications'],
-    refetchInterval: 2 * 60 * 1000, // Reduced to 2 minutes
-    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    enabled: isAuthenticated,
+    refetchInterval: 2 * 60 * 1000,
+    staleTime: 2 * 60 * 1000,
   });
 
   // Fetch unread count
   const { data: unreadData } = useQuery<{ count: number }>({
     queryKey: ['/api/notifications/unread-count'],
-    refetchInterval: 2 * 60 * 1000, // Reduced to 2 minutes
-    staleTime: 2 * 60 * 1000, // 2 minutes cache
+    enabled: isAuthenticated,
+    refetchInterval: 2 * 60 * 1000,
+    staleTime: 2 * 60 * 1000,
   });
 
   const unreadCount = unreadData?.count || 0;
@@ -44,7 +58,7 @@ export function NotificationCenter() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to mark notification as read",
+        description: formatApiError(error, "Failed to mark notification as read"),
         variant: "destructive",
       });
     }
@@ -66,7 +80,7 @@ export function NotificationCenter() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to mark all notifications as read",
+        description: formatApiError(error, "Failed to mark all notifications as read"),
         variant: "destructive",
       });
     }
@@ -84,7 +98,7 @@ export function NotificationCenter() {
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete notification",
+        description: formatApiError(error, "Failed to delete notification"),
         variant: "destructive",
       });
     }
@@ -96,9 +110,10 @@ export function NotificationCenter() {
       markAsReadMutation.mutate(notification.id);
     }
 
-    // Navigate to action URL if provided
-    if (notification.actionUrl && notification.actionUrl.trim()) {
-      window.location.href = notification.actionUrl;
+    const path = toInAppPath(notification.actionUrl);
+    if (path) {
+      setIsOpen(false);
+      setLocation(path);
     }
   };
 
@@ -133,7 +148,14 @@ export function NotificationCenter() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <AnimatedButton variant="ghost" size="icon" className="relative interactive-scale gentle-bounce h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" ripple={false} data-testid="button-notifications">
+        <AnimatedButton
+          variant="ghost"
+          size="icon"
+          className="relative overflow-visible interactive-scale gentle-bounce h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12"
+          ripple={false}
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+          data-testid="button-notifications"
+        >
           <Bell className="h-5 w-5 sm:h-6 sm:w-6" />
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[1.25rem] h-5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 leading-none animate-pulse-soft">
@@ -142,7 +164,7 @@ export function NotificationCenter() {
           )}
         </AnimatedButton>
       </PopoverTrigger>
-      <PopoverContent className="w-96 p-0" align="end">
+      <PopoverContent className="w-[calc(100vw-1rem)] max-w-96 sm:w-96 p-0" align="end">
         <Card className="border-0 shadow-none">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
@@ -166,6 +188,7 @@ export function NotificationCenter() {
                   onClick={() => setIsOpen(false)}
                   className="interactive-scale"
                   ripple={false}
+                  aria-label="Close notifications"
                 >
                   <X className="h-4 w-4" />
                 </AnimatedButton>
@@ -188,13 +211,23 @@ export function NotificationCenter() {
                   {notifications.map((notification, index) => (
                     <div
                       key={notification.id}
-                      className={`p-3 hover:bg-muted cursor-pointer border-l-4 transition-all duration-200 hover:translate-x-1 animate-slide-up ${
+                      className={`p-3 hover:bg-muted cursor-pointer border-l-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset transition-all duration-200 hover:translate-x-1 animate-slide-up ${
                         notification.isRead 
                           ? 'border-border opacity-75' 
                           : 'border-blue-500 bg-blue-50/30'
                       }`}
                       style={{ animationDelay: `${index * 50}ms` }}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${notification.isRead ? "" : "Unread: "}${notification.title}`}
                       onClick={() => handleNotificationClick(notification)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleNotificationClick(notification);
+                        }
+                      }}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex-1 min-w-0">
@@ -227,6 +260,7 @@ export function NotificationCenter() {
                                 markAsReadMutation.mutate(notification.id);
                               }}
                               disabled={markAsReadMutation.isPending}
+                              aria-label="Mark as read"
                             >
                               <Check className="h-3 w-3" />
                             </Button>
@@ -239,6 +273,7 @@ export function NotificationCenter() {
                               deleteNotificationMutation.mutate(notification.id);
                             }}
                             disabled={deleteNotificationMutation.isPending}
+                            aria-label="Delete notification"
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>

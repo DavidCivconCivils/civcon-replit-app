@@ -1,0 +1,146 @@
+import { Search } from "lucide-react";
+import { getCertificationStatus } from "@/lib/utils";
+import { EmptyState } from "./TrainingDashboardView";
+import type { Employee, EmployeeCertification } from "./trainingTypes";
+
+export function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick }: {
+  employees: Employee[];
+  certifications: EmployeeCertification[];
+  searchTerm: string;
+  setSearchTerm: (term: string) => void;
+  statusFilter: string;
+  setStatusFilter: (filter: string) => void;
+  onAddEmployee?: () => void;
+  onEmployeeClick: (employee: Employee) => void;
+}) {
+  const filteredEmployees = employees.filter(emp => {
+    const matchesSearch = 
+      emp.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.role.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (!matchesSearch) return false;
+    
+    if (statusFilter === "all") return true;
+    
+    const empCerts = certifications.filter(c => c.employeeId === emp.id);
+    
+    if (statusFilter === "compliant") {
+      return empCerts.every(cert => {
+        const status = getCertificationStatus(cert);
+        return status === 'Valid' || status === 'Expiring Soon';
+      });
+    }
+    
+    if (statusFilter === "expiring") {
+      return empCerts.some(cert => getCertificationStatus(cert) === 'Expiring Soon');
+    }
+    
+    if (statusFilter === "expired") {
+      return empCerts.some(cert => {
+        const status = getCertificationStatus(cert);
+        return status === 'Expired' || status === 'Revoked' || status === 'Suspended';
+      });
+    }
+    
+    return true;
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white dark:bg-muted rounded-2xl border border-border dark:border-border shadow-sm p-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="sm:col-span-2 lg:col-span-3 relative">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Search employee name, role, or ID..."
+              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-muted border-2 border-border dark:border-border rounded-xl text-foreground dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:outline-none font-medium"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-search-employees"
+            />
+          </div>
+          <select
+            className="px-4 py-3.5 border-2 border-border dark:border-border rounded-xl bg-white dark:bg-muted text-foreground dark:text-white focus:border-blue-500 focus:outline-none font-medium"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            data-testid="select-status-filter"
+          >
+            <option value="all">All Statuses</option>
+            <option value="compliant">✅ Compliant Only</option>
+            <option value="expiring">⚠️ Expiring Soon</option>
+            <option value="expired">❌ Expired</option>
+          </select>
+        </div>
+        <div className="flex items-center justify-between mt-4">
+          <p className="text-sm text-muted-foreground dark:text-muted-foreground font-medium">
+            Showing <span className="font-bold text-foreground dark:text-white">{filteredEmployees.length}</span> of <span className="font-bold text-foreground dark:text-white">{employees.length}</span> employees
+          </p>
+          {employees.length === 0 && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+              <span>Add employees to get started</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm overflow-hidden">
+        {filteredEmployees.length === 0 ? (
+          <EmptyState
+            icon="👥"
+            title="No employees found"
+            description="Add employees to begin tracking their certifications and training compliance."
+            actionLabel={onAddEmployee ? "Add Employee" : undefined}
+            onAction={onAddEmployee}
+          />
+        ) : (
+          <div className="table-container-responsive overflow-x-auto max-h-[70vh] overflow-y-auto">
+            <table className="w-full min-w-[640px]">
+              <thead className="bg-muted dark:bg-muted border-b-2 border-border dark:border-border">
+                <tr>
+                  <th className="sticky left-0 top-0 z-20 bg-muted dark:bg-muted text-left px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[200px]">Employee</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-left px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[140px]">Role</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-center px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[120px]">Status</th>
+                  <th className="sticky top-0 z-10 bg-muted dark:bg-muted text-center px-6 py-4 text-xs font-bold text-foreground dark:text-muted-foreground uppercase tracking-wider min-w-[140px]">Certifications</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredEmployees.map((employee) => {
+                  const empCerts = certifications.filter(c => c.employeeId === employee.id);
+                  return (
+                    <tr
+                      key={employee.id}
+                      className="group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+                      onClick={() => onEmployeeClick(employee)}
+                      data-testid={`employee-row-${employee.id}`}
+                    >
+                      <td className="sticky left-0 z-10 bg-white dark:bg-muted group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-6 py-4 min-w-[200px]">
+                        <div>
+                          <p className="font-semibold text-foreground dark:text-white">{employee.firstName} {employee.lastName}</p>
+                          <p className="text-sm text-muted-foreground dark:text-muted-foreground">{employee.employeeNumber}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-foreground dark:text-white font-medium">{employee.role}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
+                          {employee.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-center">
+                        <span className="text-2xl font-black text-foreground dark:text-white">{empCerts.length}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

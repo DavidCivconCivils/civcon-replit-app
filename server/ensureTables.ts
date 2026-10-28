@@ -69,3 +69,38 @@ export async function ensureTables(): Promise<void> {
     console.error("[boot] Failed to ensure company_settings / role_permissions tables:", error);
   }
 }
+
+// Arbitrary constant so only one instance applies the catch-up migrations at a time.
+const CATCH_UP_MIGRATION_LOCK = 8_010_001;
+
+// Brings a database created by db:push (production) up to the current schema at boot:
+// the error_logs.company_id column the code writes, then migrations 0009 (indexes and
+// foreign keys) and 0010 (settings tables). All idempotent and additive. The column is
+// required, so its failure stops the boot; the rest only improves speed and integrity,
+// so a failure there (e.g. an old row breaking a new foreign key) is logged and skipped.
+export async function ensureCatchUpSchema(): Promise<void> {
+  await db.execute(sql`ALTER TABLE "error_logs" ADD COLUMN IF NOT EXISTS "company_id" integer`);
+
+  const applied = await db.execute(sql`
+    SELECT 1 FROM pg_indexes WHERE indexname = 'idx_password_reset_tokens_token_hash'
+      AND EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_error_logs_company_id')
+  `);
+  if (applied.rows.length > 0) {
+    console.log("[boot] catch-up schema present");
+    return;
+  }
+
+  for (const name of ["0009_catch_up.sql", "0010_replit_agent_settings.sql"]) {
+    try {
+      const migration = fs.readFileSync(path.resolve(process.cwd(), "migrations", name), "utf8");
+      console.log(`[boot] applying ${name}...`);
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${CATCH_UP_MIGRATION_LOCK})`);
+        await tx.execute(sql.raw(migration));
+      });
+      console.log(`[boot] ${name} applied`);
+    } catch (error) {
+      console.error(`[boot] ${name} could not be applied; continuing without it:`, error);
+    }
+  }
+}

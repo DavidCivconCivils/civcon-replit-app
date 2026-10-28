@@ -44,28 +44,29 @@ export function StatsCard({
       )}
       style={{ borderRadius: '12px' }}
     >
-      <CardContent className="p-3 sm:p-4 md:p-6">
+      <CardContent className="p-3 sm:p-4 md:p-5">
         <div className="flex items-start justify-between">
           {/* Icon on the left with subtle background */}
-          <div className="flex items-center gap-2 sm:gap-3 md:gap-4 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <div 
               className={cn(
-                "w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center flex-shrink-0",
+                "w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center flex-shrink-0",
                 "bg-muted"
               )}
             >
-              <Icon className={cn("w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6", getTrendColor())} />
+              <Icon className={cn("w-4 h-4 sm:w-5 sm:h-5", getTrendColor())} />
             </div>
             
             <div className="space-y-0.5 sm:space-y-1 min-w-0 flex-1">
               {/* Card header - fluid text */}
-              <p className="text-xs sm:text-sm font-medium text-muted-foreground truncate">{title}</p>
+              <p className="text-xs sm:text-sm font-medium text-muted-foreground leading-tight">{title}</p>
               
               {/* Metric number - fluid typography */}
               <div className="flex items-baseline gap-1 sm:gap-2 flex-wrap">
                 <div 
                   className="font-bold text-foreground truncate" 
-                  style={{ fontSize: 'clamp(1.125rem, calc(2vw + 0.75rem), 2.25rem)' }}
+                  style={{ fontSize: 'clamp(1.125rem, calc(1vw + 0.625rem), 1.625rem)' }}
+                  title={String(value)}
                 >
                   {value}
                 </div>
@@ -85,7 +86,7 @@ export function StatsCard({
               
               {/* Descriptive text - fluid */}
               {description && (
-                <p className="text-[11px] sm:text-xs md:text-[13px] text-muted-foreground truncate">{description}</p>
+                <p className="text-[11px] sm:text-xs md:text-[13px] leading-tight text-muted-foreground">{description}</p>
               )}
             </div>
           </div>

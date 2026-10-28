@@ -6,20 +6,20 @@ import { registerRoutes } from "./routes";
 // MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
-import { ensureTables, ensureCompaniesSchema } from "./ensureTables";
+import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
-import { EncryptionService } from './encryption';
-import { validateApiSecurity, encryptSensitiveResponse } from './middleware/encryption';
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
 // Global safety nets: any unhandled rejection/exception during the async boot
 // IIFE would otherwise produce no visible log, leaving the Replit workflow to
 // time out silently ("artifact encountered an error"). Make them loud.
 process.on('unhandledRejection', (reason) => {
-  console.error('FATAL unhandledRejection during boot:', reason);
+  console.error('Unhandled promise rejection:', reason);
 });
+// After an uncaught exception the process state is unknown; exit so the platform restarts it.
 process.on('uncaughtException', (err) => {
-  console.error('FATAL uncaughtException during boot:', err);
+  console.error('FATAL uncaughtException:', err);
+  process.exit(1);
 });
 
 const app = express();
@@ -33,7 +33,22 @@ app.set("trust proxy", 1);
 // Card/ticket imports can carry a few thousand rows, more than the 100kb default.
 app.use('/api/training/import', express.json({ limit: '5mb' }));
 app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// The app only sends JSON. Not parsing form bodies means a cross-site HTML form
+// can't deliver data to the API, and changing requests from another origin are refused.
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  if (origin) {
+    let sameHost = false;
+    try {
+      sameHost = new URL(origin).host === req.headers.host;
+    } catch {
+      sameHost = false;
+    }
+    if (!sameHost) return res.status(403).json({ message: "Cross-site request refused" });
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -50,7 +65,8 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
+      // Response bodies hold business and personal data, so they're only logged in development.
+      if (capturedJsonResponse && process.env.NODE_ENV !== 'production') {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 
@@ -77,20 +93,7 @@ app.use((req, res, next) => {
     process.exit(1);
   }
 
-  // Initialize encryption service for security
-  console.log('[boot] initializing encryption service...');
-  try {
-    EncryptionService.initialize();
-    console.log("Encryption service initialized successfully");
-  } catch (error) {
-    console.error("CRITICAL: Failed to initialize encryption service:", error);
-    process.exit(1);
-  }
-
-  // Add comprehensive security middleware
   app.use(addSecurityHeaders);
-  app.use(validateApiSecurity);
-  app.use(encryptSensitiveResponse);
 
   // Prevent browser from caching Vite's internal dev-mode modules.
   // Without this, stale cached versions of /@vite/client and /@react-refresh
@@ -106,19 +109,22 @@ app.use((req, res, next) => {
     next();
   });
   
-  // Initialize email queue service
-  console.log('[boot] importing email queue service...');
-  await import("./emailQueue");
-  console.log("Email queue service initialized");
-
+  // Schema first: the email queue starts processing as soon as it is imported.
   console.log('[boot] ensuring settings tables exist...');
   await ensureTables();
   try {
     await ensureCompaniesSchema();
+    await ensureCatchUpSchema();
   } catch (error) {
-    console.error("CRITICAL: multi-company migration failed — the app can't start without it:", error);
+    console.error("CRITICAL: schema migration failed — the app can't start without it:", error);
     process.exit(1);
   }
+
+  // Initialize email queue service
+  console.log('[boot] importing email queue service...');
+  const { emailQueueService } = await import("./emailQueue");
+  emailQueueService.start();
+  console.log("Email queue service initialized");
 
   console.log('[boot] registering routes...');
   const server = await registerRoutes(app);
@@ -132,8 +138,9 @@ app.use((req, res, next) => {
       ? "Internal Server Error"
       : (err.message || "Internal Server Error");
 
+    if (res.headersSent) return;
     res.status(status).json({ message });
-    throw err;
+    console.error(err);
   });
 
   // importantly only setup vite in development and after
@@ -162,4 +169,7 @@ app.use((req, res, next) => {
     startDailyRefresh();
   });
 
-})();
+})().catch((err) => {
+  console.error('FATAL: application failed to start:', err);
+  process.exit(1);
+});

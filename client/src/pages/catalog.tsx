@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
@@ -8,6 +8,7 @@ import { Search, Package, Loader2 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
 import { SupplierItem, Supplier } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
 
 type CatalogItem = SupplierItem & { supplier: Supplier };
 
@@ -84,10 +85,7 @@ export default function Catalog() {
       if (debouncedSearchTerm) {
         params.set('search', debouncedSearchTerm);
       }
-      const response = await fetch(`/api/catalog/items?${params.toString()}`, {
-        credentials: 'include'
-      });
-      if (!response.ok) throw new Error('Failed to fetch catalog items');
+      const response = await apiRequest('GET', `/api/catalog/items?${params.toString()}`);
       return response.json();
     },
     getNextPageParam: (lastPage) => lastPage.meta.nextOffset,
@@ -128,7 +126,10 @@ export default function Catalog() {
     };
   }, [handleIntersection]);
 
-  const allItems = data?.pages.flatMap(page => page.data) || [];
+  // De-duplicate by id: offset paging can repeat a row across pages.
+  const allItems = Array.from(
+    new Map((data?.pages.flatMap(page => page.data) || []).map((item) => [item.id, item])).values()
+  );
   const totalItems = data?.pages[0]?.meta.total || 0;
 
   return (
@@ -155,6 +156,7 @@ export default function Catalog() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input 
           placeholder="Search by product, supplier..." 
+          aria-label="Search catalog"
           className="pl-10"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -234,7 +236,15 @@ export default function Catalog() {
                         onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
                         data-testid={`row-catalog-item-${item.id}`}
                       >
-                        <ResponsiveTableCell essential className="font-medium">{item.itemName}</ResponsiveTableCell>
+                        <ResponsiveTableCell essential className="font-medium">
+                          <Link
+                            href={`/supplier-items?supplier=${item.supplierId}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:underline focus-visible:underline"
+                          >
+                            {item.itemName}
+                          </Link>
+                        </ResponsiveTableCell>
                         <ResponsiveTableCell essential>
                           <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm font-medium">
                             {item.supplier.name}
@@ -257,8 +267,7 @@ export default function Catalog() {
               </div>
 
               {/* Mobile Cards */}
-              <div className="sm:hidden">
-                <MobileCardList>
+              <MobileCardList>
                   {allItems.map((item) => (
                     <MobileCardItem
                       key={item.id}
@@ -269,7 +278,13 @@ export default function Catalog() {
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <h3 className="font-semibold text-foreground" data-testid={`text-product-name-${item.id}`}>
-                              {item.itemName}
+                              <Link
+                                href={`/supplier-items?supplier=${item.supplierId}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="hover:underline focus-visible:underline"
+                              >
+                                {item.itemName}
+                              </Link>
                             </h3>
                             <p className="text-sm text-muted-foreground mt-1">
                               {item.unit}
@@ -303,8 +318,7 @@ export default function Catalog() {
                       ))}
                     </>
                   )}
-                </MobileCardList>
-              </div>
+              </MobileCardList>
 
               {/* Infinite scroll trigger */}
               <div ref={loadMoreRef} className="h-4" />

@@ -3,6 +3,7 @@
 -- All existing data is assigned to company 1 (Civcon), and every existing user
 -- is given access to it, so behaviour is unchanged until a second company is added.
 -- Idempotent: safe to re-run. Applied automatically at boot (server/ensureTables.ts).
+-- Tables that only exist from 0009_catch_up are skipped here.
 
 CREATE TABLE IF NOT EXISTS "companies" (
   "id" serial PRIMARY KEY,
@@ -76,6 +77,8 @@ BEGIN
     'emergency_pos', 'vehicles', 'insurance_documents', 'notifications',
     'purchase_order_audit_trail', 'quickbooks_tokens', 'app_settings'
   ] LOOP
+    -- Tables created later (0009_catch_up) get company_id there.
+    CONTINUE WHEN to_regclass(t) IS NULL;
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS "company_id" integer DEFAULT 1', t);
     EXECUTE format('UPDATE %I SET "company_id" = 1 WHERE "company_id" IS NULL', t);
     EXECUTE format('ALTER TABLE %I ALTER COLUMN "company_id" SET NOT NULL', t);
@@ -95,6 +98,7 @@ BEGIN
 
   -- Optional company_id (rows written by background jobs or before a company is chosen).
   FOREACH t IN ARRAY ARRAY['email_logs', 'email_queue', 'system_logs'] LOOP
+    CONTINUE WHEN to_regclass(t) IS NULL;
     EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS "company_id" integer', t);
     EXECUTE format('UPDATE %I SET "company_id" = 1 WHERE "company_id" IS NULL', t);
     IF NOT EXISTS (
@@ -112,13 +116,13 @@ END $$;
 
 -- Contract numbers and vehicle registrations are unique per company, not globally.
 ALTER TABLE "projects" DROP CONSTRAINT IF EXISTS "projects_contract_number_unique";
-ALTER TABLE "vehicles" DROP CONSTRAINT IF EXISTS "vehicles_registration_unique";
+ALTER TABLE IF EXISTS "vehicles" DROP CONSTRAINT IF EXISTS "vehicles_registration_unique";
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'projects_company_contract_number_unique') THEN
     ALTER TABLE "projects" ADD CONSTRAINT "projects_company_contract_number_unique" UNIQUE ("company_id", "contract_number");
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'vehicles_company_registration_unique') THEN
+  IF to_regclass('vehicles') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM information_schema.table_constraints WHERE constraint_name = 'vehicles_company_registration_unique') THEN
     ALTER TABLE "vehicles" ADD CONSTRAINT "vehicles_company_registration_unique" UNIQUE ("company_id", "registration");
   END IF;
 END $$;

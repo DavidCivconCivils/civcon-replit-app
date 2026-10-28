@@ -105,3 +105,13 @@ export function requireAnyPermission(...keys: string[]) {
 }
 
 export const ALL_PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);
+
+/** A requisition is visible to whoever raised it and to anyone who can view all requisitions. */
+export async function canViewRequisition(user: { role?: string | null } | null | undefined, isOwner: boolean): Promise<boolean> {
+  return isOwner || (await can(user, "requisitions.view_all"));
+}
+
+/** A purchase order is visible to whoever raised its requisition and to anyone who can view all purchase orders. */
+export async function canViewPurchaseOrder(user: { role?: string | null } | null | undefined, isOwner: boolean): Promise<boolean> {
+  return isOwner || (await can(user, "purchase_orders.view"));
+}

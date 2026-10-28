@@ -2,8 +2,6 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
-import { usePermissions } from "@/hooks/usePermissions";
-import { queryClient } from "@/lib/queryClient";
 import CivconLogo from "@/assets/civcon-logo.svg";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -32,6 +30,27 @@ import {
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
 import CompanySwitcher from "./CompanySwitcher";
+import { usePermissions } from "@/hooks/usePermissions";
+import { queryClient } from "@/lib/queryClient";
+import { getRoleDisplay } from "@/components/users/UserRoleBadge";
+
+// Section open/closed state is a convenience; storage may be unavailable.
+function readExpanded(key: string, fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved !== null ? saved === "true" : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeExpanded(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore: the section just won't remember its state.
+  }
+}
 
 interface SidebarProps {
   isOpen: boolean;
@@ -41,7 +60,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
   const { can, canAny } = usePermissions();
-  const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
+  const canViewTracking = can("email_tracking.view");
+  const canViewUsers = can("users.view");
+  const canOpenSettings = canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage");
 
   // Warm the cache so the Emergency Breakdown form opens already populated.
   // Projects and suppliers are shared with other pages; quota is refreshed every time (staleTime 0 in the form).
@@ -54,33 +75,17 @@ export default function Sidebar({ isOpen }: SidebarProps) {
     if (user) prefetchEmergencyData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
-  const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => {
-    const saved = localStorage.getItem("procurementExpanded");
-    return saved !== null ? saved === "true" : true; // Default to expanded
-  });
+  // Detail routes (e.g. /projects/12) highlight their list's nav item.
+  const isActive = (href: string) => location === href || location.startsWith(`${href}/`);
+  const [isEmergencyWizardOpen, setIsEmergencyWizardOpen] = useState(false);
+  const [isProcurementExpanded, setIsProcurementExpanded] = useState(() => readExpanded("procurementExpanded", true));
+  // Advanced section — collapsed by default for first-time users
+  const [isDevToolsExpanded, setIsDevToolsExpanded] = useState(() => readExpanded("devToolsExpanded", false));
+  const [isManagementExpanded, setIsManagementExpanded] = useState(() => readExpanded("managementExpanded", true));
 
-  const [isDevToolsExpanded, setIsDevToolsExpanded] = useState(() => {
-    const saved = localStorage.getItem("devToolsExpanded");
-    return saved !== null ? saved === "true" : false; // Advanced section — collapsed by default for first-time users
-  });
-
-  const [isManagementExpanded, setIsManagementExpanded] = useState(() => {
-    const saved = localStorage.getItem("managementExpanded");
-    return saved !== null ? saved === "true" : true; // Default to expanded
-  });
-
-  // Persist state to localStorage
-  useEffect(() => {
-    localStorage.setItem("procurementExpanded", isProcurementExpanded.toString());
-  }, [isProcurementExpanded]);
-
-  useEffect(() => {
-    localStorage.setItem("devToolsExpanded", isDevToolsExpanded.toString());
-  }, [isDevToolsExpanded]);
-
-  useEffect(() => {
-    localStorage.setItem("managementExpanded", isManagementExpanded.toString());
-  }, [isManagementExpanded]);
+  useEffect(() => writeExpanded("procurementExpanded", isProcurementExpanded), [isProcurementExpanded]);
+  useEffect(() => writeExpanded("devToolsExpanded", isDevToolsExpanded), [isDevToolsExpanded]);
+  useEffect(() => writeExpanded("managementExpanded", isManagementExpanded), [isManagementExpanded]);
 
   return (
     <div className={cn(
@@ -90,8 +95,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
       <div className="flex flex-col h-full">
         {/* Logo */}
         <div className="p-3 sm:p-4 flex items-center justify-center border-b border-sidebar-border">
-          <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
-          <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block text-white">Civcon Office</h1>
+          <img src={CivconLogo} alt="Civcon Office" className="h-6 md:h-8" />
+          <h1 className="text-lg md:text-xl font-bold ml-2 text-white">Civcon Office</h1>
         </div>
 
         {/* Active company (switcher when the user can access more than one) */}
@@ -107,6 +112,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               <button
                 onClick={() => setIsProcurementExpanded(!isProcurementExpanded)}
                 className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
+                aria-expanded={isProcurementExpanded}
                 data-testid="button-toggle-procurement"
               >
                 <span>Procurement</span>
@@ -119,34 +125,34 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               {isProcurementExpanded && (
                 <>
                   {can("dashboard.view") && (
-                    <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={location === "/dashboard"} />
+                    <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={isActive("/dashboard")} />
                   )}
                   {can("projects.view") && (
-                    <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={location === "/projects"} />
+                    <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={isActive("/projects")} />
                   )}
                   {can("suppliers.view") && (
-                    <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={location === "/suppliers"} />
+                    <NavLink href="/suppliers" icon={<Building2 className="icon-responsive-sm" />} text="Suppliers" active={isActive("/suppliers")} />
                   )}
                   {can("catalog.view") && (
-                    <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={location === "/catalog"} />
+                    <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={isActive("/catalog")} />
                   )}
                   {canAny("requisitions.view_own", "requisitions.view_all") && (
-                    <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={location === "/requisitions"} />
+                    <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={isActive("/requisitions")} />
                   )}
                   {can("requisitions.approve_financial") && (
-                    <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={location === "/awaiting-fc"} />
+                    <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={isActive("/awaiting-fc")} />
                   )}
                   {canAny("purchase_orders.view", "purchase_orders.email") && (
-                    <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={location === "/orders"} />
+                    <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={isActive("/orders")} />
                   )}
                   {can("emergency.create") && (
-                  <NavButtonLink 
-                    onClick={() => setIsEmergencyWizardOpen(true)} 
-                    onPointerEnter={prefetchEmergencyData}
-                    onFocus={prefetchEmergencyData}
-                    icon={<AlertTriangle className="icon-responsive-sm" />} 
-                    text="Emergency Breakdown" 
-                  />
+                    <NavButtonLink
+                      onClick={() => setIsEmergencyWizardOpen(true)}
+                      onPointerEnter={prefetchEmergencyData}
+                      onFocus={prefetchEmergencyData}
+                      icon={<AlertTriangle className="icon-responsive-sm" />}
+                      text="Emergency Breakdown"
+                    />
                   )}
                 </>
               )}
@@ -157,6 +163,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               <button
                 onClick={() => setIsManagementExpanded(!isManagementExpanded)}
                 className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
+                aria-expanded={isManagementExpanded}
                 data-testid="button-toggle-management"
               >
                 <span>Management</span>
@@ -169,30 +176,31 @@ export default function Sidebar({ isOpen }: SidebarProps) {
               {isManagementExpanded && (
                 <>
                   {can("training.view") && (
-                    <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={location === "/training-matrix"} />
+                    <NavLink href="/training-matrix" icon={<GraduationCap className="icon-responsive-sm" />} text="Training Matrix" active={isActive("/training-matrix")} />
                   )}
                   {can("vehicles.view") && (
-                    <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={location === "/fleet"} />
+                    <NavLink href="/fleet" icon={<Truck className="icon-responsive-sm" />} text="Fleet" active={isActive("/fleet")} />
                   )}
                   {can("subcontractors.view") && (
-                    <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={location === "/subcontractors"} />
+                    <NavLink href="/subcontractors" icon={<UserCheck className="icon-responsive-sm" />} text="Subcontractors" active={isActive("/subcontractors")} />
                   )}
                   {can("compliance.view") && (
-                    <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={location === "/compliance"} />
+                    <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={isActive("/compliance")} />
                   )}
                   {can("calendar.view") && (
-                    <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={location === "/management-calendar"} />
+                    <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={isActive("/management-calendar")} />
                   )}
                 </>
               )}
             </div>
 
             {/* Developer Tools Section */}
-            {canAny("email_tracking.view", "users.view", "company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
+            {(canViewTracking || canViewUsers || canOpenSettings) && (
               <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
                   className="w-full flex items-center justify-between px-2 sm:px-3 md:px-4 py-2 text-xs font-semibold text-sidebar-foreground/55 uppercase tracking-wider hover:text-sidebar-foreground/90 touch-target-44"
+                  aria-expanded={isDevToolsExpanded}
                   data-testid="button-toggle-devtools"
                 >
                   <span>Developer Tools</span>
@@ -204,14 +212,14 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 </button>
                 {isDevToolsExpanded && (
                   <>
-                    {can("email_tracking.view") && (
-                    <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={location === "/email-tracking"} />
-                  )}
-                    {can("users.view") && (
-                      <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
+                    {canViewTracking && (
+                      <NavLink href="/email-tracking" icon={<Activity className="icon-responsive-sm" />} text="Tracking" active={isActive("/email-tracking")} />
                     )}
-                    {canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
-                      <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={location === "/settings"} />
+                    {canViewUsers && (
+                      <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={isActive("/users")} />
+                    )}
+                    {canOpenSettings && (
+                      <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={isActive("/settings")} />
                     )}
                   </>
                 )}
@@ -237,23 +245,13 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                 {user?.firstName} {user?.lastName}
               </p>
               <p className="text-xs text-sidebar-foreground/60 truncate">
-                {user?.role === 'admin' ? 'Administrator' :
-                 user?.role === 'finance' ? 'Finance Team' :
-                 user?.role === 'contracts_manager' ? 'Contracts Manager' :
-                 user?.role === 'project_manager' ? 'Project Manager' :
-                 user?.role === 'site_manager' ? 'Site Manager' :
-                 user?.role === 'financial_controller' ? 'Financial Controller' :
-                 user?.role === 'compliance' ? 'Compliance' :
-                 'Requester'}
+                {user?.role ? getRoleDisplay(user.role) : ''}
               </p>
             </div>
             <div className="ml-auto flex gap-1 flex-shrink-0">
               <ThemeToggle className="text-sidebar-foreground hover:bg-white/10 hover:text-white" />
               <button
-                onClick={() => {
-                  console.log("Sidebar logout clicked!");
-                  logoutMutation.mutate();
-                }}
+                onClick={() => logoutMutation.mutate()}
                 disabled={logoutMutation.isPending}
                 className="p-2.5 sm:p-3 rounded-md hover:bg-white/10 button-press disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
                 aria-label="Logout"
@@ -285,7 +283,7 @@ interface NavLinkProps {
 
 function NavLink({ href, icon, text, active }: NavLinkProps) {
   return (
-    <Link href={href}>
+    <Link href={href} aria-current={active ? "page" : undefined}>
       <div className={cn(
         "flex items-center w-full px-2 sm:px-3 md:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-md cursor-pointer touch-target-48 button-press group relative border-l-4 transition-colors",
         active

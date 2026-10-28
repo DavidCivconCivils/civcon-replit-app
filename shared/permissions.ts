@@ -224,3 +224,17 @@ export function resolveRolePermissions(role: string, overrides: Map<string, bool
   }
   return result;
 }
+
+// Workflow states from which a requisition may still be rejected or cancelled.
+// Once a PO is issued (processed) or the requisition is closed, it must be
+// handled through the PO instead.
+export const OPEN_REQUISITION_STATUSES = ["pending", "contracts_approved", "financial_controller_approved"] as const;
+
+export function isOpenRequisitionStatus(status: string | null | undefined): boolean {
+  return (OPEN_REQUISITION_STATUSES as readonly string[]).includes((status ?? "").toLowerCase());
+}
+
+// Requester may cancel their own open requisition; admin may cancel any open one.
+export function canCancelRequisition(role: string | null | undefined, isOwner: boolean, status: string | null | undefined): boolean {
+  return isOpenRequisitionStatus(status) && (isOwner || role === "admin");
+}

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { X, Upload, FileSpreadsheet, Download, Loader2 } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { useToast } from "@/hooks/use-toast";
 import {
   TRAINING_IMPORT_MAX_ROWS,
@@ -28,28 +29,68 @@ const ACTION_STYLES: Record<TrainingImportAction, { label: string; className: st
 };
 
 function errorMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  const json = raw.replace(/^\d+:\s*/, "");
-  try {
-    return JSON.parse(json).message || raw;
-  } catch {
-    return json || raw;
+  return formatApiError(error, "Something went wrong reading the file.");
+}
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_COLUMNS = 50;
+
+type Cell = string | number | null;
+
+// Reads the first sheet cell by cell (bounded rows/columns). Numbers stay
+// numeric for the shared parser (dates are serials), except a zero-padded
+// number such as a card number, which keeps the text shown (e.g. 00123456).
+async function readSpreadsheet(file: File): Promise<Cell[][]> {
+  // Loaded on demand so the spreadsheet library isn't in the main bundle.
+  // xlsx@0.18.5 has known prototype-pollution/ReDoS advisories, hence the
+  // size/row limits and no formula/HTML parsing.
+  const XLSX = await import("xlsx");
+  const workbook = XLSX.read(await file.arrayBuffer(), {
+    type: "array",
+    sheetRows: TRAINING_IMPORT_MAX_ROWS + 2,
+    cellNF: true, // keep number formats so date cells can be told apart
+    cellFormula: false,
+    cellHTML: false,
+    cellStyles: false,
+  });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet || !sheet["!ref"]) throw new Error("The workbook has no sheets.");
+
+  const range = XLSX.utils.decode_range(sheet["!ref"]);
+  const lastRow = Math.min(range.e.r, range.s.r + TRAINING_IMPORT_MAX_ROWS + 1);
+  const lastCol = Math.min(range.e.c, range.s.c + MAX_COLUMNS - 1);
+  const table: Cell[][] = [];
+  for (let r = range.s.r; r <= lastRow; r++) {
+    const row: Cell[] = [];
+    let hasValue = false;
+    for (let c = range.s.c; c <= lastCol; c++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r, c })] as { t?: string; v?: unknown; w?: string; z?: string | number } | undefined;
+      let value: Cell = "";
+      if (cell && cell.v !== undefined && cell.v !== null) {
+        if (cell.t === "n" && typeof cell.v === "number") {
+          const isDate = cell.z !== undefined && XLSX.SSF.is_date(cell.z);
+          const shown = cell.w?.trim() ?? "";
+          value = !isDate && /^0\d+$/.test(shown) ? shown : cell.v;
+        } else if (cell.v instanceof Date) {
+          value = cell.w ?? cell.v.toISOString().slice(0, 10);
+        } else {
+          value = String(cell.v);
+        }
+      }
+      if (value !== "") hasValue = true;
+      row.push(value);
+    }
+    if (hasValue) table.push(row);
   }
+  return table;
 }
 
 async function readRows(file: File): Promise<TrainingImportRow[]> {
-  const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
-  let table: (string | number | null)[][];
-  if (isCsv) {
-    table = parseCsv(await file.text());
-  } else {
-    // Loaded on demand so the spreadsheet library isn't in the main bundle.
-    const XLSX = await import("xlsx");
-    const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
-    const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    if (!sheet) throw new Error("The workbook has no sheets.");
-    table = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, raw: true, defval: "" });
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error(`The file is ${(file.size / 1024 / 1024).toFixed(1)} MB — the limit is 5 MB. Split it into smaller files.`);
   }
+  const isCsv = /\.csv$/i.test(file.name) || file.type === "text/csv";
+  const table: Cell[][] = isCsv ? parseCsv(await file.text()) : await readSpreadsheet(file);
 
   const { rows, missing } = rowsFromTable(table);
   if (missing.length > 0) {
@@ -88,8 +129,12 @@ export default function ImportCertificationsModal({ isOpen, onClose }: ImportCer
   const [filter, setFilter] = useState<ResultFilter>("all");
   const [error, setError] = useState("");
   const [isWorking, setIsWorking] = useState(false);
+  // Only the latest preview request may update the screen: toggling the
+  // option or picking another file makes earlier responses stale.
+  const requestIdRef = useRef(0);
 
   const reset = () => {
+    requestIdRef.current += 1;
     setFileName("");
     setRows([]);
     setPreview(null);
@@ -114,28 +159,32 @@ export default function ImportCertificationsModal({ isOpen, onClose }: ImportCer
   };
 
   const loadPreview = async (importRows: TrainingImportRow[], createMissing: boolean) => {
+    const requestId = ++requestIdRef.current;
     setIsWorking(true);
     setError("");
+    setPreview(null);
     try {
-      setPreview(await runImport(importRows, true, createMissing));
+      const summary = await runImport(importRows, true, createMissing);
+      if (requestId === requestIdRef.current) setPreview(summary);
     } catch (e) {
-      setPreview(null);
-      setError(errorMessage(e));
+      if (requestId === requestIdRef.current) setError(errorMessage(e));
     } finally {
-      setIsWorking(false);
+      if (requestId === requestIdRef.current) setIsWorking(false);
     }
   };
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     reset();
+    const requestId = requestIdRef.current;
     setFileName(file.name);
     try {
       const parsed = await readRows(file);
+      if (requestId !== requestIdRef.current) return;
       setRows(parsed);
       await loadPreview(parsed, createMissingEmployees);
     } catch (e) {
-      setError(errorMessage(e));
+      if (requestId === requestIdRef.current) setError(errorMessage(e));
     }
   };
 
@@ -167,6 +216,8 @@ export default function ImportCertificationsModal({ isOpen, onClose }: ImportCer
     }
   };
 
+  const dialogRef = useDialogA11y(isOpen, handleClose);
+
   if (!isOpen) return null;
 
   const changes = preview ? preview.created + preview.updated : 0;
@@ -183,15 +234,19 @@ export default function ImportCertificationsModal({ isOpen, onClose }: ImportCer
         <div
           className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-5xl w-full max-h-[90vh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="import-certifications-title"
         >
           <div className="border-b border-border px-6 py-5 md:px-8 md:py-6 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-bold text-foreground dark:text-white">Import Cards &amp; Tickets</h2>
+              <h2 id="import-certifications-title" className="text-2xl font-bold text-foreground dark:text-white">Import Cards &amp; Tickets</h2>
               <p className="text-sm text-muted-foreground mt-1">
                 Upload a CSV or Excel file with one card per row: employee name, scheme, category, card / ID number and expiry date.
               </p>
             </div>
-            <button onClick={handleClose} className="p-2 hover:bg-muted rounded-lg" data-testid="button-close-import">
+            <button onClick={handleClose} aria-label="Close" className="p-2 hover:bg-muted rounded-lg" data-testid="button-close-import">
               <X className="w-6 h-6 text-muted-foreground" />
             </button>
           </div>

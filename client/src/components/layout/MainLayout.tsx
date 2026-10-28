@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useAuth } from "@/hooks/useAuth";
-import { useDeploymentReload } from "@/hooks/useDeploymentReload";
 import { Menu, X } from "lucide-react";
 import PageTransition from "@/components/transitions/PageTransition";
 
@@ -15,7 +14,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { isAuthenticated, isLoading } = useAuth();
   const [location] = useLocation();
-  useDeploymentReload();
 
   // Close sidebar on route change
   useEffect(() => {

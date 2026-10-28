@@ -25,8 +25,10 @@ const createOAuthClient = () => new OAuthClient({
   redirectUri: getRedirectUri()
 });
 
-// Used only to build the consent URL (holds no tokens).
-const oauthClient = createOAuthClient();
+// Used only to build the consent URL (holds no tokens). Created on first use, so a
+// missing QuickBooks configuration only breaks QuickBooks, not the whole app's boot.
+let consentClient: ReturnType<typeof createOAuthClient> | undefined;
+const oauthClient = () => (consentClient ??= createOAuthClient());
 
 // Each company connects its own QuickBooks file. The OAuth client holds the current token,
 // so every company gets its own client — a shared one could send one company's request
@@ -114,7 +116,7 @@ export function getAuthUri(state: string) {
 
   console.log('QuickBooks OAuth redirect URI:', getRedirectUri());
 
-  return oauthClient.authorizeUri({
+  return oauthClient().authorizeUri({
     scope: [OAuthClient.scopes.Accounting],
     state
   });

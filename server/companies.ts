@@ -20,6 +20,7 @@ import { can } from "./permissions";
 declare module "express-session" {
   interface SessionData {
     activeCompanyId?: number;
+    issuedAt?: number; // when the user signed in, for the absolute session limit
   }
 }
 

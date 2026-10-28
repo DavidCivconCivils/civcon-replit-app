@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { cn } from "@/lib/utils";
+import { cn, daysUntil, parseDateOnly } from "@/lib/utils";
 
 interface ExpiryDateDisplayProps {
   date: string | Date;
@@ -8,11 +8,9 @@ interface ExpiryDateDisplayProps {
 }
 
 export function ExpiryDateDisplay({ date, className, showDaysRemaining = false }: ExpiryDateDisplayProps) {
-  const expiryDate = typeof date === 'string' ? new Date(date) : date;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const expiryDate = parseDateOnly(date);
+  if (!expiryDate) return <span className={className}>—</span>;
+  const daysUntilExpiry = daysUntil(expiryDate) ?? 0;
   
   const getDateStyle = () => {
     if (daysUntilExpiry < 0) {
@@ -53,11 +51,8 @@ export function ExpiryDateDisplay({ date, className, showDaysRemaining = false }
 }
 
 export function getExpiryDateStyle(date: string | Date): string {
-  const expiryDate = typeof date === 'string' ? new Date(date) : date;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const daysUntilExpiry = Math.ceil((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const daysUntilExpiry = daysUntil(date);
+  if (daysUntilExpiry === null) return "text-muted-foreground dark:text-muted-foreground";
   
   if (daysUntilExpiry < 0) {
     return "text-red-600 dark:text-red-500 font-bold";

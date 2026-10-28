@@ -7,28 +7,34 @@ const { Pool } = pkg;
 // In development, DEV_DATABASE_URL is required — there is intentionally NO fallback to
 // DATABASE_URL. This ensures dev activity (including any accidental db:push) can never
 // reach the production database, even if DATABASE_URL is present in the environment.
-//
 // In production (NODE_ENV=production), DATABASE_URL is used exclusively.
 const isProduction = process.env.NODE_ENV === 'production';
 
-let connectionString: string;
-
-if (isProduction) {
-  if (!process.env.DATABASE_URL) {
-    throw new Error(
-      "DATABASE_URL must be set in production. Check your deployment secrets.",
-    );
+function resolveDatabaseUrl(): string {
+  if (isProduction) {
+    if (!process.env.DATABASE_URL) {
+      throw new Error("DATABASE_URL must be set in production. Check your deployment secrets.");
+    }
+    return process.env.DATABASE_URL;
   }
-  connectionString = process.env.DATABASE_URL;
-} else {
   if (!process.env.DEV_DATABASE_URL) {
     throw new Error(
       "DEV_DATABASE_URL must be set in development. " +
-      "Set DEV_DATABASE_URL to your dev/staging Neon database connection string. " +
+      "Set DEV_DATABASE_URL to your dev/staging database connection string. " +
       "There is no fallback to DATABASE_URL — this is intentional to protect production data.",
     );
   }
-  connectionString = process.env.DEV_DATABASE_URL;
+  return process.env.DEV_DATABASE_URL;
+}
+
+// The database this process uses (also for session storage).
+export const databaseUrl = resolveDatabaseUrl();
+
+// Hosted Postgres (Neon) gets TLS with certificate checks. DATABASE_SSL_NO_VERIFY=1
+// is an explicit opt-out for providers with self-signed certificates.
+export function databaseSsl() {
+  if (!databaseUrl.includes('neon')) return undefined;
+  return { rejectUnauthorized: process.env.DATABASE_SSL_NO_VERIFY !== '1' };
 }
 
 // IMPORTANT: We use node-postgres (pg) here, NOT @neondatabase/serverless.
@@ -40,13 +46,19 @@ if (isProduction) {
 // same driver auth.ts already uses for session storage and reads/writes
 // correctly. It also restores real transaction support.
 const pool = new Pool({
-  connectionString,
-  ssl: connectionString.includes('neon') ? { rejectUnauthorized: false } : undefined,
+  connectionString: databaseUrl,
+  ssl: databaseSsl(),
   // Fail fast instead of hanging forever if Postgres is unreachable/asleep.
   // Without this, a stuck connection silently stalls boot and the Replit
   // workflow times out waiting for port 5000 ("artifact encountered an error").
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
+});
+
+// Hosted Postgres drops idle connections; without a listener that 'error' event
+// would crash the process. The pool replaces the connection on next use.
+pool.on('error', (err) => {
+  console.error('[db] idle connection error (pool will reconnect):', err.message);
 });
 
 export const db = drizzle(pool, { schema });

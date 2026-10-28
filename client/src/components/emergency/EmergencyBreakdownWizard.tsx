@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { AlertTriangle, Zap, XCircle, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import type { Project, Supplier, SupplierDepot } from "@shared/schema";
 
 interface EmergencyBreakdownWizardProps {
@@ -133,7 +134,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
       onReopen?.(); // form state is untouched, so the user can fix it and resend
       toast({
         title: "Error",
-        description: error.message || "Failed to create emergency PO",
+        description: getApiErrorMessage(error, "Failed to create emergency PO"),
         variant: "destructive",
       });
     },
