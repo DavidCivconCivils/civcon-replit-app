@@ -18,7 +18,7 @@ import * as XLSX from 'xlsx';
 import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
-import { txDb as db, inTransaction, advisoryLock } from './dbTransaction';
+import { txDb as db, inTransaction, advisoryLock, isUniqueViolation } from './dbTransaction';
 import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger, { redact } from './errorLogger';
@@ -26,7 +26,7 @@ import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
 import { getReportSettings, saveReportSettings } from "./reportSettings";
 import { refreshAllVehicleMot, isDvsaConfigured, fetchMotHistory, buildMotPayload } from "./dvsaScheduler";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 import { registerCompanyRoutes, getAllUserCompanyIds, setUserCompanies, getCurrentCompany, listActiveCompanySummaries, getUserCompanySummaries } from "./companies";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
@@ -679,6 +679,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('Validation error:', fromZodError(error).message);
         return res.status(400).json({ message: fromZodError(error).message });
       }
+      if (isUniqueViolation(error)) {
+        return res.status(409).json({ message: "A project with this contract number already exists" });
+      }
       console.error("Error creating project:", error);
       res.status(500).json({ message: "Failed to create project" });
     }
@@ -702,6 +705,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
+      }
+      if (isUniqueViolation(error)) {
+        return res.status(409).json({ message: "A project with this contract number already exists" });
       }
       console.error("Error updating project:", error);
       res.status(500).json({ message: "Failed to update project" });
@@ -6575,6 +6581,9 @@ All updates are now active in your Civcon Office system.
         const validationError = fromZodError(error);
         return res.status(400).json({ message: validationError.message });
       }
+      if (isUniqueViolation(error)) {
+        return res.status(409).json({ message: 'A vehicle with this registration already exists' });
+      }
       console.error('Error creating vehicle:', error);
       res.status(500).json({ message: 'Failed to create vehicle' });
     }
@@ -6595,6 +6604,9 @@ All updates are now active in your Civcon Office system.
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
         return res.status(400).json({ message: validationError.message });
+      }
+      if (isUniqueViolation(error)) {
+        return res.status(409).json({ message: 'A vehicle with this registration already exists' });
       }
       console.error('Error updating vehicle:', error);
       res.status(500).json({ message: 'Failed to update vehicle' });
@@ -6707,7 +6719,7 @@ All updates are now active in your Civcon Office system.
   const vehicleLookupLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 20,
-    keyGenerator: (req: any) => req.user?.id ?? req.ip,
+    keyGenerator: (req: any) => req.user?.id ?? ipKeyGenerator(req.ip ?? ""),
     message: { message: 'Too many vehicle lookups. Please wait a minute and try again.' },
   });
 
@@ -7027,6 +7039,9 @@ All updates are now active in your Civcon Office system.
     }
     if (err instanceof InUseError) {
       return res.status(409).json({ message: err.message });
+    }
+    if (isUniqueViolation(err)) {
+      return res.status(409).json({ message: 'That record already exists' });
     }
     const statusCode = err.statusCode || err.status || 500;
     // Server errors can carry SQL or internal details, so only client errors keep their message.
