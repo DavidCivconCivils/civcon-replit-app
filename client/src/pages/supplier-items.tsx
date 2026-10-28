@@ -1,7 +1,6 @@
-
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import {
   ResponsiveTable,
   ResponsiveTableHeader,
@@ -29,6 +28,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDebounce } from "@/hooks/useDebounce";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 
 const itemSchema = z.object({
   itemName: z.string().min(1, "Item name is required"),
@@ -40,34 +40,17 @@ const itemSchema = z.object({
 type ItemFormValues = z.infer<typeof itemSchema>;
 
 export default function SupplierItems() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const { toast } = useToast();
   const [editingItem, setEditingItem] = useState<SupplierItem | null>(null);
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-  // Get supplier ID from URL - check both wouter location and browser location
-  let supplierId: string | null = null;
-  
-  // First try to get from wouter location (for SPA navigation)
-  if (location.includes('?')) {
-    const wouterParams = new URLSearchParams(location.split('?')[1]);
-    supplierId = wouterParams.get('supplier');
-  }
-  
-  // Fallback to browser location if not found in wouter
-  if (!supplierId) {
-    const browserParams = new URLSearchParams(window.location.search);
-    supplierId = browserParams.get('supplier');
-  }
-  
-  // Debug logging - uncomment for debugging
-  // console.log('Supplier Items Page - Wouter location:', location);
-  // console.log('Supplier Items Page - Browser URL:', window.location.href);
-  // console.log('Supplier Items Page - Browser search:', window.location.search);
-  // console.log('Supplier Items Page - URL params:', urlParams.toString());
-  // console.log('Supplier Items Page - Supplier ID:', supplierId);
+  // Numeric id so the items cache key matches the requisition form's
+  const supplierId = Number(new URLSearchParams(search).get('supplier')) || null;
+  const itemsQueryKey = ['/api/suppliers', supplierId, 'items'];
 
   // Form setup
   const form = useForm<ItemFormValues>({
@@ -84,11 +67,7 @@ export default function SupplierItems() {
   const { data: supplier, isLoading: supplierLoading } = useQuery<Supplier>({
     queryKey: ['/api/suppliers', supplierId],
     queryFn: async () => {
-      if (!supplierId) throw new Error("Supplier ID is required");
-      const response = await fetch(`/api/suppliers/${supplierId}`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch supplier");
-      }
+      const response = await apiRequest("GET", `/api/suppliers/${supplierId}`);
       return response.json();
     },
     enabled: !!supplierId,
@@ -97,21 +76,21 @@ export default function SupplierItems() {
   });
 
   // Fetch supplier items with aggressive caching and instant loading
-  const { data: items = [], isLoading, refetch } = useQuery<SupplierItem[]>({
-    queryKey: ['/api/suppliers', supplierId, 'items'],
+  const { data: items = [], isLoading, isError } = useQuery<SupplierItem[]>({
+    queryKey: itemsQueryKey,
     queryFn: async () => {
-      if (!supplierId) return [];
-      const response = await fetch(`/api/suppliers/${supplierId}/items`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch supplier items");
-      }
+      const response = await apiRequest("GET", `/api/suppliers/${supplierId}/items`);
       return response.json();
     },
     enabled: !!supplierId,
-    staleTime: 10 * 60 * 1000, // 10 minutes cache for items
-    gcTime: 30 * 60 * 1000, // 30 minutes in memory
-    placeholderData: [], // Show empty list immediately
+    staleTime: 10 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
   });
+
+  const refreshItems = () => {
+    queryClient.invalidateQueries({ queryKey: itemsQueryKey });
+    queryClient.invalidateQueries({ queryKey: ['/api/catalog/items'], refetchType: 'all' });
+  };
 
   // Filter items based on search term
   const filteredItems = items?.filter(item => {
@@ -143,17 +122,12 @@ export default function SupplierItems() {
       });
       form.reset();
       setIsFormVisible(false);
-      refetch();
-      // Invalidate and refetch catalog immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['/api/catalog/items'],
-        refetchType: 'all' // Force refetch even if on different page
-      });
+      refreshItems();
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add item",
+        description: getApiErrorMessage(error, "Failed to add item"),
         variant: "destructive"
       });
     }
@@ -161,15 +135,13 @@ export default function SupplierItems() {
 
   // Update item mutation
   const updateItemMutation = useMutation({
-    mutationFn: async (data: SupplierItem) => {
-      const response = await apiRequest(
-        "PUT",
-        `/api/supplier-items/${data.id}`,
-        {
-          ...data,
-          unitPrice: data.unitPrice.toString()
-        }
-      );
+    mutationFn: async ({ id, values }: { id: number; values: ItemFormValues }) => {
+      const response = await apiRequest("PUT", `/api/supplier-items/${id}`, {
+        itemName: values.itemName,
+        description: values.description,
+        unit: values.unit,
+        unitPrice: values.unitPrice.toString(),
+      });
       return response.json();
     },
     onSuccess: () => {
@@ -180,17 +152,12 @@ export default function SupplierItems() {
       form.reset();
       setEditingItem(null);
       setIsFormVisible(false);
-      refetch();
-      // Invalidate and refetch catalog immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['/api/catalog/items'],
-        refetchType: 'all' // Force refetch even if on different page
-      });
+      refreshItems();
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update item",
+        description: getApiErrorMessage(error, "Failed to update item"),
         variant: "destructive"
       });
     }
@@ -206,17 +173,12 @@ export default function SupplierItems() {
         title: "Success",
         description: "Item deleted successfully",
       });
-      refetch();
-      // Invalidate and refetch catalog immediately
-      queryClient.invalidateQueries({ 
-        queryKey: ['/api/catalog/items'],
-        refetchType: 'all' // Force refetch even if on different page
-      });
+      refreshItems();
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete item",
+        description: getApiErrorMessage(error, "Failed to delete item"),
         variant: "destructive"
       });
     }
@@ -224,11 +186,7 @@ export default function SupplierItems() {
 
   const handleSubmit = (values: ItemFormValues) => {
     if (editingItem) {
-      updateItemMutation.mutate({
-        ...editingItem,
-        ...values,
-        unitPrice: values.unitPrice.toString()
-      });
+      updateItemMutation.mutate({ id: editingItem.id, values });
     } else {
       createItemMutation.mutate(values);
     }
@@ -246,10 +204,12 @@ export default function SupplierItems() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this item?")) {
+    if (!deleteItemMutation.isPending && confirm("Are you sure you want to delete this item?")) {
       deleteItemMutation.mutate(id);
     }
   };
+
+  const isSaving = createItemMutation.isPending || updateItemMutation.isPending;
 
   const handleCancel = () => {
     form.reset();
@@ -310,6 +270,7 @@ export default function SupplierItems() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
             placeholder="Search by name or description..." 
+            aria-label="Search items"
             className="pl-10"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -396,8 +357,8 @@ export default function SupplierItems() {
                   <Button type="button" variant="outline" onClick={handleCancel}>
                     Cancel
                   </Button>
-                  <Button type="submit">
-                    {editingItem ? "Update Item" : "Add Item"}
+                  <Button type="submit" disabled={isSaving}>
+                    {isSaving ? "Saving..." : editingItem ? "Update Item" : "Add Item"}
                   </Button>
                 </div>
               </form>
@@ -421,10 +382,12 @@ export default function SupplierItems() {
             <div className="flex justify-center p-8">
               <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
             </div>
+          ) : isError ? (
+            <div className="text-center p-8 text-destructive">Could not load items for this supplier.</div>
           ) : filteredItems && filteredItems.length > 0 ? (
             <>
               {/* Desktop Table */}
-              <div className="hidden md:block border rounded-md overflow-hidden">
+              <div className="hidden sm:block border rounded-md overflow-hidden">
                 <ResponsiveTable>
                   <ResponsiveTableHeader>
                     <ResponsiveTableRow>
@@ -453,6 +416,7 @@ export default function SupplierItems() {
                                     size="icon"
                                     onClick={() => handleEdit(item)}
                                     className="h-8 w-8"
+                                    aria-label={`Edit ${item.itemName}`}
                                     data-testid={`button-edit-item-${item.id}`}
                                   >
                                     <Edit className="h-4 w-4" />
@@ -470,6 +434,7 @@ export default function SupplierItems() {
                                         variant="ghost"
                                         size="icon"
                                         className="h-8 w-8"
+                                        aria-label={`More actions for ${item.itemName}`}
                                         data-testid={`button-actions-item-${item.id}`}
                                       >
                                         <MoreVertical className="h-4 w-4" />
@@ -498,8 +463,7 @@ export default function SupplierItems() {
               </div>
 
               {/* Mobile Card View */}
-              <div className="md:hidden">
-                <MobileCardList>
+              <MobileCardList>
                   {filteredItems.map((item) => (
                     <MobileCardItem key={item.id} className="bg-card border-border rounded-xl shadow-sm border">
                       <div className="space-y-3">
@@ -517,6 +481,7 @@ export default function SupplierItems() {
                                 size="icon"
                                 onClick={() => handleEdit(item)}
                                 className="h-9 w-9"
+                                aria-label={`Edit ${item.itemName}`}
                                 data-testid={`button-edit-item-${item.id}`}
                               >
                                 <Edit className="h-4 w-4" />
@@ -527,6 +492,7 @@ export default function SupplierItems() {
                                     variant="ghost"
                                     size="icon"
                                     className="h-9 w-9"
+                                    aria-label={`More actions for ${item.itemName}`}
                                     data-testid={`button-actions-item-${item.id}`}
                                   >
                                     <MoreVertical className="h-4 w-4" />
@@ -559,8 +525,7 @@ export default function SupplierItems() {
                       </div>
                     </MobileCardItem>
                   ))}
-                </MobileCardList>
-              </div>
+              </MobileCardList>
             </>
           ) : (
             <div className="text-center p-8">
