@@ -706,7 +706,7 @@ function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefreshMot, re
               No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
             </div>
           ) : (
-            <MobileCardList>
+            <MobileCardList breakpoint="md">
               {vehicles.map((vehicle) => {
                 const motStatus = getDateStatus(vehicle.motDate);
                 const taxStatus = getDateStatus(vehicle.taxDate);

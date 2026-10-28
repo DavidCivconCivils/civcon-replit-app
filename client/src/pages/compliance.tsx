@@ -334,7 +334,7 @@ export default function CompliancePage() {
 
                 {/* Mobile Card View */}
                 <div className="md:hidden">
-                  <MobileCardList>
+                  <MobileCardList breakpoint="md">
                     {documents.map((doc) => (
                       <MobileCardItem key={doc.id} className="bg-card border border-border rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
                         <div className="space-y-3">

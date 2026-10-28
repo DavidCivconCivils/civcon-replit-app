@@ -608,7 +608,7 @@ export default function Suppliers() {
           ) : (
             <>
               {/* Mobile Cards View */}
-              <MobileCardList className="md:hidden space-y-3 pb-4">
+              <MobileCardList breakpoint="md" className="pb-4">
                 {sortedSuppliers.map((supplier) => {
                   const statusConfig = getStatusConfig(supplier);
                   const isEditingEmail = editingEmailId === supplier.id;

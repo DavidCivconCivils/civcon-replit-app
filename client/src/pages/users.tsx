@@ -543,7 +543,7 @@ export default function UsersPage() {
                     No users found
                   </div>
                 ) : (
-                  <MobileCardList>
+                  <MobileCardList breakpoint="md">
                     {filteredUsers.map((user: User) => (
                       <MobileCardItem key={user.id}>
                         <div className="space-y-3" data-testid={`card-user-${user.id}`}>
