@@ -9,7 +9,7 @@ import { vendorForRequisition, requesterForRequisition, approverForPurchaseOrder
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus, type Capability } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema, USER_ROLES } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -85,6 +85,20 @@ const DEFAULT_EMERGENCY_LIMIT = 3;
 
 // Optional list of company ids sent with a user create/update form.
 const userCompanyIdsSchema = z.array(z.number().int().positive()).max(100).optional();
+
+const passwordSchema = z.string().min(8, "Password must be at least 8 characters").max(200);
+
+// Fields an admin may set on a user account. Ids, login timestamps and the
+// password hash are server-controlled.
+const userWriteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Invalid email address").max(255),
+  firstName: z.string().trim().max(100).nullable().optional(),
+  lastName: z.string().trim().max(100).nullable().optional(),
+  role: z.enum(USER_ROLES),
+  isActive: z.boolean().optional(),
+  emergencyLimit: z.coerce.number().int().min(0).max(100).optional(),
+  companyIds: userCompanyIdsSchema,
+});
 
 // Note: Automatic change tracking disabled - only manual system updates should appear in changelog
 // Business operations (creating requisitions, suppliers, etc) should not be tracked
@@ -441,8 +455,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Delete all sessions for this user
       const deletedCount = await storage.deleteUserSessions(targetUserId);
       
-      console.log(`Admin ${req.user.email} force logged out user ${targetUser.email} (${deletedCount} sessions deleted)`);
-      
       res.json({ 
         success: true, 
         message: `${targetUser.firstName} ${targetUser.lastName} has been logged out`,
@@ -469,45 +481,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Unauthorized access" });
       }
       
-      // Check if email already exists
-      const existingUser = await storage.getUserByEmail(req.body.email);
-      if (existingUser) {
-        await ErrorLogger.logError('Email already in use for user creation', 
-          req.user?.id, req.user?.email, req.originalUrl, { 
-          endpoint: req.path, method: req.method, statusCode: 400, requestBody: { email: req.body.email }
-        });
+      const parsed = userWriteSchema.extend({ password: passwordSchema }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
+      }
+      const { companyIds: requestedCompanyIds, ...body } = parsed.data;
+
+      if (await storage.getUserByEmail(body.email)) {
         return res.status(400).json({ message: "Email already in use" });
       }
-      
-      const { companyIds: rawCompanyIds, ...body } = req.body;
-      const companyIdsParsed = userCompanyIdsSchema.safeParse(rawCompanyIds);
-      if (!companyIdsParsed.success) {
-        return res.status(400).json({ message: "Invalid company selection" });
-      }
-      // Default to the company the admin is working in.
-      const companyIds = companyIdsParsed.data ?? [currentCompanyId()];
 
-      // Hash the password
-      const hashedPassword = await hashPassword(body.password);
-      
-      // Create the user
-      const userData = {
+      // Default to the company the admin is working in.
+      const companyIds = requestedCompanyIds ?? [currentCompanyId()];
+      const newUser = await storage.createUser({
         ...body,
-        password: hashedPassword,
-      };
-      
-      const newUser = await storage.createUser(userData);
+        id: crypto.randomUUID(),
+        password: await hashPassword(body.password),
+      });
       await setUserCompanies(newUser.id, companyIds);
       
-      // Don't send password back to client
       const { password, ...userWithoutPassword } = newUser;
       res.status(201).json({ ...userWithoutPassword, companyIds });
     } catch (error) {
       console.error("Error creating user:", error);
-      await ErrorLogger.logError(error instanceof Error ? error : new Error(String(error)), 
-        req.user?.id, req.user?.email, req.originalUrl, { 
-        endpoint: req.path, method: req.method, statusCode: 500, requestBody: req.body 
-      });
       res.status(500).json({ message: "Failed to create user" });
     }
   });
@@ -527,45 +523,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
       
-      const { companyIds: rawCompanyIds, ...body } = req.body;
-      const companyIdsParsed = userCompanyIdsSchema.safeParse(rawCompanyIds);
-      if (!companyIdsParsed.success) {
-        return res.status(400).json({ message: "Invalid company selection" });
+      const parsed = userWriteSchema.partial().extend({
+        password: z.union([passwordSchema, z.literal('')]).optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
       }
-      if (userId === req.user.id && companyIdsParsed.data?.length === 0) {
+      const { companyIds, password: newPassword, ...changes } = parsed.data;
+      if (userId === req.user.id && companyIds?.length === 0) {
         return res.status(400).json({ message: "You can't remove your own access to every company" });
       }
-      let userData = { ...body };
-      
-      // If password is provided and not empty, hash it
-      if (userData.password && userData.password.trim() !== '') {
-        console.log(`Updating password for user ${userId}`);
-        userData.password = await hashPassword(userData.password);
-        console.log('Password hashed successfully');
-      } else {
-        // Remove password field if it's empty or undefined
-        console.log(`No password update for user ${userId} - removing password field`);
-        delete userData.password;
+      if (userId === req.user.id && (changes.isActive === false || (changes.role && changes.role !== 'admin'))) {
+        return res.status(400).json({ message: "You can't deactivate your own account or remove your own admin role" });
       }
-      
-      // Remove confirmPassword field as it's not in the database
-      delete userData.confirmPassword;
-      
-      // Update the user
-      console.log('Updating user with data:', { ...userData, password: userData.password ? '[REDACTED]' : undefined });
+      if (changes.email && changes.email.toLowerCase() !== existingUser.email.toLowerCase()) {
+        const clash = await storage.getUserByEmail(changes.email);
+        if (clash && clash.id !== userId) {
+          return res.status(400).json({ message: "Email already in use" });
+        }
+      }
+
+      const userData: Partial<typeof changes & { password: string }> = { ...changes };
+      if (newPassword) {
+        userData.password = await hashPassword(newPassword);
+      }
+
       const updatedUser = await storage.updateUser(userId, userData);
-      
       if (!updatedUser) {
-        console.error('Failed to update user - no user returned from storage');
-        return res.status(500).json({ message: "Failed to update user" });
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (companyIds) {
+        await setUserCompanies(userId, companyIds);
+      }
+
+      // A new password, role or deactivation takes effect on every device now.
+      const roleChanged = changes.role !== undefined && changes.role !== existingUser.role;
+      if (newPassword || roleChanged || changes.isActive === false) {
+        if (userId !== req.user.id) await storage.deleteUserSessions(userId);
       }
       
-      console.log('User updated successfully:', updatedUser.id);
-      if (companyIdsParsed.data) {
-        await setUserCompanies(userId, companyIdsParsed.data);
-      }
-      
-      // Don't send password back to client
       const { password, ...userWithoutPassword } = updatedUser;
       res.json(userWithoutPassword);
     } catch (error) {
@@ -594,14 +590,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Cannot delete your own account" });
       }
       
-      // Delete the user
-      const success = await storage.deleteUser(userId);
-      
-      if (!success) {
-        return res.status(500).json({ message: "Failed to delete user" });
+      const outcome = await storage.deleteUser(userId);
+      if (!outcome) {
+        return res.status(404).json({ message: "User not found" });
       }
-      
-      res.json({ message: "User deleted successfully" });
+      res.json({
+        message: outcome === 'deleted'
+          ? "User deleted successfully"
+          : "This user has approvals or orders on record, so the account was deactivated instead of deleted",
+        outcome,
+      });
     } catch (error) {
       console.error("Error deleting user:", error);
       res.status(500).json({ message: "Failed to delete user" });

@@ -150,7 +150,7 @@ export interface IStorage {
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: UpsertUser): Promise<User>;
   updateUser(id: string, userData: Partial<UpsertUser>): Promise<User | undefined>;
-  deleteUser(id: string): Promise<boolean>;
+  deleteUser(id: string): Promise<'deleted' | 'deactivated' | false>;
   getActiveSessions(): Promise<string[]>; // Returns array of user IDs with active sessions
   getOnlineUsers(): Promise<{ id: string; name: string }[]>;
   deleteUserSessions(userId: string): Promise<number>; // Deletes all sessions for a user, returns count deleted
@@ -455,10 +455,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUserByEmail(email: string): Promise<User | undefined> {
     try {
-      const [user] = await db.select().from(users).where(eq(users.email, email));
+      const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`).limit(1);
       return user;
     } catch (error) {
-      await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, email, { email });
+      await ErrorLogger.logDatabaseError('getUserByEmail', error instanceof Error ? error : new Error(String(error)), undefined, email);
       throw error;
     }
   }
@@ -473,7 +473,7 @@ export class DatabaseStorage implements IStorage {
       const [user] = await db.insert(users).values(userData).returning();
       return user;
     } catch (error) {
-      await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, userData.email, { userData });
+      await ErrorLogger.logDatabaseError('createUser', error instanceof Error ? error : new Error(String(error)), userData.id, userData.email ?? undefined, { role: userData.role });
       throw error;
     }
   }
@@ -491,21 +491,24 @@ export class DatabaseStorage implements IStorage {
     return updatedUser;
   }
 
-  async deleteUser(id: string): Promise<boolean> {
+  // Removes the account. Someone who has approved, ordered or audited anything is
+  // part of the record, so their account is deactivated instead and their history kept.
+  async deleteUser(id: string): Promise<'deleted' | 'deactivated' | false> {
+    if (!(await this.getUser(id))) return false;
     try {
-      // Delete all related data before deleting the user
-      // 1. Delete all notifications for this user
-      await db.delete(notifications).where(eq(notifications.userId, id));
-      
-      // 2. Delete all email logs for this user
-      await db.delete(emailLogs).where(eq(emailLogs.userId, id));
-      
-      // 3. Finally delete the user
-      await db.delete(users).where(eq(users.id, id));
-      return true;
+      await inTransaction(async () => {
+        await db.delete(notifications).where(eq(notifications.userId, id));
+        await db.update(emailLogs).set({ userId: null }).where(eq(emailLogs.userId, id));
+        await db.delete(userCompanies).where(eq(userCompanies.userId, id));
+        await db.delete(users).where(eq(users.id, id));
+      });
+      await this.deleteUserSessions(id);
+      return 'deleted';
     } catch (error) {
-      console.error("Error deleting user:", error);
-      return false;
+      if ((error as any)?.code !== '23503' && (error as any)?.cause?.code !== '23503') throw error;
+      await db.update(users).set({ isActive: false, updatedAt: new Date() }).where(eq(users.id, id));
+      await this.deleteUserSessions(id);
+      return 'deactivated';
     }
   }
 
@@ -516,7 +519,7 @@ export class DatabaseStorage implements IStorage {
       const activeUsers = await db
         .select({ id: users.id })
         .from(users)
-        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true)));
+        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true), inArray(users.id, companyUserIds())));
       return activeUsers.map(u => u.id);
     } catch (error) {
       console.error("Error fetching active sessions:", error);
@@ -536,7 +539,7 @@ export class DatabaseStorage implements IStorage {
           email: users.email,
         })
         .from(users)
-        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true)));
+        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true), inArray(users.id, companyUserIds())));
       return activeUsers.map(u => ({
         id: u.id,
         name: u.firstName && u.lastName
@@ -557,7 +560,6 @@ export class DatabaseStorage implements IStorage {
         .where(sql`${sessions.sess}->'passport'->>'user' = ${userId}`)
         .returning({ sid: sessions.sid });
 
-      console.log(`Force logout: Deleted ${deleted.length} session(s) for user ${userId}`);
       return deleted.length;
     } catch (error) {
       console.error("Error deleting user sessions:", error);
