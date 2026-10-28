@@ -6,6 +6,7 @@ type ActionRequisition = {
   status: string;
   requestedById?: string | null;
   contractsApprovedById?: string | null;
+  financialControllerApprovedById?: string | null;
 };
 
 export type ApprovalStage = "contracts" | "financial_controller" | "final";
@@ -22,8 +23,8 @@ export interface RequisitionActions {
 }
 
 // Mirrors the server rules in shared/permissions plus segregation of duties:
-// a non-admin may not approve their own requisition, nor approve the FC stage
-// of one they approved at the contracts stage.
+// a non-admin may not approve their own requisition, nor approve two stages of
+// the same one.
 export function getRequisitionActions(req: ActionRequisition, user: ActionUser): RequisitionActions {
   const role = user?.role;
   const status = (req.status ?? "").toLowerCase();
@@ -41,7 +42,12 @@ export function getRequisitionActions(req: ActionRequisition, user: ActionUser):
     (isAdmin || req.contractsApprovedById !== user?.id)
   ) {
     approvalStage = "financial_controller";
-  } else if (status === "financial_controller_approved" && can(role, "approveFinal") && notOwnRequisition) {
+  } else if (
+    status === "financial_controller_approved" &&
+    can(role, "approveFinal") &&
+    notOwnRequisition &&
+    (isAdmin || req.financialControllerApprovedById !== user?.id)
+  ) {
     approvalStage = "final";
   }
 
