@@ -1,20 +1,12 @@
 import { useState } from "react";
 import { Link } from "wouter";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, MoreVertical, Edit, Trash2, ChevronDown, ChevronRight, Upload } from "lucide-react";
+import { GraduationCap, Search, Calendar, Users, CheckCircle2, AlertCircle, XCircle, Award, ChevronDown, ChevronRight, Upload } from "lucide-react";
 import { LoadingCardGrid, LoadingTableRows } from "@/components/ui/loading-skeletons";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
 import { getCertificationStatus } from "@/lib/utils";
 import { TRAINING_REPORT_HEADERS, daysBetween, toCsv } from "@shared/trainingImport";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Accordion,
   AccordionContent,
@@ -27,6 +19,9 @@ import EmployeeDetailsPanel from "@/components/training/EmployeeDetailsPanel";
 import CertificationDetailsPanel from "@/components/training/CertificationDetailsPanel";
 import EditCertificationModal from "@/components/training/EditCertificationModal";
 import ImportCertificationsModal from "@/components/training/ImportCertificationsModal";
+import CertificationActions from "@/components/training/CertificationTypeActions";
+import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 import { ExpiryDateDisplay } from "@/components/training/ExpiryDateDisplay";
 
 type Employee = {
@@ -71,6 +66,8 @@ type EmployeeCertification = {
 type ActiveView = "dashboard" | "employees" | "certifications";
 
 export default function TrainingMatrix() {
+  const { user } = useAuth();
+  const canManage = can(user?.role, "manageTraining");
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -102,9 +99,9 @@ export default function TrainingMatrix() {
       <PageHeader 
         activeView={activeView} 
         setActiveView={setActiveView}
-        onAddTraining={() => setIsAddCertificationModalOpen(true)}
-        onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
-        onImport={() => setIsImportModalOpen(true)}
+        onAddTraining={canManage ? () => setIsAddCertificationModalOpen(true) : undefined}
+        onAddEmployee={canManage ? () => setIsAddEmployeeModalOpen(true) : undefined}
+        onImport={canManage ? () => setIsImportModalOpen(true) : undefined}
         employees={employees}
         certifications={certifications}
       />
@@ -126,8 +123,8 @@ export default function TrainingMatrix() {
                 employees={employees} 
                 certifications={certifications} 
                 certificationTypes={certificationTypes}
-                onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
-                onAddTraining={() => setIsAddCertificationModalOpen(true)}
+                onAddEmployee={canManage ? () => setIsAddEmployeeModalOpen(true) : undefined}
+                onAddTraining={canManage ? () => setIsAddCertificationModalOpen(true) : undefined}
                 onViewExpired={() => {
                   setActiveView("employees");
                   setStatusFilter("expired");
@@ -142,7 +139,7 @@ export default function TrainingMatrix() {
                 setSearchTerm={setSearchTerm}
                 statusFilter={statusFilter}
                 setStatusFilter={setStatusFilter}
-                onAddEmployee={() => setIsAddEmployeeModalOpen(true)}
+                onAddEmployee={canManage ? () => setIsAddEmployeeModalOpen(true) : undefined}
                 onEmployeeClick={(employee) => {
                   setSelectedEmployee(employee);
                   setIsEmployeeDetailsOpen(true);
@@ -157,10 +154,10 @@ export default function TrainingMatrix() {
                   setSelectedCertType(certType);
                   setIsCertDetailsOpen(true);
                 }}
-                onEditCertType={(certType) => {
+                onEditCertType={canManage ? (certType) => {
                   setSelectedCertType(certType);
                   setIsEditCertModalOpen(true);
-                }}
+                } : undefined}
               />
             )}
           </>
@@ -216,9 +213,9 @@ export default function TrainingMatrix() {
 function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, onImport, employees, certifications }: { 
   activeView: ActiveView; 
   setActiveView: (view: ActiveView) => void;
-  onAddTraining: () => void;
-  onAddEmployee: () => void;
-  onImport: () => void;
+  onAddTraining?: () => void;
+  onAddEmployee?: () => void;
+  onImport?: () => void;
   employees: Employee[];
   certifications: EmployeeCertification[];
 }) {
@@ -273,6 +270,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, o
         </div>
         
         <div className="flex flex-col sm:flex-row gap-3">
+          {onAddEmployee && (
           <button 
             onClick={onAddEmployee}
             className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow-md"
@@ -280,6 +278,8 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, o
           >
             + Add Employee
           </button>
+          )}
+          {onAddTraining && (
           <button 
             onClick={onAddTraining}
             className="px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium"
@@ -287,6 +287,8 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, o
           >
             Add Certification
           </button>
+          )}
+          {onImport && (
           <button 
             onClick={onImport}
             className="px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium flex items-center justify-center gap-2"
@@ -295,6 +297,7 @@ function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmployee, o
             <Upload className="h-4 w-4" />
             Import Cards
           </button>
+          )}
           <button 
             onClick={handleGenerateReport}
             className="px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-lg font-medium"
@@ -361,8 +364,8 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
   employees: Employee[]; 
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
-  onAddEmployee: () => void;
-  onAddTraining: () => void;
+  onAddEmployee?: () => void;
+  onAddTraining?: () => void;
   onViewExpired: () => void;
 }) {
   // Only count active employees for stats and alerts
@@ -414,7 +417,7 @@ function DashboardView({ employees, certifications, certificationTypes, onAddEmp
             icon="🎓"
             title="No certification types configured"
             description="Get started by adding the certification types your employees need to track. You can customize validity periods and requirements for each role."
-            actionLabel="Add Certification"
+            actionLabel={onAddTraining ? "Add Certification" : undefined}
             onAction={onAddTraining}
           />
         ) : (
@@ -508,8 +511,8 @@ function EmptyState({
   icon: string;
   title: string;
   description: string;
-  actionLabel: string;
-  onAction: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-4">
@@ -527,12 +530,14 @@ function EmptyState({
         {description}
       </p>
       
+      {actionLabel && onAction && (
       <button 
         onClick={onAction}
         className="px-8 py-3.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:border-border dark:hover:border-border hover:bg-muted dark:hover:bg-muted/50 rounded-xl font-semibold text-lg"
       >
         {actionLabel}
       </button>
+      )}
     </div>
   );
 }
@@ -544,7 +549,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
   setSearchTerm: (term: string) => void;
   statusFilter: string;
   setStatusFilter: (filter: string) => void;
-  onAddEmployee: () => void;
+  onAddEmployee?: () => void;
   onEmployeeClick: (employee: Employee) => void;
 }) {
   const filteredEmployees = employees.filter(emp => {
@@ -628,7 +633,7 @@ function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, s
             icon="👥"
             title="No employees found"
             description="Add employees to begin tracking their certifications and training compliance."
-            actionLabel="Add Employee"
+            actionLabel={onAddEmployee ? "Add Employee" : undefined}
             onAction={onAddEmployee}
           />
         ) : (
@@ -683,7 +688,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
   certificationTypes: CertificationType[];
   certifications: EmployeeCertification[];
   onCertTypeClick: (certType: CertificationType) => void;
-  onEditCertType: (certType: CertificationType) => void;
+  onEditCertType?: (certType: CertificationType) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -851,7 +856,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                                <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />
+                                {onEditCertType && <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />}
                               </td>
                             </tr>
                           ))}
@@ -880,7 +885,7 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
                               )}
                             </div>
                             <div onClick={(e) => e.stopPropagation()}>
-                              <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />
+                              {onEditCertType && <CertificationActions certType={certType} onEdit={() => onEditCertType(certType)} />}
                             </div>
                           </div>
                           <div className="flex justify-between items-center pt-2 border-t border-border dark:border-border">
@@ -910,147 +915,3 @@ function CertificationsView({ certificationTypes, certifications, onCertTypeClic
     </div>
   );
 }
-
-function CertificationActions({ certType, onEdit }: {
-  certType: CertificationType & { employeeCount: number };
-  onEdit: () => void;
-}) {
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8"
-            onClick={(e) => e.stopPropagation()}
-            data-testid={`button-more-actions-${certType.id}`}
-          >
-            <MoreVertical className="h-4 w-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
-            onSelect={(e) => {
-              e.preventDefault();
-              onEdit();
-            }}
-            className="cursor-pointer"
-            data-testid={`button-edit-${certType.id}`}
-          >
-            <Edit className="h-4 w-4 mr-2" />
-            Edit Certification
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={(e) => {
-              e.preventDefault();
-              setShowDeleteDialog(true);
-            }}
-            className="cursor-pointer text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400"
-            data-testid={`button-delete-${certType.id}`}
-          >
-            <Trash2 className="h-4 w-4 mr-2" />
-            Delete Certification
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <DeleteCertificationDialog
-        certType={certType}
-        isOpen={showDeleteDialog}
-        onClose={() => setShowDeleteDialog(false)}
-      />
-    </>
-  );
-}
-
-function DeleteCertificationDialog({ certType, isOpen, onClose }: {
-  certType: CertificationType & { employeeCount: number };
-  isOpen: boolean;
-  onClose: () => void;
-}) {
-  const [isDeleting, setIsDeleting] = useState(false);
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-
-  const handleDelete = async () => {
-    try {
-      setIsDeleting(true);
-      await apiRequest('DELETE', `/api/training/certification-types/${certType.id}`);
-
-      queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/training/certifications"] });
-
-      toast({
-        title: "Certification deleted",
-        description: `${certType.name} has been deleted successfully.`,
-      });
-
-      onClose();
-    } catch (error) {
-      console.error("Failed to delete certification:", error);
-      toast({
-        title: "Error",
-        description: "Failed to delete certification. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div 
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={onClose}
-    >
-      <div 
-        className="bg-white dark:bg-muted rounded-2xl max-w-md w-full p-6 shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-4 mb-4">
-          <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center flex-shrink-0">
-            <XCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
-          </div>
-          <div className="flex-1">
-            <h3 className="text-xl font-bold text-foreground dark:text-white mb-1">
-              Delete {certType.name}?
-            </h3>
-            <p className="text-sm text-muted-foreground dark:text-muted-foreground">
-              This will permanently delete this certification type and remove it from all {certType.employeeCount} employee{certType.employeeCount !== 1 ? 's' : ''}.
-            </p>
-          </div>
-        </div>
-
-        <div className="bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800 rounded-lg p-4 mb-6">
-          <p className="text-sm font-semibold text-red-900 dark:text-red-200">
-            ⚠️ This action cannot be undone
-          </p>
-        </div>
-
-        <div className="flex gap-3">
-          <button
-            onClick={onClose}
-            disabled={isDeleting}
-            className="flex-1 px-4 py-2.5 border-2 border-border dark:border-border text-foreground dark:text-muted-foreground hover:bg-muted dark:hover:bg-muted rounded-lg font-semibold disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold disabled:opacity-50"
-            data-testid="button-confirm-delete"
-          >
-            {isDeleting ? 'Deleting...' : 'Delete'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-

@@ -4,6 +4,9 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const FIELDS = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
 
+// Open dialogs, innermost last: only the top one reacts to Esc/Tab.
+const openDialogs: symbol[] = [];
+
 // Dialog behaviour for hand-rolled modals: Esc closes, focus moves to the
 // first field on open, Tab stays inside, and focus returns on close.
 // Put the returned ref on the element with role="dialog".
@@ -14,6 +17,8 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(isOpen: bo
 
   useEffect(() => {
     if (!isOpen) return;
+    const id = Symbol("dialog");
+    openDialogs.push(id);
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     const frame = requestAnimationFrame(() => {
@@ -25,7 +30,10 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(isOpen: bo
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const root = ref.current;
-      if (!root) return;
+      if (!root || openDialogs[openDialogs.length - 1] !== id) return;
+      // A Radix dialog/menu opened on top (portalled elsewhere) handles its own keys.
+      const target = event.target as HTMLElement | null;
+      if (target && !root.contains(target) && target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
       if (event.key === "Escape") {
         if (event.defaultPrevented) return;
         event.preventDefault();
@@ -53,6 +61,8 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(isOpen: bo
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("keydown", handleKeyDown);
+      const index = openDialogs.indexOf(id);
+      if (index !== -1) openDialogs.splice(index, 1);
       if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus();
     };
   }, [isOpen]);

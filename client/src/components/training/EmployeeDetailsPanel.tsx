@@ -1,4 +1,7 @@
 import { X, Award, Calendar, AlertCircle, CheckCircle, XCircle, Clock, Trash2, Edit, Mail, Copy, MoreVertical, Pencil, UserCheck, UserX, Ban, Pause } from "lucide-react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
+import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -191,6 +194,10 @@ export default function EmployeeDetailsPanel({
     },
   });
 
+  const { user } = useAuth();
+  const canManage = can(user?.role, "manageTraining");
+  const panelRef = useDialogA11y(isOpen && !!employee, onClose);
+
   if (!employee) return null;
 
   const employeeCerts = certifications.filter(cert => cert.employeeId === employee.id);
@@ -246,8 +253,13 @@ export default function EmployeeDetailsPanel({
 
       {/* Panel */}
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="employee-details-title"
+        aria-hidden={!isOpen}
         className={`fixed top-0 right-0 h-full w-full md:w-[600px] bg-white dark:bg-muted shadow-2xl transform transition-transform duration-300 ease-out z-50 ${
-          isOpen ? "translate-x-0" : "translate-x-full"
+          isOpen ? "translate-x-0" : "translate-x-full invisible"
         }`}
       >
         <div className="flex flex-col h-full">
@@ -255,7 +267,7 @@ export default function EmployeeDetailsPanel({
           <div className="flex items-center justify-between p-6 border-b-2 border-border dark:border-border bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
             <div className="flex-1">
               <div className="flex items-center gap-3">
-                <h2 className="text-2xl font-bold text-foreground dark:text-white">
+                <h2 id="employee-details-title" className="text-2xl font-bold text-foreground dark:text-white">
                   {employee.firstName} {employee.lastName}
                 </h2>
                 {localStatus === 'inactive' && (
@@ -270,6 +282,7 @@ export default function EmployeeDetailsPanel({
             </div>
             <button
               onClick={onClose}
+              aria-label="Close"
               className="p-2 hover:bg-white/50 dark:hover:bg-muted rounded-lg transition-colors"
               data-testid="button-close-employee-details"
             >
@@ -329,6 +342,7 @@ export default function EmployeeDetailsPanel({
           </div>
 
           {/* Action Buttons */}
+          {canManage && (
           <div className="px-6 py-4 border-b border-border dark:border-border bg-white dark:bg-muted">
             {/* Desktop: Inline Buttons */}
             <div className="hidden md:flex gap-3">
@@ -372,6 +386,7 @@ export default function EmployeeDetailsPanel({
                 <DropdownMenuTrigger asChild>
                   <button
                     className="flex items-center justify-center p-3 bg-muted dark:bg-muted hover:bg-muted dark:hover:bg-muted text-foreground dark:text-muted-foreground rounded-lg transition-colors"
+                    aria-label="More actions"
                     data-testid="button-more-actions"
                   >
                     <MoreVertical className="w-5 h-5" />
@@ -390,6 +405,7 @@ export default function EmployeeDetailsPanel({
               </DropdownMenu>
             </div>
           </div>
+          )}
 
           {/* Certifications List */}
           <div className="flex-1 overflow-y-auto p-6">
@@ -432,8 +448,11 @@ export default function EmployeeDetailsPanel({
                         </div>
                         <div className="flex items-center gap-2">
                           {getStatusBadge(cert)}
+                          {canManage && (
+                          <>
                           <button
                             onClick={() => setCertToEdit(cert)}
+                            aria-label="Edit certification"
                             className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors group"
                             title="Edit certification"
                             data-testid={`button-edit-cert-${cert.id}`}
@@ -442,12 +461,15 @@ export default function EmployeeDetailsPanel({
                           </button>
                           <button
                             onClick={() => setCertToDelete(cert)}
+                            aria-label="Remove certification"
                             className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
                             title="Remove certification"
                             data-testid={`button-delete-cert-${cert.id}`}
                           >
                             <Trash2 className="w-4 h-4 text-muted-foreground group-hover:text-red-600 dark:group-hover:text-red-400" />
                           </button>
+                          </>
+                          )}
                         </div>
                       </div>
 
