@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
+import { Project, Supplier, RequisitionItem } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
-import { LoadingSelectTrigger, LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadingSelectTrigger } from "@/components/ui/loading-skeletons";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
+import { getApiErrorMessage } from "./requisitionHelpers";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -19,14 +19,33 @@ interface RequisitionViewEditLightweightProps {
   allowEdit?: boolean;
 }
 
+// Numbers are kept as the raw input text while editing so clearing a field
+// doesn't snap it to 0.
 interface ItemData {
   id?: number;
   tempId?: number;
   description: string;
-  quantity: number;
+  quantity: string;
   unit: string;
-  unitPrice: number;
+  unitPrice: string;
 }
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Sent for Approval",
+  contracts_approved: "Contracts Approved",
+  financial_controller_approved: "Financial Controller Approved",
+  approved: "Approved",
+  processed: "Processed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+const toNumber = (value: string | number) => {
+  const n = typeof value === "number" ? value : parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const dateOnly = (value: string | null | undefined) => (value || "").slice(0, 10);
 
 export default function RequisitionViewEditLightweight({ 
   requisitionId, 
@@ -45,7 +64,7 @@ export default function RequisitionViewEditLightweight({
   const { toast } = useToast();
 
   const { data: requisition, isLoading } = useQuery({
-    queryKey: [`req-${requisitionId}`],
+    queryKey: ['/api/requisitions', requisitionId],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}`);
       return res.json();
@@ -56,7 +75,7 @@ export default function RequisitionViewEditLightweight({
   });
 
   const { data: rawItems = [] } = useQuery({
-    queryKey: [`req-items-${requisitionId}`],
+    queryKey: ['/api/requisitions', requisitionId, 'items'],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
       return res.json();
@@ -88,58 +107,24 @@ export default function RequisitionViewEditLightweight({
     return [...suppliers].sort((a, b) => a.name.localeCompare(b.name));
   }, [suppliers]);
 
-  useEffect(() => {
-    setItems([]);
-    setProjectId(0);
-    setSupplierId(0);
-    setRequestDate("");
-    setDeliveryDate("");
-    setDeliveryAddress("");
-    setDeliveryInstructions("");
-    setWorksType(null);
-  }, [requisitionId]);
-
-  useEffect(() => {
-    if (requisition && !projectId) {
-      setProjectId(requisition.projectId);
-      setSupplierId(requisition.supplierId);
-      setRequestDate(requisition.requestDate || "");
-      setDeliveryDate(requisition.deliveryDate || "");
-      setDeliveryAddress(requisition.deliveryAddress || "");
-      setDeliveryInstructions(requisition.deliveryInstructions || "");
-      setWorksType(requisition.worksType ?? null);
-    }
-  }, [requisition, projectId]);
-
-  useEffect(() => {
-    if (rawItems.length > 0) {
-      setItems(rawItems.map((item: RequisitionItem) => ({
-        id: item.id,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unit: item.unit,
-        unitPrice: Number(item.unitPrice)
-      })));
-    }
-  }, [rawItems]);
-
+  // Edit state is initialised only when editing starts, so background refetches
+  // never overwrite changes in progress.
   const handleEdit = () => {
-    if (requisition) {
-      setProjectId(requisition.projectId);
-      setSupplierId(requisition.supplierId);
-      setRequestDate(requisition.requestDate || "");
-      setDeliveryDate(requisition.deliveryDate || "");
-      setDeliveryAddress(requisition.deliveryAddress || "");
-      setDeliveryInstructions(requisition.deliveryInstructions || "");
-      setWorksType(requisition.worksType ?? null);
-      setItems(rawItems.map((item: RequisitionItem) => ({
-        id: item.id,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unit: item.unit,
-        unitPrice: Number(item.unitPrice)
-      })));
-    }
+    if (!requisition) return;
+    setProjectId(requisition.projectId);
+    setSupplierId(requisition.supplierId);
+    setRequestDate(dateOnly(requisition.requestDate));
+    setDeliveryDate(dateOnly(requisition.deliveryDate));
+    setDeliveryAddress(requisition.deliveryAddress || "");
+    setDeliveryInstructions(requisition.deliveryInstructions || "");
+    setWorksType(requisition.worksType ?? null);
+    setItems(rawItems.map((item: RequisitionItem) => ({
+      id: item.id,
+      description: item.description,
+      quantity: String(item.quantity),
+      unit: item.unit,
+      unitPrice: String(item.unitPrice)
+    })));
     setIsEditing(true);
   };
 
@@ -159,21 +144,43 @@ export default function RequisitionViewEditLightweight({
   const addItem = useCallback(() => {
     setItems(prev => [...prev, {
       description: "",
-      quantity: 1,
+      quantity: "1",
       unit: "Each",
-      unitPrice: 0,
+      unitPrice: "0",
       tempId: Date.now() + Math.random()
     }]);
   }, []);
 
-  const total = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+  const total = items.reduce((sum, item) => sum + toNumber(item.quantity) * toNumber(item.unitPrice), 0);
+
+  const validate = (): string | null => {
+    if (!projectId) return "Please select a project.";
+    if (items.length === 0) return "At least one item is required.";
+    for (const [i, item] of items.entries()) {
+      if (!item.description.trim()) return `Item ${i + 1}: description is required.`;
+      if (!item.unit.trim()) return `Item ${i + 1}: unit is required.`;
+      if (!(toNumber(item.quantity) > 0)) return `Item ${i + 1}: quantity must be greater than 0.`;
+      if (item.unitPrice.trim() === "" || toNumber(item.unitPrice) < 0) return `Item ${i + 1}: unit price must be 0 or more.`;
+    }
+    if (!requestDate || !deliveryDate) return "Request and delivery dates are required.";
+    if (deliveryDate < requestDate) return "Delivery date cannot be before the request date.";
+    return null;
+  };
+
+  const handleSave = () => {
+    const error = validate();
+    if (error) {
+      toast({ title: "Please fix the requisition", description: error, variant: "destructive" });
+      return;
+    }
+    saveMutation.mutate();
+  };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest('PUT', `/api/requisitions/${requisitionId}`, {
         projectId,
         supplierId,
-        requestedById: requisition?.requestedById,
         requestDate,
         deliveryDate,
         deliveryAddress,
@@ -181,22 +188,21 @@ export default function RequisitionViewEditLightweight({
         deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
         worksType,
-        items: items.map(item => ({
+        items: items.map(({ tempId, ...item }) => ({
           ...item,
-          unitPrice: item.unitPrice.toString(),
-          totalPrice: (item.quantity * item.unitPrice).toFixed(2),
+          quantity: toNumber(item.quantity),
+          unitPrice: toNumber(item.unitPrice).toString(),
+          totalPrice: (toNumber(item.quantity) * toNumber(item.unitPrice)).toFixed(2),
         })),
       });
     },
     onSuccess: () => {
       toast({ title: "Success", description: "Requisition updated successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      queryClient.invalidateQueries({ queryKey: [`req-${requisitionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`req-items-${requisitionId}`] });
       setIsEditing(false);
     },
     onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "Error", description: getApiErrorMessage(error, "Failed to update requisition"), variant: "destructive" });
     },
   });
 
@@ -234,11 +240,11 @@ export default function RequisitionViewEditLightweight({
             )}
             {isEditing && (
               <>
-                <Button onClick={() => setIsEditing(false)} variant="outline" size="sm">
+                <Button onClick={() => setIsEditing(false)} variant="outline" size="sm" disabled={saveMutation.isPending}>
                   <X className="h-4 w-4 mr-1" />
                   Cancel
                 </Button>
-                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} size="sm">
+                <Button onClick={handleSave} disabled={saveMutation.isPending} size="sm">
                   <Save className="h-4 w-4 mr-1" />
                   {saveMutation.isPending ? "Saving..." : "Save"}
                 </Button>
@@ -287,16 +293,13 @@ export default function RequisitionViewEditLightweight({
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Status:</p>
           <p className="text-sm sm:text-base font-medium">
-            {requisition.status === "pending" ? "Sent for Approval" :
-             requisition.status === "contracts_approved" ? "Contracts Approved" :
-             requisition.status === "rejected" ? "Rejected" :
-             requisition.status || "Draft"}
+            {STATUS_LABELS[requisition.status] ?? (requisition.status || "Draft")}
           </p>
         </div>
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Works Type:</p>
           <div className="mt-0.5">
-            <WorksTypeBadge worksType={worksType} />
+            <WorksTypeBadge worksType={isEditing ? worksType : requisition.worksType} />
           </div>
         </div>
         <div>
@@ -376,7 +379,7 @@ export default function RequisitionViewEditLightweight({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
                   {isEditing && (
-                    <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteItem(index)}>
+                    <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteItem(index)} aria-label={`Remove item ${index + 1}`}>
                       <Trash2 className="h-3 w-3 text-red-500" />
                     </Button>
                   )}
@@ -396,8 +399,10 @@ export default function RequisitionViewEditLightweight({
                       <Input 
                         type="number" 
                         step="0.001"
+                        min="0.001"
+                        aria-label={`Item ${index + 1} quantity`}
                         value={item.quantity}
-                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                        onChange={(e) => updateItem(index, 'quantity', e.target.value)}
                         className="text-sm h-8"
                       />
                     </div>
@@ -414,8 +419,10 @@ export default function RequisitionViewEditLightweight({
                       <Input 
                         type="number"
                         step="0.01"
+                        min="0"
+                        aria-label={`Item ${index + 1} unit price`}
                         value={item.unitPrice}
-                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
+                        onChange={(e) => updateItem(index, 'unitPrice', e.target.value)}
                         className="text-sm h-8"
                       />
                     </div>
@@ -479,8 +486,10 @@ export default function RequisitionViewEditLightweight({
                       <Input 
                         type="number"
                         step="0.001"
+                        min="0.001"
+                        aria-label={`Item ${index + 1} quantity`}
                         value={item.quantity}
-                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
+                        onChange={(e) => updateItem(index, 'quantity', e.target.value)}
                         className="w-20 h-8"
                       />
                     ) : quantity}
@@ -499,8 +508,10 @@ export default function RequisitionViewEditLightweight({
                       <Input 
                         type="number"
                         step="0.01"
+                        min="0"
+                        aria-label={`Item ${index + 1} unit price`}
                         value={item.unitPrice}
-                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
+                        onChange={(e) => updateItem(index, 'unitPrice', e.target.value)}
                         className="w-24 h-8"
                       />
                     ) : formatCurrency(unitPrice)}
@@ -508,7 +519,7 @@ export default function RequisitionViewEditLightweight({
                   <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{formatCurrency(totalPrice)}</td>
                   {isEditing && (
                     <td className="px-2 py-2 whitespace-nowrap">
-                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteItem(index)}>
+                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteItem(index)} aria-label={`Remove item ${index + 1}`}>
                         <Trash2 className="h-4 w-4 text-red-500" />
                       </Button>
                     </td>
