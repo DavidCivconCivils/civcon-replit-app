@@ -119,6 +119,14 @@ function likePattern(text: string): string {
 // Monday 00:00 of the current week in UK time, for weekly limits.
 const ukWeekStart = sql`(date_trunc('week', now() AT TIME ZONE 'Europe/London') AT TIME ZONE 'Europe/London')`;
 
+// A record can't be deleted because other records still refer to it.
+export class InUseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InUseError";
+  }
+}
+
 export class EmergencyLimitError extends Error {
   constructor(public limit: number) {
     super(`Weekly emergency PO limit of ${limit} reached`);
@@ -279,6 +287,9 @@ export interface IStorage {
   addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers>;
   updateProjectPreferredSupplier(id: number, data: Partial<InsertProjectPreferredSuppliers>): Promise<ProjectPreferredSuppliers | undefined>;
   removeProjectPreferredSupplier(id: number): Promise<boolean>;
+  syncProjectPreferredSuppliers(projectId: number): Promise<void>;
+  linkSupplierToAllProjects(supplierId: number): Promise<void>;
+  findSupplierByEmail(email: string, excludeId?: number): Promise<Supplier | undefined>;
   getProjectPreferredSuppliersWithDetails(projectId: number): Promise<(ProjectPreferredSuppliers & { supplier: Supplier })[]>;
 
   // Subcontractor Certification operations
@@ -609,8 +620,7 @@ export class DatabaseStorage implements IStorage {
   async getProjects(): Promise<Project[]> {
     return db.select().from(projects)
       .where(eq(projects.companyId, cid()))
-      .orderBy(desc(projects.createdAt))
-      .limit(50); // Limit to 50 most recent projects for performance
+      .orderBy(desc(projects.createdAt));
   }
 
   async getProject(id: number): Promise<Project | undefined> {
@@ -618,20 +628,22 @@ export class DatabaseStorage implements IStorage {
     return project;
   }
 
+  // Creates the project with its collection address and links every supplier as a
+  // preferred supplier, all or nothing.
   async createProject(project: InsertProject): Promise<Project> {
-    const [newProject] = await db.insert(projects).values({ ...withoutCompany(project), companyId: cid() }).returning();
-    
-    // Create default collection delivery address for the new project
-    await this.createProjectDeliveryAddress({
-      projectId: newProject.id,
-      name: 'Collection',
-      description: 'Collect from supplier depot',
-      isCollection: true,
-      isDefault: false,
-      sortOrder: 0,
+    return inTransaction(async () => {
+      const [newProject] = await db.insert(projects).values({ ...withoutCompany(project), companyId: cid() }).returning();
+      await this.createProjectDeliveryAddress({
+        projectId: newProject.id,
+        name: 'Collection',
+        description: 'Collect from supplier depot',
+        isCollection: true,
+        isDefault: false,
+        sortOrder: 0,
+      });
+      await this.syncProjectPreferredSuppliers(newProject.id);
+      return newProject;
     });
-    
-    return newProject;
   }
 
   async updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined> {
@@ -649,15 +661,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProject(id: number): Promise<boolean> {
-    const result = await db.delete(projects).where(and(eq(projects.id, id), eq(projects.companyId, cid())));
-    return (result.rowCount ?? 0) > 0;
+    const [inUse] = await db.select({ id: requisitions.id }).from(requisitions).where(eq(requisitions.projectId, id)).limit(1);
+    const [epoInUse] = await db.select({ id: emergencyPos.id }).from(emergencyPos).where(eq(emergencyPos.projectId, id)).limit(1);
+    if (inUse || epoInUse) throw new InUseError('This project has requisitions or emergency POs, so it can\'t be deleted. Mark it completed instead.');
+    return inTransaction(async () => {
+      if (!(await this.getProject(id))) return false;
+      await db.delete(projectPreferredSuppliers).where(eq(projectPreferredSuppliers.projectId, id));
+      await db.delete(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.projectId, id));
+      const result = await db.delete(projects).where(and(eq(projects.id, id), eq(projects.companyId, cid())));
+      return (result.rowCount ?? 0) > 0;
+    });
   }
 
   // Project Delivery Address operations
   async getProjectDeliveryAddresses(projectId: number): Promise<ProjectDeliveryAddress[]> {
     return db.select().from(projectDeliveryAddresses)
       .where(and(eq(projectDeliveryAddresses.projectId, projectId), inArray(projectDeliveryAddresses.projectId, companyProjectIds())))
-      .orderBy(projectDeliveryAddresses.isDefault);
+      .orderBy(desc(projectDeliveryAddresses.isDefault), projectDeliveryAddresses.sortOrder, projectDeliveryAddresses.id);
   }
 
   async getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined> {
@@ -668,72 +688,74 @@ export class DatabaseStorage implements IStorage {
 
   async createProjectDeliveryAddress(address: InsertProjectDeliveryAddress): Promise<ProjectDeliveryAddress> {
     if (!(await this.getProject(address.projectId))) throw new NotInCompanyError('Project', address.projectId);
+    return inTransaction(async () => {
+      // Only one default and one collection address per project.
+      await advisoryLock(`project-addresses:${address.projectId}`);
 
-    // If this is a collection address, ensure only one collection per project
-    if (address.isCollection) {
-      await db.update(projectDeliveryAddresses)
-        .set({ isCollection: false })
-        .where(and(
-          eq(projectDeliveryAddresses.projectId, address.projectId),
-          eq(projectDeliveryAddresses.isCollection, true)
-        ));
-    }
-
-    // If this is set as default, remove default from other addresses
-    if (address.isDefault) {
-      await db.update(projectDeliveryAddresses)
-        .set({ isDefault: false })
-        .where(and(
-          eq(projectDeliveryAddresses.projectId, address.projectId),
-          eq(projectDeliveryAddresses.isDefault, true)
-        ));
-    }
-
-    const [newAddress] = await db.insert(projectDeliveryAddresses).values(address).returning();
-    return newAddress;
-  }
-
-  async updateProjectDeliveryAddress(id: number, address: Partial<InsertProjectDeliveryAddress>): Promise<ProjectDeliveryAddress | undefined> {
-    if (!(await this.getProjectDeliveryAddress(id))) return undefined;
-    // An address can't be moved to another project.
-    delete (address as any).projectId;
-
-    // If setting as collection, remove collection from other addresses
-    if (address.isCollection) {
-      const currentAddress = await this.getProjectDeliveryAddress(id);
-      if (currentAddress) {
+      // If this is a collection address, ensure only one collection per project
+      if (address.isCollection) {
         await db.update(projectDeliveryAddresses)
           .set({ isCollection: false })
           .where(and(
-            eq(projectDeliveryAddresses.projectId, currentAddress.projectId),
+            eq(projectDeliveryAddresses.projectId, address.projectId),
             eq(projectDeliveryAddresses.isCollection, true)
           ));
       }
-    }
 
-    // If setting as default, remove default from other addresses
-    if (address.isDefault) {
-      const currentAddress = await this.getProjectDeliveryAddress(id);
-      if (currentAddress) {
+      // If this is set as default, remove default from other addresses
+      if (address.isDefault) {
         await db.update(projectDeliveryAddresses)
           .set({ isDefault: false })
           .where(and(
-            eq(projectDeliveryAddresses.projectId, currentAddress.projectId),
+            eq(projectDeliveryAddresses.projectId, address.projectId),
             eq(projectDeliveryAddresses.isDefault, true)
           ));
       }
-    }
 
-    const cleanedData = { ...address };
-    delete (cleanedData as any).createdAt;
-    delete (cleanedData as any).updatedAt;
+      const [newAddress] = await db.insert(projectDeliveryAddresses).values(address).returning();
+      return newAddress;
+    });
+  }
+
+  async updateProjectDeliveryAddress(id: number, address: Partial<InsertProjectDeliveryAddress>): Promise<ProjectDeliveryAddress | undefined> {
+    const existing = await this.getProjectDeliveryAddress(id);
+    if (!existing) return undefined;
+    // An address can't be moved to another project.
+    delete (address as any).projectId;
+    return inTransaction(async () => {
+      await advisoryLock(`project-addresses:${existing.projectId}`);
+
+      // If setting as collection, remove collection from other addresses
+      if (address.isCollection) {
+        await db.update(projectDeliveryAddresses)
+          .set({ isCollection: false })
+          .where(and(
+            eq(projectDeliveryAddresses.projectId, existing.projectId),
+            eq(projectDeliveryAddresses.isCollection, true)
+          ));
+      }
+
+      // If setting as default, remove default from other addresses
+      if (address.isDefault) {
+        await db.update(projectDeliveryAddresses)
+          .set({ isDefault: false })
+          .where(and(
+            eq(projectDeliveryAddresses.projectId, existing.projectId),
+            eq(projectDeliveryAddresses.isDefault, true)
+          ));
+      }
+
+      const cleanedData = { ...address };
+      delete (cleanedData as any).createdAt;
+      delete (cleanedData as any).updatedAt;
     
-    const [updatedAddress] = await db
-      .update(projectDeliveryAddresses)
-      .set({ ...cleanedData, updatedAt: new Date() })
-      .where(eq(projectDeliveryAddresses.id, id))
-      .returning();
-    return updatedAddress;
+      const [updatedAddress] = await db
+        .update(projectDeliveryAddresses)
+        .set({ ...cleanedData, updatedAt: new Date() })
+        .where(eq(projectDeliveryAddresses.id, id))
+        .returning();
+      return updatedAddress;
+    });
   }
 
   async deleteProjectDeliveryAddress(id: number): Promise<boolean> {
@@ -756,8 +778,7 @@ export class DatabaseStorage implements IStorage {
       .from(suppliers)
       .leftJoin(users, eq(suppliers.createdBy, users.id))
       .where(eq(suppliers.companyId, cid()))
-      .orderBy(desc(suppliers.createdAt))
-      .limit(100);
+      .orderBy(desc(suppliers.createdAt));
       
     return results.map(r => ({
       ...r.supplier,
@@ -852,107 +873,54 @@ export class DatabaseStorage implements IStorage {
     delete (cleanedData as any).createdAt;
     delete (cleanedData as any).updatedAt;
     
-    const [updatedSupplier] = await db
-      .update(suppliers)
-      .set({ ...cleanedData, updatedAt: new Date() })
-      .where(and(eq(suppliers.id, id), eq(suppliers.companyId, cid())))
-      .returning();
-    
-    // Create audit trail entries for each changed field
-    if (updatedSupplier && auditData) {
-      const auditPromises = [];
-      for (const [field, newValue] of Object.entries(cleanedData)) {
-        const oldValue = originalSupplier[field as keyof Supplier];
-        if (oldValue !== newValue) {
-          auditPromises.push(
-            this.createSupplierAuditTrail({
-              supplierId: id,
-              userId: auditData.userId,
-              action: 'updated',
-              fieldChanged: field,
-              oldValue: String(oldValue || ''),
-              newValue: String(newValue || ''),
-              changeReason: auditData.changeReason,
-              ipAddress: auditData.ipAddress,
-              userAgent: auditData.userAgent,
-            })
-          );
+    // The change and its audit rows are written together. The main depot is kept in
+    // step with the supplier's contact details by the route.
+    return inTransaction(async () => {
+      const [updatedSupplier] = await db
+        .update(suppliers)
+        .set({ ...cleanedData, updatedAt: new Date() })
+        .where(and(eq(suppliers.id, id), eq(suppliers.companyId, cid())))
+        .returning();
+
+      if (updatedSupplier && auditData) {
+        for (const [field, newValue] of Object.entries(cleanedData)) {
+          const oldValue = originalSupplier[field as keyof Supplier];
+          if (JSON.stringify(oldValue ?? null) === JSON.stringify(newValue ?? null)) continue;
+          await this.createSupplierAuditTrail({
+            supplierId: id,
+            userId: auditData.userId,
+            action: 'updated',
+            fieldChanged: field,
+            oldValue: oldValue == null ? '' : String(oldValue),
+            newValue: newValue == null ? '' : String(newValue),
+            changeReason: auditData.changeReason,
+            ipAddress: auditData.ipAddress,
+            userAgent: auditData.userAgent,
+          });
         }
       }
-      await Promise.all(auditPromises);
-    }
-    
-    // Update the main depot if supplier contact details changed
-    if (updatedSupplier && (supplier.address || supplier.email || supplier.phone || supplier.contactPerson)) {
-      const mainDepot = await db.select().from(supplierDepots)
-        .where(and(
-          eq(supplierDepots.supplierId, id),
-          eq(supplierDepots.isMain, true)
-        ))
-        .limit(1);
-      
-      if (mainDepot.length > 0) {
-        await db.update(supplierDepots)
-          .set({
-            address: supplier.address || mainDepot[0].address,
-            email: supplier.email || mainDepot[0].email,
-            phone: supplier.phone || mainDepot[0].phone,
-            contactPerson: supplier.contactPerson || mainDepot[0].contactPerson,
-            updatedAt: new Date(),
-          })
-          .where(eq(supplierDepots.id, mainDepot[0].id));
-      }
-    }
-    
-    return updatedSupplier;
+      return updatedSupplier;
+    });
   }
 
-  async deleteSupplier(id: number, confirmed: boolean = false): Promise<{success: boolean, requiresConfirmation?: boolean, message?: string}> {
+  // Suppliers with order history are kept for the record (archive them instead);
+  // others are removed together with their catalogue, depots and project links.
+  async deleteSupplier(id: number, _confirmed: boolean = false): Promise<{success: boolean, requiresConfirmation?: boolean, message?: string}> {
     if (!(await this.getSupplier(id))) return { success: false };
 
-    // Check if supplier has any requisitions or purchase orders
-    const existingRequisitions = await db.select().from(requisitions).where(eq(requisitions.supplierId, id));
-    const existingPurchaseOrders = await db.select({ count: sql<number>`count(*)` })
-      .from(purchaseOrders)
-      .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
-      .where(eq(requisitions.supplierId, id));
-    
-    const totalRequisitions = existingRequisitions.length;
-    const totalPurchaseOrders = existingPurchaseOrders[0]?.count || 0;
-    
-    // If there are linked records and not confirmed, require confirmation
-    if ((totalRequisitions > 0 || totalPurchaseOrders > 0) && !confirmed) {
-      const items = [];
-      if (totalRequisitions > 0) items.push(`${totalRequisitions} requisition${totalRequisitions > 1 ? 's' : ''}`);
-      if (totalPurchaseOrders > 0) items.push(`${totalPurchaseOrders} purchase order${totalPurchaseOrders > 1 ? 's' : ''}`);
-      
-      return {
-        success: false,
-        requiresConfirmation: true,
-        message: `Deleting this supplier will also delete ${items.join(' and ')}. Are you sure you want to continue?`
-      };
+    const [{ count: requisitionCount }] = await db.select({ count: sql<number>`count(*)::int` }).from(requisitions).where(eq(requisitions.supplierId, id));
+    const [{ count: epoCount }] = await db.select({ count: sql<number>`count(*)::int` }).from(emergencyPos).where(eq(emergencyPos.supplierId, id));
+    if (requisitionCount > 0 || epoCount > 0) {
+      throw new InUseError(`This supplier has ${requisitionCount} requisition(s) and ${epoCount} emergency PO(s) on record, so it can't be deleted. Archive it instead, or merge it into another supplier.`);
     }
-    
-    // If confirmed or no linked records, proceed with cascade deletion
-    if (confirmed && totalRequisitions > 0) {
-      // Delete purchase orders first (they reference requisitions)
-      const requisitionIds = existingRequisitions.map(r => r.id);
-      await db.delete(purchaseOrders).where(inArray(purchaseOrders.requisitionId, requisitionIds));
-      
-      // Delete requisition items
-      await db.delete(requisitionItems).where(inArray(requisitionItems.requisitionId, requisitionIds));
-      
-      // Delete requisitions
-      await db.delete(requisitions).where(eq(requisitions.supplierId, id));
-    }
-    
-    // Delete supplier items and depots
-    await db.delete(supplierItems).where(eq(supplierItems.supplierId, id));
-    await db.delete(supplierDepots).where(eq(supplierDepots.supplierId, id));
-    
-    // Finally delete the supplier
-    const result = await db.delete(suppliers).where(eq(suppliers.id, id));
-    return { success: (result.rowCount ?? 0) > 0 };
+
+    return inTransaction(async () => {
+      await db.delete(projectPreferredSuppliers).where(eq(projectPreferredSuppliers.supplierId, id));
+      await db.delete(supplierItems).where(eq(supplierItems.supplierId, id));
+      await db.delete(supplierDepots).where(eq(supplierDepots.supplierId, id));
+      const result = await db.delete(suppliers).where(and(eq(suppliers.id, id), eq(suppliers.companyId, cid())));
+      return { success: (result.rowCount ?? 0) > 0 };
+    });
   }
 
   // Supplier merge operations
@@ -978,75 +946,46 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  // Moves everything that refers to the transferred supplier onto the kept one, then
+  // removes it. Runs in one transaction so a failure leaves both suppliers intact.
   async mergeSuppliers(keepSupplierId: number, transferSupplierId: number): Promise<void> {
-    // Get the transferred supplier's details before deletion
+    if (keepSupplierId === transferSupplierId) {
+      throw new Error("A supplier can't be merged into itself");
+    }
     const transferredSupplier = await this.getSupplier(transferSupplierId);
     if (!transferredSupplier) {
-      throw new Error("Transferred supplier not found");
+      throw new NotInCompanyError('Supplier', transferSupplierId);
     }
     if (!(await this.getSupplier(keepSupplierId))) {
-      throw new Error("Kept supplier not found");
+      throw new NotInCompanyError('Supplier', keepSupplierId);
     }
 
-    // Get the main depot from the transferred supplier to preserve as additional branch
-    const transferredMainDepot = await db.select().from(supplierDepots)
-      .where(and(
-        eq(supplierDepots.supplierId, transferSupplierId),
-        eq(supplierDepots.isMain, true)
-      ))
-      .limit(1);
+    await inTransaction(async () => {
+      await db.update(requisitions)
+        .set({ supplierId: keepSupplierId })
+        .where(eq(requisitions.supplierId, transferSupplierId));
+      await db.update(emergencyPos)
+        .set({ supplierId: keepSupplierId })
+        .where(eq(emergencyPos.supplierId, transferSupplierId));
+      await db.update(supplierItems)
+        .set({ supplierId: keepSupplierId })
+        .where(eq(supplierItems.supplierId, transferSupplierId));
+      await db.update(supplierAuditTrail)
+        .set({ supplierId: keepSupplierId })
+        .where(eq(supplierAuditTrail.supplierId, transferSupplierId));
 
-    // Step 1: Update all requisitions to point to kept supplier
-    await db.update(requisitions)
-      .set({ supplierId: keepSupplierId })
-      .where(eq(requisitions.supplierId, transferSupplierId));
+      // The transferred supplier's main depot becomes a branch of the kept supplier,
+      // keeping its id so requisitions that point at it stay valid.
+      await db.update(supplierDepots)
+        .set({ supplierId: keepSupplierId, isMain: false, name: sql`'Former HQ - ' || ${transferredSupplier.name}` })
+        .where(and(eq(supplierDepots.supplierId, transferSupplierId), eq(supplierDepots.isMain, true)));
+      await db.update(supplierDepots)
+        .set({ supplierId: keepSupplierId, isMain: false })
+        .where(eq(supplierDepots.supplierId, transferSupplierId));
 
-    // Step 2: Transfer supplier items to kept supplier
-    await db.update(supplierItems)
-      .set({ supplierId: keepSupplierId })
-      .where(eq(supplierItems.supplierId, transferSupplierId));
-
-    // Step 3: Transfer all non-main depots to the kept supplier
-    await db.update(supplierDepots)
-      .set({ supplierId: keepSupplierId, isMain: false })
-      .where(and(
-        eq(supplierDepots.supplierId, transferSupplierId),
-        eq(supplierDepots.isMain, false)
-      ));
-
-    // Step 4: If the transferred supplier had a main depot, preserve it as an additional branch
-    // Use idempotent approach: check if branch already exists before creating
-    if (transferredMainDepot.length > 0) {
-      const mainDepot = transferredMainDepot[0];
-      const formerHQName = `Former HQ - ${transferredSupplier.name}`;
-      
-      // Check if this branch was already created (idempotent for retries)
-      const existingFormerHQ = await db.select().from(supplierDepots)
-        .where(and(
-          eq(supplierDepots.supplierId, keepSupplierId),
-          eq(supplierDepots.name, formerHQName)
-        ))
-        .limit(1);
-      
-      // Only create the new branch if it doesn't already exist
-      if (existingFormerHQ.length === 0) {
-        await db.insert(supplierDepots).values({
-          supplierId: keepSupplierId,
-          name: formerHQName,
-          address: mainDepot.address,
-          email: mainDepot.email,
-          phone: mainDepot.phone,
-          contactPerson: mainDepot.contactPerson,
-          isMain: false,
-        });
-      }
-      
-      // Delete the original main depot after successful creation
-      await db.delete(supplierDepots).where(eq(supplierDepots.id, mainDepot.id));
-    }
-
-    // Step 5: Delete the transferred supplier (cascading cleanup of any remaining depots)
-    await db.delete(suppliers).where(eq(suppliers.id, transferSupplierId));
+      await db.delete(projectPreferredSuppliers).where(eq(projectPreferredSuppliers.supplierId, transferSupplierId));
+      await db.delete(suppliers).where(and(eq(suppliers.id, transferSupplierId), eq(suppliers.companyId, cid())));
+    });
   }
 
   // Supplier Depot operations
@@ -1085,6 +1024,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteSupplierDepot(id: number): Promise<boolean> {
+    const [used] = await db.select({ id: requisitions.id }).from(requisitions).where(eq(requisitions.supplierDepotId, id)).limit(1);
+    const [usedByEpo] = await db.select({ id: emergencyPos.id }).from(emergencyPos).where(eq(emergencyPos.supplierDepotId, id)).limit(1);
+    if (used || usedByEpo) throw new InUseError("This depot is used on existing orders, so it can't be deleted.");
     const result = await db.delete(supplierDepots).where(and(eq(supplierDepots.id, id), inArray(supplierDepots.supplierId, companySupplierIds())));
     return (result.rowCount ?? 0) > 0;
   }
@@ -2183,14 +2125,46 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  // Every supplier is linked to every project and switched on/off per project, so
+  // "removing" one disables it; deleting the row would just get it re-added.
   async removeProjectPreferredSupplier(id: number): Promise<boolean> {
-    try {
-      await db.delete(projectPreferredSuppliers).where(and(eq(projectPreferredSuppliers.id, id), inArray(projectPreferredSuppliers.projectId, companyProjectIds())));
-      return true;
-    } catch (error) {
-      console.error("Error deleting project preferred supplier:", error);
-      return false;
-    }
+    const updated = await this.updateProjectPreferredSupplier(id, { isEnabled: false });
+    return !!updated;
+  }
+
+  // Links any of the company's suppliers not yet on the project (enabled), in one statement.
+  async syncProjectPreferredSuppliers(projectId: number): Promise<void> {
+    await inTransaction(async () => {
+      await advisoryLock(`project-preferred:${projectId}`);
+      await db.execute(sql`
+        INSERT INTO ${projectPreferredSuppliers} (project_id, supplier_id, is_enabled)
+        SELECT ${projectId}, s.id, true FROM ${suppliers} s
+        WHERE s.company_id = ${cid()}
+          AND EXISTS (SELECT 1 FROM ${projects} p WHERE p.id = ${projectId} AND p.company_id = ${cid()})
+          AND NOT EXISTS (SELECT 1 FROM ${projectPreferredSuppliers} pps WHERE pps.project_id = ${projectId} AND pps.supplier_id = s.id)
+      `);
+    });
+  }
+
+  // Links a new supplier to every project of the company (enabled), in one statement.
+  async linkSupplierToAllProjects(supplierId: number): Promise<void> {
+    await db.execute(sql`
+      INSERT INTO ${projectPreferredSuppliers} (project_id, supplier_id, is_enabled)
+      SELECT p.id, ${supplierId}, true FROM ${projects} p
+      WHERE p.company_id = ${cid()}
+        AND EXISTS (SELECT 1 FROM ${suppliers} s WHERE s.id = ${supplierId} AND s.company_id = ${cid()})
+        AND NOT EXISTS (SELECT 1 FROM ${projectPreferredSuppliers} pps WHERE pps.project_id = p.id AND pps.supplier_id = ${supplierId})
+    `);
+  }
+
+  // Case-insensitive lookup used to stop duplicate supplier emails.
+  async findSupplierByEmail(email: string, excludeId?: number): Promise<Supplier | undefined> {
+    const [supplier] = await db.select().from(suppliers).where(and(
+      eq(suppliers.companyId, cid()),
+      sql`lower(${suppliers.email}) = ${email.trim().toLowerCase()}`,
+      excludeId ? ne(suppliers.id, excludeId) : undefined,
+    )).limit(1);
+    return supplier;
   }
 
   async getProjectPreferredSuppliersWithDetails(projectId: number): Promise<(ProjectPreferredSuppliers & { supplier: Supplier })[]> {

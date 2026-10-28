@@ -12,9 +12,9 @@ function htmlEscape(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-import { storage, NotInCompanyError, EmergencyLimitError } from "./storage";
+import { storage, NotInCompanyError, EmergencyLimitError, InUseError } from "./storage";
 import { vendorForRequisition, requesterForRequisition, approverForPurchaseOrder } from "./pdfData";
-import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus } from "@shared/permissions";
+import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus, type Capability } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
 import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
@@ -61,6 +61,31 @@ function visiblePurchaseOrders<T extends { requisition?: { requestedById?: strin
   if (can(user.role, 'viewAllProcurement')) return orders;
   return orders.filter(order => order.requisition?.requestedById === user.id);
 }
+
+// Catalogue item fields a client may set; the supplier comes from the URL.
+const supplierItemRequestSchema = z.object({
+  itemName: z.string().trim().min(1, "Item name is required").max(255),
+  description: z.string().nullable().optional(),
+  unitPrice: z.coerce.number().min(0, "Unit price must be 0 or greater").max(9999999999).transform(v => v.toFixed(2)),
+  unit: z.string().trim().min(1, "Unit is required").max(50),
+  keywords: z.string().nullable().optional(),
+});
+
+// One CSV cell: quoted, with formula-looking values neutralised for spreadsheets.
+function csvCell(value: unknown): string {
+  let text = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+// Supplier fields a client may set; creator and owner come from the session.
+const supplierRequestSchema = insertSupplierSchema.omit({ createdBy: true, userId: true }).extend({
+  email: z.string().trim().email("Invalid email address"),
+  status: z.enum(['active', 'inactive']).optional(),
+});
+
+// Project fields a client may set; ownership comes from the session.
+const projectRequestSchema = insertProjectSchema.omit({ userId: true });
 
 // Emergency POs a user may raise per week when no personal limit is set.
 const DEFAULT_EMERGENCY_LIMIT = 3;
@@ -152,6 +177,33 @@ function changelogTargetsRole(affectedRoles: string[], role: string): boolean {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Rejects the request unless the signed-in user's role has the capability.
+  const requireCapability = (capability: Capability) => (req: any, res: Response, next: () => void) => {
+    if (!can(req.user?.role, capability)) {
+      return res.status(403).json({ message: "You don't have permission to do that" });
+    }
+    next();
+  };
+
+  // A new supplier gets a main depot from its own contact details and is linked
+  // (enabled) to every project. Used by both the create form and CSV import.
+  async function createSupplierWithDefaults(data: Parameters<typeof storage.createSupplier>[0]) {
+    return inTransaction(async () => {
+      const supplier = await storage.createSupplier(data);
+      await storage.createSupplierDepot({
+        supplierId: supplier.id,
+        name: `${supplier.name} - Main`,
+        address: supplier.address,
+        email: supplier.email,
+        phone: supplier.phone || "",
+        contactPerson: supplier.contactPerson || "",
+        isMain: true
+      });
+      await storage.linkSupplierToAllProjects(supplier.id);
+      return supplier;
+    });
+  }
+
   // Add error logging middleware before all routes
   app.use(ErrorLogger.responseLogger());
   
@@ -588,30 +640,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+  app.post('/api/projects', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
-      console.log('POST /api/projects - Request body:', req.body);
-      console.log('User ID:', req.user?.id);
-      
-      // Projects should not be tied to users, just create them in the system
-      const projectData = insertProjectSchema.parse(req.body);
-      console.log('Parsed project data:', projectData);
-      
-      const project = await storage.createProject(projectData);
-      console.log('Created project:', project);
-      
-      // Automatically add all existing suppliers to this new project as preferred (enabled by default)
-      const allSuppliers = await storage.getSuppliers();
-      const preferredSupplierPromises = allSuppliers.map(supplier => 
-        storage.addProjectPreferredSupplier({
-          projectId: project.id,
-          supplierId: supplier.id,
-          isEnabled: true
-        })
-      );
-      
-      await Promise.all(preferredSupplierPromises);
-      
+      // Creates the project, its collection address and preferred-supplier links.
+      const projectData = projectRequestSchema.parse(req.body);
+      const project = await storage.createProject({ ...projectData, userId: req.user.id });
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -619,20 +652,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: fromZodError(error).message });
       }
       console.error("Error creating project:", error);
-      const errMsg = error instanceof Error ? error.message : String(error);
-      console.error("Error details:", errMsg);
-      res.status(500).json({ message: "Failed to create project", error: errMsg });
+      res.status(500).json({ message: "Failed to create project" });
     }
   });
 
-  app.put('/api/projects/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid project ID" });
       }
       
-      const projectData = insertProjectSchema.partial().parse(req.body);
+      const projectData = projectRequestSchema.partial().parse(req.body);
       const updatedProject = await storage.updateProject(id, projectData);
       
       if (!updatedProject) {
@@ -649,7 +680,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/:id(\\d+)', isAuthenticated, requireCapability('deleteMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -664,6 +695,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.status(204).end();
     } catch (error) {
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Error deleting project:", error);
       res.status(500).json({ message: "Failed to delete project" });
     }
@@ -677,60 +711,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid project ID" });
       }
       
-      // Get existing preferred suppliers for this project
-      const existingPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
-      
-      // If no preferred suppliers exist, automatically create them for all suppliers (enabled by default)
-      if (existingPreferredSuppliers.length === 0) {
-        const allSuppliers = await storage.getSuppliers();
-        
-        // Create preferred supplier entries for all suppliers (enabled by default)
-        const preferredSupplierPromises = allSuppliers.map(supplier => 
-          storage.addProjectPreferredSupplier({
-            projectId,
-            supplierId: supplier.id,
-            isEnabled: true
-          })
-        );
-        
-        await Promise.all(preferredSupplierPromises);
-        
-        // Return the newly created preferred suppliers
-        const newPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
-        res.json(newPreferredSuppliers);
-      } else {
-        // Check if any new suppliers have been added since the last time
-        const allSuppliers = await storage.getSuppliers();
-        const existingSupplierIds = existingPreferredSuppliers.map(ps => ps.supplier.id);
-        const newSuppliers = allSuppliers.filter(supplier => !existingSupplierIds.includes(supplier.id));
-        
-        // Add any new suppliers as preferred (enabled by default)
-        if (newSuppliers.length > 0) {
-          const newPreferredSupplierPromises = newSuppliers.map(supplier => 
-            storage.addProjectPreferredSupplier({
-              projectId,
-              supplierId: supplier.id,
-              isEnabled: true
-            })
-          );
-          
-          await Promise.all(newPreferredSupplierPromises);
-          
-          // Return updated preferred suppliers
-          const updatedPreferredSuppliers = await storage.getProjectPreferredSuppliersWithDetails(projectId);
-          res.json(updatedPreferredSuppliers);
-        } else {
-          // Return existing preferred suppliers
-          res.json(existingPreferredSuppliers);
-        }
+      if (!(await storage.getProject(projectId))) {
+        return res.status(404).json({ message: "Project not found" });
       }
+      // Suppliers added since the project was created are linked (enabled) on first view.
+      await storage.syncProjectPreferredSuppliers(projectId);
+      res.json(await storage.getProjectPreferredSuppliersWithDetails(projectId));
     } catch (error) {
       console.error("Error fetching project preferred suppliers:", error);
       res.status(500).json({ message: "Failed to fetch project preferred suppliers" });
     }
   });
 
-  app.post('/api/projects/:id/preferred-suppliers', isAuthenticated, async (req, res) => {
+  app.post('/api/projects/:id/preferred-suppliers', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -753,7 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/preferred-suppliers/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -777,7 +770,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/preferred-suppliers/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/preferred-suppliers/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -834,7 +827,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects/:id/delivery-addresses', isAuthenticated, async (req, res) => {
+  app.post('/api/projects/:id/delivery-addresses', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       if (isNaN(projectId)) {
@@ -855,7 +848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/delivery-addresses/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -879,7 +872,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/delivery-addresses/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/delivery-addresses/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -935,16 +928,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers', isAuthenticated, async (req: any, res) => {
+  app.post('/api/suppliers', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
-      // Suppliers should not be tied to users, just create them in the system
-      const supplierData = insertSupplierSchema.parse(req.body);
-      
-      // P3: Server-side duplicate email detection
-      const allSuppliers = await storage.getSuppliers();
-      const duplicateEmailSupplier = allSuppliers.find(
-        s => s.email.toLowerCase() === supplierData.email.toLowerCase()
-      );
+      const supplierData = supplierRequestSchema.parse(req.body);
+
+      // Server-side duplicate email detection
+      const duplicateEmailSupplier = await storage.findSupplierByEmail(supplierData.email);
       
       if (duplicateEmailSupplier) {
         return res.status(409).json({
@@ -957,35 +946,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const supplier = await storage.createSupplier(supplierData);
-      
-      // Note: Removed automatic change tracking for business operations
-      // Only system changes (features, bug fixes, etc.) should be tracked
-      
-      // Create initial depot using supplier's contact details as main depot
-      const initialDepotData = {
-        supplierId: supplier.id,
-        name: `${supplier.name} - Main`,
-        address: supplier.address,
-        email: supplier.email,
-        phone: supplier.phone || "",
-        contactPerson: supplier.contactPerson || "",
-        isMain: true
-      };
-      
-      await storage.createSupplierDepot(initialDepotData);
-      
-      // Automatically add this new supplier to all existing projects as preferred (enabled by default)
-      const allProjects = await storage.getProjects();
-      const preferredSupplierPromises = allProjects.map(project => 
-        storage.addProjectPreferredSupplier({
-          projectId: project.id,
-          supplierId: supplier.id,
-          isEnabled: true
-        })
-      );
-      
-      await Promise.all(preferredSupplierPromises);
+      const supplier = await createSupplierWithDefaults({ ...supplierData, createdBy: req.user.id, userId: req.user.id });
       
       invalidateCache('/api/suppliers');
       invalidateCache('/api/dashboard');
@@ -999,21 +960,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/suppliers/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.put('/api/suppliers/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
       
-      const supplierData = insertSupplierSchema.partial().parse(req.body);
+      const supplierData = supplierRequestSchema.partial().parse(req.body);
       
-      // P3: Server-side duplicate email detection (if email is being updated)
+      // Server-side duplicate email detection (if email is being updated)
       if (supplierData.email) {
-        const allSuppliers = await storage.getSuppliers();
-        const duplicateEmailSupplier = allSuppliers.find(
-          s => s.email.toLowerCase() === supplierData.email!.toLowerCase() && s.id !== id
-        );
+        const duplicateEmailSupplier = await storage.findSupplierByEmail(supplierData.email, id);
         
         if (duplicateEmailSupplier) {
           return res.status(409).json({
@@ -1081,15 +1039,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/suppliers/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.delete('/api/suppliers/:id(\\d+)', isAuthenticated, requireCapability('deleteMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
       
-      const confirmed = req.query.confirmed === 'true';
-      const result = await storage.deleteSupplier(id, confirmed);
+      const result = await storage.deleteSupplier(id);
       
       if (result.requiresConfirmation) {
         return res.status(400).json({ 
@@ -1106,6 +1063,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       invalidateCache('/api/dashboard');
       res.status(204).end();
     } catch (error) {
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Error deleting supplier:", error);
       res.status(500).json({ message: "Failed to delete supplier" });
     }
@@ -1133,9 +1093,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Supplier merge preview route
   app.get('/api/suppliers/:id/merge-preview', isAuthenticated, async (req, res) => {
     try {
-      // Check if user is admin
-      if (req.user!.role !== 'admin') {
-        return res.status(403).json({ message: "Admin access required" });
+      if (!can(req.user!.role, 'deleteMasterData')) {
+        return res.status(403).json({ message: "You don't have permission to merge suppliers" });
       }
 
       const supplierId = parseInt(req.params.id);
@@ -1152,18 +1111,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Supplier merge route
-  app.post('/api/suppliers/merge', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/merge', isAuthenticated, requireCapability('deleteMasterData'), async (req, res) => {
     try {
-      // Check if user is admin
-      if (req.user!.role !== 'admin') {
-        return res.status(403).json({ message: "Admin access required" });
-      }
-
-      const { keepSupplierId, transferSupplierId } = req.body;
-
-      if (!keepSupplierId || !transferSupplierId || keepSupplierId === transferSupplierId) {
+      const ids = z.object({
+        keepSupplierId: z.coerce.number().int().positive(),
+        transferSupplierId: z.coerce.number().int().positive(),
+      }).safeParse(req.body);
+      if (!ids.success || ids.data.keepSupplierId === ids.data.transferSupplierId) {
         return res.status(400).json({ message: "Invalid supplier IDs for merge" });
       }
+      const { keepSupplierId, transferSupplierId } = ids.data;
 
       // Verify both suppliers exist
       const keepSupplier = await storage.getSupplier(keepSupplierId);
@@ -1174,6 +1131,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       await storage.mergeSuppliers(keepSupplierId, transferSupplierId);
+      invalidateCache('/api/suppliers');
+      invalidateCache('/api/requisitions');
+      invalidateCache('/api/purchase-orders');
       
       res.json({ 
         message: `Successfully merged suppliers. All data transferred from ${transferSupplier.name} to ${keepSupplier.name}.` 
@@ -1200,7 +1160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers/:id/depots', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/:id/depots', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const supplierId = parseInt(req.params.id);
       if (isNaN(supplierId)) {
@@ -1242,14 +1202,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/supplier-depots/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid depot ID" });
       }
       
-      const depotData = insertSupplierDepotSchema.partial().parse(req.body);
+      // A depot stays with its supplier.
+      const { supplierId: _supplierId, ...depotData } = insertSupplierDepotSchema.partial().parse(req.body);
       const updatedDepot = await storage.updateSupplierDepot(id, depotData);
       
       if (!updatedDepot) {
@@ -1266,7 +1227,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/supplier-depots/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/supplier-depots/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1280,6 +1241,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.status(204).end();
     } catch (error) {
+      if (error instanceof InUseError) {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Error deleting supplier depot:", error);
       res.status(500).json({ message: "Failed to delete supplier depot" });
     }
@@ -1308,12 +1272,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid supplier ID" });
       }
       
-      const itemData = {
-        ...req.body,
-        supplierId
-      };
-      
-      const newItem = await storage.createSupplierItem(itemData);
+      const parsed = supplierItemRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
+      }
+      if (!(await storage.getSupplier(supplierId))) {
+        return res.status(404).json({ message: "Supplier not found" });
+      }
+
+      const newItem = await storage.createSupplierItem({ ...parsed.data, supplierId });
       
       // Broadcast catalog update to all connected clients
       if ((global as any).broadcast) {
@@ -1331,14 +1298,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.put('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/supplier-items/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid item ID" });
       }
       
-      const updatedItem = await storage.updateSupplierItem(id, req.body);
+      const parsed = supplierItemRequestSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: fromZodError(parsed.error).message });
+      }
+      const updatedItem = await storage.updateSupplierItem(id, parsed.data);
       if (!updatedItem) {
         return res.status(404).json({ message: "Supplier item not found" });
       }
@@ -1359,7 +1330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.delete('/api/supplier-items/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/supplier-items/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1426,13 +1397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const headers = ['Name', 'Contact Person', 'Email', 'Phone', 'Address'];
       const csvContent = [
         headers.join(','),
-        ...csvData.map(row => [
-          `"${row.name}"`,
-          `"${row.contactPerson}"`,
-          `"${row.email}"`,
-          `"${row.phone}"`,
-          `"${row.address}"`
-        ].join(','))
+        ...csvData.map(row => [row.name, row.contactPerson, row.email, row.phone, row.address].map(csvCell).join(','))
       ].join('\n');
       
       res.send(csvContent);
@@ -1442,12 +1407,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/suppliers/import', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/import', isAuthenticated, requireCapability('deleteMasterData'), async (req, res) => {
     try {
       const { suppliers } = req.body;
       
       if (!Array.isArray(suppliers)) {
         return res.status(400).json({ message: "Invalid import data format" });
+      }
+      if (suppliers.length > 1000) {
+        return res.status(400).json({ message: "You can import at most 1000 suppliers at a time" });
       }
       
       const results = {
@@ -1456,20 +1424,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       
       for (const supplierData of suppliers) {
+        const label = typeof supplierData?.name === 'string' ? supplierData.name : 'Unknown';
         try {
-          const validatedData = insertSupplierSchema.parse(supplierData);
-          await storage.createSupplier(validatedData);
+          const validatedData = supplierRequestSchema.parse(supplierData);
+          const duplicate = await storage.findSupplierByEmail(validatedData.email);
+          if (duplicate) {
+            results.errors.push(`Supplier "${label}": email already used by "${duplicate.name}"`);
+            continue;
+          }
+          await createSupplierWithDefaults({ ...validatedData, createdBy: req.user!.id, userId: req.user!.id });
           results.imported++;
         } catch (error) {
           if (error instanceof ZodError) {
-            const validationError = fromZodError(error);
-            results.errors.push(`Supplier "${supplierData.name || 'Unknown'}": ${validationError.message}`);
+            results.errors.push(`Supplier "${label}": ${fromZodError(error).message}`);
           } else {
-            results.errors.push(`Supplier "${supplierData.name || 'Unknown'}": Failed to import`);
+            results.errors.push(`Supplier "${label}": Failed to import`);
           }
         }
       }
       
+      invalidateCache('/api/suppliers');
+      invalidateCache('/api/dashboard');
       res.json(results);
     } catch (error) {
       console.error("Error importing suppliers:", error);
@@ -1507,7 +1482,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/subcontractors', isAuthenticated, async (req, res) => {
+  app.post('/api/subcontractors', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       console.log("Received subcontractor data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertSubcontractorSchema.parse(req.body);
@@ -1524,7 +1499,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractors/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.put('/api/subcontractors/:id(\\d+)', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1549,7 +1524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractors/:id(\\d+)', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractors/:id(\\d+)', isAuthenticated, requireCapability('deleteMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1585,7 +1560,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/subcontractors/:id/certifications', isAuthenticated, async (req, res) => {
+  app.post('/api/subcontractors/:id/certifications', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const subcontractorId = parseInt(req.params.id);
       if (isNaN(subcontractorId)) {
@@ -1610,7 +1585,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/subcontractor-certifications/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1635,7 +1610,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractor-certifications/:id', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1655,7 +1630,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Add the route structure that the frontend expects
-  app.delete('/api/subcontractors/:subcontractorId/certifications/:certificationId', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractors/:subcontractorId/certifications/:certificationId', isAuthenticated, requireCapability('editMasterData'), async (req, res) => {
     try {
       const subcontractorId = parseInt(req.params.subcontractorId);
       const certificationId = parseInt(req.params.certificationId);
@@ -1692,7 +1667,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Email subcontractor about expired insurance
-  app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, async (req: any, res) => {
+  app.post('/api/subcontractors/:id/email-insurance-reminder', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
       const subcontractorId = parseInt(req.params.id);
       if (isNaN(subcontractorId)) {
@@ -4904,7 +4879,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/job-roles', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can add job roles" });
       }
 
@@ -4951,7 +4926,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/employees', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can add employees" });
       }
 
@@ -4970,7 +4945,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update employees" });
       }
 
@@ -4992,7 +4967,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/employees/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete employees" });
       }
 
@@ -5007,8 +4982,8 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/employees/:id/send-reminder', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ message: "Only admin users can send reminders" });
+      if (!can(req.user.role, 'manageTraining')) {
+        return res.status(403).json({ message: "You don't have permission to send reminders" });
       }
 
       const employeeId = Number(req.params.id);
@@ -5156,7 +5131,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certification-types', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can add certification types" });
       }
 
@@ -5173,7 +5148,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.post('/api/training/certification-types/find-or-create', isAuthenticated, async (req: any, res) => {
+  app.post('/api/training/certification-types/find-or-create', isAuthenticated, requireCapability('manageTraining'), async (req: any, res) => {
     try {
       const { scheme, category, variant, name, validityPeriodMonths, description } = req.body;
 
@@ -5214,7 +5189,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update certification types" });
       }
 
@@ -5236,7 +5211,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certification-types/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete certification types" });
       }
 
@@ -5299,7 +5274,7 @@ All updates are now active in your Civcon Office system.
 
   app.post('/api/training/certifications', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can add certifications" });
       }
 
@@ -5318,7 +5293,7 @@ All updates are now active in your Civcon Office system.
 
   app.put('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can update certifications" });
       }
 
@@ -5340,7 +5315,7 @@ All updates are now active in your Civcon Office system.
 
   app.delete('/api/training/certifications/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can delete certifications" });
       }
 
@@ -5357,7 +5332,7 @@ All updates are now active in your Civcon Office system.
   // dryRun=true returns the preview; dryRun=false applies it in one transaction.
   app.post('/api/training/import', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'admin' && req.user.role !== 'project_manager') {
+      if (!can(req.user.role, 'manageTraining')) {
         return res.status(403).json({ message: "Only admin users can import certifications" });
       }
 
@@ -6644,7 +6619,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Create vehicle
-  app.post('/api/vehicles', isAuthenticated, async (req: any, res) => {
+  app.post('/api/vehicles', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
       const validatedData = insertVehicleSchema.parse(req.body);
       const vehicle = await storage.createVehicle(validatedData);
@@ -6660,7 +6635,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Update vehicle
-  app.patch('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/vehicles/:id', isAuthenticated, requireCapability('editMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const validatedData = insertVehicleSchema.partial().parse(req.body);
@@ -6680,7 +6655,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Delete vehicle
-  app.delete('/api/vehicles/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/vehicles/:id', isAuthenticated, requireCapability('deleteMasterData'), async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const success = await storage.deleteVehicle(id);
@@ -7103,7 +7078,7 @@ All updates are now active in your Civcon Office system.
   // POST create insurance document (compliance/admin only)
   app.post('/api/compliance/insurance', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
       const data = { ...req.body, addedById: req.user.id };
@@ -7118,7 +7093,7 @@ All updates are now active in your Civcon Office system.
   // PUT update insurance document (compliance/admin only)
   app.put('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
       const doc = await storage.updateInsuranceDocument(parseInt(req.params.id), req.body);
@@ -7132,7 +7107,7 @@ All updates are now active in your Civcon Office system.
   // DELETE insurance document (compliance/admin only)
   app.delete('/api/compliance/insurance/:id', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
       await storage.deleteInsuranceDocument(parseInt(req.params.id));
@@ -7146,7 +7121,7 @@ All updates are now active in your Civcon Office system.
   // POST manually trigger expiry reminder emails (compliance/admin only)
   app.post('/api/compliance/send-reminders', isAuthenticated, async (req: any, res) => {
     try {
-      if (req.user.role !== 'compliance' && req.user.role !== 'admin') {
+      if (!can(req.user.role, 'manageCompliance')) {
         return res.status(403).json({ message: "Access denied" });
       }
       const result = await checkAndSendExpiryReminders();
