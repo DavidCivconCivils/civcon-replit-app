@@ -3,7 +3,7 @@ import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, formatApiError } from "@/lib/queryClient";
 
 type CertificationType = {
   id: number;
@@ -78,10 +78,9 @@ export default function EditCertificationModal({
 
       onClose();
     } catch (error) {
-      console.error("Failed to update certification:", error);
       toast({
         title: "Error",
-        description: "Failed to update certification. Please try again.",
+        description: formatApiError(error, "Failed to update certification. Please try again."),
         variant: "destructive",
       });
     } finally {
