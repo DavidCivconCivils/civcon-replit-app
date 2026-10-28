@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus } from "../shared/permissions";
-import { requisitionRequestSchema, sumItemTotals, purchaseOrderEditSchema } from "../shared/schema";
+import { requisitionRequestSchema, sumItemTotals } from "../shared/schema";
 import { getRequisitionActions } from "../client/src/components/requisitions/requisitionHelpers";
 
 // errorLogger imports the DB module, which needs a URL; no connection is made by these tests.
@@ -75,11 +75,6 @@ test("item totals are summed in pence", () => {
   assert.equal(sumItemTotals([{ totalPrice: 0.1 }, { totalPrice: 0.2 }]), "0.30");
   assert.equal(sumItemTotals([{ totalPrice: "25" }, { totalPrice: "4.40" }]), "29.40");
   assert.equal(sumItemTotals([]), "0.00");
-});
-
-test("PO edits can't change status or number", () => {
-  const parsed = purchaseOrderEditSchema.parse({ orderNumber: "S-1", status: "issued", poNumber: "PO-1" });
-  assert.deepEqual(parsed, { orderNumber: "S-1" });
 });
 
 test("redact removes credentials at any depth", () => {

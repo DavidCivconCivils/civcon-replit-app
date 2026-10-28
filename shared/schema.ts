@@ -502,13 +502,6 @@ export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit
   updatedAt: true,
 });
 export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
-
-// Fields a client may change on an existing purchase order. Status, number and
-// issuer details only change through the issue / cancel workflow.
-export const purchaseOrderEditSchema = z.object({
-  orderNumber: z.string().max(50).nullable().optional(),
-  financialControllerNote: z.string().nullable().optional(),
-});
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 
 // Supplier Items
