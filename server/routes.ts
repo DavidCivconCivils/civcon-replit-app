@@ -13,7 +13,7 @@ function htmlEscape(str: string): string {
 }
 
 import { storage, NotInCompanyError, EmergencyLimitError } from "./storage";
-import { vendorForRequisition, requesterForRequisition } from "./pdfData";
+import { vendorForRequisition, requesterForRequisition, approverForPurchaseOrder } from "./pdfData";
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus } from "@shared/permissions";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
@@ -48,6 +48,18 @@ async function companyProcurementEmail(): Promise<string> {
 async function companyComplianceEmail(): Promise<string> {
   const company = await getCurrentCompany();
   return company?.complianceEmail || await companyProcurementEmail();
+}
+
+// Today's calendar date in the UK as YYYY-MM-DD.
+function ukDateString(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+// POs a user may see: everything for management roles, otherwise only the ones
+// raised from their own requisitions.
+function visiblePurchaseOrders<T extends { requisition?: { requestedById?: string | null } | null }>(orders: T[], user: { id: string; role: string }): T[] {
+  if (can(user.role, 'viewAllProcurement')) return orders;
+  return orders.filter(order => order.requisition?.requestedById === user.id);
 }
 
 // Emergency POs a user may raise per week when no personal limit is set.
@@ -557,7 +569,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -613,7 +625,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/projects/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -637,7 +649,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/projects/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -904,7 +916,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/suppliers/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -987,7 +999,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/suppliers/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1069,7 +1081,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/suppliers/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/suppliers/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1476,7 +1488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/subcontractors/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1512,7 +1524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.put('/api/subcontractors/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1537,7 +1549,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/subcontractors/:id', isAuthenticated, async (req, res) => {
+  app.delete('/api/subcontractors/:id(\\d+)', isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1943,15 +1955,16 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   }), async (req: any, res) => {
     try {
       // Extract pagination and filter parameters
-      const page = req.query.page ? parseInt(req.query.page as string) : 1;
-      const pageSize = req.query.pageSize ? parseInt(req.query.pageSize as string) : 50;
+      const page = parseInt(req.query.page as string) || 1;
+      const pageSize = parseInt(req.query.pageSize as string) || 50;
       const status = req.query.status as string | undefined;
-      const projectId = req.query.projectId ? parseInt(req.query.projectId as string) : undefined;
-      const search = req.query.search as string | undefined;
+      const projectId = req.query.projectId ? parseInt(req.query.projectId as string) || undefined : undefined;
+      const search = typeof req.query.search === 'string' ? req.query.search.slice(0, 100) : undefined;
+      const worksType = ['normal_works', 'ce', 'untagged'].includes(req.query.worksType as string) ? req.query.worksType as string : undefined;
 
       // Determine userId filter based on role
       let userId: string | undefined;
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller') {
+      if (!can(req.user.role, 'viewAllProcurement')) {
         // Regular users only see their own requisitions
         userId = req.user.id;
       }
@@ -1963,7 +1976,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         status,
         projectId,
         search,
-        userId
+        userId,
+        worksType
       });
       
       res.json(result);
@@ -1974,7 +1988,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
   
   // Get requisition by ID with all related data
-  app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/requisitions/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1988,7 +2002,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2029,6 +2043,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
+      }
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
+        return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
       const project = await storage.getProject(requisition.projectId);
@@ -2083,6 +2100,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const requisition = await storage.getRequisition(id);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
+      }
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
+        return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
       
       const project = await storage.getProject(requisition.projectId);
@@ -2183,195 +2203,6 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  // Fresh endpoint to bypass caching issues
-  app.get('/api/requisitions/:id/fresh', isAuthenticated, async (req: any, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid requisition ID" });
-      }
-      
-      console.log(`*** FRESH ENDPOINT: Fetching requisition ${id} with depot information`);
-      
-      // Get the requisition
-      const requisition = await storage.getRequisition(id);
-      if (!requisition) {
-        return res.status(404).json({ message: "Requisition not found" });
-      }
-      
-      // Fetch related data including depot
-      const items = await storage.getRequisitionItems(requisition.id);
-      const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
-      const supplier = await vendorForRequisition(requisition);
-      const user = await requesterForRequisition(requisition);
-      
-      // Fetch depot information
-      let depot = null;
-      if (requisition.supplierDepotId) {
-        console.log(`*** FRESH ENDPOINT: Fetching depot ${requisition.supplierDepotId}`);
-        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
-        console.log(`*** FRESH ENDPOINT: Depot result:`, depot ? depot.name : 'null');
-      }
-      
-      // Remove sensitive info from user data
-      let userData = null;
-      if (user) {
-        const { password, ...userWithoutPassword } = user;
-        userData = userWithoutPassword;
-      }
-      
-      const responseData = {
-        ...requisition,
-        items: items || [],
-        project: project || {},
-        supplier: supplier || {},
-        depot: depot || null,
-        user: userData,
-        _fresh: true // Marker to confirm fresh endpoint was used
-      };
-      
-      console.log(`*** FRESH ENDPOINT: Response includes depot:`, !!responseData.depot);
-      res.json(responseData);
-    } catch (error) {
-      console.error("Fresh endpoint error:", error);
-      res.status(500).json({ message: "Failed to fetch requisition" });
-    }
-  });
-
-  app.get('/api/requisitions/:id', isAuthenticated, async (req: any, res) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid requisition ID" });
-      }
-      
-      // Disable ALL caching to force fresh requests
-      res.set({
-        'Cache-Control': 'no-cache, no-store, must-revalidate, private, max-age=0',
-        'Pragma': 'no-cache',
-        'Expires': '0',
-        'Last-Modified': new Date().toUTCString(),
-        'ETag': `req-${id}-${Date.now()}`
-      });
-      
-      console.log(`*** FRESH REQUEST: Fetching requisition details for ID: ${id}`);
-      
-      // Get the requisition
-      const requisition = await storage.getRequisition(id);
-      if (!requisition) {
-        return res.status(404).json({ message: "Requisition not found" });
-      }
-      
-      // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
-        return res.status(403).json({ message: "You don't have permission to view this requisition" });
-      }
-
-      // Fetch related data
-      console.log(`Fetching related data for requisition ${requisition.requisitionNumber}`);
-      console.log(`Requisition has supplierDepotId: ${requisition.supplierDepotId}`);
-      const items = await storage.getRequisitionItems(requisition.id);
-      const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
-      const supplier = await vendorForRequisition(requisition);
-      const user = await requesterForRequisition(requisition);
-      
-      // Fetch depot information if depot is selected - ENHANCED VERSION WITH LOGGING
-      let depot = null;
-      console.log(`*** MAIN ENDPOINT: Processing requisition ${requisition.requisitionNumber} (ID: ${requisition.id})`);
-      console.log(`*** MAIN ENDPOINT: supplierDepotId = ${requisition.supplierDepotId}`);
-      
-      if (requisition.supplierDepotId) {
-        console.log(`*** MAIN ENDPOINT: Attempting to fetch depot with ID: ${requisition.supplierDepotId}`);
-        try {
-          depot = await storage.getSupplierDepot(requisition.supplierDepotId);
-          if (depot) {
-            console.log(`*** MAIN ENDPOINT: SUCCESS - Fetched depot: ${depot.name} (${depot.email})`);
-            console.log(`*** MAIN ENDPOINT: Full depot object:`, JSON.stringify(depot, null, 2));
-          } else {
-            console.log(`*** MAIN ENDPOINT: WARNING - No depot found for ID ${requisition.supplierDepotId}`);
-
-          }
-        } catch (error) {
-          console.error(`*** MAIN ENDPOINT: ERROR - Failed to fetch depot ${requisition.supplierDepotId}:`, error);
-        }
-      } else {
-        console.log(`*** MAIN ENDPOINT: No depot ID found for requisition ${requisition.requisitionNumber}`);
-      }
-      
-      // Remove sensitive info from user data
-      let userData = null;
-      if (user) {
-        const { password, ...userWithoutPassword } = user;
-        userData = userWithoutPassword;
-      }
-      
-      // Construct response object with guaranteed depot inclusion
-      const responseData = {
-        ...requisition,
-        items: items || [],
-        project: project || {},
-        supplier: supplier || {},
-        depot: depot || null,
-        user: userData,
-        _debugInfo: {
-          supplierDepotId: requisition.supplierDepotId,
-          depotFetched: !!depot,
-          timestamp: Date.now()
-        }
-      };
-      
-      console.log(`*** MAIN ENDPOINT: Final response for ${requisition.requisitionNumber}`);
-      console.log(`*** MAIN ENDPOINT: Depot included:`, !!responseData.depot);
-      if (responseData.depot) {
-        console.log(`*** MAIN ENDPOINT: Depot details: ${responseData.depot.name} (${responseData.depot.email})`);
-      } else if (requisition.supplierDepotId) {
-        console.log(`*** MAIN ENDPOINT: ERROR - Missing depot despite supplierDepotId: ${requisition.supplierDepotId}`);
-      }
-      
-      // Add timestamp to force cache refresh for debugging
-      (responseData as any).debugTimestamp = Date.now();
-      (responseData as any).cacheBypass = Math.random();
-      
-      res.json(responseData);
-    } catch (error) {
-      console.error("Error fetching requisition:", error);
-      res.status(500).json({ message: "Failed to fetch requisition" });
-    }
-  });
-
-  // Debug endpoint to test depot fetching and requisition data
-  app.get('/api/debug/requisition-depot/:reqId', isAuthenticated, async (req: any, res) => {
-    try {
-      const reqId = parseInt(req.params.reqId);
-      if (isNaN(reqId)) {
-        return res.status(400).json({ message: "Invalid requisition ID" });
-      }
-      
-      // Fetch requisition
-      const requisition = await storage.getRequisition(reqId);
-      if (!requisition) {
-        return res.status(404).json({ message: "Requisition not found" });
-      }
-      
-      // Fetch depot if available
-      let depot = null;
-      if (requisition.supplierDepotId) {
-        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
-      }
-      
-      res.json({
-        requisitionId: reqId,
-        supplierDepotId: requisition.supplierDepotId,
-        depot: depot,
-        success: true 
-      });
-    } catch (error) {
-      console.error("Debug error:", error);
-      res.status(500).json({ message: "Debug failed", error: error instanceof Error ? error.message : String(error) });
-    }
-  });
-
-  // Get requisition items separately (for compatibility with RequisitionViewEdit component)
   app.get('/api/requisitions/:id/items', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -2386,7 +2217,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
 
       // Check user permission (admin/finance/operations/contracts_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
         return res.status(403).json({ message: "You don't have permission to view this requisition" });
       }
 
@@ -2556,7 +2387,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Update requisition (full update for finance/admin)
-  app.put('/api/requisitions/:id', isAuthenticated, async (req: any, res: Response) => {
+  app.put('/api/requisitions/:id(\\d+)', isAuthenticated, async (req: any, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -3170,16 +3001,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     try {
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
-      let filteredOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager' || req.user.role === 'financial_controller') {
-        filteredOrders = enrichedOrders;
-      } else {
-        filteredOrders = enrichedOrders.filter((order: any) => {
-          return order.requisition && order.requisition.requestedById === req.user.id;
-        });
-      }
-      
-      res.json(filteredOrders);
+      res.json(visiblePurchaseOrders(enrichedOrders, req.user));
     } catch (error) {
       console.error("Error fetching purchase orders:", error);
       res.status(500).json({ message: "Failed to fetch purchase orders" });
@@ -3191,16 +3013,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     try {
       const enrichedOrders = await storage.getPurchaseOrdersEnriched();
       
-      let authorizedOrders;
-      if (req.user.role === 'admin' || req.user.role === 'finance' || req.user.role === 'operations' || req.user.role === 'project_manager') {
-        authorizedOrders = enrichedOrders;
-      } else {
-        authorizedOrders = enrichedOrders.filter((order: any) => {
-          return order.requisition && order.requisition.requestedById === req.user.id;
-        });
-      }
-      
-      const orderIds = req.query.ids ? req.query.ids.split(',').map((id: string) => parseInt(id)) : null;
+      const authorizedOrders = visiblePurchaseOrders(enrichedOrders, req.user);
+
+      const orderIds = typeof req.query.ids === 'string' && req.query.ids
+        ? req.query.ids.split(',').map((id: string) => parseInt(id)).filter((id: number) => !isNaN(id))
+        : null;
       const filteredPOs = orderIds 
         ? authorizedOrders.filter((po: any) => orderIds.includes(po.id))
         : authorizedOrders;
@@ -3258,10 +3075,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Get email delivery status for purchase orders - MUST be before :id route
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
-      const user = await storage.getUser(req.user.id);
-      if (!user || (user.role !== 'admin' && user.role !== 'finance' && user.role !== 'operations' && user.role !== 'contracts_manager' && user.role !== 'requester' && user.role !== 'site_manager' && user.role !== 'project_manager' && user.role !== 'financial_controller')) {
-        return res.status(403).json({ message: "Access denied" });
-      }
+      // People who only see their own POs only get delivery status for those.
+      const visibleIds = can(req.user.role, 'viewAllProcurement')
+        ? null
+        : new Set(visiblePurchaseOrders(await storage.getPurchaseOrdersEnriched(), req.user).map((po: any) => po.id));
 
       const emailLogsData = await db.execute(sql`
         SELECT DISTINCT ON (entity_id)
@@ -3286,6 +3103,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       for (const log of emailLogsData.rows) {
         const row = log as any;
+        if (visibleIds && !visibleIds.has(row.entity_id)) continue;
         deliveryStatus[row.entity_id] = {
           status: row.status as 'sent' | 'failed',
           lastSentAt: row.sent_at || undefined,
@@ -3298,11 +3116,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       res.json(deliveryStatus);
     } catch (error) {
       console.error("Error getting purchase order email status:", error);
-      res.json({});
+      res.status(500).json({ message: "Failed to load email delivery status" });
     }
   });
 
-  app.get('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
+  app.get('/api/purchase-orders/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -3321,15 +3139,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
-      // Check user permission (admin/finance/operations/contracts_manager/project_manager/financial_controller see all, others only see their own)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'operations' && req.user.role !== 'contracts_manager' && req.user.role !== 'project_manager' && req.user.role !== 'financial_controller' && requisition.requestedById !== req.user.id) {
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
         return res.status(403).json({ message: "You don't have permission to view this purchase order" });
       }
       
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await vendorForRequisition(requisition);
-      const approver = await storage.getUser(purchaseOrder.approvedById!);
+      const approver = await approverForPurchaseOrder(purchaseOrder, requisition);
       const requestedBy = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
@@ -3391,10 +3208,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
+        return res.status(403).json({ message: "You don't have permission to view this purchase order" });
+      }
+
       // Get all related data including the user who requested it
       const project = await storage.getProject(requisition.projectId);
       const supplier = await vendorForRequisition(requisition);
-      const approver = await storage.getUser(purchaseOrder.approvedById!);
+      const approver = await approverForPurchaseOrder(purchaseOrder, requisition);
       const requester = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
@@ -3464,6 +3285,10 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(404).json({ message: "Related requisition not found" });
       }
       
+      if (!canViewRequisition(req.user.role, requisition.requestedById === req.user.id)) {
+        return res.status(403).json({ message: "You don't have permission to view this purchase order" });
+      }
+
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
       const supplier = await vendorForRequisition(requisition);
@@ -3505,6 +3330,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   // Email a purchase order to supplier
   app.post('/api/purchase-orders/:id/email', isAuthenticated, async (req: any, res) => {
     try {
+      if (!can(req.user.role, 'managePurchaseOrders')) {
+        return res.status(403).json({ message: "Only finance can send purchase orders to suppliers" });
+      }
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid purchase order ID" });
@@ -3513,6 +3341,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
+      }
+      if (purchaseOrder.status !== 'issued') {
+        return res.status(409).json({ message: "Only issued purchase orders can be sent to the supplier. Issue it first." });
       }
       
       // Get all required data
@@ -3523,7 +3354,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       const project = await storage.getProject(requisition.projectId);
       const supplier = await vendorForRequisition(requisition);
-      const user = await storage.getUser(req.user.id || req.user.claims?.sub);
+      const user = await approverForPurchaseOrder(purchaseOrder, requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       // Get depot information if a depot was selected
@@ -3678,70 +3509,36 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Bulk email multiple purchase orders
+  const MAX_BULK_EMAIL_ORDERS = 50;
   app.post('/api/purchase-orders/bulk-email', isAuthenticated, async (req: any, res) => {
     try {
-      console.log('Full request body:', JSON.stringify(req.body, null, 2));
-      
-      let orderIds = req.body.orderIds;
-      
-      // Handle case where body might be double-stringified
-      if (typeof req.body === 'string') {
-        try {
-          const parsed = JSON.parse(req.body);
-          orderIds = parsed.orderIds;
-        } catch (e) {
-          return res.status(400).json({ message: "Invalid JSON in request body" });
-        }
+      if (!can(req.user.role, 'managePurchaseOrders')) {
+        return res.status(403).json({ message: "Only finance can send purchase orders to suppliers" });
       }
-      
-      // Handle case where orderIds might be in body.body (nested)
-      if (!orderIds && req.body.body) {
-        try {
-          const parsed = typeof req.body.body === 'string' ? JSON.parse(req.body.body) : req.body.body;
-          orderIds = parsed.orderIds;
-        } catch (e) {
-          console.log('Failed to parse nested body:', e instanceof Error ? e.message : String(e));
-        }
+      const parsedIds = z.array(z.coerce.number().int().positive()).min(1, "No order IDs provided")
+        .max(MAX_BULK_EMAIL_ORDERS, `You can email at most ${MAX_BULK_EMAIL_ORDERS} purchase orders at once`)
+        .safeParse(req.body?.orderIds);
+      if (!parsedIds.success) {
+        return res.status(400).json({ message: fromZodError(parsedIds.error).message });
       }
-      
-      console.log('Extracted orderIds:', orderIds);
-      console.log('OrderIds type:', typeof orderIds);
-      console.log('Is array:', Array.isArray(orderIds));
-      
-      // Ensure orderIds is an array
-      let processedOrderIds = orderIds;
-      if (!Array.isArray(orderIds)) {
-        if (typeof orderIds === 'string') {
-          processedOrderIds = [orderIds];
-        } else {
-          console.log('Invalid order IDs format:', orderIds);
-          return res.status(400).json({ message: "Invalid order IDs format - expected array" });
-        }
-      }
-      
-      if (processedOrderIds.length === 0) {
-        return res.status(400).json({ message: "No order IDs provided" });
-      }
+      const processedOrderIds = Array.from(new Set(parsedIds.data));
 
-      console.log(`Processing bulk email for ${processedOrderIds.length} purchase orders`);
-      
       let queued = 0;
       let failed = 0;
       const results = [];
       
       for (const orderId of processedOrderIds) {
         try {
-          const id = parseInt(orderId);
-          if (isNaN(id)) {
-            failed++;
-            results.push({ orderId, status: 'failed', error: 'Invalid order ID' });
-            continue;
-          }
-          
+          const id = orderId;
           const purchaseOrder = await storage.getPurchaseOrder(id);
           if (!purchaseOrder) {
             failed++;
             results.push({ orderId, status: 'failed', error: 'Purchase order not found' });
+            continue;
+          }
+          if (purchaseOrder.status !== 'issued') {
+            failed++;
+            results.push({ orderId, status: 'failed', error: 'Only issued purchase orders can be sent' });
             continue;
           }
           
@@ -3755,7 +3552,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           
           const project = await storage.getProject(requisition.projectId);
           const supplier = await vendorForRequisition(requisition);
-          const user = await storage.getUser(req.user.id || req.user.claims?.sub);
+          const user = await approverForPurchaseOrder(purchaseOrder, requisition);
           const items = await storage.getRequisitionItems(requisition.id);
           
           // Get depot information if a depot was selected
@@ -3887,7 +3684,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             userId,
             queued,
             failed,
-            orderIds.length
+            processedOrderIds.length
           );
         } catch (error) {
           console.error('Failed to create bulk email notification:', error);
@@ -3898,7 +3695,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         message: `Bulk email processing complete - emails queued for background sending`,
         sent: queued,
         failed,
-        total: orderIds.length,
+        total: processedOrderIds.length,
         results
       });
       
@@ -3908,34 +3705,28 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
+  // Raise the Pending PO for a Financial-Controller-approved requisition that doesn't
+  // have one (normally it is created automatically at FC approval). Sending it to the
+  // supplier happens after Finance issues it.
   app.post('/api/purchase-orders', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.id || req.user.claims?.sub;
-      const user = await storage.getUser(userId);
-      
-      // Check if user is in finance or admin team (FC outranks finance — included)
-      if (user?.role !== 'finance' && user?.role !== 'admin' && user?.role !== 'financial_controller') {
+      if (!can(req.user.role, 'managePurchaseOrders')) {
         return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
       }
-      
-      const purchaseOrderData = insertPurchaseOrderSchema.parse({
-        ...req.body,
-        approvedById: userId
-      });
-      
-      // Check if requisition exists
-      const requisition = await storage.getRequisition(purchaseOrderData.requisitionId);
+
+      const { requisitionId, orderNumber } = z.object({
+        requisitionId: z.coerce.number().int().positive(),
+        orderNumber: z.string().trim().max(50).optional(),
+      }).parse(req.body);
+
+      const requisition = await storage.getRequisition(requisitionId);
       if (!requisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
-      
-      // Check if requisition already has a purchase order
-      const existingPO = await storage.getPurchaseOrderByRequisition(purchaseOrderData.requisitionId);
-      if (existingPO) {
-        return res.status(400).json({ message: "This requisition already has a purchase order" });
+      if (requisition.status !== 'financial_controller_approved') {
+        return res.status(409).json({ message: "A purchase order can only be raised once the Financial Controller has approved the requisition" });
       }
 
-      // Block PO creation if the subcontractor on this requisition has expired compliance items
       if (requisition.subcontractorId) {
         const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
         if (!compliance.compliant) {
@@ -3946,130 +3737,22 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         }
       }
 
-      // Create the purchase order (will throw error if duplicate PO number)
       let purchaseOrder;
       try {
-        purchaseOrder = await storage.createPurchaseOrder(purchaseOrderData);
-        
-        // Note: Removed automatic change tracking for business operations
+        purchaseOrder = await storage.createPurchaseOrder({
+          requisitionId,
+          orderNumber: orderNumber || null,
+          status: 'pending',
+          financialControllerNote: requisition.financialControllerNote,
+          totalAmount: requisition.totalAmount,
+        } as any);
       } catch (error: any) {
-        // If PO creation fails due to duplicate number, return error without modifying requisition
-        if (error.message && error.message.includes('already exists')) {
-          return res.status(400).json({ 
-            message: error.message,
-            error: 'DUPLICATE_PO_NUMBER'
-          });
+        if (typeof error?.message === 'string' && error.message.includes('already has a purchase order')) {
+          return res.status(409).json({ message: error.message });
         }
-        throw error; // Re-throw other errors
+        throw error;
       }
-      
-      // Only proceed with email and requisition update if PO was successfully created
-      // Update requisition status to 'processed' since PO has been created
-      await storage.updateRequisition(requisition.id, { status: 'processed' });
-      
-      // Send email to supplier and requester
-      const project = await storage.getProject(requisition.projectId);
-      const supplier = await vendorForRequisition(requisition);
-      const requester = await requesterForRequisition(requisition);
-      const items = await storage.getRequisitionItems(requisition.id);
-      
-      // Check if requisition has a depot selected - if so, use depot email
-      let depot = null;
-      if (requisition.supplierDepotId) {
-        depot = await storage.getSupplierDepot(requisition.supplierDepotId);
-      }
-      
-      // Determine recipient email: use depot email if available, otherwise supplier email
-      const recipientEmail = depot?.email || supplier?.email;
-      const recipientName = depot?.name || supplier?.name;
-      
-      if (project && supplier && requester && recipientEmail) {
-        // Generate PDF with depot info
-        const pdfBuffer = await generatePDF('purchaseOrder', {
-          purchaseOrder,
-          requisition,
-          items,
-          project,
-          supplier,
-          depot: depot,
-          approver: user,
-          user: requester
-        });
-        
-        // Import email service for immediate sending
-        const { emailQueueService } = await import('./emailQueue');
-        const procurementEmail = await companyProcurementEmail();
-        
-        // Send email to supplier/depot immediately
-        console.log(`AUTO-SEND PO EMAIL: Sending ${purchaseOrder.poNumber} to ${recipientEmail}${depot ? ` (depot: ${depot.name})` : ''}`);
-        
-        const supplierEmailResult = await emailQueueService.sendEmailImmediately({
-          to: recipientEmail,
-          cc: procurementEmail,
-          subject: `Purchase Order: ${purchaseOrder.poNumber}`,
-          text: `A new purchase order (${purchaseOrder.poNumber}) has been issued for ${project.name}. Please see attached PDF for details.`,
-          html: `
-            <h1>Purchase Order: ${htmlEscape(String(purchaseOrder.poNumber))}</h1>
-            <p>Dear ${htmlEscape(String(recipientName))},</p>
-            <p>We are pleased to issue the attached purchase order for the following:</p>
-            <ul>
-              <li><strong>Purchase Order Number:</strong> ${htmlEscape(String(purchaseOrder.poNumber))}</li>
-              <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
-              <li><strong>Total Amount:</strong> £${htmlEscape(String(purchaseOrder.totalAmount))}</li>
-            </ul>
-            <p>Please review the attached purchase order for complete details.</p>
-            <p>Regards,<br>${htmlEscape(await companyName())}</p>
-          `,
-          attachments: [
-            {
-              filename: `${purchaseOrder.poNumber}.pdf`,
-              content: pdfBuffer
-            }
-          ],
-          emailType: 'purchase_order',
-          entityId: purchaseOrder.id,
-          createdBy: userId
-        });
-        
-        if (supplierEmailResult.success) {
-          console.log(`✅ AUTO-SEND PO EMAIL SUCCESS: ${purchaseOrder.poNumber} sent to ${recipientEmail}`);
-        } else {
-          console.error(`❌ AUTO-SEND PO EMAIL FAILED: ${purchaseOrder.poNumber} to ${recipientEmail}:`, supplierEmailResult.error);
-        }
-        
-        // Send email to requester immediately
-        if (requester.email) {
-          const requesterEmailResult = await emailQueueService.sendEmailImmediately({
-            to: requester.email,
-            subject: `Your Requisition ${requisition.requisitionNumber} has been approved`,
-            text: `Your purchase requisition (${requisition.requisitionNumber}) has been approved and Purchase Order ${purchaseOrder.poNumber} has been issued.`,
-            html: `
-              <h1>Requisition Approved</h1>
-              <p>Your purchase requisition (${htmlEscape(String(requisition.requisitionNumber))}) has been approved.</p>
-              <p>Purchase Order ${htmlEscape(String(purchaseOrder.poNumber))} has been issued to ${htmlEscape(String(recipientName))}.</p>
-              <p>Please see the attached purchase order for details.</p>
-            `,
-            attachments: [
-              {
-                filename: `${purchaseOrder.poNumber}.pdf`,
-                content: pdfBuffer
-              }
-            ],
-            emailType: 'requisition_approved',
-            entityId: requisition.id,
-            createdBy: userId
-          });
-          
-          if (requesterEmailResult.success) {
-            console.log(`✅ AUTO-SEND REQUESTER EMAIL SUCCESS: ${requisition.requisitionNumber} notification sent to ${requester.email}`);
-          } else {
-            console.error(`❌ AUTO-SEND REQUESTER EMAIL FAILED:`, requesterEmailResult.error);
-          }
-        }
-      } else if (!recipientEmail) {
-        console.warn(`⚠️ AUTO-SEND PO EMAIL SKIPPED: No email address available for ${purchaseOrder.poNumber} - supplier: ${supplier?.email}, depot: ${depot?.email}`);
-      }
-      
+
       invalidateCache('/api/purchase-orders');
       invalidateCache('/api/dashboard');
       invalidateCache('/api/requisitions');
@@ -4093,7 +3776,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+      if (!can(req.user.role, 'managePurchaseOrders')) {
         return res.status(403).json({ message: "Only admin and finance users can issue purchase orders" });
       }
 
@@ -4108,28 +3791,41 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         });
       }
 
-      const issuer = await storage.getUser(req.user.id);
-      const issuerName = issuer
-        ? `${issuer.firstName || ''} ${issuer.lastName || ''}`.trim() || issuer.email
-        : `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
-      const now = new Date();
-
-      const updatedOrder = await storage.updatePurchaseOrder(id, {
-        status: 'issued',
-        issuedById: req.user.id,
-        issuedByName: issuerName,
-        issuedAt: now,
-        issueDate: now.toISOString().split('T')[0],
-      } as any);
-
-      if (!updatedOrder) {
-        return res.status(404).json({ message: "Purchase order not found" });
+      const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+      if (!requisition || !['financial_controller_approved', 'approved'].includes(requisition.status)) {
+        return res.status(409).json({ message: "The requisition for this PO is no longer approved, so the PO can't be issued" });
       }
 
-      // Complete the linked requisition.
-      const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
-      if (requisition) {
-        await storage.updateRequisition(requisition.id, { status: 'processed' });
+      // Insurance may have lapsed since the requisition was approved.
+      if (requisition.subcontractorId) {
+        const compliance = await storage.getSubcontractorComplianceStatus(requisition.subcontractorId);
+        if (!compliance.compliant) {
+          return res.status(400).json({
+            message: "Cannot issue purchase order: subcontractor has expired compliance items",
+            issues: compliance.issues
+          });
+        }
+      }
+
+      const issuerName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
+      const now = new Date();
+
+      const updatedOrder = await inTransaction(async () => {
+        const issued = await storage.transitionPurchaseOrderStatus(id, 'pending', {
+          status: 'issued',
+          issuedById: req.user.id,
+          issuedByName: issuerName,
+          issuedAt: now,
+          issueDate: ukDateString(now),
+        });
+        if (issued) {
+          await storage.updateRequisition(requisition.id, { status: 'processed' });
+        }
+        return issued;
+      });
+
+      if (!updatedOrder) {
+        return res.status(409).json({ message: "This purchase order was already issued or changed by someone else" });
       }
 
       // Log the issue event.
@@ -4167,95 +3863,103 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
     }
   });
 
-  app.put('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
+  app.put('/api/purchase-orders/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      // Check if user is finance or admin (FC outranks finance — included)
-      if (req.user.role !== 'admin' && req.user.role !== 'finance' && req.user.role !== 'financial_controller') {
+      if (!can(req.user.role, 'managePurchaseOrders')) {
         return res.status(403).json({ message: "Only admin and finance users can update purchase orders" });
       }
 
-      // Validate the request body
+      // Number, issue details and amounts are server-controlled; issuing goes
+      // through POST /issue so the requisition and audit trail stay consistent.
       const updateSchema = z.object({
-        projectId: z.number().positive().optional(),
-        poNumber: z.string().min(1).optional(),
-        issueDate: z.string().optional(),
-        status: z.enum(["draft", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]).optional(),
-        totalAmount: z.string().optional(),
+        projectId: z.coerce.number().int().positive().optional(),
+        orderNumber: z.string().trim().max(50).nullable().optional(),
+        status: z.enum(["pending", "cancelled"]).optional(),
         items: z.array(z.object({
-          id: z.number().optional(),
-          description: z.string().min(1),
+          description: z.string().trim().min(1),
           quantity: z.coerce.number().positive(),
-          unit: z.string().min(1),
-          unitPrice: z.coerce.number().positive(),
-        })).optional(),
+          unit: z.string().trim().min(1),
+          unitPrice: z.coerce.number().min(0),
+        })).min(1).optional(),
       });
 
       const validatedData = updateSchema.parse(req.body);
 
-      // Get existing purchase order
-      const existingOrder = await storage.getPurchaseOrder(id);
-      if (!existingOrder) {
-        return res.status(404).json({ message: "Purchase order not found" });
-      }
-
-      // Get the purchase order to find related requisition
       const purchaseOrder = await storage.getPurchaseOrder(id);
       if (!purchaseOrder) {
         return res.status(404).json({ message: "Purchase order not found" });
       }
+      if (purchaseOrder.status !== 'pending') {
+        return res.status(409).json({ message: `Only pending purchase orders can be edited (this one is ${purchaseOrder.status}).` });
+      }
 
-      // If items are being updated, handle requisition items update
-      if (validatedData.items) {
-        // Update requisition items
-        await storage.deleteRequisitionItems(purchaseOrder.requisitionId);
-        const itemsForRequisition = validatedData.items.map(item => ({
-          description: item.description,
-          quantity: item.quantity,
-          unit: item.unit,
-          unitPrice: item.unitPrice,
-          totalPrice: Number((item.quantity * item.unitPrice).toFixed(2)),
-        }));
-        await storage.createRequisitionItems(purchaseOrder.requisitionId, itemsForRequisition);
+      const items = validatedData.items?.map(item => ({
+        description: item.description,
+        quantity: item.quantity,
+        unit: item.unit,
+        unitPrice: item.unitPrice,
+        totalPrice: Math.round(item.quantity * item.unitPrice * 100) / 100,
+      }));
+      const totalAmount = items ? sumItemTotals(items) : undefined;
 
-        // Calculate total from items if not provided
-        if (!validatedData.totalAmount && validatedData.items.length > 0) {
-          const total = validatedData.items.reduce((sum, item) => {
-            return sum + (item.quantity * item.unitPrice);
-          }, 0);
-          validatedData.totalAmount = total.toFixed(2);
+      const updatedOrder = await inTransaction(async () => {
+        const requisitionUpdate: Partial<InsertRequisition> = {};
+        if (validatedData.projectId) {
+          requisitionUpdate.projectId = validatedData.projectId;
+          // The old delivery address belongs to the old project.
+          requisitionUpdate.projectDeliveryAddressId = null;
         }
-      }
+        if (totalAmount) requisitionUpdate.totalAmount = totalAmount;
+        if (validatedData.status === 'cancelled') requisitionUpdate.status = 'cancelled';
+        if (Object.keys(requisitionUpdate).length > 0) {
+          await storage.updateRequisition(purchaseOrder.requisitionId, requisitionUpdate);
+        }
+        if (items) await storage.replaceRequisitionItems(purchaseOrder.requisitionId, items);
 
-      // Update the related requisition with projectId and/or total amount
-      const requisitionUpdateData: any = {};
-      if (validatedData.projectId) {
-        requisitionUpdateData.projectId = validatedData.projectId;
-      }
-      if (validatedData.totalAmount) {
-        requisitionUpdateData.totalAmount = validatedData.totalAmount;
-      }
-      
-      if (Object.keys(requisitionUpdateData).length > 0) {
-        await storage.updateRequisition(purchaseOrder.requisitionId, requisitionUpdateData);
-      }
+        const updated = await storage.transitionPurchaseOrderStatus(id, 'pending', {
+          ...(validatedData.orderNumber !== undefined ? { orderNumber: validatedData.orderNumber } : {}),
+          ...(validatedData.status ? { status: validatedData.status } : {}),
+          ...(totalAmount ? { totalAmount } : {}),
+        });
+        if (!updated) return undefined;
 
-      // Update the purchase order (excluding items and projectId from the data)
-      const { items, projectId, ...purchaseOrderData } = validatedData;
-      const updatedOrder = await storage.updatePurchaseOrder(id, purchaseOrderData);
+        await storage.createPurchaseOrderAuditTrail({
+          purchaseOrderId: id,
+          poNumber: purchaseOrder.poNumber,
+          requisitionId: purchaseOrder.requisitionId,
+          action: validatedData.status === 'cancelled' ? 'cancelled' : 'updated',
+          actionDetails: {
+            previousTotal: purchaseOrder.totalAmount,
+            newTotal: updated.totalAmount,
+            projectChanged: !!validatedData.projectId,
+            itemsReplaced: !!items,
+          },
+          performedBy: req.user.id,
+          performedByName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
+          ipAddress: getClientIp(req),
+          userAgent: req.get('User-Agent'),
+        });
+        return updated;
+      });
       if (!updatedOrder) {
-        return res.status(404).json({ message: "Purchase order not found" });
+        return res.status(409).json({ message: "This purchase order was changed by someone else. Refresh and try again." });
       }
 
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
       res.json(updatedOrder);
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
+      }
+      if (error instanceof NotInCompanyError) {
+        return res.status(400).json({ message: error.message });
       }
       console.error("Error updating purchase order:", error);
       res.status(500).json({ message: "Failed to update purchase order" });
@@ -4263,7 +3967,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
   });
 
   // Delete a purchase order with audit trail
-  app.delete('/api/purchase-orders/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/purchase-orders/:id(\\d+)', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id || req.user.claims?.sub;
       const user = await storage.getUser(userId);
@@ -4278,8 +3982,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(400).json({ message: "Invalid purchase order ID" });
       }
 
-      const { reason } = req.body;
-      if (!reason || reason.trim().length === 0) {
+      const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+      if (!reason) {
         return res.status(400).json({ message: "Deletion reason is required" });
       }
 
@@ -4303,9 +4007,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(500).json({ message: "Failed to delete purchase order" });
       }
 
-      // Log the deletion
-      console.log(`Purchase order ${purchaseOrder.poNumber} deleted by user ${userInfo.userName} (${userId}) - Reason: ${reason}`);
-
+      invalidateCache('/api/purchase-orders');
+      invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
       res.json({ 
         message: "Purchase order deleted successfully",

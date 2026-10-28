@@ -111,6 +111,11 @@ export class NotInCompanyError extends Error {
   }
 }
 
+// ILIKE pattern matching `text` literally anywhere (escapes % _ and \).
+function likePattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+}
+
 // Monday 00:00 of the current week in UK time, for weekly limits.
 const ukWeekStart = sql`(date_trunc('week', now() AT TIME ZONE 'Europe/London') AT TIME ZONE 'Europe/London')`;
 
@@ -239,6 +244,7 @@ export interface IStorage {
   getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined>;
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
+  transitionPurchaseOrderStatus(id: number, expectedStatus: string, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   getPurchaseOrderByRequisition(requisitionId: number): Promise<PurchaseOrder | undefined>;
   
   // Purchase Order Audit Trail operations
@@ -1252,6 +1258,7 @@ export class DatabaseStorage implements IStorage {
     projectId?: number;
     search?: string;
     userId?: string;
+    worksType?: string;
   }): Promise<{
     requisitions: Requisition[];
     totalCount: number;
@@ -1260,111 +1267,88 @@ export class DatabaseStorage implements IStorage {
       contracts_approved: number;
       financial_controller_approved: number;
       approved: number;
+      processed: number;
       rejected: number;
       cancelled: number;
       all: number;
     };
   }> {
-    const { page = 1, pageSize = 50, status, projectId, search, userId } = options;
+    const page = Math.max(1, Math.floor(options.page || 1));
+    const pageSize = Math.min(200, Math.max(1, Math.floor(options.pageSize || 50)));
+    const { status, projectId, search, userId, worksType } = options;
     const offset = (page - 1) * pageSize;
 
-    // Build base query with filters
-    let baseQuery = db.select().from(requisitions);
-    let countQuery = db.select({ count: sql<number>`COUNT(*)` }).from(requisitions);
-    
-    // Apply filters
-    const conditions = [eq(requisitions.companyId, cid())];
+    // Filters shared by the list and the per-status tab counts.
+    const sharedConditions = [eq(requisitions.companyId, cid())];
     if (userId) {
-      conditions.push(eq(requisitions.requestedById, userId));
-    }
-    if (status) {
-      conditions.push(sql`LOWER(${requisitions.status}) = ${status.toLowerCase()}`);
+      sharedConditions.push(eq(requisitions.requestedById, userId));
     }
     if (projectId) {
-      conditions.push(eq(requisitions.projectId, projectId));
+      sharedConditions.push(eq(requisitions.projectId, projectId));
     }
-    if (search) {
-      conditions.push(sql`LOWER(${requisitions.requisitionNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
+    if (worksType === 'untagged') {
+      sharedConditions.push(sql`${requisitions.worksType} IS NULL`);
+    } else if (worksType) {
+      sharedConditions.push(eq(requisitions.worksType, worksType));
+    }
+    if (search?.trim()) {
+      const pattern = likePattern(search.trim());
+      sharedConditions.push(or(
+        sql`${requisitions.requisitionNumber} ILIKE ${pattern} ESCAPE '\\'`,
+        sql`EXISTS (SELECT 1 FROM ${projects} WHERE ${projects.id} = ${requisitions.projectId} AND (${projects.name} ILIKE ${pattern} ESCAPE '\\' OR ${projects.contractNumber} ILIKE ${pattern} ESCAPE '\\'))`,
+        sql`EXISTS (SELECT 1 FROM ${suppliers} WHERE ${suppliers.id} = ${requisitions.supplierId} AND ${suppliers.name} ILIKE ${pattern} ESCAPE '\\')`,
+        sql`EXISTS (SELECT 1 FROM ${subcontractors} WHERE ${subcontractors.id} = ${requisitions.subcontractorId} AND ${subcontractors.name} ILIKE ${pattern} ESCAPE '\\')`,
+        sql`${requisitions.requestedByName} ILIKE ${pattern} ESCAPE '\\'`,
+      )!);
     }
 
-    // Apply conditions to both queries
-    if (conditions.length > 0) {
-      const combinedConditions = and(...conditions)!;
-      baseQuery = baseQuery.where(combinedConditions) as any;
-      countQuery = countQuery.where(combinedConditions) as any;
+    const listConditions = [...sharedConditions];
+    if (status) {
+      listConditions.push(sql`LOWER(${requisitions.status}) = ${status.toLowerCase()}`);
     }
 
-    // Execute paginated query
-    const paginatedRequisitions = await baseQuery
-      .orderBy(desc(requisitions.createdAt))
+    const paginatedRequisitions = await db.select().from(requisitions)
+      .where(and(...listConditions))
+      .orderBy(desc(requisitions.createdAt), desc(requisitions.id))
       .limit(pageSize)
       .offset(offset);
 
-    // Get total count
-    const [{ count: totalCount }] = await countQuery;
-
-    // Get status counts (applying same filters except status filter)
-    const statusConditions = [eq(requisitions.companyId, cid())];
-    if (userId) {
-      statusConditions.push(eq(requisitions.requestedById, userId));
-    }
-    if (projectId) {
-      statusConditions.push(eq(requisitions.projectId, projectId));
-    }
-    if (search) {
-      statusConditions.push(sql`LOWER(${requisitions.requisitionNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
-    }
-
-    let statusCountQuery = db
-      .select({
-        status: requisitions.status,
-        count: sql<number>`COUNT(*)`
-      })
+    const [{ count: totalCount }] = await db.select({ count: sql<number>`COUNT(*)::int` })
       .from(requisitions)
-      .groupBy(requisitions.status);
+      .where(and(...listConditions));
 
-    if (statusConditions.length > 0) {
-      const combinedStatusConditions = and(...statusConditions)!;
-      statusCountQuery = statusCountQuery.where(combinedStatusConditions) as any;
-    }
+    const statusResults = await db
+      .select({ status: sql<string>`LOWER(${requisitions.status})`, count: sql<number>`COUNT(*)::int` })
+      .from(requisitions)
+      .where(and(...sharedConditions))
+      .groupBy(sql`LOWER(${requisitions.status})`);
 
-    const statusResults = await statusCountQuery;
-
-    // Build status counts object
     const statusCounts = {
       pending: 0,
       contracts_approved: 0,
       financial_controller_approved: 0,
       approved: 0,
+      processed: 0,
       rejected: 0,
       cancelled: 0,
-      all: totalCount
+      all: 0,
     };
-
-    statusResults.forEach(result => {
-      const normalizedStatus = result.status.toLowerCase();
+    for (const result of statusResults) {
       const count = Number(result.count) || 0;
-      if (normalizedStatus === 'pending') {
-        statusCounts.pending = count;
-      } else if (normalizedStatus === 'contracts_approved') {
-        statusCounts.contracts_approved = count;
-      } else if (normalizedStatus === 'financial_controller_approved') {
-        statusCounts.financial_controller_approved = count;
-      } else if (normalizedStatus === 'approved' || normalizedStatus === 'processed') {
-        statusCounts.approved += count;
-      } else if (normalizedStatus === 'rejected' || normalizedStatus === 'denied') {
-        statusCounts.rejected += count;
-      } else if (normalizedStatus === 'cancelled') {
-        statusCounts.cancelled = count;
+      statusCounts.all += count;
+      const key = result.status === 'denied' ? 'rejected' : result.status;
+      if (key in statusCounts && key !== 'all') {
+        statusCounts[key as keyof typeof statusCounts] += count;
       }
-    });
+    }
 
     return {
       requisitions: paginatedRequisitions,
-      totalCount,
-      statusCounts
+      totalCount: Number(totalCount) || 0,
+      statusCounts,
     };
   }
+
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
     const [requisition] = await db.select().from(requisitions).where(and(eq(requisitions.id, id), eq(requisitions.companyId, cid())));
@@ -1692,6 +1676,16 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid())))
       .returning();
     return updatedPurchaseOrder;
+  }
+
+  // Moves a PO to a new status only if it is still in the expected one.
+  async transitionPurchaseOrderStatus(id: number, expectedStatus: string, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined> {
+    const [updated] = await db
+      .update(purchaseOrders)
+      .set({ ...withoutCompany(data), updatedAt: new Date() })
+      .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid()), eq(purchaseOrders.status, expectedStatus)))
+      .returning();
+    return updated;
   }
 
   async deletePurchaseOrder(id: number, deletionReason?: string, userInfo?: { userId: string, userName: string, ipAddress?: string, userAgent?: string }): Promise<boolean> {
