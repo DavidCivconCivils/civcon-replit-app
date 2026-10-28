@@ -12,6 +12,7 @@ import {
   date,
   foreignKey,
   primaryKey,
+  unique,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -46,11 +47,40 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Companies (tenants). Users are shared; everything else belongs to one company.
+export const companies = pgTable("companies", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull().unique(), // Display/legal name, used on PDFs and emails
+  code: varchar("code", { length: 10 }).notNull().unique(), // Short code, e.g. "CCE" — used in EPO numbers
+  numberPrefix: varchar("number_prefix", { length: 20 }).notNull().default(""), // Prefix for REQ/PO numbers ("" keeps the legacy format)
+  address: text("address"),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }), // General contact email shown on PDFs
+  accountsEmail: varchar("accounts_email", { length: 255 }), // Where suppliers send invoices
+  procurementEmail: varchar("procurement_email", { length: 255 }), // CC'd on supplier emails
+  complianceEmail: varchar("compliance_email", { length: 255 }), // Subcontractor compliance requests
+  termsUrl: varchar("terms_url", { length: 500 }), // PO terms & conditions link
+  logoFile: varchar("logo_file", { length: 255 }), // File name under /public; null = text header
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Which companies a user can access.
+export const userCompanies = pgTable("user_companies", {
+  userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: 'cascade' }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.companyId] }),
+]);
+
 // Projects table
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
-  contractNumber: varchar("contract_number", { length: 50 }).notNull().unique(),
+  contractNumber: varchar("contract_number", { length: 50 }).notNull(),
   startDate: date("start_date").notNull(),
   endDate: date("end_date"),
   status: varchar("status", { length: 50 }).notNull().default("active"),
@@ -62,7 +92,9 @@ export const projects = pgTable("projects", {
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  unique("projects_company_contract_number_unique").on(table.companyId, table.contractNumber),
+]);
 
 // Project Delivery Addresses table
 export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
@@ -87,6 +119,7 @@ export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
 // Suppliers table
 export const suppliers = pgTable("suppliers", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   address: text("address").notNull(),
   email: varchar("email", { length: 255 }).notNull(),
@@ -118,6 +151,7 @@ export const supplierDepots = pgTable("supplier_depots", {
 // Requisitions table
 export const requisitions = pgTable("requisitions", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   requisitionNumber: varchar("requisition_number", { length: 50 }).notNull().unique(),
   projectId: integer("project_id").references(() => projects.id).notNull(),
   supplierId: integer("supplier_id").references(() => suppliers.id),
@@ -162,6 +196,7 @@ export const requisitionItems = pgTable("requisition_items", {
 // Purchase Orders table
 export const purchaseOrders = pgTable("purchase_orders", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   poNumber: varchar("po_number", { length: 50 }).notNull().unique(),
   requisitionId: integer("requisition_id").references(() => requisitions.id).notNull(),
   approvedById: varchar("approved_by_id").references(() => users.id, { onDelete: 'set null' }),
@@ -194,6 +229,7 @@ export const supplierItems = pgTable("supplier_items", {
 // Email logs table (enhanced for comprehensive logging)
 export const emailLogs = pgTable("email_logs", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id),
   userId: varchar("user_id").references(() => users.id), // Made optional for backward compatibility
   to: varchar("to", { length: 255 }).notNull(),
   cc: varchar("cc", { length: 500 }),
@@ -216,6 +252,7 @@ export const emailLogs = pgTable("email_logs", {
 // QuickBooks integration tables
 export const quickbooksTokens = pgTable("quickbooks_tokens", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   accessToken: text("access_token").notNull(),
   refreshToken: text("refresh_token").notNull(),
   realmId: varchar("realm_id", { length: 255 }).notNull(),
@@ -239,6 +276,7 @@ export const quickbooksSync = pgTable("quickbooks_sync", {
 // Notifications table
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   userId: text("user_id").notNull().references(() => users.id),
   type: varchar("type", { length: 50 }).notNull(), // 'requisition_approval', 'purchase_order_assigned', 'status_change', etc.
   title: varchar("title", { length: 255 }).notNull(),
@@ -255,6 +293,7 @@ export const notifications = pgTable("notifications", {
 // Subcontractors table
 export const subcontractors = pgTable("subcontractors", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   contactPerson: varchar("contact_person", { length: 255 }),
   email: varchar("email", { length: 255 }),
@@ -323,6 +362,7 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -341,6 +381,7 @@ export type InsertProjectDeliveryAddress = z.infer<typeof insertProjectDeliveryA
 export type ProjectDeliveryAddress = typeof projectDeliveryAddresses.$inferSelect;
 
 export const insertSupplierSchema = createInsertSchema(suppliers).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -385,6 +426,7 @@ export type InsertRequisitionItem = z.infer<typeof insertRequisitionItemSchema>;
 export type RequisitionItem = typeof requisitionItems.$inferSelect;
 
 export const insertRequisitionSchema = createInsertSchema(requisitions).omit({
+  companyId: true,
   id: true,
   requisitionNumber: true,
   createdAt: true,
@@ -394,6 +436,7 @@ export type InsertRequisition = z.infer<typeof insertRequisitionSchema>;
 export type Requisition = typeof requisitions.$inferSelect;
 
 export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -413,6 +456,7 @@ export type SupplierItem = typeof supplierItems.$inferSelect;
 
 // Email Logs
 export const insertEmailLogSchema = createInsertSchema(emailLogs).omit({
+  companyId: true,
   id: true,
   sentAt: true,
 });
@@ -422,6 +466,7 @@ export type EmailLog = typeof emailLogs.$inferSelect;
 
 // Notifications
 export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   readAt: true,
@@ -432,6 +477,7 @@ export type Notification = typeof notifications.$inferSelect;
 
 // Subcontractors
 export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -468,6 +514,7 @@ export type SubcontractorCertification = typeof subcontractorCertifications.$inf
 // Email queue table for background processing
 export const emailQueue = pgTable("email_queue", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id),
   to: varchar("to", { length: 255 }).notNull(),
   cc: varchar("cc", { length: 500 }),
   bcc: varchar("bcc", { length: 500 }),
@@ -492,6 +539,7 @@ export const emailQueue = pgTable("email_queue", {
 
 // Email Queue schema
 export const insertEmailQueueSchema = createInsertSchema(emailQueue).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -606,6 +654,7 @@ export const requisitionsRelations = relations(requisitions, ({ one, many }) => 
 // Purchase Order Audit Trail table for tracking deletions and changes
 export const purchaseOrderAuditTrail = pgTable("purchase_order_audit_trail", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   purchaseOrderId: integer("purchase_order_id"), // Can be null for deleted orders
   poNumber: varchar("po_number", { length: 50 }).notNull(), // Store PO number for reference
   requisitionId: integer("requisition_id"), // Related requisition ID
@@ -620,6 +669,7 @@ export const purchaseOrderAuditTrail = pgTable("purchase_order_audit_trail", {
 });
 
 export const insertPurchaseOrderAuditTrailSchema = createInsertSchema(purchaseOrderAuditTrail).omit({
+  companyId: true,
   id: true,
   timestamp: true,
 });
@@ -704,6 +754,7 @@ export const jobRoles = pgTable("job_roles", {
 
 export const employees = pgTable("employees", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   firstName: varchar("first_name", { length: 255 }).notNull(),
   lastName: varchar("last_name", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }),
@@ -747,6 +798,7 @@ export const employeeCertifications = pgTable("employee_certifications", {
 // Emergency POs table - for bypassed breakdown orders
 export const emergencyPos = pgTable("emergency_pos", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   epoNumber: varchar("epo_number", { length: 50 }).notNull().unique(),
   projectId: integer("project_id").references(() => projects.id).notNull(),
   supplierId: integer("supplier_id").references(() => suppliers.id).notNull(),
@@ -771,6 +823,7 @@ export const emergencyPos = pgTable("emergency_pos", {
 });
 
 export const insertEmergencyPoSchema = createInsertSchema(emergencyPos).omit({
+  companyId: true,
   id: true,
   epoNumber: true,
   createdAt: true,
@@ -794,6 +847,7 @@ export const insertJobRoleSchema = createInsertSchema(jobRoles).omit({
 });
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -829,7 +883,8 @@ export type InsertEmployeeCertification = z.infer<typeof insertEmployeeCertifica
 // Vehicles table for Fleet Management
 export const vehicles = pgTable("vehicles", {
   id: serial("id").primaryKey(),
-  registration: varchar("registration", { length: 20 }).notNull().unique(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
+  registration: varchar("registration", { length: 20 }).notNull(),
   make: varchar("make", { length: 100 }).notNull(),
   model: varchar("model", { length: 100 }).notNull(),
   driver: varchar("driver", { length: 255 }),
@@ -846,9 +901,12 @@ export const vehicles = pgTable("vehicles", {
   motDataFetchedAt: timestamp("mot_data_fetched_at"), // When MOT data was last fetched from DVSA
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  unique("vehicles_company_registration_unique").on(table.companyId, table.registration),
+]);
 
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -860,6 +918,7 @@ export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 // System Logs table - tracks user activity for workflow visibility
 export const systemLogs = pgTable("system_logs", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id),
   userId: varchar("user_id").references(() => users.id, { onDelete: 'set null' }),
   userName: varchar("user_name", { length: 255 }), // Stored for historical reference
   userEmail: varchar("user_email", { length: 255 }), // Stored for quick filtering
@@ -878,6 +937,7 @@ export const systemLogs = pgTable("system_logs", {
 ]);
 
 export const insertSystemLogSchema = createInsertSchema(systemLogs).omit({
+  companyId: true,
   id: true,
   timestamp: true,
 });
@@ -888,6 +948,7 @@ export type InsertSystemLog = z.infer<typeof insertSystemLogSchema>;
 // Compliance - Insurance Documents
 export const insuranceDocuments = pgTable("insurance_documents", {
   id: serial("id").primaryKey(),
+  companyId: integer("company_id").references(() => companies.id).notNull(),
   name: varchar("name", { length: 255 }).notNull(),
   type: varchar("type", { length: 100 }).notNull(), // e.g. "Public Liability", "Employers Liability", "Professional Indemnity", "Plant & Equipment", "Other"
   policyNumber: varchar("policy_number", { length: 100 }),
@@ -902,6 +963,7 @@ export const insuranceDocuments = pgTable("insurance_documents", {
 });
 
 export const insertInsuranceDocumentSchema = createInsertSchema(insuranceDocuments).omit({
+  companyId: true,
   id: true,
   createdAt: true,
   updatedAt: true,
@@ -913,11 +975,14 @@ export type InsertInsuranceDocument = z.infer<typeof insertInsuranceDocumentSche
 // ── Report settings ─────────────────────────────────────────────────────────
 // Generic key/value store for admin-configurable settings.
 export const appSettings = pgTable("app_settings", {
-  key: varchar("key", { length: 100 }).primaryKey(),
+  companyId: integer("company_id").references(() => companies.id, { onDelete: "cascade" }).notNull(),
+  key: varchar("key", { length: 100 }).notNull(),
   value: jsonb("value").notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
-});
+}, (table) => [
+  primaryKey({ columns: [table.companyId, table.key] }),
+]);
 
 export type AppSetting = typeof appSettings.$inferSelect;
 
@@ -945,3 +1010,31 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   compliance_report: { enabled: true, roles: ["admin", "finance"], extraEmails: [] },
   expired_cards_alert: { enabled: true, roles: ["project_manager", "contracts_manager", "site_manager"], extraEmails: [] },
 };
+
+// Companies
+export const COMPANY_CODE_REGEX = /^[A-Z0-9]{2,10}$/;
+const optionalText = (max: number) => z.string().trim().max(max).optional().nullable().transform(v => v ? v : null);
+const optionalEmail = z.union([z.string().trim().toLowerCase().email("Invalid email address"), z.literal("")]).optional().nullable().transform(v => v ? v : null);
+
+export const insertCompanySchema = z.object({
+  name: z.string().trim().min(2, "Company name is required").max(255),
+  code: z.string().trim().toUpperCase().regex(COMPANY_CODE_REGEX, "Code must be 2-10 letters or numbers"),
+  address: optionalText(2000),
+  phone: optionalText(50),
+  email: optionalEmail,
+  accountsEmail: optionalEmail,
+  // Required: requisition/PO emails are sent to (or CC'd to) this address.
+  procurementEmail: z.string().trim().toLowerCase().email("A procurement email is required"),
+  complianceEmail: optionalEmail,
+  termsUrl: z.union([z.string().trim().url("Invalid URL").max(500), z.literal("")]).optional().nullable().transform(v => v ? v : null),
+  isActive: z.boolean().optional(),
+});
+// Code is fixed after creation: it is baked into existing REQ/PO/EPO numbers.
+export const updateCompanySchema = insertCompanySchema.omit({ code: true }).partial();
+
+export type Company = typeof companies.$inferSelect;
+export type InsertCompany = z.infer<typeof insertCompanySchema>;
+export type UpdateCompany = z.infer<typeof updateCompanySchema>;
+export type UserCompany = typeof userCompanies.$inferSelect;
+// What the client is told about a company the user can access.
+export type CompanySummary = Pick<Company, "id" | "name" | "code" | "isActive">;

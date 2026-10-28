@@ -8,7 +8,7 @@ export class NotificationService {
    */
   async notifyRequisitionApproval(requisitionId: number, requisitionNumber: string, requestedByName: string, totalAmount: string) {
     // Get all contracts manager users (new workflow)
-    const users = await storage.getUsers();
+    const users = await storage.getCompanyUsers();
     const contractsManagers = users.filter(user => user.role === 'contracts_manager');
 
     // Fallback to finance/admin if no contracts managers exist yet
@@ -83,7 +83,7 @@ export class NotificationService {
    */
   async notifyContractsManagerApproval(requisitionId: number, requisitionNumber: string, contractsManagerName: string, totalAmount: string) {
     // Get all financial controller users (fallback to finance/admin if none exist yet)
-    const users = await storage.getUsers();
+    const users = await storage.getCompanyUsers();
     const financialControllers = users.filter(user => user.role === 'financial_controller');
     const targetUsers = financialControllers.length > 0
       ? financialControllers
@@ -111,7 +111,7 @@ export class NotificationService {
    * that the requisition is ready for final approval + PO, including the allocation note.
    */
   async notifyFinancialControllerApproval(requisitionId: number, requisitionNumber: string, financialControllerName: string, totalAmount: string, note: string) {
-    const users = await storage.getUsers();
+    const users = await storage.getCompanyUsers();
     const financeAdminUsers = users.filter(user => user.role === 'finance' || user.role === 'admin');
 
     const notifications: InsertNotification[] = financeAdminUsers.map(user => ({

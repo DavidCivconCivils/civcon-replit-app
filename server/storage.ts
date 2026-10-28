@@ -29,6 +29,7 @@ import {
   systemLogs,
   insuranceDocuments,
   quickbooksTokens,
+  userCompanies,
   type User,
   type Project, 
   type ProjectDeliveryAddress,
@@ -90,12 +91,37 @@ import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "dr
 import { format } from "date-fns";
 import * as crypto from "crypto";
 import ErrorLogger from "./errorLogger";
+import { currentCompanyId as cid, maybeCompanyId, withoutCompany } from "./companyContext";
+import { getCompany } from "./companies";
+
+// Ids of the active company's parent records. Child tables (depots, items, addresses,
+// certifications…) carry no company_id of their own, so they are scoped through these.
+const companyProjectIds = () => db.select({ id: projects.id }).from(projects).where(eq(projects.companyId, cid()));
+const companySupplierIds = () => db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.companyId, cid()));
+const companyRequisitionIds = () => db.select({ id: requisitions.id }).from(requisitions).where(eq(requisitions.companyId, cid()));
+const companySubcontractorIds = () => db.select({ id: subcontractors.id }).from(subcontractors).where(eq(subcontractors.companyId, cid()));
+const companyEmployeeIds = () => db.select({ id: employees.id }).from(employees).where(eq(employees.companyId, cid()));
+const companyEmailLogIds = () => db.select({ id: emailLogs.id }).from(emailLogs).where(eq(emailLogs.companyId, cid()));
+const companyUserIds = () => db.select({ id: userCompanies.userId }).from(userCompanies).where(eq(userCompanies.companyId, cid()));
+
+class NotInCompanyError extends Error {
+  constructor(entity: string, id: number) {
+    super(`${entity} with ID ${id} does not exist`);
+  }
+}
+
+// Prefix for REQ/PO numbers of the active company ("" for the original company).
+async function numberPrefix(): Promise<string> {
+  const company = await getCompany(cid());
+  return company?.numberPrefix ?? "";
+}
 
 // Interface for storage operations
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getUsers(): Promise<User[]>;
+  getCompanyUsers(): Promise<User[]>;
   upsertUser(user: UpsertUser): Promise<User>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: UpsertUser): Promise<User>;
@@ -249,7 +275,7 @@ export interface IStorage {
   clearErrorLogs(): Promise<void>;
 
   // Email Log operations
-  createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog>;
+  createEmailLog(emailLogData: InsertEmailLog & { companyId?: number | null }): Promise<EmailLog>;
   getUserEmailLogs(userId: string, limit?: number): Promise<EmailLog[]>;
   getAllEmailLogs(limit?: number): Promise<EmailLog[]>;
   getEmailLogsByType(emailType: string, limit?: number): Promise<EmailLog[]>;
@@ -392,6 +418,11 @@ export class DatabaseStorage implements IStorage {
     return allUsers;
   }
 
+  // Users with access to the active company.
+  async getCompanyUsers(): Promise<User[]> {
+    return db.select().from(users).where(inArray(users.id, companyUserIds()));
+  }
+
   async getUserByEmail(email: string): Promise<User | undefined> {
     try {
       const [user] = await db.select().from(users).where(eq(users.email, email));
@@ -521,11 +552,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Email logs methods (enhanced for comprehensive logging)
-  async createEmailLog(emailLogData: InsertEmailLog): Promise<EmailLog> {
+  async createEmailLog(emailLogData: InsertEmailLog & { companyId?: number | null }): Promise<EmailLog> {
     const [emailLog] = await db
       .insert(emailLogs)
       .values({
         ...emailLogData,
+        // Background senders (the email queue) pass the company explicitly.
+        companyId: 'companyId' in emailLogData ? emailLogData.companyId ?? null : maybeCompanyId() ?? null,
         // Support both legacy and new field names
         entityId: emailLogData.entityId || emailLogData.relatedId,
       })
@@ -537,7 +570,7 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(emailLogs)
-      .where(eq(emailLogs.userId, userId))
+      .where(and(eq(emailLogs.userId, userId), eq(emailLogs.companyId, cid())))
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
   }
@@ -546,6 +579,7 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(emailLogs)
+      .where(eq(emailLogs.companyId, cid()))
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
   }
@@ -555,17 +589,18 @@ export class DatabaseStorage implements IStorage {
   // Project operations
   async getProjects(): Promise<Project[]> {
     return db.select().from(projects)
+      .where(eq(projects.companyId, cid()))
       .orderBy(desc(projects.createdAt))
       .limit(50); // Limit to 50 most recent projects for performance
   }
 
   async getProject(id: number): Promise<Project | undefined> {
-    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    const [project] = await db.select().from(projects).where(and(eq(projects.id, id), eq(projects.companyId, cid())));
     return project;
   }
 
   async createProject(project: InsertProject): Promise<Project> {
-    const [newProject] = await db.insert(projects).values(project).returning();
+    const [newProject] = await db.insert(projects).values({ ...withoutCompany(project), companyId: cid() }).returning();
     
     // Create default collection delivery address for the new project
     await this.createProjectDeliveryAddress({
@@ -582,37 +617,39 @@ export class DatabaseStorage implements IStorage {
 
   async updateProject(id: number, project: Partial<InsertProject>): Promise<Project | undefined> {
     // Clean the data to avoid timestamp issues
-    const cleanedData = { ...project };
+    const cleanedData = withoutCompany({ ...project });
     delete (cleanedData as any).createdAt;
     delete (cleanedData as any).updatedAt;
     
     const [updatedProject] = await db
       .update(projects)
       .set({ ...cleanedData, updatedAt: new Date() })
-      .where(eq(projects.id, id))
+      .where(and(eq(projects.id, id), eq(projects.companyId, cid())))
       .returning();
     return updatedProject;
   }
 
   async deleteProject(id: number): Promise<boolean> {
-    const result = await db.delete(projects).where(eq(projects.id, id));
+    const result = await db.delete(projects).where(and(eq(projects.id, id), eq(projects.companyId, cid())));
     return (result.rowCount ?? 0) > 0;
   }
 
   // Project Delivery Address operations
   async getProjectDeliveryAddresses(projectId: number): Promise<ProjectDeliveryAddress[]> {
     return db.select().from(projectDeliveryAddresses)
-      .where(eq(projectDeliveryAddresses.projectId, projectId))
+      .where(and(eq(projectDeliveryAddresses.projectId, projectId), inArray(projectDeliveryAddresses.projectId, companyProjectIds())))
       .orderBy(projectDeliveryAddresses.isDefault);
   }
 
   async getProjectDeliveryAddress(id: number): Promise<ProjectDeliveryAddress | undefined> {
     const [address] = await db.select().from(projectDeliveryAddresses)
-      .where(eq(projectDeliveryAddresses.id, id));
+      .where(and(eq(projectDeliveryAddresses.id, id), inArray(projectDeliveryAddresses.projectId, companyProjectIds())));
     return address;
   }
 
   async createProjectDeliveryAddress(address: InsertProjectDeliveryAddress): Promise<ProjectDeliveryAddress> {
+    if (!(await this.getProject(address.projectId))) throw new NotInCompanyError('Project', address.projectId);
+
     // If this is a collection address, ensure only one collection per project
     if (address.isCollection) {
       await db.update(projectDeliveryAddresses)
@@ -638,6 +675,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateProjectDeliveryAddress(id: number, address: Partial<InsertProjectDeliveryAddress>): Promise<ProjectDeliveryAddress | undefined> {
+    if (!(await this.getProjectDeliveryAddress(id))) return undefined;
+    // An address can't be moved to another project.
+    delete (address as any).projectId;
+
     // If setting as collection, remove collection from other addresses
     if (address.isCollection) {
       const currentAddress = await this.getProjectDeliveryAddress(id);
@@ -677,7 +718,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteProjectDeliveryAddress(id: number): Promise<boolean> {
-    const result = await db.delete(projectDeliveryAddresses).where(eq(projectDeliveryAddresses.id, id));
+    const result = await db.delete(projectDeliveryAddresses).where(and(eq(projectDeliveryAddresses.id, id), inArray(projectDeliveryAddresses.projectId, companyProjectIds())));
     return (result.rowCount ?? 0) > 0;
   }
 
@@ -695,6 +736,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(suppliers)
       .leftJoin(users, eq(suppliers.createdBy, users.id))
+      .where(eq(suppliers.companyId, cid()))
       .orderBy(desc(suppliers.createdAt))
       .limit(100);
       
@@ -745,7 +787,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(suppliers)
       .leftJoin(users, eq(suppliers.createdBy, users.id))
-      .where(
+      .where(and(eq(suppliers.companyId, cid()),
         or(
           inArray(suppliers.id, supplierIds),
           // Also search supplier name and email directly
@@ -756,7 +798,7 @@ export class DatabaseStorage implements IStorage {
             )
           )
         )
-      )
+      ))
       .orderBy(desc(suppliers.createdAt))
       .limit(100);
       
@@ -772,12 +814,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSupplier(id: number): Promise<Supplier | undefined> {
-    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, id));
+    const [supplier] = await db.select().from(suppliers).where(and(eq(suppliers.id, id), eq(suppliers.companyId, cid())));
     return supplier;
   }
 
   async createSupplier(supplier: InsertSupplier): Promise<Supplier> {
-    const [newSupplier] = await db.insert(suppliers).values(supplier).returning();
+    const [newSupplier] = await db.insert(suppliers).values({ ...withoutCompany(supplier), companyId: cid() }).returning();
     return newSupplier;
   }
 
@@ -787,14 +829,14 @@ export class DatabaseStorage implements IStorage {
     if (!originalSupplier) return undefined;
 
     // Clean the data to avoid timestamp issues
-    const cleanedData = { ...supplier };
+    const cleanedData = withoutCompany({ ...supplier });
     delete (cleanedData as any).createdAt;
     delete (cleanedData as any).updatedAt;
     
     const [updatedSupplier] = await db
       .update(suppliers)
       .set({ ...cleanedData, updatedAt: new Date() })
-      .where(eq(suppliers.id, id))
+      .where(and(eq(suppliers.id, id), eq(suppliers.companyId, cid())))
       .returning();
     
     // Create audit trail entries for each changed field
@@ -847,6 +889,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteSupplier(id: number, confirmed: boolean = false): Promise<{success: boolean, requiresConfirmation?: boolean, message?: string}> {
+    if (!(await this.getSupplier(id))) return { success: false };
+
     // Check if supplier has any requisitions or purchase orders
     const existingRequisitions = await db.select().from(requisitions).where(eq(requisitions.supplierId, id));
     const existingPurchaseOrders = await db.select({ count: sql<number>`count(*)` })
@@ -899,6 +943,7 @@ export class DatabaseStorage implements IStorage {
     items: number;
     depots: number;
   }> {
+    if (!(await this.getSupplier(supplierId))) throw new NotInCompanyError('Supplier', supplierId);
     const [reqCount] = await db.select({ count: sql<number>`count(*)` }).from(requisitions).where(eq(requisitions.supplierId, supplierId));
     const [poCount] = await db.select({ count: sql<number>`count(*)` }).from(purchaseOrders)
       .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
@@ -919,6 +964,9 @@ export class DatabaseStorage implements IStorage {
     const transferredSupplier = await this.getSupplier(transferSupplierId);
     if (!transferredSupplier) {
       throw new Error("Transferred supplier not found");
+    }
+    if (!(await this.getSupplier(keepSupplierId))) {
+      throw new Error("Kept supplier not found");
     }
 
     // Get the main depot from the transferred supplier to preserve as additional branch
@@ -985,16 +1033,17 @@ export class DatabaseStorage implements IStorage {
   // Supplier Depot operations
   async getSupplierDepots(supplierId: number): Promise<SupplierDepot[]> {
     return db.select().from(supplierDepots)
-      .where(eq(supplierDepots.supplierId, supplierId))
+      .where(and(eq(supplierDepots.supplierId, supplierId), inArray(supplierDepots.supplierId, companySupplierIds())))
       .orderBy(supplierDepots.name);
   }
 
   async getSupplierDepot(id: number): Promise<SupplierDepot | undefined> {
-    const [depot] = await db.select().from(supplierDepots).where(eq(supplierDepots.id, id));
+    const [depot] = await db.select().from(supplierDepots).where(and(eq(supplierDepots.id, id), inArray(supplierDepots.supplierId, companySupplierIds())));
     return depot;
   }
 
   async createSupplierDepot(depot: InsertSupplierDepot): Promise<SupplierDepot> {
+    if (!(await this.getSupplier(depot.supplierId))) throw new NotInCompanyError('Supplier', depot.supplierId);
     const [newDepot] = await db.insert(supplierDepots).values(depot).returning();
     return newDepot;
   }
@@ -1004,27 +1053,30 @@ export class DatabaseStorage implements IStorage {
     const cleanedData = { ...depot };
     delete (cleanedData as any).createdAt;
     delete (cleanedData as any).updatedAt;
+    if (cleanedData.supplierId !== undefined && !(await this.getSupplier(cleanedData.supplierId))) {
+      throw new NotInCompanyError('Supplier', cleanedData.supplierId);
+    }
     
     const [updatedDepot] = await db
       .update(supplierDepots)
       .set({ ...cleanedData, updatedAt: new Date() })
-      .where(eq(supplierDepots.id, id))
+      .where(and(eq(supplierDepots.id, id), inArray(supplierDepots.supplierId, companySupplierIds())))
       .returning();
     return updatedDepot;
   }
 
   async deleteSupplierDepot(id: number): Promise<boolean> {
-    const result = await db.delete(supplierDepots).where(eq(supplierDepots.id, id));
+    const result = await db.delete(supplierDepots).where(and(eq(supplierDepots.id, id), inArray(supplierDepots.supplierId, companySupplierIds())));
     return (result.rowCount ?? 0) > 0;
   }
 
   // Supplier Items operations
   async getSupplierItems(supplierId: number): Promise<SupplierItem[]> {
-    return db.select().from(supplierItems).where(eq(supplierItems.supplierId, supplierId));
+    return db.select().from(supplierItems).where(and(eq(supplierItems.supplierId, supplierId), inArray(supplierItems.supplierId, companySupplierIds())));
   }
 
   async getSupplierItem(id: number): Promise<SupplierItem | undefined> {
-    const [item] = await db.select().from(supplierItems).where(eq(supplierItems.id, id));
+    const [item] = await db.select().from(supplierItems).where(and(eq(supplierItems.id, id), inArray(supplierItems.supplierId, companySupplierIds())));
     return item;
   }
 
@@ -1035,7 +1087,8 @@ export class DatabaseStorage implements IStorage {
         supplier: suppliers
       })
       .from(supplierItems)
-      .leftJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+      .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
+      .where(eq(suppliers.companyId, cid()))
       .orderBy(suppliers.name, supplierItems.itemName);
     
     return results.map(row => ({
@@ -1061,13 +1114,16 @@ export class DatabaseStorage implements IStorage {
     const search = options.search?.trim();
 
     // Build where conditions for search using proper parameterized queries
-    const searchConditions = search
-      ? or(
-          ilike(supplierItems.itemName, `%${search}%`),
-          ilike(supplierItems.description, `%${search}%`),
-          ilike(suppliers.name, `%${search}%`)
-        )
-      : undefined;
+    const searchConditions = and(
+      eq(suppliers.companyId, cid()),
+      search
+        ? or(
+            ilike(supplierItems.itemName, `%${search}%`),
+            ilike(supplierItems.description, `%${search}%`),
+            ilike(suppliers.name, `%${search}%`)
+          )
+        : undefined
+    );
 
     // Get total count - apply where before any other clauses
     const countResult = await (searchConditions
@@ -1129,6 +1185,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSupplierItem(item: InsertSupplierItem): Promise<SupplierItem> {
+    if (!(await this.getSupplier(item.supplierId))) throw new NotInCompanyError('Supplier', item.supplierId);
     const [newItem] = await db.insert(supplierItems).values(item).returning();
     return newItem;
   }
@@ -1140,6 +1197,9 @@ export class DatabaseStorage implements IStorage {
     // Remove any timestamp fields that might be causing issues
     delete (cleanedData as any).createdAt;
     delete (cleanedData as any).updatedAt;
+    if (cleanedData.supplierId !== undefined && !(await this.getSupplier(cleanedData.supplierId))) {
+      throw new NotInCompanyError('Supplier', cleanedData.supplierId);
+    }
     
     const [updatedItem] = await db
       .update(supplierItems)
@@ -1147,13 +1207,13 @@ export class DatabaseStorage implements IStorage {
         ...cleanedData,
         updatedAt: new Date()
       })
-      .where(eq(supplierItems.id, id))
+      .where(and(eq(supplierItems.id, id), inArray(supplierItems.supplierId, companySupplierIds())))
       .returning();
     return updatedItem;
   }
 
   async deleteSupplierItem(id: number): Promise<boolean> {
-    const result = await db.delete(supplierItems).where(eq(supplierItems.id, id));
+    const result = await db.delete(supplierItems).where(and(eq(supplierItems.id, id), inArray(supplierItems.supplierId, companySupplierIds())));
     return (result.rowCount ?? 0) > 0;
   }
 
@@ -1161,12 +1221,13 @@ export class DatabaseStorage implements IStorage {
   // Get requisitions by user
   async getRequisitionsByUser(userId: string): Promise<Requisition[]> {
     return db.select().from(requisitions)
-      .where(eq(requisitions.requestedById, userId))
+      .where(and(eq(requisitions.requestedById, userId), eq(requisitions.companyId, cid())))
       .orderBy(desc(requisitions.createdAt));
   }
 
   async getRequisitions(): Promise<Requisition[]> {
     return db.select().from(requisitions)
+      .where(eq(requisitions.companyId, cid()))
       .orderBy(desc(requisitions.createdAt));
       // Removed limit to show all requisitions
   }
@@ -1199,7 +1260,7 @@ export class DatabaseStorage implements IStorage {
     let countQuery = db.select({ count: sql<number>`COUNT(*)` }).from(requisitions);
     
     // Apply filters
-    const conditions = [];
+    const conditions = [eq(requisitions.companyId, cid())];
     if (userId) {
       conditions.push(eq(requisitions.requestedById, userId));
     }
@@ -1230,7 +1291,7 @@ export class DatabaseStorage implements IStorage {
     const [{ count: totalCount }] = await countQuery;
 
     // Get status counts (applying same filters except status filter)
-    const statusConditions = [];
+    const statusConditions = [eq(requisitions.companyId, cid())];
     if (userId) {
       statusConditions.push(eq(requisitions.requestedById, userId));
     }
@@ -1293,7 +1354,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRequisition(id: number): Promise<Requisition | undefined> {
-    const [requisition] = await db.select().from(requisitions).where(eq(requisitions.id, id));
+    const [requisition] = await db.select().from(requisitions).where(and(eq(requisitions.id, id), eq(requisitions.companyId, cid())));
     
     // If requisition has a depot, fetch it and add it to the response
     if (requisition && requisition.supplierDepotId) {
@@ -1310,7 +1371,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getRequisitionByNumber(number: string): Promise<Requisition | undefined> {
-    const [requisition] = await db.select().from(requisitions).where(eq(requisitions.requisitionNumber, number));
+    const [requisition] = await db.select().from(requisitions).where(and(eq(requisitions.requisitionNumber, number), eq(requisitions.companyId, cid())));
     return requisition;
   }
 
@@ -1386,14 +1447,18 @@ export class DatabaseStorage implements IStorage {
 
       console.log("All foreign key constraints validated successfully");
 
-      // Generate requisition number: REQ-YYYY-XXXX
+      // Generate requisition number: [PREFIX-]REQ-YYYY-XXXX, sequenced per company
       const year = new Date().getFullYear();
+      const prefix = await numberPrefix();
       const [{ max }] = await db.select({
         max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
-      }).from(requisitions).where(sql`${requisitions.requisitionNumber} LIKE ${'REQ-' + year + '-%'}`);
+      }).from(requisitions).where(and(
+        eq(requisitions.companyId, cid()),
+        sql`${requisitions.requisitionNumber} LIKE ${prefix + 'REQ-' + year + '-%'}`
+      ));
 
       const sequence = max ? parseInt(max) + 1 : 1;
-      const requisitionNumber = `REQ-${year}-${sequence.toString().padStart(4, '0')}`;
+      const requisitionNumber = `${prefix}REQ-${year}-${sequence.toString().padStart(4, '0')}`;
 
       console.log(`Generated requisition number: ${requisitionNumber}`);
 
@@ -1401,7 +1466,8 @@ export class DatabaseStorage implements IStorage {
       const [newRequisition] = await db
         .insert(requisitions)
         .values({
-          ...requisitionData,
+          ...withoutCompany(requisitionData),
+          companyId: cid(),
           requisitionNumber
         })
         .returning();
@@ -1451,8 +1517,8 @@ export class DatabaseStorage implements IStorage {
   async updateRequisition(id: number, requisitionData: Partial<InsertRequisition>): Promise<Requisition | undefined> {
     const [updatedRequisition] = await db
       .update(requisitions)
-      .set({ ...requisitionData, updatedAt: new Date() })
-      .where(eq(requisitions.id, id))
+      .set({ ...withoutCompany(requisitionData), updatedAt: new Date() })
+      .where(and(eq(requisitions.id, id), eq(requisitions.companyId, cid())))
       .returning();
     return updatedRequisition;
   }
@@ -1461,12 +1527,13 @@ export class DatabaseStorage implements IStorage {
     return db
       .select()
       .from(requisitionItems)
-      .where(eq(requisitionItems.requisitionId, requisitionId))
+      .where(and(eq(requisitionItems.requisitionId, requisitionId), inArray(requisitionItems.requisitionId, companyRequisitionIds())))
       .orderBy(requisitionItems.id);
   }
 
   async createRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void> {
     if (items.length > 0) {
+      if (!(await this.getRequisition(requisitionId))) throw new NotInCompanyError('Requisition', requisitionId);
       await db
         .insert(requisitionItems)
         .values(
@@ -1484,12 +1551,13 @@ export class DatabaseStorage implements IStorage {
   async deleteRequisitionItems(requisitionId: number): Promise<void> {
     await db
       .delete(requisitionItems)
-      .where(eq(requisitionItems.requisitionId, requisitionId));
+      .where(and(eq(requisitionItems.requisitionId, requisitionId), inArray(requisitionItems.requisitionId, companyRequisitionIds())));
   }
 
   // Purchase Order operations
   async getPurchaseOrders(): Promise<PurchaseOrder[]> {
     const poList = await db.select().from(purchaseOrders)
+      .where(eq(purchaseOrders.companyId, cid()))
       .orderBy(desc(purchaseOrders.createdAt));
     return poList;
   }
@@ -1517,6 +1585,7 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(projects, eq(requisitions.projectId, projects.id))
       .innerJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
       .leftJoin(supplierDepots, eq(requisitions.supplierDepotId, supplierDepots.id))
+      .where(eq(purchaseOrders.companyId, cid()))
       .orderBy(desc(purchaseOrders.createdAt));
 
     const approverIds = Array.from(new Set(results.map(r => r.po.approvedById).filter(Boolean)));
@@ -1540,7 +1609,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined> {
-    const [purchaseOrder] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id));
+    const [purchaseOrder] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid())));
     
     // If purchase order exists, get the related requisition and depot information
     if (purchaseOrder) {
@@ -1560,29 +1629,43 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPurchaseOrderByNumber(poNumber: string): Promise<PurchaseOrder | undefined> {
-    const [purchaseOrder] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.poNumber, poNumber));
+    const [purchaseOrder] = await db.select().from(purchaseOrders).where(and(eq(purchaseOrders.poNumber, poNumber), eq(purchaseOrders.companyId, cid())));
     return purchaseOrder;
+  }
+
+  // PO numbers are unique across all companies, so collision checks look everywhere.
+  private async poNumberTaken(poNumber: string): Promise<boolean> {
+    const [row] = await db.select({ id: purchaseOrders.id }).from(purchaseOrders).where(eq(purchaseOrders.poNumber, poNumber)).limit(1);
+    return !!row;
   }
 
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
 
     // If no PO number provided, generate one automatically with retry for race conditions
+    // The linked requisition must belong to the active company.
+    if (!(await this.getRequisition(purchaseOrderData.requisitionId))) {
+      throw new NotInCompanyError('Requisition', purchaseOrderData.requisitionId);
+    }
+
     if (!poNumber) {
       const year = new Date().getFullYear();
+      const prefix = await numberPrefix();
       const maxAttempts = 5;
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const [{ max }] = await db.select({
           max: sql<string>`MAX(SUBSTRING(${purchaseOrders.poNumber} FROM '[0-9]+$')::integer)`
-        }).from(purchaseOrders).where(sql`${purchaseOrders.poNumber} LIKE ${'PO-' + year + '-%'}`);
+        }).from(purchaseOrders).where(and(
+          eq(purchaseOrders.companyId, cid()),
+          sql`${purchaseOrders.poNumber} LIKE ${prefix + 'PO-' + year + '-%'}`
+        ));
 
         const baseSequence = max ? parseInt(max) + 1 : 1;
         const sequence = baseSequence + attempt;
-        poNumber = `PO-${year}-${sequence.toString().padStart(5, '0')}`;
+        poNumber = `${prefix}PO-${year}-${sequence.toString().padStart(5, '0')}`;
 
-        const existingPO = await this.getPurchaseOrderByNumber(poNumber);
-        if (!existingPO) break;
+        if (!(await this.poNumberTaken(poNumber))) break;
 
         if (attempt === maxAttempts - 1) {
           throw new Error(`Unable to generate a unique PO number after ${maxAttempts} attempts. Please try again.`);
@@ -1590,8 +1673,7 @@ export class DatabaseStorage implements IStorage {
       }
     } else {
       // Check if manually-provided PO number already exists
-      const existingPO = await this.getPurchaseOrderByNumber(poNumber);
-      if (existingPO) {
+      if (await this.poNumberTaken(poNumber)) {
         throw new Error(`Purchase Order number ${poNumber} already exists. Please use a different PO number.`);
       }
     }
@@ -1599,7 +1681,8 @@ export class DatabaseStorage implements IStorage {
     const [newPurchaseOrder] = await db
       .insert(purchaseOrders)
       .values({
-        ...purchaseOrderData,
+        ...withoutCompany(purchaseOrderData),
+        companyId: cid(),
         poNumber,
       })
       .returning();
@@ -1611,10 +1694,10 @@ export class DatabaseStorage implements IStorage {
     const [updatedPurchaseOrder] = await db
       .update(purchaseOrders)
       .set({
-        ...purchaseOrderData,
+        ...withoutCompany(purchaseOrderData),
         updatedAt: new Date()
       })
-      .where(eq(purchaseOrders.id, id))
+      .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid())))
       .returning();
     return updatedPurchaseOrder;
   }
@@ -1667,7 +1750,7 @@ export class DatabaseStorage implements IStorage {
       // Delete the purchase order
       const result = await db
         .delete(purchaseOrders)
-        .where(eq(purchaseOrders.id, id))
+        .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.companyId, cid())))
         .returning();
 
       // If deletion was successful, revert the requisition status back to 'pending'
@@ -1678,7 +1761,7 @@ export class DatabaseStorage implements IStorage {
             status: 'pending',
             updatedAt: new Date()
           })
-          .where(eq(requisitions.id, purchaseOrder.requisitionId));
+          .where(and(eq(requisitions.id, purchaseOrder.requisitionId), eq(requisitions.companyId, cid())));
       }
 
       return result.length > 0;
@@ -1692,7 +1775,7 @@ export class DatabaseStorage implements IStorage {
     const [purchaseOrder] = await db
       .select()
       .from(purchaseOrders)
-      .where(eq(purchaseOrders.requisitionId, requisitionId));
+      .where(and(eq(purchaseOrders.requisitionId, requisitionId), eq(purchaseOrders.companyId, cid())));
     
     // If purchase order exists, get the related requisition and depot information
     if (purchaseOrder) {
@@ -1715,19 +1798,21 @@ export class DatabaseStorage implements IStorage {
   async createPurchaseOrderAuditTrail(auditTrail: InsertPurchaseOrderAuditTrail): Promise<PurchaseOrderAuditTrail> {
     const [newAuditTrail] = await db
       .insert(purchaseOrderAuditTrail)
-      .values(auditTrail)
+      .values({ ...withoutCompany(auditTrail), companyId: cid() })
       .returning();
     return newAuditTrail;
   }
 
   async getPurchaseOrderAuditTrail(poNumber?: string): Promise<PurchaseOrderAuditTrail[]> {
+    const inCompany = eq(purchaseOrderAuditTrail.companyId, cid());
     const query = db
       .select()
       .from(purchaseOrderAuditTrail)
+      .where(poNumber ? and(inCompany, eq(purchaseOrderAuditTrail.poNumber, poNumber)) : inCompany)
       .orderBy(desc(purchaseOrderAuditTrail.timestamp));
     
     if (poNumber) {
-      return query.where(eq(purchaseOrderAuditTrail.poNumber, poNumber));
+      return query;
     }
     
     return query.limit(100); // Return last 100 entries if no specific PO number
@@ -1743,6 +1828,7 @@ export class DatabaseStorage implements IStorage {
     .from(purchaseOrders)
     .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
     .innerJoin(projects, eq(requisitions.projectId, projects.id))
+    .where(eq(purchaseOrders.companyId, cid()))
     .groupBy(projects.id, projects.name)
     .orderBy(desc(sql`SUM(${purchaseOrders.totalAmount})`));
   }
@@ -1753,6 +1839,7 @@ export class DatabaseStorage implements IStorage {
       count: sql<number>`COUNT(*)`
     })
     .from(requisitions)
+    .where(eq(requisitions.companyId, cid()))
     .groupBy(requisitions.status);
   }
 
@@ -1766,6 +1853,7 @@ export class DatabaseStorage implements IStorage {
     .from(purchaseOrders)
     .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
     .innerJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
+    .where(eq(purchaseOrders.companyId, cid()))
     .groupBy(suppliers.id, suppliers.name)
     .orderBy(desc(sql`SUM(${purchaseOrders.totalAmount})`))
     .limit(limit);
@@ -1786,6 +1874,7 @@ export class DatabaseStorage implements IStorage {
       LEFT JOIN purchase_orders po ON po.requisition_id = r.id
         AND po.issue_date >= ${monthStart}
         AND po.issue_date <= ${monthEnd}
+      WHERE p.company_id = ${cid()}
       GROUP BY p.id, p.name
       HAVING COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) > 0
       ORDER BY total_spend DESC
@@ -1806,6 +1895,7 @@ export class DatabaseStorage implements IStorage {
       orderCount: sql<number>`COUNT(*)`
     })
     .from(purchaseOrders)
+    .where(eq(purchaseOrders.companyId, cid()))
     .groupBy(sql`TO_CHAR(${purchaseOrders.issueDate}, 'YYYY-MM')`)
     .orderBy(sql`TO_CHAR(${purchaseOrders.issueDate}, 'YYYY-MM')`);
   }
@@ -1819,7 +1909,7 @@ export class DatabaseStorage implements IStorage {
     })
     .from(requisitions)
     .innerJoin(users, eq(requisitions.requestedById, users.id))
-    .where(eq(requisitions.status, 'approved'))
+    .where(and(eq(requisitions.status, 'approved'), eq(requisitions.companyId, cid())))
     .groupBy(users.id, users.firstName, users.lastName)
     .orderBy(desc(sql`SUM(${requisitions.totalAmount})`));
   }
@@ -1829,7 +1919,7 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(notifications)
-      .where(eq(notifications.userId, userId))
+      .where(and(eq(notifications.userId, userId), eq(notifications.companyId, cid())))
       .orderBy(desc(notifications.createdAt))
       .limit(limit);
   }
@@ -1840,7 +1930,8 @@ export class DatabaseStorage implements IStorage {
       .from(notifications)
       .where(and(
         eq(notifications.userId, userId),
-        eq(notifications.isRead, false)
+        eq(notifications.isRead, false),
+        eq(notifications.companyId, cid())
       ));
     
     return result[0]?.count || 0;
@@ -1849,7 +1940,7 @@ export class DatabaseStorage implements IStorage {
   async createNotification(notificationData: InsertNotification): Promise<Notification> {
     const [notification] = await db
       .insert(notifications)
-      .values(notificationData)
+      .values({ ...withoutCompany(notificationData), companyId: cid() })
       .returning();
     
     // Broadcast real-time update for notification creation
@@ -1877,7 +1968,8 @@ export class DatabaseStorage implements IStorage {
       })
       .where(and(
         eq(notifications.id, notificationId),
-        eq(notifications.userId, userId)
+        eq(notifications.userId, userId),
+        eq(notifications.companyId, cid())
       ))
       .returning();
     
@@ -1893,7 +1985,8 @@ export class DatabaseStorage implements IStorage {
       })
       .where(and(
         eq(notifications.userId, userId),
-        eq(notifications.isRead, false)
+        eq(notifications.isRead, false),
+        eq(notifications.companyId, cid())
       ))
       .returning();
     
@@ -1905,7 +1998,8 @@ export class DatabaseStorage implements IStorage {
       .delete(notifications)
       .where(and(
         eq(notifications.id, notificationId),
-        eq(notifications.userId, userId)
+        eq(notifications.userId, userId),
+        eq(notifications.companyId, cid())
       ))
       .returning();
     
@@ -1914,18 +2008,18 @@ export class DatabaseStorage implements IStorage {
 
   // Subcontractor operations
   async getSubcontractors(): Promise<Subcontractor[]> {
-    return await db.select().from(subcontractors).orderBy(subcontractors.name);
+    return await db.select().from(subcontractors).where(eq(subcontractors.companyId, cid())).orderBy(subcontractors.name);
   }
 
   async getSubcontractor(id: number): Promise<Subcontractor | undefined> {
-    const [subcontractor] = await db.select().from(subcontractors).where(eq(subcontractors.id, id));
+    const [subcontractor] = await db.select().from(subcontractors).where(and(eq(subcontractors.id, id), eq(subcontractors.companyId, cid())));
     return subcontractor || undefined;
   }
 
   async createSubcontractor(subcontractorData: InsertSubcontractor): Promise<Subcontractor> {
     const [subcontractor] = await db
       .insert(subcontractors)
-      .values(subcontractorData)
+      .values({ ...withoutCompany(subcontractorData), companyId: cid() })
       .returning();
     return subcontractor;
   }
@@ -1933,14 +2027,14 @@ export class DatabaseStorage implements IStorage {
   async updateSubcontractor(id: number, subcontractorData: Partial<InsertSubcontractor>): Promise<Subcontractor | undefined> {
     const [subcontractor] = await db
       .update(subcontractors)
-      .set({ ...subcontractorData, updatedAt: new Date() })
-      .where(eq(subcontractors.id, id))
+      .set({ ...withoutCompany(subcontractorData), updatedAt: new Date() })
+      .where(and(eq(subcontractors.id, id), eq(subcontractors.companyId, cid())))
       .returning();
     return subcontractor || undefined;
   }
 
   async deleteSubcontractor(id: number): Promise<boolean> {
-    const result = await db.delete(subcontractors).where(eq(subcontractors.id, id)).returning();
+    const result = await db.delete(subcontractors).where(and(eq(subcontractors.id, id), eq(subcontractors.companyId, cid()))).returning();
     return result.length > 0;
   }
 
@@ -1949,11 +2043,14 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(subcontractorCertifications)
-      .where(eq(subcontractorCertifications.subcontractorId, subcontractorId))
+      .where(and(eq(subcontractorCertifications.subcontractorId, subcontractorId), inArray(subcontractorCertifications.subcontractorId, companySubcontractorIds())))
       .orderBy(subcontractorCertifications.expiryDate);
   }
 
   async createSubcontractorCertification(certificationData: InsertSubcontractorCertification): Promise<SubcontractorCertification> {
+    if (!(await this.getSubcontractor(certificationData.subcontractorId))) {
+      throw new NotInCompanyError('Subcontractor', certificationData.subcontractorId);
+    }
     const [certification] = await db
       .insert(subcontractorCertifications)
       .values(certificationData)
@@ -1964,14 +2061,14 @@ export class DatabaseStorage implements IStorage {
   async updateSubcontractorCertification(id: number, certificationData: Partial<InsertSubcontractorCertification>): Promise<SubcontractorCertification | undefined> {
     const [certification] = await db
       .update(subcontractorCertifications)
-      .set({ ...certificationData, updatedAt: new Date() })
-      .where(eq(subcontractorCertifications.id, id))
+      .set({ ...certificationData, subcontractorId: undefined, updatedAt: new Date() })
+      .where(and(eq(subcontractorCertifications.id, id), inArray(subcontractorCertifications.subcontractorId, companySubcontractorIds())))
       .returning();
     return certification || undefined;
   }
 
   async deleteSubcontractorCertification(id: number): Promise<boolean> {
-    const result = await db.delete(subcontractorCertifications).where(eq(subcontractorCertifications.id, id)).returning();
+    const result = await db.delete(subcontractorCertifications).where(and(eq(subcontractorCertifications.id, id), inArray(subcontractorCertifications.subcontractorId, companySubcontractorIds()))).returning();
     return result.length > 0;
   }
 
@@ -2010,7 +2107,7 @@ export class DatabaseStorage implements IStorage {
   } = {}): Promise<any[]> {
     const { limit = 100, status, emailType } = options;
     
-    const conditions = [];
+    const conditions = [eq(emailQueue.companyId, cid())];
     if (status) {
       conditions.push(eq(emailQueue.status, status as any));
     }
@@ -2033,7 +2130,7 @@ export class DatabaseStorage implements IStorage {
   // Get email logs by type
   async getEmailLogsByType(emailType: string, limit: number = 100): Promise<EmailLog[]> {
     return await db.select().from(emailLogs)
-      .where(eq(emailLogs.emailType, emailType))
+      .where(and(eq(emailLogs.emailType, emailType), eq(emailLogs.companyId, cid())))
       .orderBy(desc(emailLogs.sentAt))
       .limit(limit);
   }
@@ -2043,7 +2140,8 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(emailLogs)
       .where(and(
         eq(emailLogs.emailType, emailType),
-        eq(emailLogs.entityId, entityId)
+        eq(emailLogs.entityId, entityId),
+        eq(emailLogs.companyId, cid())
       ))
       .orderBy(desc(emailLogs.sentAt));
   }
@@ -2051,6 +2149,10 @@ export class DatabaseStorage implements IStorage {
   // Delete email queue item
   async deleteEmailQueueItem(id: number): Promise<boolean> {
     try {
+      const [item] = await db.select({ id: emailQueue.id }).from(emailQueue)
+        .where(and(eq(emailQueue.id, id), eq(emailQueue.companyId, cid())));
+      if (!item) return false;
+
       // First, update any email logs that reference this queue item to set queueId to null
       await db.update(emailLogs)
         .set({ queueId: null })
@@ -2068,11 +2170,13 @@ export class DatabaseStorage implements IStorage {
   // Project preferred suppliers operations
   async getProjectPreferredSuppliers(projectId: number): Promise<ProjectPreferredSuppliers[]> {
     return await db.select().from(projectPreferredSuppliers)
-      .where(eq(projectPreferredSuppliers.projectId, projectId))
+      .where(and(eq(projectPreferredSuppliers.projectId, projectId), inArray(projectPreferredSuppliers.projectId, companyProjectIds())))
       .orderBy(desc(projectPreferredSuppliers.createdAt));
   }
 
   async addProjectPreferredSupplier(data: InsertProjectPreferredSuppliers): Promise<ProjectPreferredSuppliers> {
+    if (!(await this.getProject(data.projectId))) throw new NotInCompanyError('Project', data.projectId);
+    if (!(await this.getSupplier(data.supplierId))) throw new NotInCompanyError('Supplier', data.supplierId);
     const [result] = await db.insert(projectPreferredSuppliers).values(data).returning();
     return result;
   }
@@ -2080,15 +2184,15 @@ export class DatabaseStorage implements IStorage {
   async updateProjectPreferredSupplier(id: number, data: Partial<InsertProjectPreferredSuppliers>): Promise<ProjectPreferredSuppliers | undefined> {
     const [result] = await db
       .update(projectPreferredSuppliers)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(projectPreferredSuppliers.id, id))
+      .set({ isEnabled: data.isEnabled, updatedAt: new Date() })
+      .where(and(eq(projectPreferredSuppliers.id, id), inArray(projectPreferredSuppliers.projectId, companyProjectIds())))
       .returning();
     return result;
   }
 
   async removeProjectPreferredSupplier(id: number): Promise<boolean> {
     try {
-      await db.delete(projectPreferredSuppliers).where(eq(projectPreferredSuppliers.id, id));
+      await db.delete(projectPreferredSuppliers).where(and(eq(projectPreferredSuppliers.id, id), inArray(projectPreferredSuppliers.projectId, companyProjectIds())));
       return true;
     } catch (error) {
       console.error("Error deleting project preferred supplier:", error);
@@ -2108,7 +2212,7 @@ export class DatabaseStorage implements IStorage {
     })
     .from(projectPreferredSuppliers)
     .innerJoin(suppliers, eq(suppliers.id, projectPreferredSuppliers.supplierId))
-    .where(eq(projectPreferredSuppliers.projectId, projectId))
+    .where(and(eq(projectPreferredSuppliers.projectId, projectId), eq(suppliers.companyId, cid())))
     .orderBy(desc(projectPreferredSuppliers.createdAt));
   }
 
@@ -2143,12 +2247,11 @@ export class DatabaseStorage implements IStorage {
       .from(supplierAuditTrail)
       .innerJoin(users, eq(users.id, supplierAuditTrail.userId))
       .innerJoin(suppliers, eq(suppliers.id, supplierAuditTrail.supplierId))
+      .where(supplierId
+        ? and(eq(suppliers.companyId, cid()), eq(supplierAuditTrail.supplierId, supplierId))
+        : eq(suppliers.companyId, cid()))
       .orderBy(desc(supplierAuditTrail.timestamp))
       .limit(limit);
-
-    if (supplierId) {
-      return await query.where(eq(supplierAuditTrail.supplierId, supplierId));
-    }
 
     return await query;
   }
@@ -2221,15 +2324,13 @@ export class DatabaseStorage implements IStorage {
 
   async getEmailTrackingEvents(emailLogId?: number, limit: number = 100): Promise<EmailTracking[]> {
     try {
-      const baseQuery = db
+      const inCompany = inArray(emailTracking.emailLogId, companyEmailLogIds());
+      const result = await db
         .select()
         .from(emailTracking)
+        .where(emailLogId ? and(inCompany, eq(emailTracking.emailLogId, emailLogId)) : inCompany)
         .orderBy(desc(emailTracking.timestamp))
         .limit(limit);
-      
-      const result = emailLogId
-        ? await baseQuery.where(eq(emailTracking.emailLogId, emailLogId))
-        : await baseQuery;
       
       return result;
     } catch (error) {
@@ -2248,22 +2349,19 @@ export class DatabaseStorage implements IStorage {
     try {
       // Build base query for emails
       const emailWhereClause = (entityType && entityId)
-        ? and(eq(emailLogs.emailType, entityType), eq(emailLogs.entityId, entityId))
-        : undefined;
+        ? and(eq(emailLogs.companyId, cid()), eq(emailLogs.emailType, entityType), eq(emailLogs.entityId, entityId))
+        : eq(emailLogs.companyId, cid());
       
-      const [emailCount] = emailWhereClause
-        ? await db.select({ count: count() }).from(emailLogs).where(emailWhereClause)
-        : await db.select({ count: count() }).from(emailLogs);
+      const [emailCount] = await db.select({ count: count() }).from(emailLogs).where(emailWhereClause);
       const totalEmails = emailCount.count;
       
       // Build query for tracking events
+      const trackingInCompany = inArray(emailTracking.emailLogId, companyEmailLogIds());
       const trackingWhereClause = (entityType && entityId)
-        ? and(eq(emailTracking.entityType, entityType), eq(emailTracking.entityId, entityId))
-        : undefined;
+        ? and(trackingInCompany, eq(emailTracking.entityType, entityType), eq(emailTracking.entityId, entityId))
+        : trackingInCompany;
       
-      const trackingCounts = trackingWhereClause
-        ? await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).where(trackingWhereClause).groupBy(emailTracking.eventType)
-        : await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).groupBy(emailTracking.eventType);
+      const trackingCounts = await db.select({ eventType: emailTracking.eventType, count: count() }).from(emailTracking).where(trackingWhereClause).groupBy(emailTracking.eventType);
       
       const totalOpens = trackingCounts.find(t => t.eventType === 'opened')?.count || 0;
       const totalDownloads = trackingCounts.find(t => t.eventType === 'pdf_downloaded')?.count || 0;
@@ -2338,6 +2436,7 @@ export class DatabaseStorage implements IStorage {
         })
         .from(employees)
         .leftJoin(jobRoles, eq(employees.jobRoleId, jobRoles.id))
+        .where(eq(employees.companyId, cid()))
         .orderBy(employees.lastName, employees.firstName);
       return result as EmployeeWithDetails[];
     } catch (error) {
@@ -2363,7 +2462,7 @@ export class DatabaseStorage implements IStorage {
         })
         .from(employees)
         .leftJoin(jobRoles, eq(employees.jobRoleId, jobRoles.id))
-        .where(eq(employees.id, id));
+        .where(and(eq(employees.id, id), eq(employees.companyId, cid())));
       return employee as EmployeeWithDetails | undefined;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
@@ -2373,7 +2472,7 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployee(employeeData: InsertEmployee): Promise<Employee> {
     try {
-      const [employee] = await db.insert(employees).values(employeeData).returning();
+      const [employee] = await db.insert(employees).values({ ...withoutCompany(employeeData), companyId: cid() }).returning();
       return employee;
     } catch (error) {
       await ErrorLogger.logDatabaseError('createEmployee', error instanceof Error ? error : new Error(String(error)), undefined, undefined, employeeData);
@@ -2385,8 +2484,8 @@ export class DatabaseStorage implements IStorage {
     try {
       const [employee] = await db
         .update(employees)
-        .set({ ...employeeData, updatedAt: new Date() })
-        .where(eq(employees.id, id))
+        .set({ ...withoutCompany(employeeData), updatedAt: new Date() })
+        .where(and(eq(employees.id, id), eq(employees.companyId, cid())))
         .returning();
       return employee;
     } catch (error) {
@@ -2397,8 +2496,9 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployee(id: number): Promise<boolean> {
     try {
+      if (!(await this.getEmployee(id))) return false;
       await db.delete(employeeCertifications).where(eq(employeeCertifications.employeeId, id));
-      await db.delete(employees).where(eq(employees.id, id));
+      await db.delete(employees).where(and(eq(employees.id, id), eq(employees.companyId, cid())));
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployee', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
@@ -2476,6 +2576,16 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCertificationType(id: number): Promise<boolean> {
     try {
+      // Certification types are shared by all companies: refuse to delete one another company still uses.
+      const [usedElsewhere] = await db.select({ id: employeeCertifications.id })
+        .from(employeeCertifications)
+        .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .where(and(eq(employeeCertifications.certificationTypeId, id), sql`${employees.companyId} <> ${cid()}`))
+        .limit(1);
+      if (usedElsewhere) {
+        throw new Error('This certification type is used by another company and cannot be deleted');
+      }
+
       // First delete all employee certifications with this type (cascade delete)
       await db.delete(employeeCertifications).where(eq(employeeCertifications.certificationTypeId, id));
       
@@ -2494,7 +2604,7 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(employeeCertifications)
         .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-        .where(eq(employeeCertifications.certificationTypeId, certificationTypeId));
+        .where(and(eq(employeeCertifications.certificationTypeId, certificationTypeId), eq(employees.companyId, cid())));
       
       return results.map(row => ({
         ...row.employee_certifications,
@@ -2508,7 +2618,7 @@ export class DatabaseStorage implements IStorage {
 
   async getEmployeeCertifications(employeeId: number): Promise<EmployeeCertification[]> {
     try {
-      return await db.select().from(employeeCertifications).where(eq(employeeCertifications.employeeId, employeeId));
+      return await db.select().from(employeeCertifications).where(and(eq(employeeCertifications.employeeId, employeeId), inArray(employeeCertifications.employeeId, companyEmployeeIds())));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmployeeCertifications', error instanceof Error ? error : new Error(String(error)), undefined, String(employeeId));
       throw error;
@@ -2520,8 +2630,9 @@ export class DatabaseStorage implements IStorage {
       const results = await db
         .select()
         .from(employeeCertifications)
-        .leftJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id));
+        .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+        .leftJoin(certificationTypes, eq(employeeCertifications.certificationTypeId, certificationTypes.id))
+        .where(eq(employees.companyId, cid()));
 
       return results.map(row => ({
         ...row.employee_certifications,
@@ -2545,6 +2656,7 @@ export class DatabaseStorage implements IStorage {
         .where(
           and(
             eq(employees.status, 'active'),
+            eq(employees.companyId, cid()),
             sql`${employeeCertifications.expiryDate} = (
               SELECT MAX(ec2.expiry_date)
               FROM employee_certifications ec2
@@ -2567,6 +2679,9 @@ export class DatabaseStorage implements IStorage {
 
   async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
     try {
+      if (!(await this.getEmployee(certificationData.employeeId))) {
+        throw new NotInCompanyError('Employee', certificationData.employeeId);
+      }
       // Check for existing cert with same employeeId + certificationTypeId — order newest first so we update the most-recent record
       const existing = await db
         .select({ id: employeeCertifications.id })
@@ -2605,8 +2720,8 @@ export class DatabaseStorage implements IStorage {
     try {
       const [certification] = await db
         .update(employeeCertifications)
-        .set({ ...certificationData, updatedAt: new Date() })
-        .where(eq(employeeCertifications.id, id))
+        .set({ ...certificationData, employeeId: undefined, updatedAt: new Date() })
+        .where(and(eq(employeeCertifications.id, id), inArray(employeeCertifications.employeeId, companyEmployeeIds())))
         .returning();
       return certification;
     } catch (error) {
@@ -2617,7 +2732,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployeeCertification(id: number): Promise<boolean> {
     try {
-      await db.delete(employeeCertifications).where(eq(employeeCertifications.id, id));
+      await db.delete(employeeCertifications).where(and(eq(employeeCertifications.id, id), inArray(employeeCertifications.employeeId, companyEmployeeIds())));
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteEmployeeCertification', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
@@ -2628,7 +2743,7 @@ export class DatabaseStorage implements IStorage {
   // Emergency PO operations
   async getEmergencyPos(): Promise<EmergencyPo[]> {
     try {
-      return await db.select().from(emergencyPos).orderBy(desc(emergencyPos.createdAt));
+      return await db.select().from(emergencyPos).where(eq(emergencyPos.companyId, cid())).orderBy(desc(emergencyPos.createdAt));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPos', error instanceof Error ? error : new Error(String(error)));
       throw error;
@@ -2637,7 +2752,7 @@ export class DatabaseStorage implements IStorage {
 
   async getEmergencyPo(id: number): Promise<EmergencyPo | undefined> {
     try {
-      const [epo] = await db.select().from(emergencyPos).where(eq(emergencyPos.id, id));
+      const [epo] = await db.select().from(emergencyPos).where(and(eq(emergencyPos.id, id), eq(emergencyPos.companyId, cid())));
       return epo;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, String(id));
@@ -2647,7 +2762,7 @@ export class DatabaseStorage implements IStorage {
 
   async getEmergencyPoByNumber(epoNumber: string): Promise<EmergencyPo | undefined> {
     try {
-      const [epo] = await db.select().from(emergencyPos).where(eq(emergencyPos.epoNumber, epoNumber));
+      const [epo] = await db.select().from(emergencyPos).where(and(eq(emergencyPos.epoNumber, epoNumber), eq(emergencyPos.companyId, cid())));
       return epo;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPoByNumber', error instanceof Error ? error : new Error(String(error)), undefined, epoNumber);
@@ -2657,8 +2772,10 @@ export class DatabaseStorage implements IStorage {
 
   async createEmergencyPo(epoData: InsertEmergencyPo): Promise<EmergencyPo> {
     try {
+      if (!(await this.getProject(epoData.projectId))) throw new NotInCompanyError('Project', epoData.projectId);
+      if (!(await this.getSupplier(epoData.supplierId))) throw new NotInCompanyError('Supplier', epoData.supplierId);
       const epoNumber = await this.generateEmergencyPoNumber();
-      const [epo] = await db.insert(emergencyPos).values({ ...epoData, epoNumber }).returning();
+      const [epo] = await db.insert(emergencyPos).values({ ...withoutCompany(epoData), companyId: cid(), epoNumber }).returning();
       return epo;
     } catch (error) {
       await ErrorLogger.logDatabaseError('createEmergencyPo', error instanceof Error ? error : new Error(String(error)), undefined, undefined, epoData);
@@ -2670,8 +2787,8 @@ export class DatabaseStorage implements IStorage {
     try {
       const [epo] = await db
         .update(emergencyPos)
-        .set({ ...epoData, updatedAt: new Date() })
-        .where(eq(emergencyPos.id, id))
+        .set({ ...withoutCompany(epoData), updatedAt: new Date() })
+        .where(and(eq(emergencyPos.id, id), eq(emergencyPos.companyId, cid())))
         .returning();
       return epo;
     } catch (error) {
@@ -2696,6 +2813,7 @@ export class DatabaseStorage implements IStorage {
         .where(
           and(
             eq(emergencyPos.createdById, userId),
+            eq(emergencyPos.companyId, cid()),
             gte(emergencyPos.createdAt, weekStart)
           )
         );
@@ -2722,7 +2840,7 @@ export class DatabaseStorage implements IStorage {
           count: count() 
         })
         .from(emergencyPos)
-        .where(gte(emergencyPos.createdAt, weekStart))
+        .where(and(gte(emergencyPos.createdAt, weekStart), eq(emergencyPos.companyId, cid())))
         .groupBy(emergencyPos.createdById);
       
       return result.map(r => ({ userId: r.userId ?? '', count: r.count }));
@@ -2734,10 +2852,11 @@ export class DatabaseStorage implements IStorage {
 
   async generateEmergencyPoNumber(): Promise<string> {
     try {
-      // Format: CCE-EPO-DDMMYY-XXX
+      // Format: <COMPANY CODE>-EPO-DDMMYY-XXX (e.g. CCE-EPO-281026-001)
       const today = new Date();
       const dateStr = format(today, 'ddMMyy');
-      const prefix = `CCE-EPO-${dateStr}`;
+      const company = await getCompany(cid());
+      const prefix = `${company?.code ?? 'CCE'}-EPO-${dateStr}`;
 
       // Get the highest sequence number for today
       const todayStart = new Date(today);
@@ -2750,6 +2869,7 @@ export class DatabaseStorage implements IStorage {
         .from(emergencyPos)
         .where(
           and(
+            eq(emergencyPos.companyId, cid()),
             gte(emergencyPos.createdAt, todayStart),
             lte(emergencyPos.createdAt, todayEnd)
           )
@@ -2784,7 +2904,7 @@ export class DatabaseStorage implements IStorage {
       return await db
         .select()
         .from(emergencyPos)
-        .where(eq(emergencyPos.reconciledInQuickbooks, false))
+        .where(and(eq(emergencyPos.reconciledInQuickbooks, false), eq(emergencyPos.companyId, cid())))
         .orderBy(desc(emergencyPos.createdAt));
     } catch (error) {
       await ErrorLogger.logDatabaseError('getEmergencyPosAwaitingReconciliation', error instanceof Error ? error : new Error(String(error)));
@@ -2795,7 +2915,7 @@ export class DatabaseStorage implements IStorage {
   // Vehicle operations for Fleet Management
   async getVehicles(): Promise<Vehicle[]> {
     try {
-      return await db.select().from(vehicles).orderBy(vehicles.registration);
+      return await db.select().from(vehicles).where(eq(vehicles.companyId, cid())).orderBy(vehicles.registration);
     } catch (error) {
       await ErrorLogger.logDatabaseError('getVehicles', error instanceof Error ? error : new Error(String(error)));
       throw error;
@@ -2804,7 +2924,7 @@ export class DatabaseStorage implements IStorage {
 
   async getVehicle(id: number): Promise<Vehicle | undefined> {
     try {
-      const [vehicle] = await db.select().from(vehicles).where(eq(vehicles.id, id));
+      const [vehicle] = await db.select().from(vehicles).where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())));
       return vehicle;
     } catch (error) {
       await ErrorLogger.logDatabaseError('getVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
@@ -2814,7 +2934,7 @@ export class DatabaseStorage implements IStorage {
 
   async createVehicle(vehicle: InsertVehicle): Promise<Vehicle> {
     try {
-      const [newVehicle] = await db.insert(vehicles).values(vehicle).returning();
+      const [newVehicle] = await db.insert(vehicles).values({ ...withoutCompany(vehicle), companyId: cid() }).returning();
       return newVehicle;
     } catch (error) {
       await ErrorLogger.logDatabaseError('createVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { vehicle });
@@ -2826,8 +2946,8 @@ export class DatabaseStorage implements IStorage {
     try {
       const [updatedVehicle] = await db
         .update(vehicles)
-        .set({ ...vehicle, updatedAt: new Date() })
-        .where(eq(vehicles.id, id))
+        .set({ ...withoutCompany(vehicle), updatedAt: new Date() })
+        .where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())))
         .returning();
       return updatedVehicle;
     } catch (error) {
@@ -2838,7 +2958,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteVehicle(id: number): Promise<boolean> {
     try {
-      await db.delete(vehicles).where(eq(vehicles.id, id));
+      await db.delete(vehicles).where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())));
       return true;
     } catch (error) {
       await ErrorLogger.logDatabaseError('deleteVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
@@ -2860,7 +2980,7 @@ export class DatabaseStorage implements IStorage {
       const limit = options?.limit || 50;
       const offset = options?.offset || 0;
       
-      const conditions = [];
+      const conditions = [eq(systemLogs.companyId, cid())];
       
       if (options?.userId) {
         conditions.push(eq(systemLogs.userId, options.userId));
@@ -2904,7 +3024,7 @@ export class DatabaseStorage implements IStorage {
 
   async createSystemLog(log: InsertSystemLog): Promise<SystemLog> {
     try {
-      const [newLog] = await db.insert(systemLogs).values(log).returning();
+      const [newLog] = await db.insert(systemLogs).values({ ...withoutCompany(log), companyId: maybeCompanyId() ?? null }).returning();
       return newLog;
     } catch (error) {
       await ErrorLogger.logDatabaseError('createSystemLog', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { log });
@@ -2914,29 +3034,29 @@ export class DatabaseStorage implements IStorage {
 
   // Compliance - Insurance Documents
   async getInsuranceDocuments(): Promise<InsuranceDocument[]> {
-    return db.select().from(insuranceDocuments).orderBy(insuranceDocuments.expiryDate);
+    return db.select().from(insuranceDocuments).where(eq(insuranceDocuments.companyId, cid())).orderBy(insuranceDocuments.expiryDate);
   }
 
   async getInsuranceDocumentById(id: number): Promise<InsuranceDocument | undefined> {
-    const [doc] = await db.select().from(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+    const [doc] = await db.select().from(insuranceDocuments).where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())));
     return doc;
   }
 
   async createInsuranceDocument(doc: InsertInsuranceDocument): Promise<InsuranceDocument> {
-    const [created] = await db.insert(insuranceDocuments).values(doc).returning();
+    const [created] = await db.insert(insuranceDocuments).values({ ...withoutCompany(doc), companyId: cid() }).returning();
     return created;
   }
 
   async updateInsuranceDocument(id: number, doc: Partial<InsertInsuranceDocument>): Promise<InsuranceDocument> {
     const [updated] = await db.update(insuranceDocuments)
-      .set({ ...doc, updatedAt: new Date() })
-      .where(eq(insuranceDocuments.id, id))
+      .set({ ...withoutCompany(doc), updatedAt: new Date() })
+      .where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())))
       .returning();
     return updated;
   }
 
   async deleteInsuranceDocument(id: number): Promise<void> {
-    await db.delete(insuranceDocuments).where(eq(insuranceDocuments.id, id));
+    await db.delete(insuranceDocuments).where(and(eq(insuranceDocuments.id, id), eq(insuranceDocuments.companyId, cid())));
   }
 
   async getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]> {
@@ -2945,9 +3065,10 @@ export class DatabaseStorage implements IStorage {
     const future = new Date(today);
     future.setDate(future.getDate() + daysAhead);
     return db.select().from(insuranceDocuments)
-      .where(
+      .where(and(
+        eq(insuranceDocuments.companyId, cid()),
         lte(insuranceDocuments.expiryDate, future.toISOString().split('T')[0])
-      )
+      ))
       .orderBy(insuranceDocuments.expiryDate);
   }
 
@@ -2957,28 +3078,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getUsersByRole(role: string): Promise<User[]> {
-    return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
+    return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true), inArray(users.id, companyUserIds())));
   }
 
   async getAppSetting<T = unknown>(key: string): Promise<T | undefined> {
-    const [row] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+    const [row] = await db.select().from(appSettings).where(and(eq(appSettings.companyId, cid()), eq(appSettings.key, key)));
     return row?.value as T | undefined;
   }
 
   async setAppSetting(key: string, value: unknown, updatedBy?: string): Promise<void> {
     await db.insert(appSettings)
-      .values({ key, value, updatedBy: updatedBy ?? null })
-      .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedBy: updatedBy ?? null, updatedAt: new Date() } });
+      .values({ companyId: cid(), key, value, updatedBy: updatedBy ?? null })
+      .onConflictDoUpdate({ target: [appSettings.companyId, appSettings.key], set: { value, updatedBy: updatedBy ?? null, updatedAt: new Date() } });
   }
 
   // QuickBooks token persistence
   async saveQuickBooksTokens(tokens: QuickBooksTokenInput): Promise<{ id: number }[]> {
-    // Only one active QuickBooks connection is supported; replace any existing tokens
-    await db.delete(quickbooksTokens);
+    // One QuickBooks connection per company; replace this company's existing tokens
+    await db.delete(quickbooksTokens).where(eq(quickbooksTokens.companyId, cid()));
 
     const inserted = await db
       .insert(quickbooksTokens)
       .values({
+        companyId: cid(),
         accessToken: tokens.access_token,
         refreshToken: tokens.refresh_token,
         realmId: tokens.realmId,
@@ -3000,7 +3122,7 @@ export class DatabaseStorage implements IStorage {
         expiresAt: tokens.expires_at,
         updatedAt: new Date(),
       })
-      .where(eq(quickbooksTokens.realmId, tokens.realmId));
+      .where(and(eq(quickbooksTokens.realmId, tokens.realmId), eq(quickbooksTokens.companyId, cid())));
   }
 }
 

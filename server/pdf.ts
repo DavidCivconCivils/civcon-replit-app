@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import { User, Project, Supplier, Requisition, RequisitionItem, PurchaseOrder } from '@shared/schema';
 import fs from 'fs';
 import path from 'path';
+import { getCurrentCompany } from './companies';
 
 type RequisitionData = {
   requisition: Requisition;
@@ -23,35 +24,72 @@ type PurchaseOrderData = {
   user?: User; // Optional user for requested by field
 };
 
-// Cache logo data globally for performance - load once, reuse everywhere
-let cachedLogoData: string | null = null;
-let logoLoadAttempted = false;
+// Company details printed on documents. Defaults match the original company.
+type PdfBranding = {
+  name: string;
+  addressLines: string[];
+  phone: string | null;
+  email: string | null;
+  accountsEmail: string | null;
+  termsUrl: string | null;
+  logoFile: string | null;
+};
 
-function loadLogoOnce(): string | null {
-  if (logoLoadAttempted) {
-    return cachedLogoData;
+const DEFAULT_BRANDING: PdfBranding = {
+  name: 'Civcon Civil Engineering Ltd',
+  addressLines: ['113 Brigshaw Drive', 'Allerton Bywater, WF10 2HS'],
+  phone: '0800 002 5147',
+  email: 'info@civconcivils.co.uk',
+  accountsEmail: 'accounts.payable@civconcivils.co.uk',
+  termsUrl: 'https://civconcivils.co.uk/wp-content/uploads/2025/02/Purchase-Order-Terms-and-Conditions.pdf',
+  logoFile: 'Civcon Logo.png',
+};
+
+async function loadBranding(): Promise<PdfBranding> {
+  const company = await getCurrentCompany();
+  if (!company) return DEFAULT_BRANDING;
+  return {
+    name: company.name,
+    addressLines: (company.address ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 2),
+    phone: company.phone,
+    email: company.email,
+    accountsEmail: company.accountsEmail,
+    termsUrl: company.termsUrl,
+    logoFile: company.logoFile,
+  };
+}
+
+// Cache logo data per file for performance - load once, reuse everywhere
+const logoCache = new Map<string, string | null>();
+
+function loadLogoOnce(logoFile: string | null): string | null {
+  if (!logoFile) return null;
+  // Only plain file names under ./public are allowed (no directory traversal).
+  const fileName = path.basename(logoFile);
+  if (logoCache.has(fileName)) {
+    return logoCache.get(fileName) ?? null;
   }
 
-  logoLoadAttempted = true;
-  
+  let logo: string | null = null;
   try {
     const pngLogoPaths = [
-      path.resolve('./public/Civcon Logo.png'),
-      path.resolve('./public/assets/Civcon Logo.png')
+      path.resolve('./public', fileName),
+      path.resolve('./public/assets', fileName)
     ];
 
     for (const logoPath of pngLogoPaths) {
       if (fs.existsSync(logoPath)) {
         const logoData = fs.readFileSync(logoPath, { encoding: 'base64' });
-        cachedLogoData = `data:image/png;base64,${logoData}`;
-        return cachedLogoData;
+        logo = `data:image/png;base64,${logoData}`;
+        break;
       }
     }
   } catch (error) {
     console.error('Error loading logo:', error);
   }
 
-  return null;
+  logoCache.set(fileName, logo);
+  return logo;
 }
 
 export async function generatePDF(
@@ -62,7 +100,8 @@ export async function generatePDF(
   
   // Load logo once and cache it for all pages
   const logoStart = Date.now();
-  const logoData = loadLogoOnce();
+  const branding = await loadBranding();
+  const logoData = loadLogoOnce(branding.logoFile);
   console.log(`[PDF PERF] Logo load: ${Date.now() - logoStart}ms`);
 
   // Create PDF with compression options and proper page management
@@ -163,6 +202,20 @@ export async function generatePDF(
     return y;
   };
 
+  // Styled company name, used when the company has no logo image
+  const addTextLogo = () => {
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(26, 82, 118); // Civcon blue
+    const nameLines = doc.splitTextToSize(branding.name.toUpperCase(), 50).slice(0, 2);
+    doc.text(nameLines, 145, 16);
+
+    // Add a decorative line under the text
+    doc.setDrawColor(26, 82, 118);
+    doc.setLineWidth(0.5);
+    doc.line(145, 26, 185, 26);
+  };
+
   // Helper function to add header (logo and address) for any page - OPTIMIZED
   const addPageHeader = () => {
     try {
@@ -170,48 +223,30 @@ export async function generatePDF(
         // Use cached logo data - no file I/O!
         doc.addImage(logoData, 'PNG', 145, 8, 40, 16);
       } else {
-        // Fallback to styled company name
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(26, 82, 118); // Civcon blue
-        doc.text('CIVCON', 145, 16);
-        doc.setFontSize(12);
-        doc.text('CIVIL ENGINEERING', 145, 24);
-        
-        // Add a decorative line under the text
-        doc.setDrawColor(26, 82, 118);
-        doc.setLineWidth(0.5);
-        doc.line(145, 26, 185, 26);
+        addTextLogo();
       }
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
-      // Fallback to styled company name
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(26, 82, 118); // Civcon blue
-      doc.text('CIVCON', 145, 16);
-      doc.setFontSize(12);
-      doc.text('CIVIL ENGINEERING', 145, 24);
-      
-      // Add a decorative line under the text
-      doc.setDrawColor(26, 82, 118);
-      doc.setLineWidth(0.5);
-      doc.line(145, 26, 185, 26);
+      addTextLogo();
     }
 
     // Add gap between logo and address
     doc.setFillColor(26, 82, 118); // Civcon blue background
     doc.rect(145, 32, 50, 22, 'F');
 
-    // Add Civcon's address with white text on blue background
+    // Add the company's address with white text on blue background
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(255, 255, 255); // White text
-    doc.text('Civcon Civil Engineering Ltd', 147, 36);
-    doc.text('113 Brigshaw Drive', 147, 40);
-    doc.text('Allerton Bywater, WF10 2HS', 147, 44);
-    doc.text('Tel: 0800 002 5147', 147, 48);
-    doc.text('info@civconcivils.co.uk', 147, 52);
+    const headerLines = [
+      branding.name,
+      ...branding.addressLines,
+      branding.phone ? `Tel: ${branding.phone}` : null,
+      branding.email,
+    ].filter((line): line is string => !!line).slice(0, 5);
+    headerLines.forEach((line, i) => {
+      doc.text(doc.splitTextToSize(line, 47)[0], 147, 36 + i * 4);
+    });
     doc.setTextColor(0, 0, 0); // Reset to black
   };
 
@@ -615,7 +650,9 @@ export async function generatePDF(
   if (type === 'purchaseOrder') {
 
     // Invoice submission instructions with proper sizing and text wrapping
-    const instructionsText1 = `Please submit all invoices to: accounts.payable@civconcivils.co.uk`;
+    const instructionsText1 = branding.accountsEmail
+      ? `Please submit all invoices to: ${branding.accountsEmail}`
+      : `Please submit all invoices to ${branding.name}.`;
     const instructionsText2 = `Include this Purchase Order Number (${documentNumber}) in your invoice.`;
     const instructionsText3 = `Quote this PO number on all correspondence and delivery notes.`;
 
@@ -658,7 +695,7 @@ export async function generatePDF(
     currentY += instructionsHeight + 4;
 
     // Terms section with properly sized web link
-    const termsLinkText = `https://civconcivils.co.uk/wp-content/uploads/2025/02/Purchase-Order-Terms-and-Conditions.pdf`;
+    const termsLinkText = branding.termsUrl ?? `Available on request from ${branding.name}`;
     const termsHeight = 18; // Increased height for better spacing
 
     doc.setFillColor(245, 245, 245); // Light gray background
@@ -680,7 +717,7 @@ export async function generatePDF(
     currentY += termsHeight + 2;
   } else {
     // Terms for requisitions with properly sized web link
-    const reqTermsLinkText = `https://civconcivils.co.uk/wp-content/uploads/2025/02/Purchase-Order-Terms-and-Conditions.pdf`;
+    const reqTermsLinkText = branding.termsUrl ?? `Available on request from ${branding.name}`;
     const reqTermsHeight = 16; // Appropriate height for requisitions
 
     doc.setFillColor(245, 245, 245); // Light gray background
