@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeDate, parseCsv, rowsFromTable, splitEmployeeName } from "../shared/trainingImport";
+import { certificationStatusFor, londonToday, mapHeaders, normalizeDate, parseCsv, rowsFromTable, splitEmployeeName, toCsv } from "../shared/trainingImport";
 import { planTrainingImport, type ImportContext } from "../server/trainingImport";
 
 const options = { createMissingEmployees: true, defaultJobRole: "Operative" };
@@ -38,6 +38,38 @@ test("normalizeDate reads UK, ISO, month/year and Excel serial dates", () => {
   assert.equal(normalizeDate(46812), "2028-02-29");
   assert.equal(normalizeDate("31/02/2028"), null);
   assert.equal(normalizeDate("soon"), null);
+});
+
+test("normalizeDate does not read a bare year as an Excel serial", () => {
+  assert.equal(normalizeDate("2028"), null);
+  assert.equal(normalizeDate(2028), null);
+  assert.equal(rowsFromTable([["Name", "Category", "Expiry Date"], ["Joe Bloggs", "Card", 2028]]).rows[0].expiryDate, "2028");
+});
+
+test("toCsv quotes cells and neutralises spreadsheet formulas", () => {
+  assert.equal(toCsv([["a", 'say "hi"', null, 5, -3]]), '"a","say ""hi""","","5","-3"');
+  assert.equal(
+    toCsv([["=HYPERLINK(\"x\")", "+1", "-2+3", "@SUM(A1)", "\tTab", "\rCR", "a=b"]]),
+    '"\'=HYPERLINK(""x"")","\'+1","\'-2+3","\'@SUM(A1)","\'\tTab","\'\rCR","a=b"',
+  );
+});
+
+test("certificationStatusFor matches the matrix rules", () => {
+  assert.equal(certificationStatusFor("2026-10-11", "2026-10-12"), "Expired");
+  assert.equal(certificationStatusFor("2026-10-12", "2026-10-12"), "Expiring Soon");
+  assert.equal(certificationStatusFor("2026-11-11", "2026-10-12"), "Expiring Soon");
+  assert.equal(certificationStatusFor("2026-11-12", "2026-10-12"), "Valid");
+});
+
+test("londonToday uses the UK calendar date", () => {
+  assert.equal(londonToday(new Date("2026-07-01T23:30:00Z")), "2026-07-02"); // 00:30 BST
+  assert.equal(londonToday(new Date("2026-12-01T23:30:00Z")), "2026-12-01"); // GMT
+});
+
+test("generic ID/number columns are not taken as the card number", () => {
+  const { mapping } = mapHeaders(["ID", "Name", "Category", "Number", "Expiry Date"]);
+  assert.equal(mapping.cardNumber, undefined);
+  assert.equal(mapHeaders(["Name", "Card No", "Category", "Expiry"]).mapping.cardNumber, 1);
 });
 
 test("parseCsv handles quotes, commas and CRLF", () => {
@@ -100,8 +132,25 @@ test("creates new employees only when allowed, and flags bad rows", () => {
   assert.deepEqual(allowed.summary.rows.map((r) => r.action), ["create", "error", "error"]);
   assert.deepEqual(allowed.writes[0].employee, { newKey: "domonic comerford", firstName: "Domonic", lastName: "Comerford", jobRole: "Labourer" });
   assert.match(allowed.writes[0].values.notes ?? "", /Issue date not supplied/);
+  assert.equal(allowed.writes[0].values.status, "Valid");
 
   const blocked = planTrainingImport(rows.slice(0, 1), ctx, { ...options, createMissingEmployees: false });
   assert.equal(blocked.summary.errors, 1);
   assert.equal(blocked.writes.length, 0);
+});
+
+test("new cards that have already expired are not imported as Valid", () => {
+  const { writes } = planTrainingImport([row(2, { scheme: "CSCS", category: "Green Card", expiryDate: "2026-01-31" })], ctx, options);
+  assert.equal(writes[0].values.status, "Expired");
+});
+
+test("renewing a card updates its status unless it was revoked", () => {
+  const renewed = planTrainingImport([row(2, { expiryDate: "2030-01-01" })], ctx, options);
+  assert.equal(renewed.writes[0].values.status, "Valid");
+  const revoked = planTrainingImport(
+    [row(2, { expiryDate: "2030-01-01" })],
+    { ...ctx, certifications: [{ ...ctx.certifications[0], status: "Revoked" }] },
+    options,
+  );
+  assert.equal(revoked.writes[0].values.status, undefined);
 });
