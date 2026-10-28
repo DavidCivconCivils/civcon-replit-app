@@ -1,17 +1,9 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { execSync } from "child_process";
-
-/** Escape user-supplied strings before embedding in email HTML to prevent injection. */
-function htmlEscape(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
+import crypto from "crypto";
+import { escapeHtml as htmlEscape } from "./htmlEscape";
+import { londonToday } from "@shared/trainingImport";
 import { storage, NotInCompanyError, EmergencyLimitError, InUseError } from "./storage";
 import { vendorForRequisition, requesterForRequisition, approverForPurchaseOrder } from "./pdfData";
 import { can, canCancelRequisition, canViewRequisition, isOpenRequisitionStatus, type Capability } from "@shared/permissions";
@@ -32,7 +24,8 @@ import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
 import { getReportSettings, saveReportSettings } from "./reportSettings";
-import { refreshAllVehicleMot } from "./dvsaScheduler";
+import { refreshAllVehicleMot, isDvsaConfigured, fetchMotHistory, buildMotPayload } from "./dvsaScheduler";
+import rateLimit from "express-rate-limit";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
 import { registerCompanyRoutes, getAllUserCompanyIds, setUserCompanies, getCurrentCompany, listActiveCompanySummaries } from "./companies";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "./companyContext";
@@ -229,8 +222,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(503).json({ message: 'CRON_SECRET not configured' });
       return false;
     }
-    const provided = req.header('x-cron-secret');
-    if (provided !== expected) {
+    const provided = Buffer.from(req.header('x-cron-secret') ?? '');
+    const wanted = Buffer.from(expected);
+    if (provided.length !== wanted.length || !crypto.timingSafeEqual(provided, wanted)) {
       res.status(401).json({ message: 'Unauthorized' });
       return false;
     }
@@ -238,10 +232,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   }
 
   // Cron jobs run outside any request, so they act on each active company in turn.
-  async function forEachCompany<T>(job: () => Promise<T>): Promise<Record<string, T>> {
-    const results: Record<string, T> = {};
+  // One company's failure is reported for that company and doesn't stop the rest.
+  async function forEachCompany<T>(job: () => Promise<T>): Promise<Record<string, T | { ok: false; error: string }>> {
+    const results: Record<string, T | { ok: false; error: string }> = {};
     for (const company of await listActiveCompanySummaries()) {
-      results[company.code] = await runWithCompany(company.id, job);
+      try {
+        results[company.code] = await runWithCompany(company.id, job);
+      } catch (err) {
+        console.error(`[cron] job failed for company ${company.code}:`, err);
+        results[company.code] = { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
     }
     return results;
   }
@@ -264,11 +264,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/internal/cron/dvsa-refresh', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
-      const windowDays = req.body?.windowDays && Number.isFinite(Number(req.body.windowDays))
-        ? Number(req.body.windowDays)
-        : undefined;
-      await forEachCompany(() => refreshAllVehicleMot({ onlyExpiringWithinDays: windowDays }));
-      res.json({ ok: true });
+      const companies = await forEachCompany(() => refreshAllVehicleMot({ onlyExpiringWithinDays: req.body?.windowDays }));
+      const ok = Object.values(companies).every((result: any) => result?.ok !== false);
+      res.status(ok ? 200 : 502).json({ ok, companies });
     } catch (err) {
       console.error('[cron] dvsa refresh failed:', err);
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -5337,7 +5335,7 @@ All updates are now active in your Civcon Office system.
       }
 
       const request = trainingImportRequestSchema.parse(req.body);
-      const summary = await runTrainingImport(db, request, format(new Date(), 'yyyy-MM-dd'));
+      const summary = await runTrainingImport(db, request, londonToday());
       res.json(summary);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -5715,7 +5713,7 @@ All updates are now active in your Civcon Office system.
       
       const { emailQueueService } = await import('./emailQueue');
       // Trigger immediate processing (processQueue is internal; invoke via dynamic access)
-      setImmediate(() => (emailQueueService as any).processQueue());
+      setImmediate(() => emailQueueService.processQueue());
       
       res.json({ message: "Manual queue processing triggered" });
     } catch (error) {
@@ -6406,7 +6404,6 @@ All updates are now active in your Civcon Office system.
 
       // Security validation: Validate token format
       if (!token || !/^[a-fA-F0-9-]{36}$/.test(token)) {
-        console.error(`Invalid tracking token format: ${token}`);
         // Still return pixel even for invalid tokens to avoid suspicion
         const TrackingService = (await import('./trackingService')).default;
         const pixelBuffer = TrackingService.generatePixelBuffer();
@@ -6419,10 +6416,7 @@ All updates are now active in your Civcon Office system.
       // but skip the DB write so open counts stay clean.
       const isBot = isBotUserAgent(userAgent);
       const allowed = !isBot && pixelHitAllowed(token, ipAddress || 'unknown');
-      if (isBot) console.log(`Tracking pixel skipped (bot UA): ${userAgent}`);
-      else if (!allowed) console.log(`Tracking pixel rate-limited for token ${token} ip ${ipAddress}`);
 
-      console.log(`Tracking pixel accessed for token: ${token}`);
 
       // Import tracking service
       const TrackingService = (await import('./trackingService')).default;
@@ -6680,137 +6674,45 @@ All updates are now active in your Civcon Office system.
       }
       
       const now = new Date();
-      const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000);
-      
-      // Check if we have cached MOT data
       const hasCachedData = vehicle.motData && vehicle.motDataFetchedAt;
       const cacheAge = vehicle.motDataFetchedAt ? new Date(vehicle.motDataFetchedAt) : null;
-      const isCacheStale = !cacheAge || cacheAge < fourHoursAgo;
       
-      // Check if MOT has expired
-      const motExpired = vehicle.motDate ? new Date(vehicle.motDate) < now : true;
-      
-      // Determine if we need to refresh from DVSA API
-      // Only refresh if: no cache, OR (cache is stale AND MOT has expired)
-      const needsRefresh = !hasCachedData || (isCacheStale && motExpired);
-      
-      if (needsRefresh) {
-        // Check if DVSA credentials are configured
-        if (!process.env.DVSA_CLIENT_ID || !process.env.DVSA_API_KEY) {
-          // Return basic vehicle data if API not configured
-          return res.json({
-            registration: vehicle.registration,
-            make: vehicle.make,
-            model: vehicle.model,
-            colour: vehicle.colour || '',
-            fuelType: vehicle.fuelType || '',
-            engineSize: vehicle.engineSize || '',
-            motExpiry: vehicle.motDate,
-            latestMileage: null,
-            motTests: [],
-            cached: false,
-            message: 'DVSA API not configured'
-          });
-        }
-        
-        try {
-          // Get access token
-          const accessToken = await getDvsaAccessToken();
-          const apiKey = process.env.DVSA_API_KEY;
-          const dvsaUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(vehicle.registration)}`;
-          
-          const dvsaResponse = await fetch(dvsaUrl, {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${accessToken}`,
-              'X-API-Key': apiKey!,
-              'Accept': 'application/json'
-            }
-          });
-          
-          if (dvsaResponse.ok) {
-            const vehicleData = await dvsaResponse.json();
-            const dvsaVehicle = Array.isArray(vehicleData) ? vehicleData[0] : vehicleData;
-            
-            if (dvsaVehicle) {
-              // Process and structure the MOT data
-              let motExpiry: string | null = null;
-              let latestMileage: number | null = null;
-              let sortedMotTests: any[] = [];
-              
-              if (dvsaVehicle.motTests && Array.isArray(dvsaVehicle.motTests) && dvsaVehicle.motTests.length > 0) {
-                sortedMotTests = [...dvsaVehicle.motTests].sort((a: any, b: any) => {
-                  const dateA = new Date(a.completedDate || a.expiryDate || 0);
-                  const dateB = new Date(b.completedDate || b.expiryDate || 0);
-                  return dateB.getTime() - dateA.getTime();
-                });
+      // Refresh when there is no cached copy, or it is older than a day (mileage,
+      // retests and early renewals change while an MOT is still valid).
+      const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const needsRefresh = !hasCachedData || !cacheAge || cacheAge < oneDayAgo;
 
-                // Use most recent PASSED test for expiry — failed tests have no expiryDate
-                const passedTests = sortedMotTests.filter((t: any) =>
-                  typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
-                );
-                const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
-                if (latestPassedTest?.expiryDate) {
-                  const expiryDate = latestPassedTest.expiryDate;
-                  if (expiryDate.includes('.')) {
-                    const parts = expiryDate.split('.');
-                    motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                  } else {
-                    motExpiry = expiryDate;
-                  }
-                }
-
-                // Mileage from most recent test regardless of result
-                const latestTest = sortedMotTests[0];
-                if (latestTest.odometerValue) {
-                  latestMileage = parseInt(latestTest.odometerValue, 10);
-                }
-              }
-              
-              const motDataPayload = {
-                registration: dvsaVehicle.registration || vehicle.registration,
-                make: dvsaVehicle.make || vehicle.make,
-                model: dvsaVehicle.model || vehicle.model,
-                colour: dvsaVehicle.primaryColour || dvsaVehicle.colour || '',
-                fuelType: dvsaVehicle.fuelType || '',
-                engineSize: dvsaVehicle.engineSize || '',
-                motExpiry: motExpiry,
-                latestMileage: latestMileage,
-                motTests: sortedMotTests.map((test: any) => ({
-                  completedDate: test.completedDate || null,
-                  expiryDate: test.expiryDate || null,
-                  testResult: test.testResult || '',
-                  odometerValue: test.odometerValue ? parseInt(test.odometerValue, 10) : null,
-                  odometerUnit: test.odometerUnit || 'mi',
-                  motTestNumber: test.motTestNumber || '',
-                  rfrAndComments: test.rfrAndComments || []
-                }))
-              };
-              
-              // Save to database for caching
-              await storage.updateVehicle(id, {
-                motData: motDataPayload,
-                motDataFetchedAt: now,
-                // Also update these fields if we got them from DVSA
-                fuelType: dvsaVehicle.fuelType || vehicle.fuelType,
-                engineSize: dvsaVehicle.engineSize || vehicle.engineSize,
-                colour: dvsaVehicle.primaryColour || dvsaVehicle.colour || vehicle.colour,
-                motDate: motExpiry || vehicle.motDate
-              });
-              
-              return res.json({
-                ...motDataPayload,
-                cached: false,
-                fetchedAt: now.toISOString()
-              });
-            }
-          }
-          
-          // If DVSA fetch failed, fall through to return cached/basic data
-        } catch (dvsaError) {
-          console.error('Error fetching from DVSA API:', dvsaError);
-          // Fall through to return cached data
+      if (needsRefresh && isDvsaConfigured()) {
+        const result = await fetchMotHistory(vehicle.registration);
+        if (result.status === 'ok') {
+          const motDataPayload = buildMotPayload(result.vehicle, vehicle);
+          await storage.updateVehicle(id, {
+            motData: motDataPayload,
+            motDataFetchedAt: now,
+            fuelType: motDataPayload.fuelType || vehicle.fuelType,
+            engineSize: motDataPayload.engineSize || vehicle.engineSize,
+            colour: motDataPayload.colour || vehicle.colour,
+            motDate: motDataPayload.motExpiry || vehicle.motDate
+          });
+          return res.json({ ...motDataPayload, cached: false, fetchedAt: now.toISOString() });
         }
+        if (result.status === 'error') {
+          console.error('DVSA MOT refresh failed:', result.error);
+        }
+      } else if (needsRefresh && !hasCachedData) {
+        return res.json({
+          registration: vehicle.registration,
+          make: vehicle.make,
+          model: vehicle.model,
+          colour: vehicle.colour || '',
+          fuelType: vehicle.fuelType || '',
+          engineSize: vehicle.engineSize || '',
+          motExpiry: vehicle.motDate,
+          latestMileage: null,
+          motTests: [],
+          cached: false,
+          message: 'DVSA API not configured'
+        });
       }
       
       // Return cached data if available
@@ -6845,209 +6747,41 @@ All updates are now active in your Civcon Office system.
   });
 
   // ============== DVSA Vehicle Lookup (MOT API) ==============
-  
-  // In-memory token cache for DVSA OAuth2
-  let dvsaTokenCache: { accessToken: string; expiresAt: number } | null = null;
-  
-  async function getDvsaAccessToken(): Promise<string> {
-    const now = Date.now();
-    
-    // Return cached token if still valid (with 60s safety margin)
-    if (dvsaTokenCache && dvsaTokenCache.expiresAt > now + 60000) {
-      return dvsaTokenCache.accessToken;
-    }
-    
-    const tokenUrl = process.env.DVSA_TOKEN_URL;
-    const clientId = process.env.DVSA_CLIENT_ID;
-    const clientSecret = process.env.DVSA_CLIENT_SECRET;
-    const scope = process.env.DVSA_SCOPE_URL;
-    
-    if (!tokenUrl || !clientId || !clientSecret || !scope) {
-      throw new Error('DVSA API credentials not configured');
-    }
-    
-    const params = new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: clientId,
-      client_secret: clientSecret,
-      scope: scope
-    });
-    
-    const response = await fetch(tokenUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded'
-      },
-      body: params.toString()
-    });
-    
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('DVSA token exchange failed:', response.status, errorText);
-      throw new Error('Failed to authenticate with DVSA API');
-    }
-    
-    const data = await response.json();
-    
-    // Cache the token
-    dvsaTokenCache = {
-      accessToken: data.access_token,
-      expiresAt: now + (data.expires_in * 1000)
-    };
-    
-    return data.access_token;
-  }
-  
-  // Vehicle lookup endpoint using DVSA Trade API
-  app.get('/api/vehicle-lookup', isAuthenticated, async (req: any, res) => {
+
+  // Each lookup spends DVSA API quota, so it is rate limited per user.
+  const vehicleLookupLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 20,
+    keyGenerator: (req: any) => req.user?.id ?? req.ip,
+    message: { message: 'Too many vehicle lookups. Please wait a minute and try again.' },
+  });
+
+  app.get('/api/vehicle-lookup', isAuthenticated, vehicleLookupLimiter, async (req: any, res) => {
     try {
       const registration = (req.query.registration as string || '').toUpperCase().replace(/\s+/g, '');
-      
-      if (!registration || registration.length < 2) {
+      if (!/^[A-Z0-9]{2,8}$/.test(registration)) {
         return res.status(400).json({ message: 'Please provide a valid registration number' });
       }
-      
-      // Check if DVSA credentials are configured
-      if (!process.env.DVSA_CLIENT_ID || !process.env.DVSA_API_KEY) {
+      if (!isDvsaConfigured()) {
         return res.status(503).json({ message: 'DVSA API not configured. Please add your API credentials.' });
       }
-      
-      // Get access token (uses cache if available)
-      let accessToken: string;
-      try {
-        accessToken = await getDvsaAccessToken();
-      } catch (authError) {
-        console.error('DVSA auth error:', authError);
-        return res.status(503).json({ message: 'Unable to connect to DVSA service' });
-      }
-      
-      // Call MOT History API (correct endpoint)
-      const apiKey = process.env.DVSA_API_KEY;
-      const dvsaUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(registration)}`;
-      
-      const dvsaResponse = await fetch(dvsaUrl, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'X-API-Key': apiKey!,
-          'Accept': 'application/json'
-        }
-      });
-      
-      if (dvsaResponse.status === 404) {
+
+      const result = await fetchMotHistory(registration);
+      if (result.status === 'not_found') {
         return res.status(404).json({ message: 'Vehicle not found. Please check the registration number.' });
       }
-      
-      if (dvsaResponse.status === 401 || dvsaResponse.status === 403) {
-        // Clear cached token and retry once
-        dvsaTokenCache = null;
-        try {
-          accessToken = await getDvsaAccessToken();
-          const retryUrl = `https://history.mot.api.gov.uk/v1/trade/vehicles/registration/${encodeURIComponent(registration)}`;
-          const retryResponse = await fetch(retryUrl, {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${accessToken}`,
-              'X-API-Key': apiKey!,
-              'Accept': 'application/json'
-            }
-          });
-          
-          if (!retryResponse.ok) {
-            return res.status(503).json({ message: 'DVSA service authentication failed' });
-          }
-          
-          const retryData = await retryResponse.json();
-          return processVehicleData(retryData, res);
-        } catch (retryError) {
-          return res.status(503).json({ message: 'DVSA service authentication failed' });
-        }
-      }
-      
-      if (!dvsaResponse.ok) {
-        console.error('DVSA API error:', dvsaResponse.status);
+      if (result.status === 'error') {
+        console.error('DVSA lookup failed:', result.error);
         return res.status(503).json({ message: 'DVSA service temporarily unavailable' });
       }
-      
-      const vehicleData = await dvsaResponse.json();
-      return processVehicleData(vehicleData, res);
-      
+
+      const payload = buildMotPayload(result.vehicle, { registration });
+      res.json({ ...payload, taxExpiry: null }); // the MOT API has no tax data
     } catch (error) {
       console.error('Vehicle lookup error:', error);
       res.status(500).json({ message: 'Failed to lookup vehicle' });
     }
   });
-  
-  function processVehicleData(data: any, res: Response) {
-    try {
-      // DVSA returns an array of vehicles (usually just one)
-      const vehicle = Array.isArray(data) ? data[0] : data;
-      
-      if (!vehicle) {
-        return res.status(404).json({ message: 'Vehicle not found' });
-      }
-      
-      // Find the latest MOT test by sorting by completedDate
-      let motExpiry: string | null = null;
-      let latestMileage: number | null = null;
-      let sortedMotTests: any[] = [];
-      
-      if (vehicle.motTests && Array.isArray(vehicle.motTests) && vehicle.motTests.length > 0) {
-        // Sort by completedDate descending to get the most recent
-        sortedMotTests = [...vehicle.motTests].sort((a: any, b: any) => {
-          const dateA = new Date(a.completedDate || a.expiryDate || 0);
-          const dateB = new Date(b.completedDate || b.expiryDate || 0);
-          return dateB.getTime() - dateA.getTime();
-        });
-
-        // Get expiry date from most recent PASSED test — failed tests have no expiryDate
-        const passedTests = sortedMotTests.filter((t: any) =>
-          typeof t.testResult === 'string' && t.testResult.toUpperCase() === 'PASSED'
-        );
-        const latestPassedTest = passedTests[0] ?? sortedMotTests[0];
-        if (latestPassedTest?.expiryDate) {
-          const expiryDate = latestPassedTest.expiryDate;
-          if (expiryDate.includes('.')) {
-            const parts = expiryDate.split('.');
-            motExpiry = `${parts[2]}-${parts[1]}-${parts[0]}`;
-          } else {
-            motExpiry = expiryDate;
-          }
-        }
-
-        // Get mileage from most recent test regardless of result
-        const latestTest = sortedMotTests[0];
-        if (latestTest.odometerValue) {
-          latestMileage = parseInt(latestTest.odometerValue, 10);
-        }
-      }
-      
-      // Return normalized vehicle data with full MOT history
-      res.json({
-        registration: vehicle.registration || '',
-        make: vehicle.make || '',
-        model: vehicle.model || '',
-        colour: vehicle.primaryColour || vehicle.colour || '',
-        fuelType: vehicle.fuelType || '',
-        engineSize: vehicle.engineSize || '',
-        motExpiry: motExpiry,
-        latestMileage: latestMileage,
-        taxExpiry: null, // DVSA MOT API doesn't provide tax data
-        motTests: sortedMotTests.map((test: any) => ({
-          completedDate: test.completedDate || null,
-          expiryDate: test.expiryDate || null,
-          testResult: test.testResult || '',
-          odometerValue: test.odometerValue ? parseInt(test.odometerValue, 10) : null,
-          odometerUnit: test.odometerUnit || 'mi',
-          motTestNumber: test.motTestNumber || '',
-          rfrAndComments: test.rfrAndComments || [] // Contains defects and advisories
-        }))
-      });
-    } catch (parseError) {
-      console.error('Error parsing DVSA response:', parseError);
-      res.status(500).json({ message: 'Error processing vehicle data' });
-    }
-  }
 
   // ============================================================
   // COMPLIANCE — Insurance Documents
