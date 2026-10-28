@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient, apiRequest, formatApiError } from "@/lib/queryClient";
 import { insertSupplierSchema, Supplier } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -171,7 +171,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
     onError: (error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create supplier",
+        description: formatApiError(error, "Failed to create supplier"),
         variant: "destructive",
       });
     },
@@ -203,7 +203,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
     onError: (error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update supplier",
+        description: formatApiError(error, "Failed to update supplier"),
         variant: "destructive",
       });
     },

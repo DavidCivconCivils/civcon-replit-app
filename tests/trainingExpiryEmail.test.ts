@@ -41,3 +41,10 @@ test("escapes HTML in names and card details", () => {
   assert.match(email.html, /&lt;b&gt;Eve&lt;\/b&gt;/);
   assert.match(email.html, /A&amp;B/);
 });
+
+test("footer names the company, not a hardcoded one", () => {
+  const email = buildExpiredCardsEmail([card({})], "2026-10-12", "Acme <Groundworks>")!;
+  assert.match(email.html, /automated daily alert from the Acme &lt;Groundworks&gt; Training Matrix/);
+  assert.ok(!email.html.includes("Civcon"));
+  assert.match(buildExpiredCardsEmail([card({})], "2026-10-12")!.html, /alert from the Training Matrix/);
+});

@@ -4,6 +4,13 @@ import * as schema from "@shared/schema";
 
 const { Pool } = pkg;
 
+// Hosted Postgres (Neon) gets TLS with certificate checks. DATABASE_SSL_NO_VERIFY=1
+// is an explicit opt-out for providers with self-signed certificates.
+export function databaseSsl() {
+  if (!process.env.DATABASE_URL?.includes('neon')) return undefined;
+  return { rejectUnauthorized: process.env.DATABASE_SSL_NO_VERIFY !== '1' };
+}
+
 if (!process.env.DATABASE_URL) {
   throw new Error(
     "DATABASE_URL must be set. Did you forget to provision a database?",
@@ -20,12 +27,18 @@ if (!process.env.DATABASE_URL) {
 // correctly. It also restores real transaction support.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL?.includes('neon') ? { rejectUnauthorized: false } : undefined,
+  ssl: databaseSsl(),
   // Fail fast instead of hanging forever if Postgres is unreachable/asleep.
   // Without this, a stuck connection silently stalls boot and the Replit
   // workflow times out waiting for port 5000 ("artifact encountered an error").
   connectionTimeoutMillis: 10000,
   idleTimeoutMillis: 30000,
+});
+
+// Hosted Postgres drops idle connections; without a listener that 'error' event
+// would crash the process. The pool replaces the connection on next use.
+pool.on('error', (err) => {
+  console.error('[db] idle connection error (pool will reconnect):', err.message);
 });
 
 export const db = drizzle(pool, { schema });

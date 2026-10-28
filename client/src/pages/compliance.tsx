@@ -1,112 +1,23 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  ResponsiveTable,
-  ResponsiveTableHeader,
-  ResponsiveTableBody,
-  ResponsiveTableRow,
-  ResponsiveTableCell,
-  ResponsiveTableHeaderCell,
-  ResponsiveTableActions,
-  MobileCardList,
-  MobileCardItem,
-} from "@/components/ui/responsive-table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { can } from "@shared/permissions";
 import {
   Plus,
   ShieldCheck,
-  Edit,
-  Trash2,
   Mail,
   Loader2,
 } from "lucide-react";
-
-const INSURANCE_TYPES = [
-  "Public Liability",
-  "Employers Liability",
-  "Professional Indemnity",
-  "Plant & Equipment",
-  "Contractors All Risk",
-  "Other",
-] as const;
-
-const complianceFormSchema = z.object({
-  name: z.string().min(1, "Name is required").max(255),
-  type: z.string().min(1, "Type is required"),
-  policyNumber: z.string().max(100).optional().nullable(),
-  insurer: z.string().max(255).optional().nullable(),
-  startDate: z.string().optional().nullable(),
-  expiryDate: z.string().min(1, "Expiry date is required"),
-  description: z.string().optional().nullable(),
-});
-
-type ComplianceFormValues = z.infer<typeof complianceFormSchema>;
-
-interface InsuranceDocument {
-  id: number;
-  name: string;
-  type: string;
-  policyNumber: string | null;
-  insurer: string | null;
-  startDate: string | null;
-  expiryDate: string;
-  description: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-function getDaysRemaining(expiryDate: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate.includes('T') ? expiryDate : expiryDate + 'T00:00:00');
-  return Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "-";
-  const d = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
-  return d.toLocaleDateString("en-GB");
-}
-
-function DaysRemainingBadge({ expiryDate }: { expiryDate: string }) {
-  const days = getDaysRemaining(expiryDate);
-
-  if (days < 0) {
-    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Expired</Badge>;
-  }
-  if (days === 0) {
-    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Today</Badge>;
-  }
-  if (days <= 30) {
-    return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">{days}d</Badge>;
-  }
-  if (days <= 60) {
-    return (
-      <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
-        {days}d
-      </Badge>
-    );
-  }
-  return (
-    <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
-      {days}d
-    </Badge>
-  );
-}
+import type { ComplianceFormValues, InsuranceDocument } from "@/components/compliance/complianceTypes";
+import { ComplianceFormModal } from "@/components/compliance/ComplianceFormModal";
+import { InsuranceDocumentTable } from "@/components/compliance/InsuranceDocumentTable";
+import { InsuranceDocumentCards } from "@/components/compliance/InsuranceDocumentCards";
 
 export default function CompliancePage() {
   const { toast } = useToast();
@@ -115,8 +26,7 @@ export default function CompliancePage() {
   const [editingDocument, setEditingDocument] = useState<InsuranceDocument | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
-  const canWrite =
-    user?.role === "admin" || user?.role === "compliance";
+  const canWrite = can(user?.role, "manageCompliance");
 
   const { data: documents = [], isLoading } = useQuery<InsuranceDocument[]>({
     queryKey: ["/api/compliance/insurance"],
@@ -138,7 +48,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to add document",
+        description: formatApiError(error, "Failed to add document"),
         variant: "destructive",
       });
     },
@@ -160,7 +70,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update document",
+        description: formatApiError(error, "Failed to update document"),
         variant: "destructive",
       });
     },
@@ -181,7 +91,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to delete document",
+        description: formatApiError(error, "Failed to delete document"),
         variant: "destructive",
       });
     },
@@ -201,7 +111,7 @@ export default function CompliancePage() {
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to send reminders",
+        description: formatApiError(error, "Failed to send reminders"),
         variant: "destructive",
       });
     },
@@ -278,123 +188,19 @@ export default function CompliancePage() {
               </div>
             ) : (
               <>
-                {/* Desktop Table */}
-                <div className="hidden md:block overflow-x-auto">
-                  <ResponsiveTable>
-                    <ResponsiveTableHeader>
-                      <ResponsiveTableRow>
-                        <ResponsiveTableHeaderCell essential>Name</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell hideOnTablet>Type</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell hideOnTablet>Policy Number</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell hideOnTablet>Insurer</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell hideOnTablet>Start Date</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential>Expiry Date</ResponsiveTableHeaderCell>
-                        <ResponsiveTableHeaderCell essential>Days Remaining</ResponsiveTableHeaderCell>
-                        {canWrite && <ResponsiveTableHeaderCell essential className="text-right">Actions</ResponsiveTableHeaderCell>}
-                      </ResponsiveTableRow>
-                    </ResponsiveTableHeader>
-                    <ResponsiveTableBody>
-                      {documents.map((doc) => (
-                        <ResponsiveTableRow key={doc.id} data-testid={`row-document-${doc.id}`}>
-                          <ResponsiveTableCell essential className="font-semibold">{doc.name}</ResponsiveTableCell>
-                          <ResponsiveTableCell hideOnTablet>{doc.type}</ResponsiveTableCell>
-                          <ResponsiveTableCell hideOnTablet>{doc.policyNumber || "-"}</ResponsiveTableCell>
-                          <ResponsiveTableCell hideOnTablet>{doc.insurer || "-"}</ResponsiveTableCell>
-                          <ResponsiveTableCell hideOnTablet>{formatDate(doc.startDate)}</ResponsiveTableCell>
-                          <ResponsiveTableCell essential>{formatDate(doc.expiryDate)}</ResponsiveTableCell>
-                          <ResponsiveTableCell essential>
-                            <DaysRemainingBadge expiryDate={doc.expiryDate} />
-                          </ResponsiveTableCell>
-                          {canWrite && (
-                            <ResponsiveTableCell essential className="text-right">
-                              <ResponsiveTableActions>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setEditingDocument(doc)}
-                                  data-testid={`button-edit-${doc.id}`}
-                                >
-                                  <Edit className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => setDeleteConfirmId(doc.id)}
-                                  data-testid={`button-delete-${doc.id}`}
-                                >
-                                  <Trash2 className="h-4 w-4 text-red-500" />
-                                </Button>
-                              </ResponsiveTableActions>
-                            </ResponsiveTableCell>
-                          )}
-                        </ResponsiveTableRow>
-                      ))}
-                    </ResponsiveTableBody>
-                  </ResponsiveTable>
-                </div>
+                <InsuranceDocumentTable
+                  documents={documents}
+                  canWrite={canWrite}
+                  onEdit={setEditingDocument}
+                  onDelete={setDeleteConfirmId}
+                />
 
-                {/* Mobile Card View */}
-                <div className="md:hidden">
-                  <MobileCardList>
-                    {documents.map((doc) => (
-                      <MobileCardItem key={doc.id} className="bg-card border border-border rounded-xl shadow-sm" data-testid={`card-document-${doc.id}`}>
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-start gap-3">
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-foreground truncate">{doc.name}</p>
-                              <p className="text-xs text-muted-foreground mt-0.5">{doc.type}</p>
-                            </div>
-                            <DaysRemainingBadge expiryDate={doc.expiryDate} />
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-3 text-xs">
-                            <div>
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Expiry Date</p>
-                              <p className="text-foreground mt-0.5">{formatDate(doc.expiryDate)}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Start Date</p>
-                              <p className="text-foreground mt-0.5">{formatDate(doc.startDate)}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Policy Number</p>
-                              <p className="text-foreground mt-0.5 truncate">{doc.policyNumber || "-"}</p>
-                            </div>
-                            <div>
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Insurer</p>
-                              <p className="text-foreground mt-0.5 truncate">{doc.insurer || "-"}</p>
-                            </div>
-                          </div>
-
-                          {canWrite && (
-                            <div className="flex justify-end gap-2 pt-2 border-t border-border">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-10 px-3 text-muted-foreground border-border hover:bg-muted rounded-lg font-medium"
-                                onClick={() => setEditingDocument(doc)}
-                                data-testid={`button-mobile-edit-${doc.id}`}
-                              >
-                                <Edit className="h-4 w-4 mr-1.5" />
-                                Edit
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-10 px-3 text-red-600 border-red-200 hover:bg-red-50 rounded-lg font-medium"
-                                onClick={() => setDeleteConfirmId(doc.id)}
-                                data-testid={`button-mobile-delete-${doc.id}`}
-                              >
-                                <Trash2 className="h-4 w-4 mr-1.5" />
-                                Delete
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      </MobileCardItem>
-                    ))}
-                  </MobileCardList>
-                </div>
+                <InsuranceDocumentCards
+                  documents={documents}
+                  canWrite={canWrite}
+                  onEdit={setEditingDocument}
+                  onDelete={setDeleteConfirmId}
+                />
               </>
             )}
           </CardContent>
@@ -442,245 +248,5 @@ export default function CompliancePage() {
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-interface ComplianceFormModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  document?: InsuranceDocument | null;
-  onSubmit: (data: ComplianceFormValues) => void;
-  isPending: boolean;
-}
-
-function ComplianceFormModal({
-  isOpen,
-  onClose,
-  document,
-  onSubmit,
-  isPending,
-}: ComplianceFormModalProps) {
-  const form = useForm<ComplianceFormValues>({
-    resolver: zodResolver(complianceFormSchema),
-    defaultValues: {
-      name: "",
-      type: "",
-      policyNumber: "",
-      insurer: "",
-      startDate: "",
-      expiryDate: "",
-      description: "",
-    },
-  });
-
-  useEffect(() => {
-    if (document) {
-      form.reset({
-        name: document.name || "",
-        type: document.type || "",
-        policyNumber: document.policyNumber || "",
-        insurer: document.insurer || "",
-        startDate: document.startDate || "",
-        expiryDate: document.expiryDate || "",
-        description: document.description || "",
-      });
-    } else {
-      form.reset({
-        name: "",
-        type: "",
-        policyNumber: "",
-        insurer: "",
-        startDate: "",
-        expiryDate: "",
-        description: "",
-      });
-    }
-  }, [document, form]);
-
-  const handleFormSubmit = (data: ComplianceFormValues) => {
-    onSubmit({
-      ...data,
-      policyNumber: data.policyNumber || null,
-      insurer: data.insurer || null,
-      startDate: data.startDate || null,
-      description: data.description || null,
-    });
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            {document ? "Edit Insurance Document" : "Add Insurance Document"}
-          </DialogTitle>
-          <DialogDescription>
-            {document
-              ? "Update the insurance document details below."
-              : "Enter the details for the new insurance document."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name *</FormLabel>
-                  <FormControl>
-                    <Input {...field} placeholder="e.g. Public Liability 2025" data-testid="input-name" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Type *</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger data-testid="select-type">
-                        <SelectValue placeholder="Select type..." />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {INSURANCE_TYPES.map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {t}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="policyNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Policy Number</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        value={field.value ?? ""}
-                        placeholder="e.g. POL-12345"
-                        data-testid="input-policy-number"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="insurer"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Insurer</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        value={field.value ?? ""}
-                        placeholder="e.g. Aviva"
-                        data-testid="input-insurer"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="startDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Start Date</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        value={field.value ?? ""}
-                        type="date"
-                        data-testid="input-start-date"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="expiryDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Expiry Date *</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        type="date"
-                        data-testid="input-expiry-date"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      {...field}
-                      value={field.value ?? ""}
-                      placeholder="Optional notes about this policy..."
-                      rows={3}
-                      data-testid="input-description"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isPending} data-testid="button-submit-form">
-                {isPending ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Saving...
-                  </>
-                ) : document ? (
-                  "Update Document"
-                ) : (
-                  "Add Document"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
   );
 }

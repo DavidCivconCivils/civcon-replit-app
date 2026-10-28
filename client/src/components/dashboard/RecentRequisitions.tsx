@@ -1,7 +1,8 @@
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Requisition } from "@shared/schema";
-import { formatDate, getStatusColor } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
+import { apiRequest } from "@/lib/queryClient";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChevronRight, CalendarDays, FileText } from "lucide-react";
@@ -14,9 +15,9 @@ export function RecentRequisitions() {
     totalCount: number;
     statusCounts: any;
   }>({
-    queryKey: ['/api/requisitions', 'recent', { page: 1, pageSize: 10 }],
+    queryKey: ['/api/requisitions', 'recent', { page: 1, pageSize: 5 }],
     queryFn: async () => {
-      const response = await fetch('/api/requisitions?page=1&pageSize=10');
+      const response = await apiRequest('GET', '/api/requisitions?page=1&pageSize=5');
       return await response.json();
     },
     staleTime: 5 * 60 * 1000,
@@ -73,8 +74,11 @@ export function RecentRequisitions() {
           {requisitions && requisitions.length > 0 ? (
             requisitions.slice(0, 5).map((req) => {
               return (
-                <Link key={req.id} href={`/requisitions`}>
-                  <div className="px-6 py-4 flex items-center justify-between hover:bg-muted transition-colors cursor-pointer group">
+                <Link
+                  key={req.id}
+                  href="/requisitions"
+                  className="px-6 py-4 flex items-center justify-between hover:bg-muted transition-colors cursor-pointer group"
+                >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
                         <FileText className="w-5 h-5 text-blue-600" />
@@ -93,7 +97,6 @@ export function RecentRequisitions() {
                       <StatusBadge status={req.status} variant="compact" />
                       <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-blue-600 transition-colors" />
                     </div>
-                  </div>
                 </Link>
               );
             })

@@ -1,6 +1,7 @@
 // Builds the daily "expired cards" email sent to project managers, contracts
 // managers and site managers. Pure so it can be unit-tested without a database.
 import { daysBetween } from "@shared/trainingImport";
+import { escapeHtml } from "./htmlEscape";
 
 export type ExpiredCard = {
   employeeId: number;
@@ -20,15 +21,6 @@ export type ExpiredCardsEmail = {
   cardCount: number;
 };
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
 function ukDate(isoDate: string): string {
   const [y, m, d] = isoDate.slice(0, 10).split("-");
   return `${d}/${m}/${y}`;
@@ -38,7 +30,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const cell = "padding:8px 12px;border:1px solid #e5e7eb;";
 
-export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string): ExpiredCardsEmail | null {
+export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, companyName?: string): ExpiredCardsEmail | null {
   if (cards.length === 0) return null;
 
   const byOperative = new Map<number, ExpiredCard[]>();
@@ -100,7 +92,7 @@ export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string): Exp
             <tbody>${rows}</tbody>
           </table>
           <p style="margin-top:20px;">Once a renewed card is uploaded and the training matrix is updated, the operative drops off this list. If a groundworker has left the business, set them to <strong>Inactive</strong> in the Training Matrix and they will no longer be reported.</p>
-          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated daily alert from the Civcon Civils Training Matrix.</p>
+          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated daily alert from the ${companyName ? `${escapeHtml(companyName)} ` : ""}Training Matrix.</p>
         </div>
       </div>`;
 

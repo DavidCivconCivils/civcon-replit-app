@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format } from "date-fns";
+import { differenceInCalendarDays, format, startOfDay } from "date-fns";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -14,17 +14,48 @@ export function formatCurrency(amount: number | string): string {
   }).format(num);
 }
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+// Parses a calendar date as local midnight. `new Date("2026-06-15")` is UTC
+// midnight, which shows as the previous day west of UTC; date-only strings are
+// therefore built from their parts. Timestamps are reduced to their local day.
+export function parseDateOnly(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  if (typeof value === "string") {
+    const match = DATE_ONLY.exec(value.trim());
+    if (match) {
+      const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+      return isNaN(date.getTime()) ? null : date;
+    }
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return isNaN(date.getTime()) ? null : startOfDay(date);
+}
+
+// Whole calendar days from today (or `from`) to the date: 0 = today, negative = past.
+export function daysUntil(value: Date | string | null | undefined, from: Date = new Date()): number | null {
+  const date = parseDateOnly(value);
+  if (!date) return null;
+  return differenceInCalendarDays(date, startOfDay(from));
+}
+
+// Local 'YYYY-MM-DD' for date inputs and APIs (toISOString() shifts to UTC).
+export function toDateOnlyString(date: Date): string {
+  return format(date, "yyyy-MM-dd");
+}
+
 export function formatDate(date: Date | string | null | undefined): string {
   if (!date) return 'N/A';
 
   try {
-    const dateObj = new Date(date);
-    if (isNaN(dateObj.getTime())) {
+    const dateObj = typeof date === "string" && DATE_ONLY.test(date.trim())
+      ? parseDateOnly(date)
+      : new Date(date);
+    if (!dateObj || isNaN(dateObj.getTime())) {
       return 'Invalid Date';
     }
     return format(dateObj, "MMM dd, yyyy");
-  } catch (error) {
-    console.error('Error formatting date:', error);
+  } catch {
     return 'Invalid Date';
   }
 }
@@ -167,17 +198,11 @@ export function getCertificationStatus(cert: { status: string; expiryDate: strin
   if (dbStatus === 'revoked') return 'Revoked';
   if (dbStatus === 'suspended') return 'Suspended';
   
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const expiryDate = new Date(cert.expiryDate);
-  expiryDate.setHours(0, 0, 0, 0);
-  
-  if (expiryDate < today) return 'Expired';
-  
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
-  if (expiryDate <= thirtyDaysFromNow) return 'Expiring Soon';
-  
+  const days = daysUntil(cert.expiryDate);
+  if (days === null) return 'Valid';
+  if (days < 0) return 'Expired';
+  if (days <= 30) return 'Expiring Soon';
+
   return 'Valid';
 }
 

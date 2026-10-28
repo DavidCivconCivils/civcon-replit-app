@@ -142,11 +142,14 @@ export function ResponsiveTableActions({ children, className }: ResponsiveTableA
 interface MobileCardListProps {
   children: React.ReactNode;
   className?: string;
+  // Width at which the desktop table takes over. Must match the table's
+  // `hidden sm:block` / `hidden md:block`, or neither shows in between.
+  breakpoint?: "sm" | "md";
 }
 
-export function MobileCardList({ children, className }: MobileCardListProps) {
+export function MobileCardList({ children, className, breakpoint = "sm" }: MobileCardListProps) {
   return (
-    <div className={cn("card-list-mobile", className)}>
+    <div className={cn(breakpoint === "md" ? "block md:hidden space-y-3" : "card-list-mobile", className)}>
       {children}
     </div>
   );

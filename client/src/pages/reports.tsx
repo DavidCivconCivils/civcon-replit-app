@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { can } from "@shared/permissions";
+import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmptyState } from "@/components/ui/empty-state";
 import { formatCurrency } from "@/lib/utils";
-import { Download, FileDown, BarChart, PieChart, TrendingUp, PoundSterling } from "lucide-react";
+import { Download, BarChart, TrendingUp, PoundSterling, ShieldAlert } from "lucide-react";
+import { triggerBlobDownload } from "@/components/requisitions/requisitionHelpers";
 
-// Import recharts components for visualizations
 import {
   BarChart as RechartsBarChart,
   Bar,
@@ -18,121 +22,166 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
-  PieChart as RechartsPieChart,
-  Pie,
-  Cell,
   LineChart,
   Line,
 } from "recharts";
 
+const REPORT_QUERY = {
+  staleTime: 5 * 60 * 1000,
+  gcTime: 10 * 60 * 1000,
+};
+
+const toAmount = (value: unknown) => {
+  const n = parseFloat(String(value ?? 0));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const currencyTooltip = (value: unknown) => formatCurrency(toAmount(value));
+
+// Percentage change, or null when there is no baseline to compare against.
+function percentChange(current: number, previous: number): number | null {
+  if (!previous || !Number.isFinite(previous)) return null;
+  return ((current - previous) / previous) * 100;
+}
+
+function ChangeLine({ change, suffix = "vs last month" }: { change: number | null; suffix?: string }) {
+  if (change === null) return <p className="text-xs text-muted-foreground">No prior month to compare</p>;
+  return (
+    <p className={`text-xs ${change > 0 ? "text-status-success" : "text-status-error"}`}>
+      {change > 0 ? "+" : ""}
+      {change.toFixed(0)}% {suffix}
+    </p>
+  );
+}
+
+// Escape a CSV cell and neutralise spreadsheet formulas.
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? "" : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function toCsv(headers: string[], rows: unknown[][]): string {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+function ChartState({ isLoading, isError, isEmpty, emptyText, children }: {
+  isLoading: boolean;
+  isError: boolean;
+  isEmpty: boolean;
+  emptyText: string;
+  children: React.ReactNode;
+}) {
+  if (isLoading) {
+    return (
+      <div className="h-64 flex items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="h-64 flex items-center justify-center">
+        <p className="text-destructive">Could not load this report.</p>
+      </div>
+    );
+  }
+  if (isEmpty) {
+    return (
+      <div className="h-64 flex items-center justify-center">
+        <p className="text-muted-foreground">{emptyText}</p>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
 export default function Reports() {
-  const [reportType, setReportType] = useState("requisition-summary");
-  const [dateRange, setDateRange] = useState("this-month");
-  const [reportFormat, setReportFormat] = useState("pdf");
-  
-  // Fetch data for reports
-  const { data: projectExpenditures, isLoading: isLoadingProjectData } = useQuery<any[]>({
-    queryKey: ['/api/reports/project-expenditures'],
-    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
-  });
-  
-  const { data: topSuppliers, isLoading: isLoadingSupplierData } = useQuery<any[]>({
-    queryKey: ['/api/reports/top-suppliers'],
-    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
-  });
-  
-  const { data: monthlyTrend, isLoading: isLoadingTrendData } = useQuery<any[]>({
-    queryKey: ['/api/reports/monthly-trend'],
-    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
-  });
-  
-  const { data: userExpenditures, isLoading: isLoadingUserData } = useQuery<any[]>({
-    queryKey: ['/api/reports/user-expenditures'],
-    staleTime: 5 * 60 * 1000, // 5 minutes cache for reports
-    gcTime: 10 * 60 * 1000, // 10 minutes in memory
-  });
-  
-  // Colors for charts
-  const COLORS = ['#1a5276', '#2980b9', '#3498db', '#5dade2', '#85c1e9'];
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const canView = can(user?.role, "viewReports");
+  const [exportType, setExportType] = useState("project-expenditure");
 
-  
+  const projectQuery = useQuery<any[]>({ queryKey: ['/api/reports/project-expenditures'], enabled: canView, ...REPORT_QUERY });
+  const supplierQuery = useQuery<any[]>({ queryKey: ['/api/reports/top-suppliers'], enabled: canView, ...REPORT_QUERY });
+  const trendQuery = useQuery<any[]>({ queryKey: ['/api/reports/monthly-trend'], enabled: canView, ...REPORT_QUERY });
+  const userQuery = useQuery<any[]>({ queryKey: ['/api/reports/user-expenditures'], enabled: canView, ...REPORT_QUERY });
 
-  
-  const handleGenerateReport = () => {
-    alert(`Generating ${reportType} report for ${dateRange} in ${reportFormat} format.`);
+  const projectExpenditures = projectQuery.data ?? [];
+  const topSuppliers = supplierQuery.data ?? [];
+  const monthlyTrend = trendQuery.data ?? [];
+  const userExpenditures = userQuery.data ?? [];
+
+  const handleExport = () => {
+    let headers: string[];
+    let rows: unknown[][];
+    switch (exportType) {
+      case "user-expenditure":
+        headers = ["User", "Requisitions", "Total Spent"];
+        rows = userExpenditures.map((u) => [u.userName, u.requisitionCount, toAmount(u.totalAmount).toFixed(2)]);
+        break;
+      case "top-suppliers":
+        headers = ["Supplier", "Purchase Orders", "Total Value"];
+        rows = topSuppliers.map((s) => [s.supplierName, s.orderCount, toAmount(s.totalAmount).toFixed(2)]);
+        break;
+      case "monthly-trend":
+        headers = ["Month", "Orders", "Purchase Value"];
+        rows = monthlyTrend.map((m) => [m.month, m.orderCount, toAmount(m.totalAmount).toFixed(2)]);
+        break;
+      default:
+        headers = ["Project", "Total Spent"];
+        rows = projectExpenditures.map((p) => [p.projectName, toAmount(p.totalAmount).toFixed(2)]);
+    }
+    if (rows.length === 0) {
+      toast({ title: "Nothing to export", description: "This report has no data yet.", variant: "destructive" });
+      return;
+    }
+    const blob = new Blob([toCsv(headers, rows)], { type: "text/csv;charset=utf-8" });
+    triggerBlobDownload(blob, `${exportType}_${format(new Date(), "yyyy-MM-dd")}.csv`);
   };
-  
+
+  if (!canView) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold text-foreground">Reports</h1>
+        <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
+          <EmptyState icon={ShieldAlert} title="Access restricted" description="Reports are not available for your role." />
+        </div>
+      </div>
+    );
+  }
+
+  const latest = monthlyTrend[monthlyTrend.length - 1];
+  const previous = monthlyTrend.length > 1 ? monthlyTrend[monthlyTrend.length - 2] : null;
+  const avgOrderValue = (m: any) => (m && m.orderCount ? toAmount(m.totalAmount) / m.orderCount : 0);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <h1 className="text-2xl font-bold text-foreground">Reports</h1>
-        <Button className="flex items-center">
-          <Download className="mr-2 h-4 w-4" />
-          Export Data
-        </Button>
-      </div>
-      
-      {/* Report Filters */}
-      <div className="bg-card rounded-lg shadow p-4">
-        <h3 className="text-lg font-medium text-foreground mb-4">Generate Report</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <Label htmlFor="report-type">Report Type</Label>
-            <Select value={reportType} onValueChange={setReportType}>
-              <SelectTrigger id="report-type">
-                <SelectValue placeholder="Select Report Type" />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="sm:w-56">
+            <Label htmlFor="export-type">Export report</Label>
+            <Select value={exportType} onValueChange={setExportType}>
+              <SelectTrigger id="export-type">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="requisition-summary">Requisition Summary</SelectItem>
-                <SelectItem value="po-summary">Purchase Order Summary</SelectItem>
                 <SelectItem value="project-expenditure">Project Expenditure</SelectItem>
-                <SelectItem value="supplier-analysis">Supplier Analysis</SelectItem>
+                <SelectItem value="user-expenditure">Expenditure by User</SelectItem>
+                <SelectItem value="top-suppliers">Top Suppliers</SelectItem>
+                <SelectItem value="monthly-trend">Monthly Trend</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <div>
-            <Label htmlFor="date-range">Date Range</Label>
-            <Select value={dateRange} onValueChange={setDateRange}>
-              <SelectTrigger id="date-range">
-                <SelectValue placeholder="Select Date Range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="this-month">This Month</SelectItem>
-                <SelectItem value="last-month">Last Month</SelectItem>
-                <SelectItem value="this-quarter">This Quarter</SelectItem>
-                <SelectItem value="last-quarter">Last Quarter</SelectItem>
-                <SelectItem value="this-year">This Year</SelectItem>
-                <SelectItem value="custom">Custom Range</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="report-format">Format</Label>
-            <Select value={reportFormat} onValueChange={setReportFormat}>
-              <SelectTrigger id="report-format">
-                <SelectValue placeholder="Select Format" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pdf">PDF</SelectItem>
-                <SelectItem value="excel">Excel</SelectItem>
-                <SelectItem value="csv">CSV</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <div className="mt-4">
-          <Button onClick={handleGenerateReport}>
-            Generate Report
+          <Button className="flex items-center" onClick={handleExport}>
+            <Download className="mr-2 h-4 w-4" />
+            Export CSV
           </Button>
         </div>
       </div>
-      
-      {/* Sample Reports */}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* User Expenditures Chart */}
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-medium flex items-center">
@@ -141,49 +190,35 @@ export default function Reports() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoadingUserData ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+            <ChartState isLoading={userQuery.isLoading} isError={userQuery.isError} isEmpty={userExpenditures.length === 0} emptyText="No user expenditure data available">
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsBarChart
+                    data={userExpenditures.map((item) => ({ ...item, totalAmount: toAmount(item.totalAmount) }))}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="userName" tick={{ fontSize: 10 }} />
+                    <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1) || 1]} />
+                    <Tooltip formatter={currencyTooltip} />
+                    <Bar dataKey="totalAmount" fill="#2980b9" name="Total Spent" />
+                  </RechartsBarChart>
+                </ResponsiveContainer>
               </div>
-            ) : userExpenditures && userExpenditures.length > 0 ? (
-              <>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsBarChart
-                      data={userExpenditures.map((item: any) => ({
-                        ...item,
-                        totalAmount: parseFloat(item.totalAmount)
-                      }))}
-                      margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="userName" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
-                      <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
-                      <Bar dataKey="totalAmount" fill="#2980b9" name="Total Spent" />
-                    </RechartsBarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-4 space-y-2">
-                  {userExpenditures.map((user: any, index: number) => (
-                    <div key={user.userId} className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">
-                        {user.userName} ({user.requisitionCount} requisitions):
-                      </span>
-                      <span className="text-sm font-medium">{formatCurrency(parseFloat(user.totalAmount))}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="h-64 flex items-center justify-center">
-                <p className="text-muted-foreground">No user expenditure data available</p>
+              <div className="mt-4 space-y-2">
+                {userExpenditures.map((u) => (
+                  <div key={u.userId} className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">
+                      {u.userName} ({u.requisitionCount} requisitions):
+                    </span>
+                    <span className="text-sm font-medium">{formatCurrency(toAmount(u.totalAmount))}</span>
+                  </div>
+                ))}
               </div>
-            )}
+            </ChartState>
           </CardContent>
         </Card>
-        
-        {/* Project Expenditure Chart */}
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-medium flex items-center">
@@ -192,49 +227,33 @@ export default function Reports() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoadingProjectData ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+            <ChartState isLoading={projectQuery.isLoading} isError={projectQuery.isError} isEmpty={projectExpenditures.length === 0} emptyText="No project expenditure data available">
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsBarChart
+                    data={projectExpenditures.map((item) => ({ ...item, totalAmount: toAmount(item.totalAmount) }))}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="projectName" tick={{ fontSize: 10 }} />
+                    <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1) || 1]} />
+                    <Tooltip formatter={currencyTooltip} />
+                    <Bar dataKey="totalAmount" fill="#1a5276" name="Total Spent" />
+                  </RechartsBarChart>
+                </ResponsiveContainer>
               </div>
-            ) : projectExpenditures && projectExpenditures.length > 0 ? (
-              <>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsBarChart
-                      data={projectExpenditures.map((item: any) => ({
-                        ...item,
-                        totalAmount: parseFloat(item.totalAmount)
-                      }))}
-                      margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="projectName" tick={{ fontSize: 10 }} />
-                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
-                      <Tooltip formatter={(value) => formatCurrency(parseFloat(value as string))} />
-                      <Bar dataKey="totalAmount" fill="#1a5276" name="Total Spent" />
-                    </RechartsBarChart>
-                  </ResponsiveContainer>
-                </div>
-                <div className="mt-4 space-y-2">
-                  {projectExpenditures.map((project: any, index: number) => (
-                    <div key={project.projectId} className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">{project.projectName}:</span>
-                      <span className="text-sm font-medium">{formatCurrency(parseFloat(project.totalAmount))}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <div className="h-64 flex items-center justify-center">
-                <p className="text-muted-foreground">No project expenditure data available</p>
+              <div className="mt-4 space-y-2">
+                {projectExpenditures.map((p) => (
+                  <div key={p.projectId} className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">{p.projectName}:</span>
+                    <span className="text-sm font-medium">{formatCurrency(toAmount(p.totalAmount))}</span>
+                  </div>
+                ))}
               </div>
-            )}
+            </ChartState>
           </CardContent>
         </Card>
-        
 
-        
-        {/* Top Suppliers */}
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-medium flex items-center">
@@ -243,31 +262,22 @@ export default function Reports() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoadingSupplierData ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
-              </div>
-            ) : topSuppliers && topSuppliers.length > 0 ? (
+            <ChartState isLoading={supplierQuery.isLoading} isError={supplierQuery.isError} isEmpty={topSuppliers.length === 0} emptyText="No supplier data available">
               <ul className="divide-y divide-border">
-                {topSuppliers.map((supplier: any) => (
-                  <li key={supplier.supplierId} className="py-3 flex justify-between items-center">
+                {topSuppliers.map((s) => (
+                  <li key={s.supplierId} className="py-3 flex justify-between items-center">
                     <div>
-                      <p className="text-sm font-medium text-foreground">{supplier.supplierName}</p>
-                      <p className="text-xs text-muted-foreground">{supplier.orderCount} Purchase Orders</p>
+                      <p className="text-sm font-medium text-foreground">{s.supplierName}</p>
+                      <p className="text-xs text-muted-foreground">{s.orderCount} Purchase Orders</p>
                     </div>
-                    <p className="text-sm font-medium">{formatCurrency(parseFloat(supplier.totalAmount))}</p>
+                    <p className="text-sm font-medium">{formatCurrency(toAmount(s.totalAmount))}</p>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <div className="h-64 flex items-center justify-center">
-                <p className="text-muted-foreground">No supplier data available</p>
-              </div>
-            )}
+            </ChartState>
           </CardContent>
         </Card>
-        
-        {/* Monthly Trend */}
+
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg font-medium flex items-center">
@@ -276,80 +286,52 @@ export default function Reports() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoadingTrendData ? (
-              <div className="h-64 flex items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-r-transparent"></div>
+            <ChartState isLoading={trendQuery.isLoading} isError={trendQuery.isError} isEmpty={monthlyTrend.length === 0} emptyText="No monthly trend data available">
+              <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={monthlyTrend.map((item) => ({ ...item, totalAmount: toAmount(item.totalAmount) }))}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1) || 1]} />
+                    <Tooltip
+                      formatter={(value, _name, item) =>
+                        item?.dataKey === "totalAmount" ? formatCurrency(toAmount(value)) : (value as number)
+                      }
+                    />
+                    <Legend />
+                    <Line type="monotone" dataKey="totalAmount" name="Purchase Value" stroke="#1a5276" strokeWidth={2} />
+                    <Line type="monotone" dataKey="orderCount" name="Orders Count" stroke="#f39c12" strokeWidth={2} />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
-            ) : monthlyTrend && monthlyTrend.length > 0 ? (
-              <>
-                <div className="h-64 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart
-                      data={monthlyTrend.map((item: any) => ({
-                        ...item,
-                        totalAmount: parseFloat(item.totalAmount)
-                      }))}
-                      margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="month" />
-                      <YAxis domain={[0, (dataMax: number) => Math.ceil(dataMax * 1.1)]} />
-                      <Tooltip formatter={(value, name) => {
-                        if (name === "totalAmount") return formatCurrency(parseFloat(value as string));
-                        return value;
-                      }} />
-                      <Legend />
-                      <Line type="monotone" dataKey="totalAmount" name="Purchase Value" stroke="#1a5276" strokeWidth={2} />
-                      <Line type="monotone" dataKey="orderCount" name="Orders Count" stroke="#f39c12" strokeWidth={2} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
+              {latest && (
                 <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {monthlyTrend.length > 0 && (
-                    <>
-                      <div className="text-center">
-                        <p className="text-xs text-muted-foreground">This Month</p>
-                        <p className="text-lg font-medium text-foreground">
-                          {formatCurrency(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount))}
-                        </p>
-                        {monthlyTrend.length > 1 && (
-                          <p className={`text-xs ${parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) > parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) ? 'text-status-success' : 'text-status-error'}`}>
-                            {parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) > parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) ? '+' : ''}
-                            {((parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) - parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount)) / parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) * 100).toFixed(0)}% vs last month
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-center">
-                        <p className="text-xs text-muted-foreground">Avg. Order Value</p>
-                        <p className="text-lg font-medium text-foreground">
-                          {formatCurrency(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) / monthlyTrend[monthlyTrend.length - 1].orderCount)}
-                        </p>
-                        {monthlyTrend.length > 1 && (
-                          <p className={`text-xs ${(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) / monthlyTrend[monthlyTrend.length - 1].orderCount) > (parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) / monthlyTrend[monthlyTrend.length - 2].orderCount) ? 'text-status-success' : 'text-status-error'}`}>
-                            {(parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) / monthlyTrend[monthlyTrend.length - 1].orderCount) > (parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) / monthlyTrend[monthlyTrend.length - 2].orderCount) ? '+' : ''}
-                            {(((parseFloat(monthlyTrend[monthlyTrend.length - 1].totalAmount) / monthlyTrend[monthlyTrend.length - 1].orderCount) - (parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) / monthlyTrend[monthlyTrend.length - 2].orderCount)) / (parseFloat(monthlyTrend[monthlyTrend.length - 2].totalAmount) / monthlyTrend[monthlyTrend.length - 2].orderCount) * 100).toFixed(0)}% vs last month
-                          </p>
-                        )}
-                      </div>
-                      <div className="text-center">
-                        <p className="text-xs text-muted-foreground">Orders Count</p>
-                        <p className="text-lg font-medium text-foreground">{monthlyTrend[monthlyTrend.length - 1].orderCount}</p>
-                        {monthlyTrend.length > 1 && (
-                          <p className={`text-xs ${monthlyTrend[monthlyTrend.length - 1].orderCount > monthlyTrend[monthlyTrend.length - 2].orderCount ? 'text-status-success' : 'text-status-error'}`}>
-                            {monthlyTrend[monthlyTrend.length - 1].orderCount > monthlyTrend[monthlyTrend.length - 2].orderCount ? '+' : ''}
-                            {monthlyTrend[monthlyTrend.length - 1].orderCount - monthlyTrend[monthlyTrend.length - 2].orderCount} vs last month
-                          </p>
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">This Month</p>
+                    <p className="text-lg font-medium text-foreground">{formatCurrency(toAmount(latest.totalAmount))}</p>
+                    {previous && <ChangeLine change={percentChange(toAmount(latest.totalAmount), toAmount(previous.totalAmount))} />}
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">Avg. Order Value</p>
+                    <p className="text-lg font-medium text-foreground">{formatCurrency(avgOrderValue(latest))}</p>
+                    {previous && <ChangeLine change={percentChange(avgOrderValue(latest), avgOrderValue(previous))} />}
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-muted-foreground">Orders Count</p>
+                    <p className="text-lg font-medium text-foreground">{latest.orderCount ?? 0}</p>
+                    {previous && (
+                      <p className={`text-xs ${(latest.orderCount ?? 0) > (previous.orderCount ?? 0) ? 'text-status-success' : 'text-status-error'}`}>
+                        {(latest.orderCount ?? 0) > (previous.orderCount ?? 0) ? '+' : ''}
+                        {(latest.orderCount ?? 0) - (previous.orderCount ?? 0)} vs last month
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </>
-            ) : (
-              <div className="h-64 flex items-center justify-center">
-                <p className="text-muted-foreground">No monthly trend data available</p>
-              </div>
-            )}
+              )}
+            </ChartState>
           </CardContent>
         </Card>
       </div>

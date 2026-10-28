@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,18 +21,36 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertTriangle, ArrowRight, Merge } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, formatApiError } from "@/lib/queryClient";
 import type { Supplier } from "@shared/schema";
 
 interface MergeSuppliersDialogProps {
   suppliers: Supplier[];
   children?: React.ReactNode;
+  // Controlled mode (e.g. opened from the supplier details panel).
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  initialKeepId?: number;
 }
 
-export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function MergeSuppliersDialog({ suppliers, children, open, onOpenChange, initialKeepId }: MergeSuppliersDialogProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = open ?? uncontrolledOpen;
   const [supplierToKeep, setSupplierToKeep] = useState<string>("");
   const [supplierToTransfer, setSupplierToTransfer] = useState<string>("");
+
+  const setIsOpen = (next: boolean) => {
+    if (open === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
+
+  // Start each opening from a clean selection.
+  useEffect(() => {
+    if (isOpen) {
+      setSupplierToKeep(initialKeepId ? String(initialKeepId) : "");
+      setSupplierToTransfer("");
+    }
+  }, [isOpen, initialKeepId]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -58,7 +76,10 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
         transferSupplierId: parseInt(supplierToTransfer),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/suppliers'] });
+      // Requisitions, POs and catalogue items moved to the kept supplier.
+      ['/api/suppliers', '/api/requisitions', '/api/purchase-orders', '/api/catalog/items', '/api/dashboard'].forEach(key =>
+        queryClient.invalidateQueries({ queryKey: [key] })
+      );
       setIsOpen(false);
       setSupplierToKeep("");
       setSupplierToTransfer("");
@@ -70,7 +91,7 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
     onError: (error: any) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to merge suppliers",
+        description: formatApiError(error, "Failed to merge suppliers"),
         variant: "destructive",
       });
     },
@@ -103,15 +124,17 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        {children || (
-          <Button variant="outline" size="sm" className="flex items-center gap-2">
-            <Merge className="h-4 w-4" />
-            Merge Suppliers
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      {open === undefined && (
+        <DialogTrigger asChild>
+          {children || (
+            <Button variant="outline" size="sm" className="flex items-center gap-2">
+              <Merge className="h-4 w-4" />
+              Merge Suppliers
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Merge className="h-5 w-5" />
@@ -123,7 +146,7 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
         </DialogHeader>
 
         <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="supplier-to-keep">Supplier to Keep</Label>
               <Select value={supplierToKeep} onValueChange={setSupplierToKeep}>
@@ -163,7 +186,7 @@ export function MergeSuppliersDialog({ suppliers, children }: MergeSuppliersDial
                 <ArrowRight className="h-6 w-6 text-muted-foreground" />
               </div>
               
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Card>
                   <CardHeader className="pb-3">
                     <CardTitle className="text-sm text-green-600">Will Keep</CardTitle>

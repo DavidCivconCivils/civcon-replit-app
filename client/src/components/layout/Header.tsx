@@ -1,7 +1,8 @@
-import { Bell, HelpCircle, LogOut, User as UserIcon, Settings, Plus } from "lucide-react";
+import { LogOut, Settings, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { can, type Capability } from "@shared/permissions";
+import { getRoleDisplay } from "@/components/users/UserRoleBadge";
 import { getInitials } from "@/lib/utils";
 import { useLocation } from "wouter";
 import {
@@ -17,14 +18,14 @@ import { OnlineIndicator } from "@/components/layout/OnlineIndicator";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 // Context-aware quick-create: each create-capable list route opens its create
-// form via the shared `?new=true` query param.
-const NEW_ACTIONS: Record<string, { label: string; managementOnly?: boolean }> = {
+// form via the shared `?new=true` query param. Gated by the same capability
+// the page and server use, so the button never leads to a 403.
+const NEW_ACTIONS: Record<string, { label: string; capability?: Capability }> = {
   "/requisitions": { label: "New Requisition" },
-  "/projects": { label: "New Project", managementOnly: true },
-  "/suppliers": { label: "New Supplier", managementOnly: true },
-  "/subcontractors": { label: "New Subcontractor", managementOnly: true },
+  "/projects": { label: "New Project", capability: "editMasterData" },
+  "/suppliers": { label: "New Supplier", capability: "editMasterData" },
+  "/subcontractors": { label: "New Subcontractor", capability: "editMasterData" },
 };
-const MANAGEMENT_ROLES = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager"];
 
 export default function Header() {
   const { user, logoutMutation } = useAuth();
@@ -33,13 +34,9 @@ export default function Header() {
   const currentPath = location.split("?")[0];
   const newAction = NEW_ACTIONS[currentPath];
   const canQuickCreate =
-    !!newAction && (!newAction.managementOnly || MANAGEMENT_ROLES.includes(user?.role ?? ""));
+    !!newAction && (!newAction.capability || can(user?.role, newAction.capability));
 
-  const handleLogout = () => {
-    console.log("handleLogout clicked!");
-    console.log("logoutMutation:", logoutMutation);
-    logoutMutation.mutate();
-  };
+  const handleLogout = () => logoutMutation.mutate();
 
   return (
     <header className="bg-card border-b border-border shadow-sm z-10">
@@ -68,23 +65,10 @@ export default function Header() {
             <ThemeToggle />
             <NotificationCenter />
 
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="hidden sm:inline-flex rounded-full text-muted-foreground h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" data-testid="button-help">
-                    <HelpCircle className="h-5 w-5 sm:h-6 sm:w-6" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="text-responsive-xs">Help & Support</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" data-testid="button-user-menu">
+                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" aria-label="Account menu" data-testid="button-user-menu">
                     <Avatar className="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10">
                       <AvatarFallback className="bg-primary text-primary-foreground text-sm sm:text-base">
                         {getInitials(user.firstName || "", user.lastName || "")}
@@ -106,21 +90,19 @@ export default function Header() {
                       <p className="text-xs text-muted-foreground truncate">
                         {user.email}
                       </p>
-                      <p className="text-xs text-muted-foreground capitalize">
-                        {user.role.replace(/_/g, " ")}
+                      <p className="text-xs text-muted-foreground">
+                        {getRoleDisplay(user.role)}
                       </p>
                     </div>
                   </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="cursor-pointer">
-                    <UserIcon className="mr-2 icon-responsive-sm" />
-                    <span className="text-responsive-xs">Profile</span>
-                  </DropdownMenuItem>
-                  {user.role === "admin" && (
-                    <DropdownMenuItem className="cursor-pointer" onClick={() => setLocation("/settings")}>
-                      <Settings className="mr-2 icon-responsive-sm" />
-                      <span className="text-responsive-xs">Settings</span>
-                    </DropdownMenuItem>
+                  {can(user.role, "admin") && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="cursor-pointer" onClick={() => setLocation("/settings")}>
+                        <Settings className="mr-2 icon-responsive-sm" />
+                        <span className="text-responsive-xs">Settings</span>
+                      </DropdownMenuItem>
+                    </>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

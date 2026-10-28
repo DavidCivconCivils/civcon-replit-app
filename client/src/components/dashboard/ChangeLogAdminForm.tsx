@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -46,7 +47,7 @@ export default function ChangeLogAdminForm({ onSuccess }: ChangeLogAdminFormProp
       howToUse: '',
       impact: 'low',
       affectedRoles: ['admin', 'finance', 'contracts_manager', 'requester'],
-      releaseDate: new Date().toISOString().split('T')[0],
+      releaseDate: format(new Date(), 'yyyy-MM-dd'),
       isVisible: true,
     },
   });

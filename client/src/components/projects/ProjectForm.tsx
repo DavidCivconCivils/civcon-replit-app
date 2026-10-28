@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
+import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
+import { parseDateOnly } from "@/lib/utils";
 
 const formSchema = insertProjectSchema.extend({
   startDate: z.string().min(1, "Start date is required"),
@@ -38,7 +40,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
     defaultValues: {
       name: project?.name || "",
       contractNumber: project?.contractNumber || "",
-      startDate: project?.startDate ? format(new Date(project.startDate), "yyyy-MM-dd") : "",
+      startDate: project?.startDate ? format(parseDateOnly(project.startDate) ?? new Date(), "yyyy-MM-dd") : "",
       status: project?.status || "active",
       address: project?.address || "",
       what3words: project?.what3words || "",
@@ -50,16 +52,10 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
 
   const createMutation = useMutation({
     mutationFn: async (data: FormValues) => {
-      console.log('Creating project with data:', data);
       const res = await apiRequest("POST", "/api/projects", data);
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Failed to create project');
-      }
       return res.json();
     },
-    onSuccess: (data) => {
-      console.log('Project created successfully:', data);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -69,10 +65,9 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       onClose();
     },
     onError: (error) => {
-      console.error('Error creating project:', error);
       toast({
         title: "Error",
-        description: error.message || "Failed to create project",
+        description: getApiErrorMessage(error, "Failed to create project"),
         variant: "destructive",
       });
     },
@@ -80,16 +75,10 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
 
   const updateMutation = useMutation({
     mutationFn: async (data: FormValues) => {
-      console.log('Updating project with data:', data);
       const res = await apiRequest("PUT", `/api/projects/${project?.id}`, data);
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Failed to update project');
-      }
       return res.json();
     },
-    onSuccess: (data) => {
-      console.log('Project updated successfully:', data);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       toast({
         title: "Success",
@@ -98,19 +87,15 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       onClose();
     },
     onError: (error) => {
-      console.error('Error updating project:', error);
       toast({
         title: "Error",
-        description: error.message || "Failed to update project",
+        description: getApiErrorMessage(error, "Failed to update project"),
         variant: "destructive",
       });
     },
   });
 
   const onSubmit = (data: FormValues) => {
-    console.log('Form submit called with data:', data);
-    console.log('Form validation errors:', form.formState.errors);
-    
     if (isEditing) {
       updateMutation.mutate(data);
     } else {
@@ -121,7 +106,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
   const isPending = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isPending) onClose(); }}>
       <DialogContent className="sm:max-w-[500px] max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? "Edit Project" : "Add New Project"}</DialogTitle>

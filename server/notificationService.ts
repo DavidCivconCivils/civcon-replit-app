@@ -1,18 +1,27 @@
 import { storage } from "./storage";
-import type { InsertNotification } from "@shared/schema";
+import type { InsertNotification, User } from "@shared/schema";
 import { sendEmail } from "./email";
+import { escapeHtml } from "./htmlEscape";
+import { getAppBaseUrl } from "./appUrl";
+
+/** Active users with an email address, in any of `roles`. */
+export function activeUsersInRoles(users: User[], roles: string[]): User[] {
+  return users.filter(u => u.isActive && !!u.email?.trim() && roles.includes(u.role));
+}
+
+/** Users in `primaryRoles`, or the fallback roles when nobody active holds a primary role. */
+export function approvalRecipients(users: User[], primaryRoles: string[], fallbackRoles: string[] = ['finance', 'admin']): User[] {
+  const primary = activeUsersInRoles(users, primaryRoles);
+  return primary.length > 0 ? primary : activeUsersInRoles(users, fallbackRoles);
+}
 
 export class NotificationService {
   /**
    * Create notification for requisition approval request - now goes to contracts managers first
    */
   async notifyRequisitionApproval(requisitionId: number, requisitionNumber: string, requestedByName: string, totalAmount: string) {
-    // Get all contracts manager users (new workflow)
-    const users = await storage.getCompanyUsers();
-    const contractsManagers = users.filter(user => user.role === 'contracts_manager');
-
-    // Fallback to finance/admin if no contracts managers exist yet
-    const targetUsers = contractsManagers.length > 0 ? contractsManagers : users.filter(user => user.role === 'finance' || user.role === 'admin');
+    // Active contracts managers, or finance/admin when there are none
+    const targetUsers = approvalRecipients(await storage.getCompanyUsers(), ['contracts_manager']);
 
     const notifications: InsertNotification[] = targetUsers.map(user => ({
       userId: user.id,
@@ -31,32 +40,35 @@ export class NotificationService {
     }
 
     // Send emails to contracts managers
+    const reviewUrl = `${getAppBaseUrl()}/requisitions`;
+    const name = escapeHtml(requestedByName);
+    const number = escapeHtml(requisitionNumber);
+    const amount = escapeHtml(totalAmount);
     for (const user of targetUsers) {
-      try {
-        const userName = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Team Member';
-        await sendEmail({
-          to: user.email,
-          subject: `New Requisition Requires Your Approval - ${requisitionNumber}`,
-          text: `Hello ${userName},\n\n${requestedByName} has submitted a new requisition that requires your approval:\n\nRequisition Number: ${requisitionNumber}\nSubmitted by: ${requestedByName}\nTotal Amount: £${totalAmount}\nStatus: Pending Contracts Manager Approval\n\nPlease review and approve this requisition so it can proceed to Finance for final approval.\n\nView at: ${process.env.BASE_URL || 'https://civcon-office.replit.app'}/requisitions\n\nThis is an automated notification from Civcon Office Procurement System.`,
-          html: `
+      const userName = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Team Member';
+      const result = await sendEmail({
+        to: user.email,
+        subject: `New Requisition Requires Your Approval - ${requisitionNumber}`,
+        text: `Hello ${userName},\n\n${requestedByName} has submitted a new requisition that requires your approval:\n\nRequisition Number: ${requisitionNumber}\nSubmitted by: ${requestedByName}\nTotal Amount: £${totalAmount}\nStatus: Pending Contracts Manager Approval\n\nPlease review and approve this requisition so it can proceed to Finance for final approval.\n\nView at: ${reviewUrl}\n\nThis is an automated notification from Civcon Office Procurement System.`,
+        html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
               <h2 style="color: #2563eb;">New Requisition Requires Contracts Approval</h2>
               
-              <p>Hello ${userName},</p>
+              <p>Hello ${escapeHtml(userName)},</p>
               
-              <p><strong>${requestedByName}</strong> has submitted a new requisition that requires your approval:</p>
+              <p><strong>${name}</strong> has submitted a new requisition that requires your approval:</p>
               
               <div style="background-color: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                <p><strong>Requisition Number:</strong> ${requisitionNumber}</p>
-                <p><strong>Submitted by:</strong> ${requestedByName}</p>
-                <p><strong>Total Amount:</strong> £${totalAmount}</p>
+                <p><strong>Requisition Number:</strong> ${number}</p>
+                <p><strong>Submitted by:</strong> ${name}</p>
+                <p><strong>Total Amount:</strong> £${amount}</p>
                 <p><strong>Status:</strong> Pending Contracts Manager Approval</p>
               </div>
               
               <p>Please review and approve this requisition so it can proceed to Finance for final approval.</p>
               
               <div style="margin: 30px 0;">
-                <a href="${process.env.BASE_URL || 'https://civcon-office.replit.app'}/requisitions" 
+                <a href="${escapeHtml(reviewUrl)}" 
                    style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
                   Review Requisition
                 </a>
@@ -67,12 +79,11 @@ export class NotificationService {
               </p>
             </div>
           `,
-          emailType: 'requisition_approval',
-          entityId: requisitionId
-        });
-        console.log(`Email sent to contracts manager ${user.email} for requisition ${requisitionNumber}`);
-      } catch (error) {
-        console.error(`Failed to send email to ${user.email}:`, error);
+        emailType: 'requisition_approval',
+        entityId: requisitionId
+      });
+      if (!result.success) {
+        console.error(`Failed to queue approval email to user ${user.id} for requisition ${requisitionNumber}: ${result.error}`);
       }
     }
   }
@@ -82,12 +93,8 @@ export class NotificationService {
    * Targets the financial controller(s) who review before finance.
    */
   async notifyContractsManagerApproval(requisitionId: number, requisitionNumber: string, contractsManagerName: string, totalAmount: string) {
-    // Get all financial controller users (fallback to finance/admin if none exist yet)
-    const users = await storage.getCompanyUsers();
-    const financialControllers = users.filter(user => user.role === 'financial_controller');
-    const targetUsers = financialControllers.length > 0
-      ? financialControllers
-      : users.filter(user => user.role === 'finance' || user.role === 'admin');
+    // Active financial controllers, or finance/admin when there are none
+    const targetUsers = approvalRecipients(await storage.getCompanyUsers(), ['financial_controller']);
 
     const notifications: InsertNotification[] = targetUsers.map(user => ({
       userId: user.id,
@@ -111,8 +118,7 @@ export class NotificationService {
    * that the requisition is ready for final approval + PO, including the allocation note.
    */
   async notifyFinancialControllerApproval(requisitionId: number, requisitionNumber: string, financialControllerName: string, totalAmount: string, note: string) {
-    const users = await storage.getCompanyUsers();
-    const financeAdminUsers = users.filter(user => user.role === 'finance' || user.role === 'admin');
+    const financeAdminUsers = activeUsersInRoles(await storage.getCompanyUsers(), ['finance', 'admin']);
 
     const notifications: InsertNotification[] = financeAdminUsers.map(user => ({
       userId: user.id,
@@ -221,50 +227,6 @@ export class NotificationService {
   }
 
   /**
-   * Create notification for email queued
-   */
-  async notifyEmailQueued(userId: string, emailType: string, entityId: number, recipient: string) {
-    const notification: InsertNotification = {
-      userId: userId,
-      title: "Email Queued",
-      message: `Your ${emailType} email to ${recipient} has been queued for sending`,
-      type: "info",
-      priority: "low",
-      entityType: emailType,
-      entityId: entityId,
-    };
-
-    try {
-      await storage.createNotification(notification);
-      console.log(`Email queued notification created for user ${userId}`);
-    } catch (error) {
-      console.error("Failed to create email queued notification:", error);
-    }
-  }
-
-  /**
-   * Create notification for email sent successfully
-   */
-  async notifyEmailSent(userId: string, emailType: string, entityId: number, recipient: string) {
-    const notification: InsertNotification = {
-      userId: userId,
-      title: "Email Sent Successfully",
-      message: `Your ${emailType} email to ${recipient} has been sent successfully`,
-      type: "success",
-      priority: "low",
-      entityType: emailType,
-      entityId: entityId,
-    };
-
-    try {
-      await storage.createNotification(notification);
-      console.log(`Email sent notification created for user ${userId}`);
-    } catch (error) {
-      console.error("Failed to create email sent notification:", error);
-    }
-  }
-
-  /**
    * Create notification for email failed
    */
   async notifyEmailFailed(userId: string, emailType: string, entityId: number, recipient: string, errorMessage: string) {
@@ -280,7 +242,6 @@ export class NotificationService {
 
     try {
       await storage.createNotification(notification);
-      console.log(`Email failed notification created for user ${userId}`);
     } catch (error) {
       console.error("Failed to create email failed notification:", error);
     }

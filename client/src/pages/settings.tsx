@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Mail, X } from "lucide-react";
 import { USER_ROLES, type ReportConfig, type ReportKey, type ReportSettings } from "@shared/schema";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient, apiRequest, formatApiError } from "@/lib/queryClient";
+import { getRoleDisplay } from "@/components/users/UserRoleBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/ui/page-header";
@@ -31,15 +32,16 @@ const REPORTS: { key: ReportKey; title: string; description: string }[] = [
   },
 ];
 
-const roleLabel = (role: string) => role.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function ReportCard({
+  id,
   title,
   description,
   config,
   onChange,
 }: {
+  id: string;
   title: string;
   description: string;
   config: ReportConfig;
@@ -69,11 +71,11 @@ function ReportCard({
             <CardDescription className="mt-1">{description}</CardDescription>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <Label htmlFor={`enabled-${title}`} className="text-sm">
+            <Label htmlFor={`enabled-${id}`} className="text-sm">
               {config.enabled ? "On" : "Off"}
             </Label>
             <Switch
-              id={`enabled-${title}`}
+              id={`enabled-${id}`}
               checked={config.enabled}
               onCheckedChange={enabled => onChange({ ...config, enabled })}
             />
@@ -90,7 +92,7 @@ function ReportCard({
                   checked={config.roles.includes(role)}
                   onCheckedChange={checked => toggleRole(role, checked === true)}
                 />
-                {roleLabel(role)}
+                {getRoleDisplay(role)}
               </label>
             ))}
           </div>
@@ -104,6 +106,7 @@ function ReportCard({
           <div className="mt-2 flex gap-2">
             <Input
               type="email"
+              aria-label={`Additional email address for ${title}`}
               value={draft}
               placeholder="name@company.com"
               onChange={e => {
@@ -154,30 +157,42 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const { activeCompany } = useCompanies();
   const [settings, setSettings] = useState<ReportSettings | null>(null);
+  // The server copy the current edits started from.
+  const baselineRef = useRef<ReportSettings | null>(null);
 
-  const { data, isLoading } = useQuery<ReportSettings>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<ReportSettings>({
     queryKey: ["/api/settings/reports"],
     enabled: user?.role === "admin",
   });
 
+  // Take fresh server data only while there are no unsaved edits, so a
+  // background refetch can't wipe what the admin is typing.
   useEffect(() => {
-    if (data) setSettings(data);
+    if (!data) return;
+    setSettings(current => {
+      const untouched = !current || !baselineRef.current || JSON.stringify(current) === JSON.stringify(baselineRef.current);
+      if (!untouched) return current;
+      baselineRef.current = data;
+      return data;
+    });
   }, [data]);
 
   const save = useMutation({
     mutationFn: async (next: ReportSettings) => (await apiRequest("PUT", "/api/settings/reports", next)).json(),
     onSuccess: (saved: ReportSettings) => {
+      baselineRef.current = saved;
+      setSettings(saved);
       queryClient.setQueryData(["/api/settings/reports"], saved);
       toast({ title: "Report settings saved" });
     },
-    onError: (err: Error) => toast({ title: "Could not save settings", description: err.message, variant: "destructive" }),
+    onError: (err: Error) => toast({ title: "Could not save settings", description: formatApiError(err), variant: "destructive" }),
   });
 
   if (user?.role !== "admin") {
     return <p className="p-6 text-sm text-muted-foreground">Only administrators can change settings.</p>;
   }
 
-  const dirty = !!settings && !!data && JSON.stringify(settings) !== JSON.stringify(data);
+  const dirty = !!settings && !!baselineRef.current && JSON.stringify(settings) !== JSON.stringify(baselineRef.current);
 
   return (
     <div className="max-w-3xl">
@@ -191,13 +206,21 @@ export default function SettingsPage() {
           </Button>
         }
       />
-      {isLoading || !settings ? (
+      {isError && !settings ? (
+        <div className="rounded-md border border-destructive/40 p-4 text-sm" role="alert">
+          <p className="text-destructive">Couldn't load report settings: {formatApiError(error)}</p>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()} disabled={isFetching}>
+            {isFetching ? "Retrying..." : "Try again"}
+          </Button>
+        </div>
+      ) : isLoading || !settings ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : (
         <div className="space-y-4">
           {REPORTS.map(r => (
             <ReportCard
               key={r.key}
+              id={r.key}
               title={r.title}
               description={r.description}
               config={settings[r.key]}

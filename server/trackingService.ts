@@ -1,10 +1,26 @@
 import { db } from "./db";
 import { emailTracking, emailLogs, InsertEmailTracking } from "@shared/schema";
-import { eq, and, desc, count, gte, lte, ne, isNotNull, inArray } from "drizzle-orm";
-import { currentCompanyId } from "./companyContext";
+import { eq, and, desc, count, ne, isNotNull, inArray } from "drizzle-orm";
+import { currentCompanyId, runWithCompany } from "./companyContext";
+import * as crypto from "crypto";
 
 const companyEmailLogIds = () => db.select({ id: emailLogs.id }).from(emailLogs).where(eq(emailLogs.companyId, currentCompanyId()));
-import * as crypto from "crypto";
+
+const MAX_TRACKING_ROWS = 500;
+
+/**
+ * To, CC and BCC share one pixel token, so an open can't be tied to one person.
+ * When an email had CC/BCC recipients the open is recorded as "any recipient".
+ */
+export function openRecipientLabel(log: { to: string; cc?: string | null; bcc?: string | null }): string {
+  const label = log.cc?.trim() || log.bcc?.trim() ? `Any recipient (to: ${log.to})` : log.to;
+  return label.length > 255 ? label.slice(0, 254) + "…" : label;
+}
+
+export function clampTrackingLimit(limit: unknown): number {
+  const n = Math.floor(Number(limit));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_TRACKING_ROWS) : 50;
+}
 
 interface TrackingEvent {
   trackingToken: string;
@@ -28,6 +44,7 @@ interface EmailTrackingData {
   emailLogId: number;
   trackingToken: string;
   subject: string;
+  emailType: string;
   recipientEmail: string;
   sentAt: Date;
   opens: Array<{
@@ -68,37 +85,35 @@ export class TrackingService {
         .limit(1);
 
       if (!emailLog) {
-        console.error(`No email log found for tracking token: ${event.trackingToken}`);
+        console.warn('Tracking event ignored: no email log for this token');
         return;
       }
 
-      // Insert the tracking event
       await db.insert(emailTracking).values({
         emailLogId: emailLog.id,
         trackingToken: event.trackingToken,
         eventType: event.eventType,
         entityType: event.entityType,
         entityId: event.entityId,
-        recipientEmail: event.recipientEmail,
+        recipientEmail: openRecipientLabel(emailLog),
         userAgent: event.userAgent,
         ipAddress: event.ipAddress,
       });
 
-      console.log(`Tracking event logged: ${event.eventType} for ${event.recipientEmail}`);
+      console.log(`Tracking event logged: ${event.eventType} for email log ${emailLog.id}`);
 
-      // Broadcast real-time update if available
+      // Only the email's own company is told, and without recipient addresses.
       const broadcast = (global as any).broadcast;
-      if (broadcast) {
-        broadcast({
+      if (broadcast && emailLog.companyId) {
+        runWithCompany(emailLog.companyId, () => broadcast({
           type: 'tracking_event',
           data: {
             eventType: event.eventType,
-            recipientEmail: event.recipientEmail,
             entityType: event.entityType,
             entityId: event.entityId,
             timestamp: new Date().toISOString()
           }
-        });
+        }));
       }
     } catch (error) {
       console.error('Failed to log tracking event:', error);
@@ -183,9 +198,9 @@ export class TrackingService {
           inArray(emailTracking.emailLogId, companyEmailLogIds())
         ));
 
-      // Get unique opens (excluding fake events)
+      // Emails opened at least once (excluding fake events)
       const uniqueOpens = await db
-        .selectDistinct({ email: emailTracking.recipientEmail })
+        .selectDistinct({ emailLogId: emailTracking.emailLogId })
         .from(emailTracking)
         .where(and(
           eq(emailTracking.eventType, 'opened'),
@@ -213,55 +228,42 @@ export class TrackingService {
    */
   static async getEmailTrackingData(limit: number = 50): Promise<EmailTrackingData[]> {
     try {
-      // Get recent emails with their tracking events, properly handling null dates
       const emails = await db
         .select({
           id: emailLogs.id,
           subject: emailLogs.subject,
+          emailType: emailLogs.emailType,
           to: emailLogs.to,
           sentAt: emailLogs.sentAt,
-          entityType: emailLogs.emailType,
-          entityId: emailLogs.entityId
+          trackingToken: emailLogs.trackingToken,
         })
         .from(emailLogs)
         .where(and(isNotNull(emailLogs.sentAt), eq(emailLogs.companyId, currentCompanyId()))) // Filter out emails with null sentAt
         .orderBy(desc(emailLogs.sentAt))
-        .limit(limit);
+        .limit(clampTrackingLimit(limit));
 
-      const result: EmailTrackingData[] = [];
-
-      for (const email of emails) {
-        // Get tracking events for this email
-        const trackingEvents = await db
-          .select()
-          .from(emailTracking)
-          .where(eq(emailTracking.emailLogId, email.id))
-          .orderBy(desc(emailTracking.timestamp));
-
-        // Find the tracking token for this email (if any)
-        const [firstEvent] = trackingEvents;
-        const trackingToken = firstEvent?.trackingToken || 'unknown';
-
-        const opens = trackingEvents
-          .filter(e => e.eventType === 'opened')
-          .map(e => ({
-            timestamp: e.timestamp,
-            recipientEmail: e.recipientEmail,
-            ipAddress: e.ipAddress || undefined,
-            userAgent: e.userAgent || undefined
-          }));
-
-        result.push({
-          emailLogId: email.id,
-          trackingToken,
-          subject: email.subject,
-          recipientEmail: email.to,
-          sentAt: email.sentAt || new Date(),
-          opens
-        });
+      // One query for every email's events instead of one per email.
+      const events = emails.length === 0 ? [] : await db
+        .select()
+        .from(emailTracking)
+        .where(and(inArray(emailTracking.emailLogId, emails.map(e => e.id)), eq(emailTracking.eventType, 'opened')))
+        .orderBy(desc(emailTracking.timestamp));
+      const opensByEmail = new Map<number, EmailTrackingData['opens']>();
+      for (const e of events) {
+        const list = opensByEmail.get(e.emailLogId) ?? [];
+        list.push({ timestamp: e.timestamp, recipientEmail: e.recipientEmail, ipAddress: e.ipAddress || undefined, userAgent: e.userAgent || undefined });
+        opensByEmail.set(e.emailLogId, list);
       }
 
-      return result;
+      return emails.map(email => ({
+        emailLogId: email.id,
+        trackingToken: email.trackingToken ?? 'unknown',
+        subject: email.subject,
+        emailType: email.emailType,
+        recipientEmail: email.to,
+        sentAt: email.sentAt || new Date(),
+        opens: opensByEmail.get(email.id) ?? [],
+      }));
     } catch (error) {
       console.error('Failed to get email tracking data:', error);
       throw error;
