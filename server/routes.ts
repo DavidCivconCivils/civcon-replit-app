@@ -5281,17 +5281,13 @@ All updates are now active in your Civcon Office system.
   // Dashboard stats route
   app.get('/api/dashboard/stats', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
-      const now = new Date();
-      const currentMonth = now.getMonth();
-      const currentYear = now.getFullYear();
-      const monthStart = format(new Date(currentYear, currentMonth, 1), 'yyyy-MM-dd');
-      const monthEnd = format(new Date(currentYear, currentMonth + 1, 0), 'yyyy-MM-dd');
-      const threeDaysAgo = new Date();
-      threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
-      const today = format(now, 'yyyy-MM-dd');
-      const thirtyDaysFromNow = new Date();
-      thirtyDaysFromNow.setDate(thirtyDaysFromNow.getDate() + 30);
-      const thirtyDaysStr = format(thirtyDaysFromNow, 'yyyy-MM-dd');
+      // Calendar dates are UK dates, whatever timezone the server runs in.
+      const today = ukDateString();
+      const [year, month] = today.split('-').map(Number);
+      const monthStart = `${today.slice(0, 7)}-01`;
+      const monthEnd = `${today.slice(0, 7)}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
+      const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+      const thirtyDaysStr = ukDateString(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000));
       const companyId = currentCompanyId();
 
       const [
@@ -5308,14 +5304,14 @@ All updates are now active in your Civcon Office system.
             (SELECT COUNT(*) FROM projects WHERE status = 'active' AND company_id = ${companyId}) as total_projects,
             (SELECT COUNT(*) FROM suppliers WHERE company_id = ${companyId}) as total_suppliers,
             (SELECT COUNT(*) FROM requisitions WHERE company_id = ${companyId}) as total_requisitions,
-            (SELECT COUNT(*) FROM requisitions WHERE status = 'pending' AND company_id = ${companyId}) as pending_requisitions,
-            (SELECT COUNT(*) FROM requisitions WHERE status = 'approved' AND company_id = ${companyId}) as approved_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE lower(status) = 'pending' AND company_id = ${companyId}) as pending_requisitions,
+            (SELECT COUNT(*) FROM requisitions WHERE lower(status) IN ('approved', 'processed') AND company_id = ${companyId}) as approved_requisitions,
             (SELECT COUNT(*) FROM purchase_orders WHERE company_id = ${companyId}) as total_purchase_orders
         `),
         db.execute(sql`
           SELECT COALESCE(SUM(CAST(total_amount AS NUMERIC)), 0) as monthly_spend
           FROM purchase_orders
-          WHERE company_id = ${companyId} AND issue_date >= ${monthStart} AND issue_date <= ${monthEnd}
+          WHERE company_id = ${companyId} AND status = 'issued' AND issue_date >= ${monthStart} AND issue_date <= ${monthEnd}
         `),
         db.execute(sql`
           SELECT r.id, r.requisition_number, r.total_amount, r.created_at,
@@ -5323,7 +5319,7 @@ All updates are now active in your Civcon Office system.
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
-          WHERE r.company_id = ${companyId} AND r.status = 'pending' AND r.created_at < ${threeDaysAgo.toISOString()}
+          WHERE r.company_id = ${companyId} AND lower(r.status) = 'pending' AND r.created_at < ${threeDaysAgo.toISOString()}
           ORDER BY r.created_at ASC
           LIMIT 5
         `),
@@ -5341,14 +5337,19 @@ All updates are now active in your Civcon Office system.
           ORDER BY ec.expiry_date ASC
           LIMIT 5
         `),
+        // Approved by the FC with the Pending PO not yet issued by Finance.
         db.execute(sql`
-          SELECT r.id, r.requisition_number, r.total_amount, r.updated_at,
-                 p.name as project_name, s.name as supplier_name
+          SELECT r.id, r.requisition_number, r.total_amount,
+                 COALESCE(r.financial_controller_approved_at, r.updated_at) as updated_at,
+                 p.name as project_name, COALESCE(s.name, sc.name) as supplier_name
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
-          WHERE r.company_id = ${companyId} AND r.status = 'financial_controller_approved'
-          ORDER BY r.updated_at ASC
+          LEFT JOIN subcontractors sc ON r.subcontractor_id = sc.id
+          WHERE r.company_id = ${companyId}
+            AND r.status IN ('financial_controller_approved', 'approved')
+            AND NOT EXISTS (SELECT 1 FROM purchase_orders po WHERE po.requisition_id = r.id AND po.status = 'issued')
+          ORDER BY 4 ASC
           LIMIT 5
         `),
         db.execute(sql`
@@ -5359,7 +5360,7 @@ All updates are now active in your Civcon Office system.
             COALESCE(SUM(CASE WHEN works_type = 'normal_works' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as normal_works_amount,
             COALESCE(SUM(CASE WHEN works_type = 'ce' THEN CAST(total_amount AS NUMERIC) ELSE 0 END), 0) as ce_amount
           FROM requisitions
-          WHERE company_id = ${companyId} AND status NOT IN ('cancelled', 'rejected')
+          WHERE company_id = ${companyId} AND lower(status) NOT IN ('cancelled', 'rejected')
         `)
       ]);
 
@@ -5379,7 +5380,8 @@ All updates are now active in your Civcon Office system.
       }).sort((a: any, b: any) => b.daysAging - a.daysAging);
 
       const expiringCertifications = (expiringCertsResult.rows as any[]).map(c => {
-        const daysUntilExpiry = Math.ceil((new Date(c.expiry_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        const expiry = typeof c.expiry_date === 'string' ? c.expiry_date.slice(0, 10) : ukDateString(new Date(c.expiry_date));
+        const daysUntilExpiry = Math.round((Date.parse(`${expiry}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / (1000 * 60 * 60 * 24));
         return {
           id: c.id,
           employeeName: `${c.employee_first_name} ${c.employee_last_name}`,
@@ -5449,7 +5451,7 @@ All updates are now active in your Civcon Office system.
   });
 
   // Reports routes
-  app.get('/api/reports/project-expenditures', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/project-expenditures', isAuthenticated, requireCapability('viewReports'), async (_req, res) => {
     try {
       const data = await storage.getProjectExpenditures();
       res.json(data);
@@ -5459,7 +5461,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/requisition-status', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/requisition-status', isAuthenticated, requireCapability('viewReports'), async (_req, res) => {
     try {
       const data = await storage.getRequisitionsByStatus();
       res.json(data);
@@ -5469,7 +5471,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/top-suppliers', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/top-suppliers', isAuthenticated, requireCapability('viewReports'), async (_req, res) => {
     try {
       const data = await storage.getTopSuppliers(5);
       res.json(data);
@@ -5479,7 +5481,7 @@ All updates are now active in your Civcon Office system.
     }
   });
 
-  app.get('/api/reports/monthly-trend', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/monthly-trend', isAuthenticated, requireCapability('viewReports'), async (_req, res) => {
     try {
       const data = await storage.getMonthlyPurchaseTrend();
       res.json(data);
@@ -5489,7 +5491,7 @@ All updates are now active in your Civcon Office system.
     }
   });
   
-  app.get('/api/reports/user-expenditures', isAuthenticated, async (_req, res) => {
+  app.get('/api/reports/user-expenditures', isAuthenticated, requireCapability('viewReports'), async (_req, res) => {
     try {
       const data = await storage.getUserExpenditures();
       res.json(data);

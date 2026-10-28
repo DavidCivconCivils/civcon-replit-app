@@ -111,6 +111,9 @@ export class NotInCompanyError extends Error {
   }
 }
 
+// Spend figures count only POs actually issued to suppliers.
+const issuedPo = () => eq(purchaseOrders.status, 'issued');
+
 // Error logs an admin of the active company may see: their company's, plus ones
 // raised outside any company (e.g. before sign-in).
 const companyErrorLogs = () => or(eq(errorLogs.companyId, cid()), sql`${errorLogs.companyId} IS NULL`);
@@ -1769,7 +1772,7 @@ export class DatabaseStorage implements IStorage {
     .from(purchaseOrders)
     .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
     .innerJoin(projects, eq(requisitions.projectId, projects.id))
-    .where(eq(purchaseOrders.companyId, cid()))
+    .where(and(eq(purchaseOrders.companyId, cid()), issuedPo()))
     .groupBy(projects.id, projects.name)
     .orderBy(desc(sql`SUM(${purchaseOrders.totalAmount})`));
   }
@@ -1794,16 +1797,17 @@ export class DatabaseStorage implements IStorage {
     .from(purchaseOrders)
     .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
     .innerJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
-    .where(eq(purchaseOrders.companyId, cid()))
+    .where(and(eq(purchaseOrders.companyId, cid()), issuedPo()))
     .groupBy(suppliers.id, suppliers.name)
     .orderBy(desc(sql`SUM(${purchaseOrders.totalAmount})`))
     .limit(limit);
   }
 
   async getTopProjectsBySpend(limit: number = 5): Promise<{ projectId: number, projectName: string, totalSpend: number }[]> {
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
-    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+    // The current month in UK time (local-midnight dates turned to ISO shifted a day in summer).
+    const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+    const monthStart = `${month}-01`;
+    const nextMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10);
 
     const result = await db.execute(sql`
       SELECT
@@ -1813,8 +1817,9 @@ export class DatabaseStorage implements IStorage {
       FROM projects p
       LEFT JOIN requisitions r ON r.project_id = p.id
       LEFT JOIN purchase_orders po ON po.requisition_id = r.id
+        AND po.status = 'issued'
         AND po.issue_date >= ${monthStart}
-        AND po.issue_date <= ${monthEnd}
+        AND po.issue_date < ${nextMonth}
       WHERE p.company_id = ${cid()}
       GROUP BY p.id, p.name
       HAVING COALESCE(SUM(CAST(po.total_amount AS NUMERIC)), 0) > 0
@@ -1836,7 +1841,7 @@ export class DatabaseStorage implements IStorage {
       orderCount: sql<number>`COUNT(*)`
     })
     .from(purchaseOrders)
-    .where(eq(purchaseOrders.companyId, cid()))
+    .where(and(eq(purchaseOrders.companyId, cid()), issuedPo(), sql`${purchaseOrders.issueDate} IS NOT NULL`))
     .groupBy(sql`TO_CHAR(${purchaseOrders.issueDate}, 'YYYY-MM')`)
     .orderBy(sql`TO_CHAR(${purchaseOrders.issueDate}, 'YYYY-MM')`);
   }
@@ -1850,7 +1855,7 @@ export class DatabaseStorage implements IStorage {
     })
     .from(requisitions)
     .innerJoin(users, eq(requisitions.requestedById, users.id))
-    .where(and(eq(requisitions.status, 'approved'), eq(requisitions.companyId, cid())))
+    .where(and(inArray(requisitions.status, ['approved', 'processed']), eq(requisitions.companyId, cid())))
     .groupBy(users.id, users.firstName, users.lastName)
     .orderBy(desc(sql`SUM(${requisitions.totalAmount})`));
   }
