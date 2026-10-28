@@ -11,7 +11,24 @@ import { useToast } from "@/hooks/use-toast";
 type LoginData = {
   email: string;
   password: string;
+  companyId?: number;
 };
+
+// Remembered so the login screen pre-selects the company used last time.
+export const LAST_COMPANY_KEY = "civcon:lastCompanyId";
+
+// apiRequest errors look like `403: {"message":"..."}`; show just the message.
+function readableError(error: Error): string {
+  const match = error.message.match(/^\d{3}: (.*)$/s);
+  if (match) {
+    try {
+      return JSON.parse(match[1]).message || match[1];
+    } catch {
+      return match[1];
+    }
+  }
+  return error.message;
+}
 
 type RegisterData = {
   email: string;
@@ -63,7 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/login", credentials);
       return await res.json();
     },
-    onSuccess: (user: User) => {
+    onSuccess: (user: User & { activeCompanyId?: number }) => {
+      if (user.activeCompanyId) {
+        try {
+          localStorage.setItem(LAST_COMPANY_KEY, String(user.activeCompanyId));
+        } catch {
+          // Storage may be unavailable (private mode); the picker just won't pre-select.
+        }
+      }
+      queryClient.removeQueries({ queryKey: ["/api/companies/mine"] });
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Login successful",
@@ -73,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onError: (error: Error) => {
       toast({
         title: "Login failed",
-        description: error.message || "Invalid email or password",
+        description: readableError(error) || "Invalid email or password",
         variant: "destructive",
       });
     },

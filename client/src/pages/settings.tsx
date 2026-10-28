@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import CompanyManager from "@/components/admin/CompanyManager";
+import { useCompanies } from "@/hooks/useCompanies";
 
 const REPORTS: { key: ReportKey; title: string; description: string }[] = [
   {
@@ -150,6 +152,7 @@ function ReportCard({
 export default function SettingsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { activeCompany } = useCompanies();
   const [settings, setSettings] = useState<ReportSettings | null>(null);
 
   const { data, isLoading } = useQuery<ReportSettings>({
@@ -180,7 +183,7 @@ export default function SettingsPage() {
     <div className="max-w-3xl">
       <PageHeader
         title="Settings"
-        subtitle="Choose who receives the automated report emails."
+        subtitle={`Choose who receives the automated report emails${activeCompany ? ` for ${activeCompany.name}` : ""}.`}
         icon={<Mail className="h-6 w-6 text-muted-foreground" />}
         actions={
           <Button onClick={() => settings && save.mutate(settings)} disabled={!dirty || save.isPending}>
@@ -203,6 +206,9 @@ export default function SettingsPage() {
           ))}
         </div>
       )}
+      <div className="mt-8">
+        <CompanyManager />
+      </div>
     </div>
   );
 }

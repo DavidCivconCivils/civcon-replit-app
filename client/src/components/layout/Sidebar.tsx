@@ -30,6 +30,7 @@ import {
   ClipboardCheck
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
+import CompanySwitcher from "./CompanySwitcher";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -79,6 +80,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         <div className="p-3 sm:p-4 flex items-center justify-center border-b border-sidebar-border">
           <img src={CivconLogo} alt="Civcon Office" className="h-6 md:h-8" />
           <h1 className="text-lg md:text-xl font-bold ml-2 text-white">Civcon Office</h1>
+        </div>
+
+        {/* Active company (switcher when the user can access more than one) */}
+        <div className="px-2 sm:px-3 pt-3">
+          <CompanySwitcher />
         </div>
 
         {/* Navigation */}
