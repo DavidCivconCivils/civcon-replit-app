@@ -31,6 +31,7 @@ import {
   ClipboardCheck
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
+import CompanySwitcher from "./CompanySwitcher";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -91,6 +92,11 @@ export default function Sidebar({ isOpen }: SidebarProps) {
         <div className="p-3 sm:p-4 flex items-center justify-center border-b border-sidebar-border">
           <img src={CivconLogo} alt="Civcon Office" className="h-5 sm:h-6 md:h-8" />
           <h1 className="text-sm sm:text-lg md:text-xl font-bold ml-2 hidden sm:block text-white">Civcon Office</h1>
+        </div>
+
+        {/* Active company (switcher when the user can access more than one) */}
+        <div className="px-2 sm:px-3 pt-3">
+          <CompanySwitcher />
         </div>
 
         {/* Navigation */}
@@ -182,7 +188,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             </div>
 
             {/* Developer Tools Section */}
-            {canAny("email_tracking.view", "users.view", "company_settings.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
+            {canAny("email_tracking.view", "users.view", "company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
               <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
@@ -204,7 +210,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                     {can("users.view") && (
                       <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
                     )}
-                    {canAny("company_settings.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
+                    {canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
                       <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={location === "/settings"} />
                     )}
                   </>

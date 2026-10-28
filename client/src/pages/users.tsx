@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { User } from "@shared/schema";
+import { User, type Company } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -71,6 +71,8 @@ import ChangeLogAdminForm from "@/components/dashboard/ChangeLogAdminForm";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import SystemLogsManager from "@/components/SystemLogsManager";
 import { ClipboardList } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useCompanies } from "@/hooks/useCompanies";
 
 
 // Form schema for user editing
@@ -83,6 +85,8 @@ const userFormSchema = z.object({
   }),
   password: z.string().optional(),
   confirmPassword: z.string().optional(),
+  // Companies this user can sign in to and work in
+  companyIds: z.array(z.number()).min(1, { message: "Give the user access to at least one company" }),
 }).refine(data => {
   // If password is provided, it must be at least 6 characters
   if (data.password && data.password.length > 0 && data.password.length < 6) {
@@ -140,6 +144,12 @@ export default function UsersPage() {
   });
 
   // Form setup
+  const { activeCompanyId } = useCompanies();
+  const { data: allCompanies = [] } = useQuery<Company[]>({
+    queryKey: ["/api/admin/companies"],
+    enabled: currentUser?.role === "admin",
+  });
+
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -149,6 +159,7 @@ export default function UsersPage() {
       role: "requester",
       password: "",
       confirmPassword: "",
+      companyIds: activeCompanyId ? [activeCompanyId] : [],
     }
   });
 
@@ -255,6 +266,7 @@ export default function UsersPage() {
       role: user.role as "admin" | "finance" | "contracts_manager" | "requester" | "project_manager" | "site_manager",
       password: "",
       confirmPassword: "",
+      companyIds: (user as User & { companyIds?: number[] }).companyIds ?? [],
     });
     setIsDialogOpen(true);
   };
@@ -263,7 +275,15 @@ export default function UsersPage() {
   const handleDialogClose = () => {
     setIsDialogOpen(false);
     setEditingUser(null);
-    form.reset();
+    form.reset({
+      email: "",
+      firstName: "",
+      lastName: "",
+      role: "requester",
+      password: "",
+      confirmPassword: "",
+      companyIds: activeCompanyId ? [activeCompanyId] : [],
+    });
   };
 
   // Handle form submission
@@ -338,7 +358,11 @@ export default function UsersPage() {
             </p>
           </div>
           {isAdmin && (
-            <Button onClick={() => setIsDialogOpen(true)}>
+            <Button onClick={() => {
+              setEditingUser(null);
+              form.reset({ ...form.formState.defaultValues, companyIds: activeCompanyId ? [activeCompanyId] : [] } as UserFormValues);
+              setIsDialogOpen(true);
+            }}>
               <Plus className="w-4 h-4 mr-2" />
               Add User
             </Button>
@@ -923,6 +947,40 @@ export default function UsersPage() {
                         <SelectItem value="requester">Requester</SelectItem>
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="companyIds"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company access</FormLabel>
+                    <div className="space-y-1 rounded-md border p-2">
+                      {allCompanies.map(company => {
+                        const checked = field.value?.includes(company.id) ?? false;
+                        return (
+                          <label
+                            key={company.id}
+                            className="flex items-center gap-3 rounded px-2 py-2 min-h-[44px] hover:bg-muted cursor-pointer"
+                          >
+                            <Checkbox
+                              checked={checked}
+                              onCheckedChange={v => field.onChange(
+                                v === true
+                                  ? Array.from(new Set([...(field.value ?? []), company.id]))
+                                  : (field.value ?? []).filter(id => id !== company.id)
+                              )}
+                              data-testid={`checkbox-company-${company.id}`}
+                            />
+                            <span className="text-sm flex-1 truncate">{company.name}</span>
+                            {!company.isActive && <Badge variant="secondary">Inactive</Badge>}
+                          </label>
+                        );
+                      })}
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

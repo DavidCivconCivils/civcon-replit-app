@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -38,6 +39,25 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { SessionExpiredHandler } from "@/components/layout/SessionExpiredHandler";
+import { LAST_COMPANY_KEY } from "@/providers/AuthProvider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+type LoginCompany = { id: number; name: string };
+
+function readLastCompanyId(): number | undefined {
+  try {
+    const value = Number(localStorage.getItem(LAST_COMPANY_KEY));
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -65,6 +85,22 @@ export default function Login() {
   const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
   const [resetPasswordStatus, setResetPasswordStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [location, setLocation] = useLocation();
+
+  // Companies to sign in to. The picker only appears when there is more than one.
+  const { data: loginCompanies = [] } = useQuery<LoginCompany[]>({
+    queryKey: ["/api/auth/companies"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/companies", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | undefined>(readLastCompanyId);
+  const effectiveCompanyId = useMemo(() => {
+    if (loginCompanies.length === 0) return undefined;
+    return loginCompanies.some(c => c.id === selectedCompanyId) ? selectedCompanyId : loginCompanies[0].id;
+  }, [loginCompanies, selectedCompanyId]);
 
   useEffect(() => {
     // If user is already authenticated, redirect to dashboard
@@ -103,7 +139,7 @@ export default function Login() {
 
   // Handle form submission
   const onLoginSubmit = (data: LoginFormValues) => {
-    loginMutation.mutate(data);
+    loginMutation.mutate({ ...data, companyId: effectiveCompanyId });
   };
 
   const onRegisterSubmit = (data: RegisterFormValues) => {
@@ -196,6 +232,28 @@ export default function Login() {
                     onSubmit={loginForm.handleSubmit(onLoginSubmit)}
                     className="space-y-4"
                   >
+                    {loginCompanies.length > 1 && (
+                      <div className="space-y-2">
+                        <label htmlFor="login-company" className="text-sm font-medium leading-none">
+                          Company
+                        </label>
+                        <Select
+                          value={effectiveCompanyId ? String(effectiveCompanyId) : undefined}
+                          onValueChange={(value) => setSelectedCompanyId(Number(value))}
+                        >
+                          <SelectTrigger id="login-company" className="h-11" data-testid="select-login-company">
+                            <SelectValue placeholder="Choose a company" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {loginCompanies.map(company => (
+                              <SelectItem key={company.id} value={String(company.id)}>
+                                {company.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                     <FormField
                       control={loginForm.control}
                       name="email"
