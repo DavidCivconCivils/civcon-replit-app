@@ -86,7 +86,7 @@ import type {
   InsertVehicle,
   InsertSystemLog
 } from "@shared/schema";
-import { db } from "./db";
+import { txDb as db, inTransaction, advisoryLock } from "./dbTransaction";
 import { eq, and, or, desc, sql, count, sum, gte, lte, inArray, ilike } from "drizzle-orm";
 import { format } from "date-fns";
 import * as crypto from "crypto";
@@ -104,9 +104,10 @@ const companyEmployeeIds = () => db.select({ id: employees.id }).from(employees)
 const companyEmailLogIds = () => db.select({ id: emailLogs.id }).from(emailLogs).where(eq(emailLogs.companyId, cid()));
 const companyUserIds = () => db.select({ id: userCompanies.userId }).from(userCompanies).where(eq(userCompanies.companyId, cid()));
 
-class NotInCompanyError extends Error {
+export class NotInCompanyError extends Error {
   constructor(entity: string, id: number) {
     super(`${entity} with ID ${id} does not exist`);
+    this.name = "NotInCompanyError";
   }
 }
 
@@ -216,6 +217,8 @@ export interface IStorage {
   getRequisitionsByUser(userId: string): Promise<Requisition[]>;
   createRequisition(requisition: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition>;
   updateRequisition(id: number, requisition: Partial<InsertRequisition>): Promise<Requisition | undefined>;
+  transitionRequisitionStatus(id: number, expectedStatuses: string[], data: Partial<InsertRequisition>): Promise<Requisition | undefined>;
+  replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void>;
   getRequisitionItems(requisitionId: number): Promise<RequisitionItem[]>;
   createRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void>;
   deleteRequisitionItems(requisitionId: number): Promise<void>;
@@ -1375,152 +1378,135 @@ export class DatabaseStorage implements IStorage {
     return requisition;
   }
 
+  // Every record a requisition points at must belong to the active company, and the
+  // depot / delivery address must belong to the chosen supplier / project.
+  private async assertRequisitionReferences(data: Partial<InsertRequisition>, current?: Requisition): Promise<void> {
+    const projectId = data.projectId ?? current?.projectId;
+    const supplierId = data.supplierId !== undefined ? data.supplierId : current?.supplierId;
+
+    if (data.projectId !== undefined && !(await this.getProject(data.projectId))) {
+      throw new NotInCompanyError('Project', data.projectId);
+    }
+    if (data.supplierId && !(await this.getSupplier(data.supplierId))) {
+      throw new NotInCompanyError('Supplier', data.supplierId);
+    }
+    if (data.subcontractorId && !(await this.getSubcontractor(data.subcontractorId))) {
+      throw new NotInCompanyError('Subcontractor', data.subcontractorId);
+    }
+    if (data.supplierDepotId === -1) data.supplierDepotId = null;
+    if (data.supplierDepotId) {
+      const depot = await this.getSupplierDepot(data.supplierDepotId);
+      if (!depot || depot.supplierId !== supplierId) {
+        throw new NotInCompanyError('Supplier depot', data.supplierDepotId);
+      }
+    }
+    if (data.projectDeliveryAddressId === -1) data.projectDeliveryAddressId = null;
+    if (data.projectDeliveryAddressId) {
+      const address = await this.getProjectDeliveryAddress(data.projectDeliveryAddressId);
+      if (!address || address.projectId !== projectId) {
+        throw new NotInCompanyError('Project delivery address', data.projectDeliveryAddressId);
+      }
+    }
+  }
+
   async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition> {
     try {
-      // Validate foreign key constraints before attempting insertion
-      console.log("Validating foreign key constraints for requisition creation:", {
-        projectId: requisitionData.projectId,
-        supplierId: requisitionData.supplierId,
-        supplierDepotId: requisitionData.supplierDepotId,
-        projectDeliveryAddressId: requisitionData.projectDeliveryAddressId,
-        requestedById: requisitionData.requestedById
-      });
+      await this.assertRequisitionReferences(requisitionData);
 
-      // Check if project exists
-      if (requisitionData.projectId) {
-        const project = await this.getProject(requisitionData.projectId);
-        if (!project) {
-          throw new Error(`Project with ID ${requisitionData.projectId} does not exist`);
-        }
-      }
-
-      // Check if supplier exists
-      if (requisitionData.supplierId) {
-        const supplier = await this.getSupplier(requisitionData.supplierId);
-        if (!supplier) {
-          throw new Error(`Supplier with ID ${requisitionData.supplierId} does not exist`);
-        }
-      }
-
-      // Check if subcontractor exists
-      if (requisitionData.subcontractorId) {
-        const subcontractor = await this.getSubcontractor(requisitionData.subcontractorId);
-        if (!subcontractor) {
-          throw new Error(`Subcontractor with ID ${requisitionData.subcontractorId} does not exist`);
-        }
-      }
-
-      // Check if user exists and store their name for historical purposes
+      // Store the requester's name for historical purposes (in case the user is deleted later)
       if (requisitionData.requestedById) {
         const user = await this.getUser(requisitionData.requestedById);
         if (!user) {
           throw new Error(`User with ID ${requisitionData.requestedById} does not exist`);
         }
-        // Store user's full name for historical purposes (in case user is deleted later)
-        const userName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
-        (requisitionData as any).requestedByName = userName;
+        requisitionData.requestedByName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
       }
 
-      // Check if supplier depot exists (optional field, -1 means no selection)
-      if (requisitionData.supplierDepotId && requisitionData.supplierDepotId > 0) {
-        const depot = await this.getSupplierDepot(requisitionData.supplierDepotId);
-        if (!depot) {
-          throw new Error(`Supplier depot with ID ${requisitionData.supplierDepotId} does not exist`);
-        }
-      } else if (requisitionData.supplierDepotId === -1) {
-        // Convert -1 to null for database storage
-        requisitionData.supplierDepotId = null;
-        console.log("Converted supplierDepotId from -1 to null");
-      }
-
-      // Check if project delivery address exists (optional field, -1 means no selection)
-      if (requisitionData.projectDeliveryAddressId && requisitionData.projectDeliveryAddressId > 0) {
-        const deliveryAddress = await this.getProjectDeliveryAddress(requisitionData.projectDeliveryAddressId);
-        if (!deliveryAddress) {
-          throw new Error(`Project delivery address with ID ${requisitionData.projectDeliveryAddressId} does not exist`);
-        }
-      } else if (requisitionData.projectDeliveryAddressId === -1) {
-        // Convert -1 to null for database storage
-        requisitionData.projectDeliveryAddressId = null;
-        console.log("Converted projectDeliveryAddressId from -1 to null");
-      }
-
-      console.log("All foreign key constraints validated successfully");
-
-      // Generate requisition number: [PREFIX-]REQ-YYYY-XXXX, sequenced per company
       const year = new Date().getFullYear();
       const prefix = await numberPrefix();
-      const [{ max }] = await db.select({
-        max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
-      }).from(requisitions).where(and(
-        eq(requisitions.companyId, cid()),
-        sql`${requisitions.requisitionNumber} LIKE ${prefix + 'REQ-' + year + '-%'}`
-      ));
+      const numberPattern = `${prefix}REQ-${year}-%`;
 
-      const sequence = max ? parseInt(max) + 1 : 1;
-      const requisitionNumber = `${prefix}REQ-${year}-${sequence.toString().padStart(4, '0')}`;
+      return await inTransaction(async () => {
+        // Requisition numbers are unique across all companies, so the sequence is
+        // read across all companies sharing this prefix, under a lock.
+        await advisoryLock(`requisition-number:${numberPattern}`);
+        const [{ max }] = await db.select({
+          max: sql<string>`MAX(SUBSTRING(${requisitions.requisitionNumber} FROM '[0-9]+$')::integer)`
+        }).from(requisitions).where(sql`${requisitions.requisitionNumber} LIKE ${numberPattern}`);
 
-      console.log(`Generated requisition number: ${requisitionNumber}`);
+        const sequence = max ? parseInt(max) + 1 : 1;
+        const requisitionNumber = `${prefix}REQ-${year}-${sequence.toString().padStart(4, '0')}`;
 
-      // Insert requisition (no transaction support in neon-http)
-      const [newRequisition] = await db
-        .insert(requisitions)
-        .values({
-          ...withoutCompany(requisitionData),
-          companyId: cid(),
-          requisitionNumber
-        })
-        .returning();
+        const [newRequisition] = await db
+          .insert(requisitions)
+          .values({
+            ...withoutCompany(requisitionData),
+            companyId: cid(),
+            requisitionNumber
+          })
+          .returning();
 
-      // Insert requisition items
-      if (items.length > 0) {
-        await db
-          .insert(requisitionItems)
-          .values(
-            items.map(item => ({
-              ...item,
-              requisitionId: newRequisition.id,
-              quantity: String(item.quantity),
-              unitPrice: String(item.unitPrice), 
-              totalPrice: String(item.totalPrice || "0")
-            }))
-          );
-      }
+        if (items.length > 0) {
+          await db
+            .insert(requisitionItems)
+            .values(
+              items.map(item => ({
+                ...item,
+                requisitionId: newRequisition.id,
+                quantity: String(item.quantity),
+                unitPrice: String(item.unitPrice),
+                totalPrice: String(item.totalPrice || "0")
+              }))
+            );
+        }
 
-      console.log("Requisition created successfully:", newRequisition);
-      return newRequisition;
-    } catch (error) {
-      console.error("Database error creating requisition:", error);
-      console.error("Error details:", {
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : 'No stack trace',
-        constraintViolation: error instanceof Error ? error.message.includes('constraint') || error.message.includes('violates') || error.message.includes('foreign key') : false
+        return newRequisition;
       });
-      
-      // Enhanced error logging for constraint violations
-      let enhancedErrorMessage = error instanceof Error ? error.message : String(error);
-      if (enhancedErrorMessage.includes('constraint') || enhancedErrorMessage.includes('violates') || enhancedErrorMessage.includes('foreign key')) {
-        enhancedErrorMessage = `Database constraint violation: ${enhancedErrorMessage}. Validation data: ${JSON.stringify({
-          projectId: requisitionData.projectId,
-          supplierId: requisitionData.supplierId,
-          supplierDepotId: requisitionData.supplierDepotId,
-          projectDeliveryAddressId: requisitionData.projectDeliveryAddressId,
-          requestedById: requisitionData.requestedById
-        })}`;
-      }
-      
-      await ErrorLogger.logDatabaseError('createRequisition', new Error(enhancedErrorMessage), requisitionData.requestedById ?? undefined, undefined, { requisitionData, items });
+    } catch (error) {
+      console.error("Database error creating requisition:", error instanceof Error ? error.message : error);
+      await ErrorLogger.logDatabaseError('createRequisition', error instanceof Error ? error : new Error(String(error)), requisitionData.requestedById ?? undefined, undefined, {
+        projectId: requisitionData.projectId,
+        supplierId: requisitionData.supplierId,
+        subcontractorId: requisitionData.subcontractorId,
+        itemCount: items.length,
+      });
       throw error;
     }
   }
 
   async updateRequisition(id: number, requisitionData: Partial<InsertRequisition>): Promise<Requisition | undefined> {
+    const current = await this.getRequisition(id);
+    if (!current) return undefined;
+    await this.assertRequisitionReferences(requisitionData, current);
     const [updatedRequisition] = await db
       .update(requisitions)
       .set({ ...withoutCompany(requisitionData), updatedAt: new Date() })
       .where(and(eq(requisitions.id, id), eq(requisitions.companyId, cid())))
       .returning();
     return updatedRequisition;
+  }
+
+  // Moves a requisition to a new status only if it is still in the expected one.
+  // Returns undefined when another request changed it first.
+  async transitionRequisitionStatus(id: number, expectedStatuses: string[], data: Partial<InsertRequisition>): Promise<Requisition | undefined> {
+    const [updated] = await db
+      .update(requisitions)
+      .set({ ...withoutCompany(data), updatedAt: new Date() })
+      .where(and(
+        eq(requisitions.id, id),
+        eq(requisitions.companyId, cid()),
+        inArray(sql`lower(${requisitions.status})`, expectedStatuses),
+      ))
+      .returning();
+    return updated;
+  }
+
+  // Replaces a requisition's items and recomputes its total, atomically.
+  async replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void> {
+    await inTransaction(async () => {
+      await this.deleteRequisitionItems(requisitionId);
+      if (items.length > 0) await this.createRequisitionItems(requisitionId, items);
+    });
   }
 
   async getRequisitionItems(requisitionId: number): Promise<RequisitionItem[]> {

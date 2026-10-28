@@ -12,10 +12,11 @@ function htmlEscape(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
-import { storage } from "./storage";
+import { storage, NotInCompanyError } from "./storage";
+import { vendorForRequisition, requesterForRequisition } from "./pdfData";
 import { setupAuth, isAuthenticated, hashPassword, sessionMiddleware } from "./auth";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, requisitionRequestSchema, sumItemTotals, type InsertRequisition, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -23,7 +24,7 @@ import * as XLSX from 'xlsx';
 import { format } from "date-fns";
 import { sendEmail } from "./email";
 import { notificationService } from "./notificationService";
-import { db } from './db';
+import { txDb as db, inTransaction, advisoryLock } from './dbTransaction';
 import { supplierDepots, emailLogs, emailTracking, changeLogs } from '@shared/schema';
 import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
@@ -56,7 +57,9 @@ const userCompanyIdsSchema = z.array(z.number().int().positive()).max(100).optio
 
 // Utility function for date formatting
 function formatDate(date: Date | string): string {
-  const d = new Date(date);
+  // A bare 'YYYY-MM-DD' is a calendar date; new Date() would read it as UTC midnight.
+  const dateOnly = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
+  const d = dateOnly ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])) : new Date(date);
   return d.toLocaleDateString('en-GB', {
     day: '2-digit',
     month: '2-digit', 
@@ -1987,8 +1990,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
       // Get related data
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
-      const requestedBy = await storage.getUser(requisition.requestedById!);
+      const supplier = await vendorForRequisition(requisition);
+      const requestedBy = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       // Remove sensitive info from user
@@ -2025,8 +2028,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
-      const user = await storage.getUser(requisition.requestedById!);
+      const supplier = await vendorForRequisition(requisition);
+      const user = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       if (!project || !supplier || !user || !items.length) {
@@ -2079,8 +2082,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
-      const user = await storage.getUser(requisition.requestedById!);
+      const supplier = await vendorForRequisition(requisition);
+      const user = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       if (!project || !supplier || !user) {
@@ -2195,8 +2198,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Fetch related data including depot
       const items = await storage.getRequisitionItems(requisition.id);
       const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
-      const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId!) : null;
-      const user = requisition.requestedById ? await storage.getUser(requisition.requestedById!) : null;
+      const supplier = await vendorForRequisition(requisition);
+      const user = await requesterForRequisition(requisition);
       
       // Fetch depot information
       let depot = null;
@@ -2265,8 +2268,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       console.log(`Requisition has supplierDepotId: ${requisition.supplierDepotId}`);
       const items = await storage.getRequisitionItems(requisition.id);
       const project = requisition.projectId ? await storage.getProject(requisition.projectId) : null;
-      const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId!) : null;
-      const user = requisition.requestedById ? await storage.getUser(requisition.requestedById!) : null;
+      const supplier = await vendorForRequisition(requisition);
+      const user = await requesterForRequisition(requisition);
       
       // Fetch depot information if depot is selected - ENHANCED VERSION WITH LOGGING
       let depot = null;
@@ -2397,18 +2400,14 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Get user ID properly (session-based auth doesn't have claims.sub)
       const userId = req.user.id;
       
-      // Extract email flag from request
-      const { emailToFinance, ...requestBody } = req.body;
-      
-      // Validate requisition data
-      const requisitionSchema = insertRequisitionSchema.extend({
-        items: z.array(insertRequisitionItemSchema)
-      });
-      
-      const { items, ...requisitionData } = requisitionSchema.parse({
-        ...requestBody,
-        requestedById: userId
-      });
+      // Status, approvals, requester and total are set here, never taken from the client.
+      const { items, ...requestData } = requisitionRequestSchema.parse(req.body);
+      const requisitionData: InsertRequisition = {
+        ...requestData,
+        status: 'pending',
+        requestedById: userId,
+        totalAmount: sumItemTotals(items),
+      };
 
       // Block requisition creation if subcontractor has expired compliance items
       if (requisitionData.subcontractorId) {
@@ -2427,7 +2426,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Log the requisition creation to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
-        const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId!) : null;
+        const supplier = await vendorForRequisition(requisition);
         const subcontractor = requisition.subcontractorId ? await storage.getSubcontractor(requisition.subcontractorId) : null;
         await storage.createSystemLog({
           userId: userId,
@@ -2452,65 +2451,27 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Note: Removed automatic change tracking for business operations
       
-      // Always send email notification to contracts managers when a new requisition is created
+      // Tell the contracts managers there is a requisition waiting for them.
       try {
-        // Get required data for email
-        const project = await storage.getProject(requisition.projectId);
-        const supplier = await storage.getSupplier(requisition.supplierId!);
-        const requester = await storage.getUser(userId);
-        const items = await storage.getRequisitionItems(requisition.id);
-        
-        if (project && supplier && requester && items.length > 0) {
-          // Import required functions
-          const { emailQueueService } = await import('./emailQueue');
-          const { generatePDF } = await import('./pdf');
-          
-          // Generate PDF for attachment
-          const pdfBuffer = await generatePDF('requisition', {
-            requisition,
-            items,
-            project,
-            supplier,
-            user: requester
-          });
-          
-          // Get all contracts manager users
-          const users = await storage.getCompanyUsers();
-          const contractsManagers = users.filter(user => user.role === 'contracts_manager');
-          
-          // If no contracts managers exist, fallback to finance/admin users
-          const targetUsers = contractsManagers.length > 0 ? contractsManagers : users.filter(user => user.role === 'finance' || user.role === 'admin');
-          
-          if (targetUsers.length > 0) {
-            // Get requester name for notification
-            const requesterName = `${requester.firstName || ''} ${requester.lastName || ''}`.trim() || requester.email;
-            
-            // Send notifications and emails to contracts managers via NotificationService
-            await notificationService.notifyRequisitionApproval(
-              requisition.id,
-              requisition.requisitionNumber,
-              requesterName,
-              parseFloat(requisition.totalAmount).toFixed(2)
-            );
-            console.log(`Contracts manager notification sent for ${requisition.requisitionNumber}`);
-          } else {
-            console.warn('No contracts managers or finance/admin users found to notify');
-          }
-        }
+        const requesterName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
+        await notificationService.notifyRequisitionApproval(
+          requisition.id,
+          requisition.requisitionNumber,
+          requesterName,
+          parseFloat(requisition.totalAmount).toFixed(2)
+        );
       } catch (emailError) {
-        console.error('Error sending contracts manager notification email:', emailError);
-        // Don't fail the requisition creation if email fails
+        console.error('Error sending contracts manager notification:', emailError);
       }
-      
+
       // If email flag is set, also send email to procurement and CC the creator (legacy behavior)
-      if (emailToFinance) {
+      if (req.body?.emailToFinance === true) {
         try {
-          // Get required data for email
           const project = await storage.getProject(requisition.projectId);
-          const supplier = await storage.getSupplier(requisition.supplierId!);
+          const supplier = await vendorForRequisition(requisition);
           const requester = await storage.getUser(userId);
           const items = await storage.getRequisitionItems(requisition.id);
-          
+
           if (project && supplier && requester && items.length > 0) {
             // Import required functions
             const { emailQueueService } = await import('./emailQueue');
@@ -2540,12 +2501,12 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
                 <h1>New Purchase Requisition</h1>
                 <p>A new purchase requisition has been submitted with the following details:</p>
                 <ul>
-                  <li><strong>Requisition Number:</strong> ${requisition.requisitionNumber}</li>
-                  <li><strong>Project:</strong> ${project.name} (${project.contractNumber || 'No contract number'})</li>
-                  <li><strong>Supplier:</strong> ${supplier.name}</li>
-                  <li><strong>Requested By:</strong> ${requester.firstName || ''} ${requester.lastName || ''} (${requester.email})</li>
-                  <li><strong>Amount:</strong> £${requisition.totalAmount}</li>
-                  <li><strong>Delivery Date:</strong> ${requisition.deliveryDate}</li>
+                  <li><strong>Requisition Number:</strong> ${htmlEscape(requisition.requisitionNumber)}</li>
+                  <li><strong>Project:</strong> ${htmlEscape(project.name)} (${htmlEscape(project.contractNumber || 'No contract number')})</li>
+                  <li><strong>${requisition.subcontractorId ? 'Subcontractor' : 'Supplier'}:</strong> ${htmlEscape(supplier.name)}</li>
+                  <li><strong>Requested By:</strong> ${htmlEscape(`${requester.firstName || ''} ${requester.lastName || ''}`.trim())} (${htmlEscape(requester.email)})</li>
+                  <li><strong>Amount:</strong> £${htmlEscape(requisition.totalAmount)}</li>
+                  <li><strong>Delivery Date:</strong> ${htmlEscape(formatDate(requisition.deliveryDate))}</li>
                 </ul>
                 <p>Please review this requisition for procurement processing.</p>
                 <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
@@ -2582,13 +2543,11 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         console.error("Validation error creating requisition:", fromZodError(error).message);
         return res.status(400).json({ message: fromZodError(error).message });
       }
+      if (error instanceof NotInCompanyError) {
+        return res.status(400).json({ message: error.message });
+      }
       console.error("Error creating requisition:", error);
-      console.error("Error stack:", error instanceof Error ? error.stack : 'No stack trace available');
-      console.error("Request body:", JSON.stringify(req.body, null, 2));
-      res.status(500).json({ 
-        message: "Failed to create requisition", 
-        error: error instanceof Error ? error.message : String(error)
-      });
+      res.status(500).json({ message: "Failed to create requisition" });
     }
   });
 
@@ -2606,51 +2565,37 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         return res.status(403).json({ message: "Insufficient permissions to edit requisitions" });
       }
 
-      // Validate requisition data
-      const requisitionSchema = insertRequisitionSchema.extend({
-        items: z.array(insertRequisitionItemSchema)
-      });
+      // Workflow fields (status, approvals, requester) can't be edited here.
+      const { items, ...requisitionData } = requisitionRequestSchema.parse(req.body);
 
-      const { items, ...requisitionData } = requisitionSchema.parse(req.body);
-
-      // Check if requisition exists
       const existingRequisition = await storage.getRequisition(id);
       if (!existingRequisition) {
         return res.status(404).json({ message: "Requisition not found" });
       }
 
-      // Update the requisition
-      const updatedRequisition = await storage.updateRequisition(id, requisitionData);
+      // Once the PO has gone to the supplier the requisition is a historical record.
+      const existingPo = await storage.getPurchaseOrderByRequisition(id);
+      if (existingPo && existingPo.status === 'issued') {
+        return res.status(409).json({ message: "This requisition's purchase order has already been issued, so it can no longer be edited" });
+      }
+
+      const totalAmount = sumItemTotals(items);
+      const updatedRequisition = await inTransaction(async () => {
+        const updated = await storage.updateRequisition(id, { ...requisitionData, totalAmount });
+        await storage.replaceRequisitionItems(id, items);
+        // Keep a pending PO's amount in step with the requisition it was raised from.
+        if (existingPo && existingPo.status === 'pending') {
+          await storage.updatePurchaseOrder(existingPo.id, { totalAmount });
+        }
+        return updated;
+      });
       if (!updatedRequisition) {
         return res.status(404).json({ message: "Failed to update requisition" });
-      }
-      
-      // Track the change
-      // Note: Removed automatic change tracking for business operations
-
-      // Save existing items before deleting (for rollback if insert fails)
-      const existingItems = await storage.getRequisitionItems(id);
-      await storage.deleteRequisitionItems(id);
-      if (items.length > 0) {
-        try {
-          await storage.createRequisitionItems(id, items);
-        } catch (itemError) {
-          // Restore original items to prevent data loss
-          if (existingItems.length > 0) {
-            await storage.createRequisitionItems(id, existingItems.map(i => ({
-              description: i.description,
-              quantity: Number(i.quantity),
-              unit: i.unit,
-              unitPrice: Number(i.unitPrice),
-              totalPrice: Number(i.totalPrice),
-            })));
-          }
-          throw itemError;
-        }
       }
 
       // Invalidate caches and return updated requisition
       invalidateCache('/api/requisitions');
+      invalidateCache('/api/purchase-orders');
       invalidateCache('/api/dashboard');
       res.json(updatedRequisition);
     } catch (error) {
@@ -2804,7 +2749,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
             try {
               const project = await storage.getProject(requisition.projectId);
-              const supplier = requisition.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
+              const supplier = await vendorForRequisition(requisition);
               await storage.createSystemLog({
                 userId: req.user.id,
                 userName: `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email,
@@ -2873,7 +2818,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Log the status change to system logs
       try {
         const project = await storage.getProject(requisition.projectId);
-        const supplier = await storage.getSupplier(requisition.supplierId!);
+        const supplier = await vendorForRequisition(requisition);
         let action = 'requisition_status_changed';
         if (status === 'contracts_approved') action = 'requisition_contracts_approved';
         else if (status === 'financial_controller_approved') action = 'requisition_financial_controller_approved';
@@ -2919,8 +2864,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
         // Send approval notification — all prep + send steps are best-effort
         try {
           const project = await storage.getProject(requisition.projectId);
-          const supplier = await storage.getSupplier(requisition.supplierId!);
-          const requester = await storage.getUser(requisition.requestedById!);
+          const supplier = await vendorForRequisition(requisition);
+          const requester = await requesterForRequisition(requisition);
 
           if (requisition.supplierDepotId) {
             await storage.getSupplierDepot(requisition.supplierDepotId);
@@ -2995,7 +2940,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
 
             // Get project and supplier details for email
             const project = await storage.getProject(requisition.projectId);
-            const supplier = await storage.getSupplier(requisition.supplierId!);
+            const supplier = await vendorForRequisition(requisition);
 
             if (project && supplier) {
               // Import email service and PDF generator
@@ -3113,7 +3058,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
             }
 
             const project = await storage.getProject(requisition.projectId);
-            const supplier = await storage.getSupplier(requisition.supplierId!);
+            const supplier = await vendorForRequisition(requisition);
 
             if (project && supplier && requester) {
               const { emailQueueService } = await import('./emailQueue');
@@ -3414,9 +3359,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
+      const supplier = await vendorForRequisition(requisition);
       const approver = await storage.getUser(purchaseOrder.approvedById!);
-      const requestedBy = await storage.getUser(requisition.requestedById!);
+      const requestedBy = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       // Get depot information if a depot was selected
@@ -3479,9 +3424,9 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Get all related data including the user who requested it
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
+      const supplier = await vendorForRequisition(requisition);
       const approver = await storage.getUser(purchaseOrder.approvedById!);
-      const requester = await storage.getUser(requisition.requestedById!);
+      const requester = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       // Get depot information if a depot was selected
@@ -3552,8 +3497,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Get all related data
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
-      const requester = await storage.getUser(requisition.requestedById!);
+      const supplier = await vendorForRequisition(requisition);
+      const requester = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       if (!project || !supplier || !requester || !items.length) {
@@ -3608,7 +3553,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
+      const supplier = await vendorForRequisition(requisition);
       const user = await storage.getUser(req.user.id || req.user.claims?.sub);
       const items = await storage.getRequisitionItems(requisition.id);
       
@@ -3632,7 +3577,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       }
       
       // Get the requester (person who raised the requisition)
-      const requester = await storage.getUser(requisition.requestedById!);
+      const requester = await requesterForRequisition(requisition);
       if (!requester) {
         return res.status(400).json({ message: "Requester not found" });
       }
@@ -3840,7 +3785,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }
           
           const project = await storage.getProject(requisition.projectId);
-          const supplier = await storage.getSupplier(requisition.supplierId!);
+          const supplier = await vendorForRequisition(requisition);
           const user = await storage.getUser(req.user.id || req.user.claims?.sub);
           const items = await storage.getRequisitionItems(requisition.id);
           
@@ -3857,7 +3802,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
           }
           
           // Get the requester
-          const requester = await storage.getUser(requisition.requestedById!);
+          const requester = await requesterForRequisition(requisition);
           if (!requester) {
             failed++;
             results.push({ orderId, status: 'failed', error: 'Requester not found' });
@@ -4055,8 +4000,8 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       
       // Send email to supplier and requester
       const project = await storage.getProject(requisition.projectId);
-      const supplier = await storage.getSupplier(requisition.supplierId!);
-      const requester = await storage.getUser(requisition.requestedById!);
+      const supplier = await vendorForRequisition(requisition);
+      const requester = await requesterForRequisition(requisition);
       const items = await storage.getRequisitionItems(requisition.id);
       
       // Check if requisition has a depot selected - if so, use depot email
@@ -4221,7 +4166,7 @@ Email sent on ${formatDate(today)} at ${today.toLocaleTimeString('en-GB', { hour
       // Log the issue event.
       try {
         const project = requisition ? await storage.getProject(requisition.projectId) : undefined;
-        const supplier = requisition?.supplierId ? await storage.getSupplier(requisition.supplierId) : undefined;
+        const supplier = requisition ? await vendorForRequisition(requisition) : undefined;
         await storage.createSystemLog({
           userId: req.user.id,
           userName: issuerName,

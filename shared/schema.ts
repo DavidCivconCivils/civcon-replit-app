@@ -435,6 +435,36 @@ export const insertRequisitionSchema = createInsertSchema(requisitions).omit({
 export type InsertRequisition = z.infer<typeof insertRequisitionSchema>;
 export type Requisition = typeof requisitions.$inferSelect;
 
+// Workflow fields only the server may set: status and approvals move through
+// PUT /api/requisitions/:id/status, the requester comes from the session, and
+// the total is always the sum of the item lines.
+const requisitionServerFields = {
+  status: true,
+  contractsApprovedById: true,
+  contractsApprovedByName: true,
+  contractsApprovedAt: true,
+  financialControllerApprovedById: true,
+  financialControllerApprovedByName: true,
+  financialControllerApprovedAt: true,
+  financialControllerNote: true,
+  rejectionReason: true,
+  requestedById: true,
+  requestedByName: true,
+  totalAmount: true,
+} as const;
+
+// What a client may send when creating or editing a requisition.
+export const requisitionRequestSchema = insertRequisitionSchema.omit(requisitionServerFields).extend({
+  worksType: z.enum(["normal_works", "ce"]).nullable().optional(),
+  items: z.array(insertRequisitionItemSchema).min(1, "At least one item is required"),
+});
+
+// Sum of item line totals, computed in whole pence to avoid float drift.
+export function sumItemTotals(items: { totalPrice: number | string }[]): string {
+  const pence = items.reduce((acc, item) => acc + Math.round(Number(item.totalPrice) * 100), 0);
+  return (pence / 100).toFixed(2);
+}
+
 export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({
   companyId: true,
   id: true,
@@ -442,6 +472,13 @@ export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit
   updatedAt: true,
 });
 export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
+
+// Fields a client may change on an existing purchase order. Status, number and
+// issuer details only change through the issue / cancel workflow.
+export const purchaseOrderEditSchema = z.object({
+  orderNumber: z.string().max(50).nullable().optional(),
+  financialControllerNote: z.string().nullable().optional(),
+});
 export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
 
 // Supplier Items
