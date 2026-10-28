@@ -1,26 +1,76 @@
-// Client-side error logger that captures JavaScript errors and sends them to the backend
-import { apiRequest } from './queryClient';
+// Client-side error logger that captures uncaught errors and sends them to the
+// backend. It never overrides console methods and must never throw itself.
 
 interface ClientErrorDetails {
   userAgent: string;
   url: string;
   timestamp: string;
   componentStack?: string;
-  userId?: string;
-  userEmail?: string;
+}
+
+const FLUSH_INTERVAL_MS = 10_000;
+const MAX_QUEUE = 20;
+const MAX_PER_MINUTE = 10;
+const DEDUPE_WINDOW_MS = 60_000;
+const MAX_TEXT = 4000;
+
+// Noise that isn't actionable (browser quirks, network drops, socket churn).
+const IGNORED_PATTERNS = [
+  /ResizeObserver loop/i,
+  /websocket/i,
+  /Failed to fetch/i,
+  /NetworkError/i,
+  /Load failed/i,
+  /AbortError/i,
+  /Session expired/i,
+];
+
+function truncate(text: string, max = MAX_TEXT): string {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+// JSON.stringify that survives circular references, Errors and odd values.
+export function safeStringify(value: unknown): string {
+  const seen = new WeakSet<object>();
+  try {
+    const result = JSON.stringify(value, (_key, val) => {
+      if (val instanceof Error) {
+        return { name: val.name, message: val.message, stack: val.stack };
+      }
+      if (typeof val === "bigint") return val.toString();
+      if (typeof val === "function") return `[Function ${val.name || "anonymous"}]`;
+      if (val && typeof val === "object") {
+        if (seen.has(val)) return "[Circular]";
+        seen.add(val);
+      }
+      return val;
+    });
+    return result ?? String(value);
+  } catch {
+    try {
+      return String(value);
+    } catch {
+      return "[Unserialisable]";
+    }
+  }
+}
+
+function describe(error: unknown): { message: string; stack?: string } {
+  if (error instanceof Error) {
+    return { message: `${error.name}: ${error.message}`, stack: error.stack };
+  }
+  if (typeof error === "string") return { message: error };
+  return { message: safeStringify(error) };
 }
 
 class ClientErrorLogger {
   private static instance: ClientErrorLogger;
   private isInitialized = false;
-  private errorQueue: Array<{
-    error: Error | string;
-    details?: Partial<ClientErrorDetails>;
-  }> = [];
+  private errorQueue: Array<{ message: string; stack?: string; details: ClientErrorDetails }> = [];
   private isProcessing = false;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly FLUSH_INTERVAL = 10_000; // batch errors, flush every 10s
-  private readonly MAX_QUEUE = 20; // cap queue to prevent memory growth
+  private recent = new Map<string, number>();
+  private sentTimestamps: number[] = [];
 
   static getInstance(): ClientErrorLogger {
     if (!ClientErrorLogger.instance) {
@@ -32,61 +82,56 @@ class ClientErrorLogger {
   initialize() {
     if (this.isInitialized) return;
 
-    // Capture unhandled JavaScript errors
     window.addEventListener('error', (event) => {
       this.logError(event.error || event.message, {
         url: event.filename || window.location.href,
-        userAgent: navigator.userAgent,
-        timestamp: new Date().toISOString(),
       });
     });
 
-    // Capture unhandled promise rejections
     window.addEventListener('unhandledrejection', (event) => {
-      this.logError(event.reason || 'Unhandled Promise Rejection', {
-        url: window.location.href,
-        userAgent: navigator.userAgent,
-        timestamp: new Date().toISOString(),
-      });
+      this.logError(event.reason || 'Unhandled Promise Rejection');
     });
-
-    // Capture console errors
-    const originalConsoleError = console.error;
-    console.error = (...args: any[]) => {
-      // Call original console.error first
-      originalConsoleError.apply(console, args);
-      
-      // Log to our system
-      const errorMessage = args.map(arg => 
-        typeof arg === 'object' ? JSON.stringify(arg) : String(arg)
-      ).join(' ');
-      
-      this.logError(errorMessage, {
-        url: window.location.href,
-        userAgent: navigator.userAgent,
-        timestamp: new Date().toISOString(),
-      });
-    };
 
     this.isInitialized = true;
-    console.log('Client error logger initialized');
   }
 
-  async logError(error: Error | string, details?: Partial<ClientErrorDetails>) {
-    if (this.errorQueue.length >= this.MAX_QUEUE) return; // drop when queue full
+  logError(error: unknown, details?: Partial<ClientErrorDetails>) {
+    try {
+      const { message, stack } = describe(error);
+      if (!message || IGNORED_PATTERNS.some((pattern) => pattern.test(message))) return;
 
-    const errorDetails: ClientErrorDetails = {
-      userAgent: navigator.userAgent,
-      url: window.location.href,
-      timestamp: new Date().toISOString(),
-      ...details,
-    };
+      const now = Date.now();
+      const key = message.slice(0, 300);
+      const lastSeen = this.recent.get(key);
+      if (lastSeen !== undefined && now - lastSeen < DEDUPE_WINDOW_MS) return;
+      this.recent.set(key, now);
+      if (this.recent.size > 100) {
+        this.recent.forEach((seenAt, k) => {
+          if (now - seenAt >= DEDUPE_WINDOW_MS) this.recent.delete(k);
+        });
+      }
 
-    this.errorQueue.push({ error, details: errorDetails });
+      this.sentTimestamps = this.sentTimestamps.filter((t) => now - t < 60_000);
+      if (this.sentTimestamps.length >= MAX_PER_MINUTE) return;
+      if (this.errorQueue.length >= MAX_QUEUE) return;
+      this.sentTimestamps.push(now);
 
-    // Schedule a flush if not already scheduled
-    if (!this.flushTimer) {
-      this.flushTimer = setTimeout(() => this.flushQueue(), this.FLUSH_INTERVAL);
+      this.errorQueue.push({
+        message: truncate(message),
+        stack: stack ? truncate(stack) : undefined,
+        details: {
+          userAgent: navigator.userAgent,
+          url: window.location.href,
+          timestamp: new Date().toISOString(),
+          ...details,
+        },
+      });
+
+      if (!this.flushTimer) {
+        this.flushTimer = setTimeout(() => this.flushQueue(), FLUSH_INTERVAL_MS);
+      }
+    } catch {
+      // Logging must never break the app.
     }
   }
 
@@ -95,86 +140,57 @@ class ClientErrorLogger {
     if (this.isProcessing || this.errorQueue.length === 0) return;
 
     this.isProcessing = true;
-    const batch = this.errorQueue.splice(0, this.MAX_QUEUE);
+    const batch = this.errorQueue.splice(0, MAX_QUEUE);
 
-    for (const { error, details } of batch) {
-      try {
-        await this.sendErrorToBackend(error, details);
-      } catch {
-        break; // stop sending if backend unavailable
-      }
+    for (const entry of batch) {
+      const sent = await this.sendErrorToBackend(entry);
+      if (!sent) break; // backend unavailable; drop the rest
     }
 
     this.isProcessing = false;
   }
 
-  private async processErrorQueue() {
-    // kept for compatibility — routes to flushQueue
-    this.flushQueue();
-  }
-
-  private async sendErrorToBackend(error: Error | string, details?: Partial<ClientErrorDetails>) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    const errorStack = error instanceof Error ? error.stack : undefined;
-
-    const payload = {
-      errorType: 'CLIENT_ERROR',
-      errorMessage,
-      errorStack,
-      errorDetails: details,
-      url: details?.url || window.location.href,
-      userAgent: details?.userAgent || navigator.userAgent,
-    };
-
+  private async sendErrorToBackend(entry: { message: string; stack?: string; details: ClientErrorDetails }): Promise<boolean> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
     try {
-      // Use a timeout to prevent hanging requests
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-
-      await fetch('/api/error-logs', {
+      // Plain fetch, not apiRequest: a 401 here must not trigger a redirect.
+      const res = await fetch('/api/error-logs', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json' },
+        body: safeStringify({
+          errorType: 'CLIENT_ERROR',
+          errorMessage: entry.message,
+          errorStack: entry.stack,
+          errorDetails: entry.details,
+          url: entry.details.url,
+          userAgent: entry.details.userAgent,
+        }),
         credentials: 'include',
         signal: controller.signal,
       });
-
+      return res.ok;
+    } catch {
+      return false;
+    } finally {
       clearTimeout(timeoutId);
-    } catch (fetchError) {
-      // Don't use apiRequest here to avoid potential infinite loops
-      throw fetchError;
     }
   }
 
-  // Method to manually log errors from React components
   logReactError(error: Error, errorInfo?: { componentStack?: string }) {
-    this.logError(error, {
-      componentStack: errorInfo?.componentStack,
-      url: window.location.href,
-      userAgent: navigator.userAgent,
-      timestamp: new Date().toISOString(),
-    });
+    this.logError(error, { componentStack: errorInfo?.componentStack });
   }
 
-  // Method to log API errors
   logApiError(error: Error | string, endpoint: string, method: string, statusCode?: number) {
     this.logError(error, {
       url: `API: ${method} ${endpoint}`,
-      userAgent: navigator.userAgent,
-      timestamp: new Date().toISOString(),
       componentStack: `HTTP ${statusCode || 'Unknown'} - ${method} ${endpoint}`,
     });
   }
 
-  // Method to log custom application errors
   logCustomError(message: string, context?: Record<string, any>) {
     this.logError(message, {
-      url: window.location.href,
-      userAgent: navigator.userAgent,
-      timestamp: new Date().toISOString(),
-      componentStack: context ? JSON.stringify(context) : undefined,
+      componentStack: context ? truncate(safeStringify(context)) : undefined,
     });
   }
 }
