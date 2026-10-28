@@ -44,6 +44,7 @@ interface EmailTrackingData {
   emailLogId: number;
   trackingToken: string;
   subject: string;
+  emailType: string;
   recipientEmail: string;
   sentAt: Date;
   opens: Array<{
@@ -231,6 +232,7 @@ export class TrackingService {
         .select({
           id: emailLogs.id,
           subject: emailLogs.subject,
+          emailType: emailLogs.emailType,
           to: emailLogs.to,
           sentAt: emailLogs.sentAt,
           trackingToken: emailLogs.trackingToken,
@@ -257,6 +259,7 @@ export class TrackingService {
         emailLogId: email.id,
         trackingToken: email.trackingToken ?? 'unknown',
         subject: email.subject,
+        emailType: email.emailType,
         recipientEmail: email.to,
         sentAt: email.sentAt || new Date(),
         opens: opensByEmail.get(email.id) ?? [],

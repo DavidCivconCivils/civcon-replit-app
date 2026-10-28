@@ -324,7 +324,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: true,
         sessionTimeout: SESSION_TIMEOUT_MS,
         warningBefore: WARNING_BEFORE_MS,
-        serverTime: Date.now()
+        serverTime: Date.now(),
+        activeCompanyId: maybeCompanyId() ?? null
       });
     } catch (error) {
       console.error("Error in session heartbeat:", error);

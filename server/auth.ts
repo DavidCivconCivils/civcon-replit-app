@@ -49,6 +49,8 @@ const registrationSchema = z.object({
   lastName: z.string().trim().max(100).optional(),
 });
 
+const SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
 const REGISTRATION_PENDING_MESSAGE =
   "Account created. An administrator must activate it before you can sign in.";
 
@@ -100,6 +102,20 @@ export function setupAuth(app: Express) {
   
   app.use(passport.initialize());
   app.use(passport.session());
+
+  // However active a session is (the app sends a heartbeat while open), it ends
+  // SESSION_MAX_AGE_MS after sign-in, so a lost or stolen session can't live forever.
+  app.use((req: any, res, next) => {
+    if (!req.user || !req.session) return next();
+    const issuedAt = req.session.issuedAt ?? (req.session.issuedAt = Date.now());
+    if (Date.now() - issuedAt <= SESSION_MAX_AGE_MS) return next();
+    req.logout(() => {
+      req.session.destroy(() => {
+        res.clearCookie("connect.sid");
+        res.status(401).json({ message: "Your session has expired. Please sign in again." });
+      });
+    });
+  });
 
   // Every authenticated request runs inside its active company's data scope.
   app.use(companyContextMiddleware);
@@ -258,6 +274,7 @@ export function setupAuth(app: Express) {
           }
 
           req.session.activeCompanyId = activeCompany.id;
+          req.session.issuedAt = Date.now();
 
           // Update last login time and log the login event
           const loginTime = new Date();
