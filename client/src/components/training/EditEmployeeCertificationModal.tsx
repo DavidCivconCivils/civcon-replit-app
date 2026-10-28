@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -89,6 +90,8 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
     updateMutation.mutate(formData);
   };
 
+  const dialogRef = useDialogA11y(isOpen && !!certification, onClose);
+
   if (!isOpen || !certification) return null;
 
   return (
@@ -102,17 +105,22 @@ export default function EditEmployeeCertificationModal({ certification, isOpen, 
         <div 
           className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-employee-cert-title"
         >
           <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-foreground dark:text-white">Edit Certification</h2>
+                <h2 id="edit-employee-cert-title" className="text-2xl font-bold text-foreground dark:text-white">Edit Certification</h2>
                 <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   Update {certification.certificationType.name} details
                 </p>
               </div>
               <button
                 onClick={onClose}
+                aria-label="Close"
                 className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >

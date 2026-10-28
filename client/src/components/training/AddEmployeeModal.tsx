@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X, Plus } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { insertEmployeeSchema } from "@shared/schema";
 import { z } from "zod";
@@ -64,7 +65,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
 
   const handleAddJobRole = async (roleName: string) => {
     try {
-      const newJobRole = await apiRequest("POST", "/api/training/job-roles", { name: roleName }) as unknown as JobRole;
+      const res = await apiRequest("POST", "/api/training/job-roles", { name: roleName });
+      const newJobRole: JobRole = await res.json();
       await queryClient.invalidateQueries({ queryKey: ["/api/training/job-roles"] });
       
       setFormData(prev => ({ ...prev, jobRoleId: newJobRole.id }));
@@ -79,7 +81,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
       toast({
         variant: "destructive",
         title: "Error",
-        description: "Failed to create job role. It may already exist.",
+        description: formatApiError(error, "Failed to create job role. It may already exist."),
       });
     }
   };
@@ -162,6 +164,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
     }
   };
 
+  const dialogRef = useDialogA11y(isOpen, handleClose);
+
   if (!isOpen) return null;
 
   return (
@@ -175,17 +179,22 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
         <div 
           className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-employee-title"
         >
           <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-foreground dark:text-white">Add New Employee</h2>
+                <h2 id="add-employee-title" className="text-2xl font-bold text-foreground dark:text-white">Add New Employee</h2>
                 <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   Enter employee details to add them to the training matrix
                 </p>
               </div>
               <button
                 onClick={handleClose}
+                aria-label="Close"
                 className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >

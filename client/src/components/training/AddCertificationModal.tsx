@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X, ChevronDown, Plus, CheckCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -403,6 +404,8 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
     }
   };
 
+  const dialogRef = useDialogA11y(isOpen, handleClose);
+
   if (!isOpen) return null;
 
   return (
@@ -416,11 +419,15 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
         <div 
           className="bg-white dark:bg-muted rounded-2xl shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-certification-title"
         >
           <div className="sticky top-0 bg-white dark:bg-muted border-b border-border dark:border-border px-8 py-6 rounded-t-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-foreground dark:text-white">Add Certification</h2>
+                <h2 id="add-certification-title" className="text-2xl font-bold text-foreground dark:text-white">Add Certification</h2>
                 <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
                   {isEmployeeLocked 
                     ? `Adding certifications for ${employeeInput}` 
@@ -430,6 +437,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
               </div>
               <button
                 onClick={handleClose}
+                aria-label="Close"
                 className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg"
                 data-testid="button-close-modal"
               >

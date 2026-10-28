@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
 import { X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -94,6 +95,8 @@ export default function EditCertificationModal({
     }
   };
 
+  const dialogRef = useDialogA11y(isOpen && !!certificationType, handleClose);
+
   if (!isOpen || !certificationType) return null;
 
   return (
@@ -101,13 +104,18 @@ export default function EditCertificationModal({
       <div 
         className="bg-white dark:bg-muted rounded-2xl max-w-md w-full p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-cert-type-title"
       >
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-foreground dark:text-white">
+          <h2 id="edit-cert-type-title" className="text-2xl font-bold text-foreground dark:text-white">
             Edit Certification
           </h2>
           <button
             onClick={handleClose}
+            aria-label="Close"
             disabled={isSubmitting}
             className="p-2 hover:bg-muted dark:hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
             data-testid="button-close-edit-cert"
