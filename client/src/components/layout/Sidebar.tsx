@@ -182,7 +182,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
             </div>
 
             {/* Developer Tools Section */}
-            {canAny("email_tracking.view", "users.view", "company_settings.manage", "quickbooks.view", "permissions.manage") && (
+            {canAny("email_tracking.view", "users.view", "company_settings.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
               <div className="space-y-1 pt-2 border-t border-sidebar-border/60">
                 <button
                   onClick={() => setIsDevToolsExpanded(!isDevToolsExpanded)}
@@ -204,7 +204,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                     {can("users.view") && (
                       <NavLink href="/users" icon={<Users className="icon-responsive-sm" />} text="Users" active={location === "/users"} />
                     )}
-                    {canAny("company_settings.manage", "quickbooks.view", "permissions.manage") && (
+                    {canAny("company_settings.manage", "quickbooks.view", "permissions.manage", "report_settings.manage") && (
                       <NavLink href="/settings" icon={<Settings className="icon-responsive-sm" />} text="Settings" active={location === "/settings"} />
                     )}
                   </>

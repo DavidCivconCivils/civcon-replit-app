@@ -10,6 +10,7 @@ import {
   purchaseOrderAuditTrail,
   supplierItems,
   emailLogs,
+  appSettings,
   emailQueue,
   emailTracking,
   notifications,
@@ -349,6 +350,8 @@ export interface IStorage {
   getExpiringDocuments(daysAhead: number): Promise<InsuranceDocument[]>;
   getAllUserEmails(): Promise<string[]>;
   getUsersByRole(role: string): Promise<User[]>;
+  getAppSetting<T = unknown>(key: string): Promise<T | undefined>;
+  setAppSetting(key: string, value: unknown, updatedBy?: string): Promise<void>;
 
   // Password reset tokens (self-service)
   getUserByEmailCaseInsensitive(email: string): Promise<User | undefined>;
@@ -2983,6 +2986,17 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByRole(role: string): Promise<User[]> {
     return db.select().from(users).where(and(eq(users.role, role), eq(users.isActive, true)));
+  }
+
+  async getAppSetting<T = unknown>(key: string): Promise<T | undefined> {
+    const [row] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+    return row?.value as T | undefined;
+  }
+
+  async setAppSetting(key: string, value: unknown, updatedBy?: string): Promise<void> {
+    await db.insert(appSettings)
+      .values({ key, value, updatedBy: updatedBy ?? null })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedBy: updatedBy ?? null, updatedAt: new Date() } });
   }
 
   // Case-insensitive email lookup (emails are stored as-entered, so casing may vary)

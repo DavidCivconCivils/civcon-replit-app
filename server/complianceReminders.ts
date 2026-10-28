@@ -4,6 +4,7 @@ import { db } from "./db";
 import { emailLogs, emailQueue } from "@shared/schema";
 import { and, eq, gte } from "drizzle-orm";
 import { format } from "date-fns";
+import { getReportConfig, resolveReportRecipients } from "./reportSettings";
 import { buildExpiredCardsEmail, type ExpiredCard } from "./trainingExpiryEmail";
 
 function daysUntil(dateVal: string | Date): number {
@@ -40,6 +41,12 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+
+    const config = await getReportConfig('compliance_report');
+    if (!config.enabled) {
+      console.log("[Compliance] Report is switched off in Settings — skipping.");
+      return { emailsSent: 0, docsFound: 0 };
+    }
 
     // Deduplication: skip if a compliance_reminder was already sent today
     const alreadySent = await db
@@ -79,16 +86,10 @@ export async function checkAndSendExpiryReminders(): Promise<{ emailsSent: numbe
       return { emailsSent: 0, docsFound: 0 };
     }
 
-    const [adminUsers, financeUsers] = await Promise.all([
-      storage.getUsersByRole("admin"),
-      storage.getUsersByRole("finance"),
-    ]);
-    const userEmails = [...adminUsers, ...financeUsers]
-      .map(u => u.email)
-      .filter(Boolean) as string[];
+    const userEmails = await resolveReportRecipients(config);
 
     if (userEmails.length === 0) {
-      console.log("[Compliance] No admin or finance users found to notify.");
+      console.log("[Compliance] No recipients configured in Settings — nothing to send.");
       return { emailsSent: 0, docsFound: totalItems };
     }
 
@@ -268,7 +269,7 @@ const EXPIRED_CARDS_EMAIL_TYPE = 'training_expiry_alert';
 
 /**
  * Daily alert listing every operative with an expired card or ticket, sent to
- * active users with the project manager, contracts manager or site manager role.
+ * the recipients configured in Settings (default: project, contracts and site managers).
  * Only active employees are included: setting someone to Inactive (they've
  * left the business) stops them being reported.
  */
@@ -287,6 +288,12 @@ export function sendExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
 async function runExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
   const none = { emailsSent: 0, operatives: 0, expiredCards: 0, recipients: 0 };
   try {
+    const config = await getReportConfig('expired_cards_alert');
+    if (!config.enabled) {
+      console.log("[Expired cards] Alert is switched off in Settings — skipping.");
+      return none;
+    }
+
     const today = format(new Date(), 'yyyy-MM-dd');
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -304,12 +311,9 @@ async function runExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
       return none;
     }
 
-    const [certifications, employees, projectManagers, contractsManagers, siteManagers] = await Promise.all([
+    const [certifications, employees] = await Promise.all([
       storage.getActiveEmployeeCertificationsForCalendar(),
       storage.getEmployees(),
-      storage.getUsersByRole("project_manager"),
-      storage.getUsersByRole("contracts_manager"),
-      storage.getUsersByRole("site_manager"),
     ]);
 
     const roles = new Map(employees.map(e => [e.id, e.role]));
@@ -338,13 +342,9 @@ async function runExpiredCardAlerts(): Promise<ExpiredCardAlertResult> {
       return none;
     }
 
-    const recipients = Array.from(new Set(
-      [...projectManagers, ...contractsManagers, ...siteManagers]
-        .map(r => r.email?.trim().toLowerCase())
-        .filter(Boolean) as string[]
-    ));
+    const recipients = await resolveReportRecipients(config);
     if (recipients.length === 0) {
-      console.log("[Expired cards] No project managers, contracts managers or site managers with an email address to notify.");
+      console.log("[Expired cards] No recipients configured in Settings — nothing to send.");
       return { ...none, operatives: email.operativeCount, expiredCards: email.cardCount };
     }
 

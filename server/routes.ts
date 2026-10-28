@@ -17,7 +17,7 @@ import { setupAuth, isAuthenticated, hashPassword } from "./auth";
 import { can, canAny, requirePermission, requireAnyPermission, getPermissionsForRole, getOverrides, invalidatePermissionCache } from "./permissions";
 import { ROLES, ROLE_META, PERMISSIONS, PERMISSION_MODULES, isKnownRole, isKnownPermission, getPermissionDef, isGrantedByDefault } from "@shared/permissions";
 import { z } from "zod";
-import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema } from "@shared/schema";
+import { insertProjectSchema, insertProjectDeliveryAddressSchema, insertSupplierSchema, insertSupplierDepotSchema, insertRequisitionSchema, insertRequisitionItemSchema, insertPurchaseOrderSchema, insertSubcontractorSchema, insertSubcontractorCertificationSchema, insertProjectPreferredSuppliersSchema, insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema, insertVehicleSchema, updateReportSettingsSchema } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { generatePDF } from "./pdf";
@@ -31,6 +31,7 @@ import { eq, and, or, desc, sql, ne, inArray, lte } from 'drizzle-orm';
 import ErrorLogger from './errorLogger';
 import { createCacheMiddleware, invalidateCache } from './middleware/caching';
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "./complianceReminders";
+import { getReportSettings, saveReportSettings } from "./reportSettings";
 import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminders";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { trainingImportRequestSchema, runTrainingImport } from "./trainingImport";
@@ -7883,6 +7884,36 @@ All updates are now active in your Civcon Office system.
   });
 
   // Company details printed on requisition / PO PDFs — Finance team, Financial Controller and admin only
+
+  // Report email settings: who receives the compliance report and expired-cards alert
+  app.get('/api/settings/reports', isAuthenticated, async (req: any, res) => {
+    if (!(await can(req.user, 'report_settings.manage'))) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    try {
+      res.json(await getReportSettings());
+    } catch (error) {
+      console.error("Error fetching report settings:", error);
+      res.status(500).json({ message: "Failed to fetch report settings" });
+    }
+  });
+
+  app.put('/api/settings/reports', isAuthenticated, async (req: any, res) => {
+    if (!(await can(req.user, 'report_settings.manage'))) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+    const parsed = updateReportSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid report settings" });
+    }
+    try {
+      await saveReportSettings(parsed.data, req.user.id);
+      res.json(await getReportSettings());
+    } catch (error) {
+      console.error("Error saving report settings:", error);
+      res.status(500).json({ message: "Failed to save report settings" });
+    }
+  });
 
   app.get('/api/company-settings', isAuthenticated, async (req: any, res) => {
     if (!(await can(req.user, 'company_settings.manage'))) {
