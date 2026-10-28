@@ -8,24 +8,7 @@ import { useWebSocket } from "@/hooks/useWebSocket";
 import { useDeploymentReload } from "@/hooks/useDeploymentReload";
 import { clientErrorLogger } from "@/lib/errorLogger";
 
-import Dashboard from "@/pages/dashboard";
-import Projects from "@/pages/projects";
-import Suppliers from "@/pages/suppliers";
-import SupplierItems from "@/pages/supplier-items";
-import Catalog from "@/pages/catalog";
-import Subcontractors from "@/pages/subcontractors";
-import Requisitions from "@/pages/requisitions";
-import AwaitingFC from "@/pages/awaiting-fc";
-import Orders from "@/pages/orders";
-import Reports from "@/pages/reports";
-import EmailTracking from "@/pages/email-tracking";
 import Login from "@/pages/login";
-import UsersPage from "@/pages/users";
-import SettingsPage from "@/pages/settings";
-import TrainingMatrix from "@/pages/training-matrix";
-import FleetPage from "@/pages/fleet";
-import Compliance from "@/pages/compliance";
-import ManagementCalendar from "@/pages/management-calendar";
 
 import MainLayout from "./components/layout/MainLayout";
 import { useAuth } from "./hooks/useAuth";
@@ -33,6 +16,25 @@ import { AuthProvider } from "@/providers/AuthProvider";
 import { SessionTimeoutProvider } from "@/components/SessionTimeoutProvider";
 import { can, type Capability } from "@shared/permissions";
 import { ShieldAlert } from "lucide-react";
+
+// Pages load on first visit, so the initial download stays small.
+const Dashboard = React.lazy(() => import("@/pages/dashboard"));
+const Projects = React.lazy(() => import("@/pages/projects"));
+const Suppliers = React.lazy(() => import("@/pages/suppliers"));
+const SupplierItems = React.lazy(() => import("@/pages/supplier-items"));
+const Catalog = React.lazy(() => import("@/pages/catalog"));
+const Subcontractors = React.lazy(() => import("@/pages/subcontractors"));
+const Requisitions = React.lazy(() => import("@/pages/requisitions"));
+const AwaitingFC = React.lazy(() => import("@/pages/awaiting-fc"));
+const Orders = React.lazy(() => import("@/pages/orders"));
+const Reports = React.lazy(() => import("@/pages/reports"));
+const EmailTracking = React.lazy(() => import("@/pages/email-tracking"));
+const UsersPage = React.lazy(() => import("@/pages/users"));
+const SettingsPage = React.lazy(() => import("@/pages/settings"));
+const TrainingMatrix = React.lazy(() => import("@/pages/training-matrix"));
+const FleetPage = React.lazy(() => import("@/pages/fleet"));
+const Compliance = React.lazy(() => import("@/pages/compliance"));
+const ManagementCalendar = React.lazy(() => import("@/pages/management-calendar"));
 
 function AccessDenied() {
   return (
@@ -61,7 +63,11 @@ function ProtectedRoute({ component: Component, capability, ...rest }: { compone
     return <AccessDenied />;
   }
 
-  return <Component {...rest} />;
+  return (
+    <React.Suspense fallback={<div className="flex items-center justify-center py-16 text-muted-foreground">Loading...</div>}>
+      <Component {...rest} />
+    </React.Suspense>
+  );
 }
 
 function Router() {
