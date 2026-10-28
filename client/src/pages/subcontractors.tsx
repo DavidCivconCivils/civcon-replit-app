@@ -14,8 +14,10 @@ import { Plus, Search, Edit, Trash2, Download, Upload, AlertTriangle, CheckCircl
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { formatDate } from "@/lib/utils";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
+import { daysUntil, formatDate, parseDateOnly, toDateOnlyString } from "@/lib/utils";
+import { downloadCsv } from "@/lib/csv";
+import { can } from "@shared/permissions";
 import SubcontractorForm from "@/components/subcontractors/SubcontractorForm";
 
 export default function Subcontractors() {
@@ -28,17 +30,17 @@ export default function Subcontractors() {
   const [, setLocation] = useLocation();
   const search = useSearch();
 
+  const canEdit = can(user?.role, 'editMasterData');
+  const canDelete = can(user?.role, 'deleteMasterData');
+
   // Open the create form when navigated to with ?new=true (header quick-create).
   useEffect(() => {
     const searchParams = new URLSearchParams(search);
     if (searchParams.get("new") === "true") {
-      setShowForm(true);
+      if (canEdit) setShowForm(true);
       setLocation("/subcontractors", { replace: true });
     }
-  }, [search, setLocation]);
-
-  // Check if user has admin/finance privileges
-  const isFinanceOrAdmin = user?.role === 'finance' || user?.role === 'admin';
+  }, [search, setLocation, canEdit]);
 
   // Fetch subcontractors
   const { data: subcontractors, isLoading } = useQuery<Subcontractor[]>({
@@ -63,69 +65,70 @@ export default function Subcontractors() {
         description: "Subcontractor deleted successfully",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to delete subcontractor",
+        description: formatApiError(error, "Failed to delete subcontractor"),
         variant: "destructive",
       });
     },
   });
 
-  // Export subcontractors mutation
-  const exportSubcontractorsMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch('/api/subcontractors/export', {
-        credentials: 'include'
-      });
-      if (!response.ok) throw new Error('Export failed');
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = 'subcontractors.csv';
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    },
-    onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Subcontractors exported successfully",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to export subcontractors",
-        variant: "destructive",
-      });
-    },
-  });
+  // Built from the loaded list; there is no server export endpoint.
+  const exportSubcontractors = () => {
+    const dateCell = (value: Date | string | null | undefined) => {
+      const date = parseDateOnly(value);
+      return date ? toDateOnlyString(date) : "";
+    };
+    const rows = (subcontractors ?? []).map((s) => [
+      s.name,
+      s.contactPerson,
+      s.email,
+      s.phone,
+      s.address,
+      s.publicLiabilityPolicyNumber,
+      dateCell(s.publicLiabilityExpiryDate),
+      s.publicLiabilityCoverAmount,
+      s.employerLiabilityPolicyNumber,
+      dateCell(s.employerLiabilityExpiryDate),
+      s.employerLiabilityCoverAmount,
+      s.status,
+    ]);
+    downloadCsv(`subcontractors-${toDateOnlyString(new Date())}.csv`, [
+      [
+        "Name", "Contact Person", "Email", "Phone", "Address",
+        "Public Liability Policy", "Public Liability Expiry", "Public Liability Cover",
+        "Employer Liability Policy", "Employer Liability Expiry", "Employer Liability Cover",
+        "Status",
+      ],
+      ...rows,
+    ]);
+    toast({
+      title: "Export ready",
+      description: `${rows.length} subcontractor${rows.length === 1 ? "" : "s"} exported`,
+    });
+  };
 
   // Email insurance reminder mutation
   const emailReminderMutation = useMutation({
     mutationFn: async (subcontractorId: number) => {
-      return apiRequest('POST', `/api/subcontractors/${subcontractorId}/email-insurance-reminder`);
+      const res = await apiRequest('POST', `/api/subcontractors/${subcontractorId}/email-insurance-reminder`);
+      return res.json();
     },
     onSuccess: (data: any) => {
-      const totalIssues = data.insuranceIssuesFound + data.certificationIssuesFound;
       const issueTypes = [];
       if (data.insuranceIssuesFound > 0) issueTypes.push(`${data.insuranceIssuesFound} insurance issue(s)`);
       if (data.certificationIssuesFound > 0) issueTypes.push(`${data.certificationIssuesFound} certification issue(s)`);
       
       toast({
         title: "Email Sent Successfully",
-        description: `Documentation reminder sent to ${data.recipient}. Found ${issueTypes.join(' and ')}.`,
+        description: `Documentation reminder sent to ${data.recipient}.${issueTypes.length ? ` Found ${issueTypes.join(' and ')}.` : ''}`,
       });
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       toast({
         title: "Failed to Send Email",
-        description: error.message || "Could not send compliance reminder email",
+        description: formatApiError(error, "Could not send compliance reminder email"),
         variant: "destructive",
       });
     },
@@ -142,10 +145,8 @@ export default function Subcontractors() {
   const getExpiryStatus = (expiryDate: string | null) => {
     if (!expiryDate) return { status: 'unknown', daysUntilExpiry: null };
     
-    const expiry = new Date(expiryDate);
-    const today = new Date();
-    const diffTime = expiry.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffDays = daysUntil(expiryDate);
+    if (diffDays === null) return { status: 'unknown', daysUntilExpiry: null };
     
     if (diffDays < 0) return { status: 'expired', daysUntilExpiry: diffDays };
     if (diffDays <= 30) return { status: 'expiring', daysUntilExpiry: diffDays };
@@ -181,10 +182,6 @@ export default function Subcontractors() {
     setSelectedSubcontractor(null);
   };
 
-  const handleExport = () => {
-    exportSubcontractorsMutation.mutate();
-  };
-
   const handleViewCertifications = (subcontractor: Subcontractor) => {
     setViewCertificationsFor(subcontractor);
   };
@@ -197,12 +194,12 @@ export default function Subcontractors() {
           <p className="text-sm sm:text-base text-muted-foreground mt-1">Manage subcontractors, insurance, and certifications</p>
         </div>
         <div className="flex gap-2 sm:gap-3">
-          {isFinanceOrAdmin && (
+          {canEdit && (
             <>
               <Button
                 variant="outline"
-                onClick={handleExport}
-                disabled={exportSubcontractorsMutation.isPending}
+                onClick={exportSubcontractors}
+                disabled={!subcontractors?.length}
                 data-testid="button-export"
                 className="flex items-center gap-2"
               >
@@ -294,7 +291,7 @@ export default function Subcontractors() {
                       <ResponsiveTableHeaderCell hideOnMobile>Contact</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell essential>Compliance Status</ResponsiveTableHeaderCell>
                       <ResponsiveTableHeaderCell hideOnTablet>Certifications</ResponsiveTableHeaderCell>
-                      {isFinanceOrAdmin && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
+                      {canEdit && <ResponsiveTableHeaderCell essential className="text-right min-w-[140px] action-column-fixed">Actions</ResponsiveTableHeaderCell>}
                     </ResponsiveTableRow>
                   </ResponsiveTableHeader>
                   <ResponsiveTableBody>
@@ -374,7 +371,7 @@ export default function Subcontractors() {
                           </Button>
                         </div>
                       </ResponsiveTableCell>
-                      {isFinanceOrAdmin && (
+                      {canEdit && (
                         <ResponsiveTableCell essential className="text-right action-column-fixed">
                           <ResponsiveTableActions>
                             <TooltipProvider>
@@ -421,17 +418,18 @@ export default function Subcontractors() {
                                     Send Compliance Reminder
                                   </DropdownMenuItem>
 
-                                  {/* Separator before destructive actions */}
-                                  <DropdownMenuSeparator />
-
-                                  {/* Delete */}
-                                  <DropdownMenuItem 
-                                    className="text-destructive focus:text-destructive"
-                                    onClick={() => handleDelete(subcontractor.id)}
-                                  >
-                                    <Trash2 size={14} className="mr-2" />
-                                    Delete Subcontractor
-                                  </DropdownMenuItem>
+                                  {canDelete && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem 
+                                        className="text-destructive focus:text-destructive"
+                                        onClick={() => handleDelete(subcontractor.id)}
+                                      >
+                                        <Trash2 size={14} className="mr-2" />
+                                        Delete Subcontractor
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TooltipProvider>
@@ -504,7 +502,7 @@ export default function Subcontractors() {
                             View Certs
                           </Button>
 
-                          {isFinanceOrAdmin && (
+                          {canEdit && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button
@@ -536,17 +534,21 @@ export default function Subcontractors() {
                                   <Edit className="h-4 w-4 mr-2" />
                                   Edit Subcontractor
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem 
-                                  className="text-destructive focus:text-destructive"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDelete(subcontractor.id);
-                                  }}
-                                >
-                                  <Trash2 className="h-4 w-4 mr-2" />
-                                  Delete Subcontractor
-                                </DropdownMenuItem>
+                                {canDelete && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem 
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDelete(subcontractor.id);
+                                      }}
+                                    >
+                                      <Trash2 className="h-4 w-4 mr-2" />
+                                      Delete Subcontractor
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           )}
@@ -619,10 +621,7 @@ export default function Subcontractors() {
                   const getExpiryStatus = (expiryDate: string | null) => {
                     if (!expiryDate) return { status: "unknown", daysUntilExpiry: 0, variant: "secondary" as const };
                     
-                    const expiry = new Date(expiryDate);
-                    const today = new Date();
-                    const timeDiff = expiry.getTime() - today.getTime();
-                    const daysUntilExpiry = Math.ceil(timeDiff / (1000 * 3600 * 24));
+                    const daysUntilExpiry = daysUntil(expiryDate) ?? 0;
 
                     if (daysUntilExpiry < 0) {
                       return { status: "expired", daysUntilExpiry, variant: "destructive" as const };
