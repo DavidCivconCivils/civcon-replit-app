@@ -3,7 +3,7 @@ import { type Express } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { can, requirePermission, getPermissionsForRole, getOverrides, invalidatePermissionCache } from "../permissions";
-import { ROLES, ROLE_META, PERMISSIONS, PERMISSION_MODULES, isKnownRole, isKnownPermission, getPermissionDef, isGrantedByDefault } from "@shared/permissions";
+import { ROLES, ROLE_META, PERMISSIONS, PERMISSION_MODULES, isKnownRole, isKnownPermission, getPermissionDef, isGrantedByDefault, hasFullAccess } from "@shared/permissions";
 import { companySettingsUpdateSchema } from "@shared/schema";
 
 export function registerSettingsRoutes(app: Express) {
@@ -60,8 +60,8 @@ export function registerSettingsRoutes(app: Express) {
         if (!isKnownRole(role) || !isKnownPermission(permission) || typeof granted !== 'boolean') {
           return res.status(400).json({ message: "Invalid role, permission or value" });
         }
-        if (role === 'admin') {
-          return res.status(400).json({ message: "Administrator permissions cannot be changed" });
+        if (hasFullAccess(role)) {
+          return res.status(400).json({ message: "Administrator and Developer permissions cannot be changed" });
         }
         if (getPermissionDef(permission)?.adminOnly && granted) {
           return res.status(400).json({ message: `"${getPermissionDef(permission)!.label}" can only be held by Administrators` });
@@ -95,8 +95,8 @@ export function registerSettingsRoutes(app: Express) {
   app.post('/api/permissions/reset', isAuthenticated, requirePermission('permissions.manage'), async (req: any, res) => {
     try {
       const role = req.body?.role;
-      if (!isKnownRole(role) || role === 'admin') {
-        return res.status(400).json({ message: "Choose a role other than Administrator" });
+      if (!isKnownRole(role) || hasFullAccess(role)) {
+        return res.status(400).json({ message: "Choose a role other than Administrator or Developer" });
       }
       await storage.resetRolePermissions(role);
       invalidatePermissionCache();

@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { User, type Company } from "@shared/schema";
 import { queryClient, apiRequest, formatApiError } from "@/lib/queryClient";
 import { USER_ROLES } from "@shared/schema";
+import { hasFullAccess } from "@shared/permissions";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -35,7 +36,7 @@ import { UsersDesktopTable, UsersMobileCards, type UserListProps } from "@/compo
 export default function UsersPage() {
   const { toast } = useToast();
   const { user: currentUser } = useAuth();
-  const isAdmin = currentUser?.role === 'admin';
+  const isAdmin = hasFullAccess(currentUser?.role);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -58,7 +59,7 @@ export default function UsersPage() {
   const { activeCompanyId } = useCompanies();
   const { data: allCompanies = [] } = useQuery<Company[]>({
     queryKey: ["/api/admin/companies"],
-    enabled: currentUser?.role === "admin",
+    enabled: isAdmin,
   });
 
   const isEditingRef = useRef(false);

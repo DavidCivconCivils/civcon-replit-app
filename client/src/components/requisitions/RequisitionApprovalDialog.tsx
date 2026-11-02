@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { hasFullAccess } from "@shared/permissions";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
   Dialog, 
@@ -61,15 +62,15 @@ export default function RequisitionApprovalDialog({
   const canReject = actions?.canReject ?? false;
 
   const getDialogTitle = () => {
-    if (stage === 'contracts') return user?.role === 'admin' ? "Contracts Manager Approval (Admin)" : "Contracts Manager Approval";
+    if (stage === 'contracts') return hasFullAccess(user?.role) ? "Contracts Manager Approval (Admin)" : "Contracts Manager Approval";
     if (stage === 'financial_controller') return "Financial Controller Approval";
-    if (stage === 'final') return user?.role === 'admin' ? "Raise Purchase Order - Admin" : "Raise Purchase Order";
+    if (stage === 'final') return hasFullAccess(user?.role) ? "Raise Purchase Order - Admin" : "Raise Purchase Order";
     return "Review Requisition";
   };
 
   const getApprovalDescription = () => {
     if (stage === 'contracts') {
-      const roleText = user?.role === 'admin' ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
+      const roleText = hasFullAccess(user?.role) ? 'Administrator (acting as Contracts Manager)' : 'Contracts Manager';
       return `As ${roleText}, approve this requisition to send it to the Financial Controller for review.`;
     }
     if (stage === 'financial_controller') {

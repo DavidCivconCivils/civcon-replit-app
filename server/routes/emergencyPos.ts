@@ -8,6 +8,11 @@ import { z } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { companyName, DEFAULT_EMERGENCY_LIMIT } from "./shared";
 import { can, requirePermission, requireAnyPermission } from "../permissions";
+import { isDeveloper } from "@shared/permissions";
+
+// Developers have no weekly emergency allowance.
+const weeklyLimitFor = (user: { role?: string | null; emergencyLimit?: number | null } | undefined) =>
+  isDeveloper(user?.role) ? Number.MAX_SAFE_INTEGER : user?.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT;
 
 export function registerEmergencyPosRoutes(app: Express) {
   // Emergency PO routes
@@ -37,7 +42,7 @@ export function registerEmergencyPosRoutes(app: Express) {
       const userId = req.user.id;
       const user = await storage.getUser(userId);
       const usedThisWeek = await storage.getUserEmergencyPoCountThisWeek(userId);
-      const limit = user?.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT;
+      const limit = weeklyLimitFor(user);
       
       res.json({
         used: usedThisWeek,
@@ -152,7 +157,7 @@ export function registerEmergencyPosRoutes(app: Express) {
           estimatedCost,
           confirmationChecked: true,
           status: 'issued'
-        }, user?.emergencyLimit ?? DEFAULT_EMERGENCY_LIMIT);
+        }, weeklyLimitFor(user));
       } catch (createError) {
         if (createError instanceof EmergencyLimitError) {
           return res.status(403).json({ message: "Weekly Emergency Limit Reached. Call HQ.", code: "QUOTA_EXCEEDED" });
