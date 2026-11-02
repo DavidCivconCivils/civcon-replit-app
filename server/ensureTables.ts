@@ -130,6 +130,15 @@ export async function ensureCatchUpSchema(): Promise<void> {
   // Per-company sender mailbox (Settings > Companies).
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_email" varchar(255)`);
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_name" varchar(255)`);
+  // App-wide settings (e.g. force update). Keep in sync with systemSettings in shared/schema.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "system_settings" (
+      "key" varchar(100) PRIMARY KEY,
+      "value" jsonb NOT NULL,
+      "updated_at" timestamp DEFAULT now(),
+      "updated_by_name" varchar(255)
+    )
+  `);
   // Uploaded company logos (Settings > Companies). Keep in sync with companyLogos in shared/schema.
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS "company_logos" (

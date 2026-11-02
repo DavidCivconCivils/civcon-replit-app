@@ -1,14 +1,24 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { BookOpen, Bug, Shield, Sparkles, Tag, TrendingUp } from "lucide-react";
+import { AlertTriangle, BookOpen, Bug, Shield, Sparkles, Tag, TrendingUp } from "lucide-react";
+import { apiRequest, formatApiError } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
 import { parseDateOnly } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type BuildInfo = { deployId: string; commit: string | null; commitDate: string | null; builtAt: string | null };
+type BuildInfo = {
+  deployId: string;
+  buildId: string;
+  commit: string | null;
+  commitDate: string | null;
+  builtAt: string | null;
+  forceUpdate: { at: string; byName: string } | null;
+};
 
 type ChangeLog = {
   id: number;
@@ -84,6 +94,8 @@ export function VersionInfo() {
             <DialogDescription>{buildLine || "Release notes for this app."}</DialogDescription>
           </DialogHeader>
 
+          {can("system.maintenance") && <ForceUpdateControl lastForced={build?.forceUpdate ?? null} />}
+
           {!canViewChangelog ? (
             <p className="text-sm text-muted-foreground">You don't have access to the release notes.</p>
           ) : isLoading ? (
@@ -134,5 +146,48 @@ export function VersionInfo() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Emergency: make every open tab reload after a 60-second warning. Administrators only. */
+function ForceUpdateControl({ lastForced }: { lastForced: { at: string; byName: string } | null }) {
+  const { toast } = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const force = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/admin/force-update")).json(),
+    onSuccess: () => {
+      setConfirming(false);
+      toast({ title: "Update forced", description: "Every open tab will show a 60-second warning, then reload. Tabs opened from now on aren't affected." });
+    },
+    onError: (err: Error) => toast({ title: "Couldn't force the update", description: formatApiError(err), variant: "destructive" }),
+  });
+  const last = lastForced ? `Last forced ${format(new Date(lastForced.at), "d MMM yyyy, HH:mm")}${lastForced.byName ? ` by ${lastForced.byName}` : ""}.` : null;
+
+  return (
+    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950">
+      <div className="flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600" />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="text-amber-900 dark:text-amber-100">
+            <span className="font-semibold">Emergency update.</span> Normally everyone moves to a new version by themselves within a few minutes. Use this only for an urgent fix: everyone with the app open gets a 60-second warning, then it reloads, losing anything unsaved.
+          </p>
+          {last && <p className="text-xs text-amber-800 dark:text-amber-200">{last}</p>}
+          {confirming ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="destructive" className="min-h-[40px]" disabled={force.isPending} onClick={() => force.mutate()} data-testid="button-confirm-force-update">
+                {force.isPending ? "Forcing…" : "Yes, reload everyone"}
+              </Button>
+              <Button size="sm" variant="outline" className="min-h-[40px]" disabled={force.isPending} onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button size="sm" variant="outline" className="min-h-[40px] border-amber-400" onClick={() => setConfirming(true)} data-testid="button-force-update">
+              Force everyone to update
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

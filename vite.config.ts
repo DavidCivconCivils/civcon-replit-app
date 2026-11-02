@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import fs from "fs";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
 // Resolve the optional Replit-only cartographer plugin defensively. A failed or
@@ -19,7 +20,22 @@ if (process.env.NODE_ENV !== "production" && process.env.REPL_ID !== undefined) 
   }
 }
 
+// The build's ID (written by scripts/build-info.mjs, which runs first) is compiled into the
+// client so an open tab can tell when the server is running a newer build. "dev" otherwise.
+// (server/vite.ts imports this config as an object for the dev server, so it can't be a function.)
+function buildId(): string {
+  if (!process.argv.includes("build")) return "dev"; // `vite build`; the dev server never builds
+  try {
+    return JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "dist/build-info.json"), "utf8")).buildId ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 export default defineConfig({
+  define: {
+    __BUILD_ID__: JSON.stringify(buildId()),
+  },
   plugins: [
     react(),
     runtimeErrorOverlay(),
