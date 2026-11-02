@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2, Lock, RotateCcw, Search, ShieldCheck, Users } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { hasFullAccess } from "@shared/permissions";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -116,7 +117,7 @@ export default function RolesPermissions() {
     });
   };
 
-  const editableRoles = useMemo(() => (data?.roles ?? []).filter((r) => r.role !== "admin"), [data]);
+  const editableRoles = useMemo(() => (data?.roles ?? []).filter((r) => !hasFullAccess(r.role)), [data]);
 
   const visiblePermissions = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -181,10 +182,10 @@ export default function RolesPermissions() {
                   <Users className="h-4 w-4" /> {role.userCount} {role.userCount === 1 ? "user" : "users"}
                 </span>
                 <span className="font-medium text-foreground tabular-nums">
-                  {role.role === "admin" ? totalPermissions : grantedCountFor(role.role)} / {totalPermissions}
+                  {hasFullAccess(role.role) ? totalPermissions : grantedCountFor(role.role)} / {totalPermissions}
                 </span>
               </div>
-              {role.role !== "admin" && (
+              {!hasFullAccess(role.role) && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -236,7 +237,7 @@ export default function RolesPermissions() {
                           {module}
                         </td>
                         {data.roles.map((role) => {
-                          if (role.role === "admin") return <td key={role.role} />;
+                          if (hasFullAccess(role.role)) return <td key={role.role} />;
                           const editable = perms.filter((p) => !p.adminOnly);
                           const on = editable.filter((p) => valueOf(role.role, p.key)).length;
                           return (
@@ -262,7 +263,7 @@ export default function RolesPermissions() {
                             <div className="text-xs text-muted-foreground max-w-[420px]">{perm.description}</div>
                           </td>
                           {data.roles.map((role) => {
-                            const isAdminRole = role.role === "admin";
+                            const isAdminRole = hasFullAccess(role.role);
                             const locked = isAdminRole || perm.adminOnly;
                             const checked = isAdminRole ? true : valueOf(role.role, perm.key);
                             const changed = pending.has(cellKey(role.role, perm.key));

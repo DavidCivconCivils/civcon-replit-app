@@ -16,11 +16,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { OnlineIndicator } from "@/components/layout/OnlineIndicator";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { ReportIssueButton } from "@/components/layout/ReportIssueDialog";
 
 export default function Header() {
   const { user, logoutMutation } = useAuth();
   const [, setLocation] = useLocation();
-  const { canAny } = usePermissions();
+  const { can, canAny } = usePermissions();
   const canOpenSettings = canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage");
 
   const handleLogout = () => logoutMutation.mutate();
@@ -36,6 +37,7 @@ export default function Header() {
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
             <OnlineIndicator />
+            {can("issues.report") && <ReportIssueButton />}
             <ThemeToggle />
             <NotificationCenter />
 

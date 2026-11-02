@@ -1,6 +1,7 @@
 import { USER_ROLES, type UserRole } from "@shared/schema";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  developer: "Developer",
   admin: "Administrator",
   finance: "Finance Team",
   contracts_manager: "Contracts Manager",
@@ -18,6 +19,7 @@ export function getRoleDisplay(role: string): string {
 }
 
 const ROLE_COLORS: Partial<Record<UserRole, string>> = {
+  developer: "bg-slate-800 text-white",
   admin: "bg-blue-100 text-blue-800",
   finance: "bg-purple-100 text-purple-800",
   contracts_manager: "bg-orange-100 text-orange-800",

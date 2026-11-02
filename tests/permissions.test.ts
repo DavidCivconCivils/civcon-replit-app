@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canCancelRequisition, isGrantedByDefault, isOpenRequisitionStatus, resolveRolePermissions } from "../shared/permissions";
+import { PERMISSIONS, ROLES, canCancelRequisition, hasFullAccess, isDeveloper, isGrantedByDefault, isOpenRequisitionStatus, resolveRolePermissions } from "../shared/permissions";
 import { requisitionRequestSchema, sumItemTotals } from "../shared/schema";
 import { getRequisitionActions } from "../client/src/components/requisitions/requisitionHelpers";
 
@@ -92,4 +92,18 @@ test("redact removes credentials at any depth", () => {
   assert.equal(out.nested.newPassword, "[redacted]");
   assert.equal(out.nested.items[0].apiKey, "[redacted]");
   assert.equal(out.headers.cookie, "[redacted]");
+});
+
+test("developer holds every permission, including administrator-only ones, and can't be restricted", () => {
+  const all = resolveRolePermissions("developer", { "users.manage": false, "issues.report": false });
+  assert.equal(all.size, PERMISSIONS.length);
+  assert.ok(all.has("permissions.manage"));
+  assert.ok(all.has("system.maintenance"));
+  assert.ok(hasFullAccess("developer") && hasFullAccess("admin") && !hasFullAccess("finance"));
+  assert.ok(isDeveloper("developer") && !isDeveloper("admin"));
+  assert.equal(canCancelRequisition("developer", false, "pending"), true);
+});
+
+test("every role can report issues by default", () => {
+  for (const role of ROLES) assert.ok(isGrantedByDefault(role, "issues.report"), role);
 });
