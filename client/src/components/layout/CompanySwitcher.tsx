@@ -9,6 +9,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCompanies } from "@/hooks/useCompanies";
+import { useOutstanding } from "@/hooks/useOutstanding";
+import { AgeBadge } from "@/components/outstanding/AgeBadge";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +19,8 @@ export default function CompanySwitcher() {
   const { companies, activeCompanyId, isLoading, switchCompany, isSwitching } = useCompanies();
   const { toast } = useToast();
   const active = companies.find(c => c.id === activeCompanyId);
+  const outstanding = useOutstanding();
+  const waitingIn = (companyId: number) => outstanding.companies.find(c => c.companyId === companyId);
 
   if (isLoading || !active) return null;
 
@@ -45,13 +49,25 @@ export default function CompanySwitcher() {
           data-testid="button-switch-company"
         >
           {label}
+          {outstanding.totalElsewhere > 0 && (
+            <span
+              className="flex-shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white"
+              title={`${outstanding.totalElsewhere} waiting for you in your other companies`}
+              data-testid="badge-outstanding-elsewhere"
+            >
+              {outstanding.totalElsewhere}
+            </span>
+          )}
           {isSwitching
             ? <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />
             : <ChevronsUpDown className="h-4 w-4 flex-shrink-0 text-sidebar-foreground/60" />}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width] min-w-[14rem]">
-        <DropdownMenuLabel>Switch company</DropdownMenuLabel>
+      <DropdownMenuContent align="start" className="w-[--radix-dropdown-menu-trigger-width] min-w-[18rem]">
+        <DropdownMenuLabel>
+          Switch company
+          {outstanding.stages.length > 0 && <span className="block text-xs font-normal text-muted-foreground">Counts are items waiting for you</span>}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {companies.map(company => (
           <DropdownMenuItem
@@ -69,8 +85,16 @@ export default function CompanySwitcher() {
             }}
             data-testid={`menu-company-${company.id}`}
           >
-            <Check className={cn("mr-2 h-4 w-4", company.id === activeCompanyId ? "opacity-100" : "opacity-0")} />
-            <span className="break-words">{company.name}</span>
+            <Check className={cn("mr-2 h-4 w-4 flex-shrink-0", company.id === activeCompanyId ? "opacity-100" : "opacity-0")} />
+            <span className="flex-1 break-words">{company.name}</span>
+            {(waitingIn(company.id)?.total ?? 0) > 0 && (
+              <span className="ml-2 flex flex-shrink-0 items-center gap-1.5">
+                <AgeBadge since={waitingIn(company.id)!.oldestSince} prefix="oldest" className="hidden sm:inline-flex" />
+                <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white">
+                  {waitingIn(company.id)!.total}
+                </span>
+              </span>
+            )}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

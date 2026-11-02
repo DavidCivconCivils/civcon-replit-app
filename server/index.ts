@@ -6,6 +6,7 @@ import { registerRoutes } from "./routes";
 // MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
+import { startOutstandingJobs } from "./outstandingJobs";
 import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema, describePgError } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
@@ -169,6 +170,7 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
     startDailyRefresh();
+    startOutstandingJobs();
   });
 
 })().catch((err) => {

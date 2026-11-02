@@ -5,6 +5,7 @@ import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
 import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
+import { OutstandingAcrossCompanies } from "@/components/outstanding/OutstandingAcrossCompanies";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -157,6 +158,8 @@ export default function Dashboard() {
           </>
         }
       />
+
+      <OutstandingAcrossCompanies />
 
       {/* Key Metrics - Only actionable stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
