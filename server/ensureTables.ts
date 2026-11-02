@@ -14,8 +14,8 @@ const COMPANIES_MIGRATION_LOCK = 8_008_001;
 // letting the app run against a schema it can't use.
 export async function ensureCompaniesSchema(): Promise<void> {
   const applied = await db.execute(sql`
-    SELECT 1 FROM information_schema.table_constraints
-    WHERE constraint_name = 'app_settings_company_id_key_pk'
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'app_settings_company_id_key_pk'
       AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'companies' AND column_name = 'updated_by_name')
   `);
   if (applied.rows.length > 0) {
@@ -23,15 +23,62 @@ export async function ensureCompaniesSchema(): Promise<void> {
     return;
   }
 
-  const file = path.resolve(process.cwd(), "migrations/0008_companies.sql");
-  const migration = fs.readFileSync(file, "utf8");
   console.log("[boot] applying multi-company migration (0008_companies.sql)...");
-  // One transaction: all-or-nothing, and the lock is released when it ends.
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${COMPANIES_MIGRATION_LOCK})`);
-    await tx.execute(sql.raw(migration));
-  });
+  await applyMigrationFile("0008_companies.sql", COMPANIES_MIGRATION_LOCK);
   console.log("[boot] multi-company migration applied");
+}
+
+// Postgres error codes worth retrying: deadlock, lock timeout, serialization failure.
+const RETRYABLE_CODES = new Set(["40P01", "55P03", "40001"]);
+const MIGRATION_ATTEMPTS = 6;
+
+// Runs one migration file in a single transaction (all-or-nothing), serialised across
+// instances by an advisory lock. During a deploy the previous version is still serving
+// queries, so the ALTER TABLEs can deadlock with it or wait behind it indefinitely: a lock
+// timeout bounds the wait and those failures are retried, as the SQL is idempotent.
+async function applyMigrationFile(name: string, lockId: number): Promise<void> {
+  const migration = fs.readFileSync(path.resolve(process.cwd(), "migrations", name), "utf8");
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${lockId})`);
+        await tx.execute(sql`SET LOCAL lock_timeout = '10s'`);
+        await tx.execute(sql.raw(migration));
+      });
+      return;
+    } catch (error) {
+      const code = pgErrorCode(error);
+      if (!code || !RETRYABLE_CODES.has(code) || attempt >= MIGRATION_ATTEMPTS) throw error;
+      const delayMs = 1000 * 2 ** (attempt - 1);
+      console.warn(`[boot] ${name}: ${describePgError(error)} — retrying in ${delayMs / 1000}s (attempt ${attempt}/${MIGRATION_ATTEMPTS})`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+// Drizzle wraps the driver error as `cause`; the Postgres details live there.
+function pgError(error: unknown): any {
+  const e = error as any;
+  return e?.cause && typeof e.cause === "object" ? e.cause : e;
+}
+
+function pgErrorCode(error: unknown): string | undefined {
+  const code = pgError(error)?.code;
+  return typeof code === "string" ? code : undefined;
+}
+
+// One short line with the actual database error (the failed query text is long and
+// pushes it out of the deployment logs).
+export function describePgError(error: unknown): string {
+  const e = pgError(error);
+  if (!e) return String(error);
+  const parts = [`${e.code ?? "error"}: ${e.message ?? String(e)}`];
+  if (e.detail) parts.push(`detail: ${e.detail}`);
+  if (e.hint) parts.push(`hint: ${e.hint}`);
+  if (e.table) parts.push(`table: ${e.table}`);
+  if (e.constraint) parts.push(`constraint: ${e.constraint}`);
+  if (e.where) parts.push(`where: ${String(e.where).split("\n")[0]}`);
+  return parts.join(" | ");
 }
 
 // Creates the tables added for Settings > Company details and Settings > Roles & permissions
@@ -92,15 +139,11 @@ export async function ensureCatchUpSchema(): Promise<void> {
 
   for (const name of ["0009_catch_up.sql", "0010_replit_agent_settings.sql"]) {
     try {
-      const migration = fs.readFileSync(path.resolve(process.cwd(), "migrations", name), "utf8");
       console.log(`[boot] applying ${name}...`);
-      await db.transaction(async (tx) => {
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(${CATCH_UP_MIGRATION_LOCK})`);
-        await tx.execute(sql.raw(migration));
-      });
+      await applyMigrationFile(name, CATCH_UP_MIGRATION_LOCK);
       console.log(`[boot] ${name} applied`);
     } catch (error) {
-      console.error(`[boot] ${name} could not be applied; continuing without it:`, error);
+      console.error(`[boot] ${name} could not be applied; continuing without it: ${describePgError(error)}`);
     }
   }
 }

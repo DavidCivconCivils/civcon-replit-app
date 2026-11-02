@@ -6,7 +6,7 @@ import { registerRoutes } from "./routes";
 // MOT + training matrix additionally refresh in-process daily (see dailyRefresh.ts)
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
-import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema } from "./ensureTables";
+import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema, describePgError } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
@@ -116,7 +116,9 @@ app.use((req, res, next) => {
     await ensureCompaniesSchema();
     await ensureCatchUpSchema();
   } catch (error) {
-    console.error("CRITICAL: schema migration failed — the app can't start without it:", error);
+    // Root cause first, on one line: the full error below starts with the whole query text.
+    console.error(`CRITICAL: schema migration failed — the app can't start without it. Cause: ${describePgError(error)}`);
+    console.error(error);
     process.exit(1);
   }
 

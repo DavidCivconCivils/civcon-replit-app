@@ -128,13 +128,21 @@ BEGIN
 END $$;
 
 -- Settings are per company: primary key becomes (company_id, key).
+-- (app_settings may not exist yet; 0009_catch_up then creates it with this key.)
 DO $$
+DECLARE
+  old_pk text;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM information_schema.key_column_usage
-    WHERE table_name = 'app_settings' AND constraint_name = 'app_settings_company_id_key_pk'
+  IF to_regclass('public.app_settings') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = to_regclass('public.app_settings') AND conname = 'app_settings_company_id_key_pk'
   ) THEN
-    ALTER TABLE "app_settings" DROP CONSTRAINT IF EXISTS "app_settings_pkey";
+    -- Drop the old single-column primary key, whatever it is called.
+    SELECT conname INTO old_pk FROM pg_constraint
+    WHERE conrelid = to_regclass('public.app_settings') AND contype = 'p';
+    IF old_pk IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE "app_settings" DROP CONSTRAINT %I', old_pk);
+    END IF;
     ALTER TABLE "app_settings" ADD CONSTRAINT "app_settings_company_id_key_pk" PRIMARY KEY ("company_id", "key");
   END IF;
 END $$;
