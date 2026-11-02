@@ -197,3 +197,11 @@ export const passwordResetTokens = pgTable("password_reset_tokens", {
   index("idx_password_reset_tokens_user_id").on(table.userId),
   index("idx_password_reset_tokens_token_hash").on(table.tokenHash),
 ]);
+
+// App-wide settings that belong to no company (e.g. the "force everyone to update" switch).
+export const systemSettings = pgTable("system_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedByName: varchar("updated_by_name", { length: 255 }),
+});

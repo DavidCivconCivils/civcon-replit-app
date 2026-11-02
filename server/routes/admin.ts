@@ -14,9 +14,8 @@ import { checkAndSendSubcontractorExpiryReminders } from "../subcontractorRemind
 import { ensureQuickBooksTokenFresh } from "../quickbooks";
 import { getAllUserCompanyIds, setUserCompanies, listActiveCompanySummaries } from "../companies";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "../companyContext";
-import { passwordSchema, userWriteSchema, DEPLOY_ID } from "./shared";
+import { passwordSchema, userWriteSchema } from "./shared";
 import { can } from "../permissions";
-import { getBuildInfo } from "../buildInfo";
 import { isDeveloper, hasFullAccess } from "@shared/permissions";
 
 // Only a developer may create, change, sign out or delete a developer account, or grant the role.
@@ -26,9 +25,6 @@ function touchesDeveloper(actor: { role?: string | null }, ...roles: (string | n
 }
 
 export function registerAdminRoutes(app: Express) {
-  app.get('/api/version', (_req, res) => {
-    res.json({ deployId: DEPLOY_ID, ...getBuildInfo() });
-  });
   // Internal cron endpoints — replace in-process daily schedulers so the web
   // container can actually idle out on Replit Autoscale. Trigger these from
   // a free external cron (cron-job.org / GitHub Actions / Replit Scheduled

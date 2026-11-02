@@ -1,10 +1,11 @@
-// Which build is running: dist/build-info.json in a deployment (written by scripts/build-info.mjs),
-// else asked of git (development), else unknown.
+// Which build is running. A deployment reads dist/build-info.json (written by
+// scripts/build-info.mjs before the build); development asks git and uses the build ID "dev",
+// which turns off update prompts (Vite reloads the page itself there).
 import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
 
-export type BuildInfo = { commit: string | null; commitDate: string | null; builtAt: string | null };
+export type BuildInfo = { buildId: string; commit: string | null; commitDate: string | null; builtAt: string | null };
 
 let cached: BuildInfo | null = null;
 
@@ -18,15 +19,15 @@ function git(args: string[]): string | null {
 
 export function getBuildInfo(): BuildInfo {
   if (cached) return cached;
-  try {
-    const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "dist/build-info.json"), "utf8"));
-    if (process.env.NODE_ENV === "production") {
-      cached = { commit: raw.commit ?? null, commitDate: raw.commitDate ?? null, builtAt: raw.builtAt ?? null };
+  if (process.env.NODE_ENV === "production") {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "dist/build-info.json"), "utf8"));
+      cached = { buildId: String(raw.buildId ?? "unknown"), commit: raw.commit ?? null, commitDate: raw.commitDate ?? null, builtAt: raw.builtAt ?? null };
       return cached;
+    } catch {
+      console.warn("[build] dist/build-info.json missing; update prompts are off for this build");
     }
-  } catch {
-    // no build info file: fall through to git
   }
-  cached = { commit: git(["rev-parse", "--short", "HEAD"]), commitDate: git(["log", "-1", "--format=%cI"]), builtAt: null };
+  cached = { buildId: "dev", commit: git(["rev-parse", "--short", "HEAD"]), commitDate: git(["log", "-1", "--format=%cI"]), builtAt: null };
   return cached;
 }
