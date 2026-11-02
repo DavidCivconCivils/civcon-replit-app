@@ -74,3 +74,35 @@ test("purchase order PDF renders long content over several pages", async () => {
   assert.ok(text.startsWith("%PDF"));
   assert.ok((text.match(/\/Type \/Page\b/g) ?? []).length >= 2, "spans multiple pages");
 });
+
+test("logos are scaled to fit their box without stretching or overflowing", async () => {
+  const { fitInBox } = await import("../server/companyLogo");
+  const box = { x: 145, y: 6, w: 53, h: 22 };
+  const inside = (f: { x: number; y: number; w: number; h: number }) =>
+    f.x >= box.x - 1e-9 && f.y >= box.y - 1e-9 && f.x + f.w <= box.x + box.w + 1e-9 && f.y + f.h <= box.y + box.h + 1e-9;
+  for (const [w, h] of [[2000, 200], [200, 2000], [530, 220], [10, 10], [4000, 4000]]) {
+    const fit = fitInBox(w, h, box);
+    assert.ok(inside(fit), `${w}x${h} fits`);
+    assert.ok(Math.abs(fit.w / fit.h - w / h) < 1e-9, `${w}x${h} keeps its proportions`);
+    assert.ok(Math.abs(fit.w - box.w) < 1e-9 || Math.abs(fit.h - box.h) < 1e-9, `${w}x${h} fills one side`);
+  }
+});
+
+test("only reasonably sized PNGs are accepted as logos", async () => {
+  const { logoProblem, pngSize } = await import("../server/companyLogo");
+  const png = (w: number, h: number) => {
+    const b = Buffer.alloc(33);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+    b.writeUInt32BE(13, 8);
+    b.write("IHDR", 12, "ascii");
+    b.writeUInt32BE(w, 16);
+    b.writeUInt32BE(h, 20);
+    return b;
+  };
+  assert.deepEqual(pngSize(png(640, 200)), { width: 640, height: 200 });
+  assert.equal(logoProblem(png(640, 200)), null);
+  assert.match(logoProblem(png(6000, 200))!, /at most/);
+  assert.match(logoProblem(Buffer.from([0xff, 0xd8, 0xff, 0x00]))!, /PNG/);
+  assert.match(logoProblem(Buffer.alloc(0))!, /No file/);
+  assert.match(logoProblem(Buffer.alloc(3 * 1024 * 1024))!, /2 MB/);
+});

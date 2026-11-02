@@ -13,6 +13,7 @@ import { LoadingSelectTrigger } from "@/components/ui/loading-skeletons";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { getApiErrorMessage } from "./requisitionHelpers";
 import { RequisitionItemsEditor, ItemData } from "./RequisitionItemsEditor";
+import { CompanyLogo } from "@/components/layout/CompanyLogo";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -220,7 +221,7 @@ export default function RequisitionViewEditLightweight({
           )}
         </div>
         <div className="order-1 sm:order-2 flex items-center gap-2">
-          <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-10 sm:h-12 object-contain" />
+          <CompanyLogo className="h-10 sm:h-12 object-contain" />
           <div className="flex gap-2 ml-4">
             {allowEdit && !isEditing && (
               <Button onClick={handleEdit} variant="default" size="sm">

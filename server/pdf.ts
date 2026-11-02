@@ -1,9 +1,9 @@
 import { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
 import { User, Project, Supplier, Requisition, PurchaseOrder, ProjectDeliveryAddress } from '@shared/schema';
-import fs from 'fs';
-import path from 'path';
 import { getCurrentCompany } from './companies';
+import { getLogo, fitInBox } from './companyLogo';
+import { maybeCompanyId } from './companyContext';
 import {
   deliveryAddressLines,
   documentTotalPence,
@@ -11,7 +11,6 @@ import {
   formatGBP,
   formatPence,
   formatQuantity,
-  imageFormat,
   personName,
   projectLabel,
   statusLabel,
@@ -69,41 +68,10 @@ async function loadBranding(): Promise<PdfBranding> {
   };
 }
 
-type Logo = { data: string; format: 'PNG' | 'JPEG' };
-
-// Found logos are cached for the process; a missing logo is re-checked after a minute.
-const logoCache = new Map<string, { logo: Logo | null; at: number }>();
-const MISSING_LOGO_RECHECK_MS = 60_000;
-
-function loadLogo(logoFile: string | null): Logo | null {
-  if (!logoFile) return null;
-  // Only plain file names under ./public are allowed (no directory traversal).
-  const fileName = path.basename(logoFile);
-  const cached = logoCache.get(fileName);
-  if (cached && (cached.logo || Date.now() - cached.at < MISSING_LOGO_RECHECK_MS)) return cached.logo;
-
-  let logo: Logo | null = null;
-  try {
-    for (const logoPath of [path.resolve('./public', fileName), path.resolve('./public/assets', fileName)]) {
-      if (!fs.existsSync(logoPath)) continue;
-      const bytes = fs.readFileSync(logoPath);
-      const kind = imageFormat(bytes);
-      if (!kind) {
-        console.warn(`PDF logo ${fileName} is not a PNG or JPEG; using the text header.`);
-        break;
-      }
-      logo = { data: `data:image/${kind.toLowerCase()};base64,${bytes.toString('base64')}`, format: kind };
-      break;
-    }
-  } catch (error) {
-    console.error('Error loading logo:', error);
-  }
-  logoCache.set(fileName, { logo, at: Date.now() });
-  return logo;
-}
-
 const BRAND_BLUE: [number, number, number] = [26, 82, 118];
 const LINE = 4; // mm per line of 8pt text
+// Where the logo goes: above the blue details box (x 145-198mm), clear of its top at 32mm.
+const LOGO_BOX = { x: 145, y: 6, w: 53, h: 22 };
 
 export async function generatePDF(
   type: 'requisition' | 'purchaseOrder',
@@ -111,7 +79,7 @@ export async function generatePDF(
 ): Promise<Buffer> {
   const started = Date.now();
   const branding = await loadBranding();
-  const logo = loadLogo(branding.logoFile);
+  const logo = await getLogo(maybeCompanyId(), branding.logoFile);
   const isPO = type === 'purchaseOrder';
   const reqData = data as RequisitionData;
   const poData = data as PurchaseOrderData;
@@ -154,8 +122,12 @@ export async function generatePDF(
 
   const addPageHeader = () => {
     try {
-      if (logo) doc.addImage(logo.data, logo.format, 145, 8, 40, 16);
-      else addTextLogo();
+      if (logo) {
+        // Scaled to fit the space above the details box, keeping its proportions (never stretched or clipped).
+        const { width, height } = doc.getImageProperties(logo.data);
+        const fit = fitInBox(width, height, LOGO_BOX);
+        doc.addImage(logo.data, logo.format, fit.x, fit.y, fit.w, fit.h, 'company-logo', 'FAST');
+      } else addTextLogo();
     } catch (error) {
       console.error('Error adding logo to PDF:', error);
       addTextLogo();

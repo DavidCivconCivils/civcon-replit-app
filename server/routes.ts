@@ -34,6 +34,7 @@ import { registerLegalRoutes } from "./routes/legal";
 import { registerQuickBooksRoutes } from "./routes/quickbooks";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerIssueRoutes } from "./routes/issues";
+import { registerCompanyLogoRoutes } from "./companyLogo";
 
 export async function registerRoutes(app: Express): Promise<Server> {
 
@@ -48,6 +49,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Company selection, switching and admin management
   registerCompanyRoutes(app, isAuthenticated);
+  registerCompanyLogoRoutes(app, isAuthenticated);
   registerRequisitionStatusRoutes(app);
   registerRequisitionDocumentsRoutes(app);
   registerPurchaseOrderEmailsRoutes(app);

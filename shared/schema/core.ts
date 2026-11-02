@@ -59,6 +59,17 @@ export const companies = pgTable("companies", {
   updatedByName: varchar("updated_by_name", { length: 255 }),
 });
 
+// A company's uploaded logo (PNG), printed on its PDFs. Kept in the database because the
+// deployed app's file system isn't persistent. Separate from companies so lists stay small.
+export const companyLogos = pgTable("company_logos", {
+  companyId: integer("company_id").primaryKey().references(() => companies.id, { onDelete: 'cascade' }),
+  data: text("data").notNull(), // base64 PNG
+  width: integer("width").notNull(), // pixels
+  height: integer("height").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedByName: varchar("updated_by_name", { length: 255 }),
+});
+
 // Which companies a user can access.
 export const userCompanies = pgTable("user_companies", {
   userId: varchar("user_id").references(() => users.id, { onDelete: 'cascade' }).notNull(),
