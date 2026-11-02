@@ -20,6 +20,7 @@ import { ShieldAlert } from "lucide-react";
 
 // Pages load on first visit, so the initial download stays small.
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
+const MyWork = React.lazy(() => import("@/pages/my-work"));
 const Projects = React.lazy(() => import("@/pages/projects"));
 const Suppliers = React.lazy(() => import("@/pages/suppliers"));
 const SupplierItems = React.lazy(() => import("@/pages/supplier-items"));
@@ -85,6 +86,12 @@ function Router() {
       <Route path="/dashboard">
         <MainLayout>
           <ProtectedRoute component={Dashboard} requires={["dashboard.view"]} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/my-work">
+        <MainLayout>
+          <ProtectedRoute component={MyWork} />
         </MainLayout>
       </Route>
 

@@ -180,6 +180,8 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "users.view", module: "Administration", label: "View users", description: "See the user list, sessions and who is online.", defaults: ["admin"], adminOnly: true },
   { key: "users.manage", module: "Administration", label: "Manage users", description: "Create, edit, delete users and force a sign-out.", defaults: ["admin"], adminOnly: true },
   { key: "companies.manage", module: "Administration", label: "Manage companies", description: "Add and edit companies and choose which users can access each one.", defaults: ["admin"], adminOnly: true },
+  { key: "outstanding.digest", module: "Dashboard & reports", label: "Daily 'waiting for you' email", description: "A weekday morning email listing requisitions and POs waiting for you in every company you work in (only sent when something is waiting).", defaults: ALL },
+  { key: "outstanding.weekly_summary", module: "Dashboard & reports", label: "Weekly outstanding summary", description: "A Monday email showing, for every company, what's waiting at each stage and the longest waits.", defaults: ["admin"] },
   { key: "issues.report", module: "Administration", label: "Report issues", description: "Use the Report issue button to email a problem to the developers.", defaults: ALL },
   { key: "changelog.view", module: "Administration", label: "View what's new", description: "See release notes that apply to you.", defaults: ALL },
   { key: "changelog.manage", module: "Administration", label: "Manage release notes", description: "Create release notes and email updates to users.", defaults: ["admin"] },

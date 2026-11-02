@@ -57,6 +57,18 @@ export function registerAdminRoutes(app: Express) {
     }
     return results;
   }
+  // Outstanding-work digest, overdue reminders and the Monday summary (each once a day at most).
+  app.post('/api/internal/cron/outstanding', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const { runOutstandingJobs } = await import('../outstandingJobs');
+      await runOutstandingJobs();
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[cron] outstanding jobs failed:', err);
+      res.status(500).json({ ok: false });
+    }
+  });
   app.post('/api/internal/cron/compliance-reminders', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {

@@ -36,6 +36,7 @@ import { registerSettingsRoutes } from "./routes/settings";
 import { registerIssueRoutes } from "./routes/issues";
 import { registerCompanyLogoRoutes } from "./companyLogo";
 import { registerAppUpdateRoutes } from "./appUpdates";
+import { registerOutstandingRoutes, invalidateOutstanding } from "./outstanding";
 import { getBuildInfo } from "./buildInfo";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -53,6 +54,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerCompanyRoutes(app, isAuthenticated);
   registerCompanyLogoRoutes(app, isAuthenticated);
   registerAppUpdateRoutes(app, isAuthenticated);
+  registerOutstandingRoutes(app, isAuthenticated);
   registerRequisitionStatusRoutes(app);
   registerRequisitionDocumentsRoutes(app);
   registerPurchaseOrderEmailsRoutes(app);
@@ -144,6 +146,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // outside any company are dropped rather than sent to everyone; a notification
   // only goes to the user it is for.
   const broadcast = (data: any) => {
+    // A requisition or PO moved: outstanding counts are out of date.
+    if (typeof data?.type === 'string' && /^(requisition|purchase_order)_/.test(data.type)) invalidateOutstanding();
     const companyId = maybeCompanyId();
     if (companyId === undefined) return;
     const targetUserId = data?.type === 'notification_created' ? data?.data?.userId : undefined;
