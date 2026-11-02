@@ -17,6 +17,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { OnlineIndicator } from "@/components/layout/OnlineIndicator";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { ReportIssueButton } from "@/components/layout/ReportIssueDialog";
+import { VersionInfo } from "@/components/layout/VersionInfo";
 
 export default function Header() {
   const { user, logoutMutation } = useAuth();
@@ -37,6 +38,7 @@ export default function Header() {
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
             <OnlineIndicator />
+            <VersionInfo />
             {can("issues.report") && <ReportIssueButton />}
             <ThemeToggle />
             <NotificationCenter />
