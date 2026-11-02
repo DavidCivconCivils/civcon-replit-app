@@ -322,7 +322,10 @@ export function registerCompanyRoutes(app: Express, isAuthenticated: any) {
       if (!result.success) {
         return res.status(502).json({ message: `Sending from ${result.from ?? "this mailbox"} failed: ${result.error}`, from: result.from });
       }
-      res.json({ message: `Test email sent from ${result.from} to ${req.user.email}.`, from: result.from });
+      const message = result.usesDefault
+        ? `This company has no "Send emails from" saved, so the test was sent from the default sender (${result.from}). Enter the shared mailbox, save, then test again.`
+        : `Test email sent from ${result.from} to ${req.user.email}.`;
+      res.json({ message, from: result.from, usesDefault: result.usesDefault });
     } catch (error) {
       console.error("Error sending company test email:", error);
       res.status(500).json({ message: "Failed to send test email" });

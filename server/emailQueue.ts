@@ -112,9 +112,10 @@ class EmailQueueService {
   }
 
   /** Sends a test email from a company's sender mailbox straight away (no queue, no tracking). */
-  async sendSenderTest(companyId: number, to: string): Promise<{ success: boolean; from?: string; error?: string }> {
+  async sendSenderTest(companyId: number, to: string): Promise<{ success: boolean; from?: string; usesDefault?: boolean; error?: string }> {
     if (!this.transporter) return { success: false, error: this.configError ?? 'Email is not configured' };
     const sender = await this.senderFor(companyId);
+    const usesDefault = typeof sender.from !== 'object';
     const from = typeof sender.from === 'object' ? `${sender.from.name} <${sender.from.address}>` : sender.from;
     try {
       await this.transporter.sendMail({
@@ -123,9 +124,9 @@ class EmailQueueService {
         subject: 'Test email from the procurement app',
         text: `This is a test. If you can read it, emails for this company will be sent from ${from} and replies will go back to it.`,
       });
-      return { success: true, from };
+      return { success: true, from, usesDefault };
     } catch (error) {
-      return { success: false, from, error: errorMessage(error) };
+      return { success: false, from, usesDefault, error: errorMessage(error) };
     }
   }
 

@@ -130,6 +130,17 @@ export async function ensureCatchUpSchema(): Promise<void> {
   // Per-company sender mailbox (Settings > Companies).
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_email" varchar(255)`);
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_name" varchar(255)`);
+  // Uploaded company logos (Settings > Companies). Keep in sync with companyLogos in shared/schema.
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS "company_logos" (
+      "company_id" integer PRIMARY KEY REFERENCES "companies"("id") ON DELETE CASCADE,
+      "data" text NOT NULL,
+      "width" integer NOT NULL,
+      "height" integer NOT NULL,
+      "updated_at" timestamp DEFAULT now(),
+      "updated_by_name" varchar(255)
+    )
+  `);
 
   const applied = await db.execute(sql`
     SELECT 1 FROM pg_indexes WHERE indexname = 'idx_password_reset_tokens_token_hash'

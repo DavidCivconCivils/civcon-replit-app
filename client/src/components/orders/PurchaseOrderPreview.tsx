@@ -4,6 +4,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
+import { CompanyLogo } from "@/components/layout/CompanyLogo";
 
 interface PurchaseOrderPreviewProps {
   data: PurchaseOrder & {
@@ -41,7 +42,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           <p className="text-sm text-muted-foreground font-mono">{data.poNumber}</p>
         </div>
         <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
-          <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-full object-contain" />
+          <CompanyLogo className="h-full object-contain" />
         </div>
       </div>
       

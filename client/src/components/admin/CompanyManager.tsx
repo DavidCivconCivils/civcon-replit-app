@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, Search, Users } from "lucide-react";
 import type { Company, InsertCompany, User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { CompanyLogoField } from "./CompanyLogoField";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -201,6 +202,11 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
             />
             <p className="text-xs text-muted-foreground">The first two lines are printed on PDFs.</p>
           </div>
+          {company ? (
+            <CompanyLogoField companyId={company.id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">You can upload the company's logo once it's created.</p>
+          )}
           {FIELDS.map(f => (
             <div key={f.key} className="space-y-1.5">
               <Label htmlFor={`co-form-${f.key}`}>{f.label}</Label>

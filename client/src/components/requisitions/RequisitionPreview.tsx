@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FileDown, Mail } from "lucide-react";
 import { User } from "@shared/schema";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
+import { CompanyLogo } from "@/components/layout/CompanyLogo";
 
 interface RequisitionPreviewProps {
   requisition: {
@@ -83,7 +84,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           )}
         </div>
         <div className="order-1 sm:order-2 h-12 sm:h-16 w-32 sm:w-48 flex items-center justify-start sm:justify-center">
-          <img src="/Civcon Civils Logo.png" alt="Civcon Logo" className="h-full object-contain" />
+          <CompanyLogo className="h-full object-contain" />
         </div>
       </div>
       
