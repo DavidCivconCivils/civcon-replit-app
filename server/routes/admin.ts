@@ -16,6 +16,13 @@ import { getAllUserCompanyIds, setUserCompanies, listActiveCompanySummaries } fr
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "../companyContext";
 import { passwordSchema, userWriteSchema, DEPLOY_ID } from "./shared";
 import { can } from "../permissions";
+import { isDeveloper, hasFullAccess } from "@shared/permissions";
+
+// Only a developer may create, change, sign out or delete a developer account, or grant the role.
+const DEVELOPER_ONLY = "Only a developer can manage developer accounts";
+function touchesDeveloper(actor: { role?: string | null }, ...roles: (string | null | undefined)[]): boolean {
+  return !isDeveloper(actor.role) && roles.some(isDeveloper);
+}
 
 export function registerAdminRoutes(app: Express) {
   app.get('/api/version', (_req, res) => {
@@ -265,6 +272,9 @@ export function registerAdminRoutes(app: Express) {
 
       // Get the target user to include their name in the response
       const targetUser = await storage.getUser(targetUserId);
+      if (targetUser && touchesDeveloper(req.user, targetUser.role)) {
+        return res.status(403).json({ message: DEVELOPER_ONLY });
+      }
       if (!targetUser) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -302,6 +312,9 @@ export function registerAdminRoutes(app: Express) {
         return res.status(400).json({ message: fromZodError(parsed.error).message });
       }
       const { companyIds: requestedCompanyIds, ...body } = parsed.data;
+      if (touchesDeveloper(req.user, body.role)) {
+        return res.status(403).json({ message: DEVELOPER_ONLY });
+      }
 
       if (await storage.getUserByEmail(body.email)) {
         return res.status(400).json({ message: "Email already in use" });
@@ -345,10 +358,13 @@ export function registerAdminRoutes(app: Express) {
         return res.status(400).json({ message: fromZodError(parsed.error).message });
       }
       const { companyIds, password: newPassword, ...changes } = parsed.data;
+      if (touchesDeveloper(req.user, existingUser.role, changes.role)) {
+        return res.status(403).json({ message: DEVELOPER_ONLY });
+      }
       if (userId === req.user.id && companyIds?.length === 0) {
         return res.status(400).json({ message: "You can't remove your own access to every company" });
       }
-      if (userId === req.user.id && (changes.isActive === false || (changes.role && changes.role !== 'admin'))) {
+      if (userId === req.user.id && (changes.isActive === false || (changes.role && !hasFullAccess(changes.role)))) {
         return res.status(400).json({ message: "You can't deactivate your own account or remove your own admin role" });
       }
       if (changes.email && changes.email.toLowerCase() !== existingUser.email.toLowerCase()) {
@@ -399,6 +415,10 @@ export function registerAdminRoutes(app: Express) {
         return res.status(404).json({ message: "User not found" });
       }
       
+      if (touchesDeveloper(req.user, existingUser.role)) {
+        return res.status(403).json({ message: DEVELOPER_ONLY });
+      }
+
       // Don't allow deleting yourself
       if (userId === req.user.id) {
         return res.status(400).json({ message: "Cannot delete your own account" });

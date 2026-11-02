@@ -12,6 +12,7 @@ import { inTransaction } from "../dbTransaction";
 import { createCacheMiddleware, invalidateCache } from "../middleware/caching";
 import { companyName, companyProcurementEmail, formatDate, loadDeliveryAddressRecord } from "./shared";
 import { can, requirePermission, requireAnyPermission, canViewRequisition } from "../permissions";
+import { hasFullAccess } from "@shared/permissions";
 
 export function registerRequisitionsRoutes(app: Express) {
   // Requisition routes
@@ -301,7 +302,7 @@ export function registerRequisitionsRoutes(app: Express) {
 
       // Check if user has permission to edit requisitions (operations has view-only access)
       const userRole = req.user.role;
-      if (userRole !== 'admin' && userRole !== 'finance') {
+      if (!hasFullAccess(userRole) && userRole !== 'finance') {
         return res.status(403).json({ message: "Insufficient permissions to edit requisitions" });
       }
 

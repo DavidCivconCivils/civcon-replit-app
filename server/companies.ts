@@ -16,6 +16,7 @@ import {
 } from "@shared/schema";
 import { maybeCompanyId, runWithCompany } from "./companyContext";
 import { can } from "./permissions";
+import { isDeveloper } from "@shared/permissions";
 
 declare module "express-session" {
   interface SessionData {
@@ -90,8 +91,14 @@ export async function updateCompany(id: number, data: UpdateCompany, updatedByNa
 
 // ── Memberships ─────────────────────────────────────────────────────────────
 
-// Active companies the user may work in, by name.
-export async function getUserCompanySummaries(userId: string): Promise<CompanySummary[]> {
+// Active companies the user may work in, by name. Developers may work in every company.
+// Pass the role when it's already known to save a lookup.
+export async function getUserCompanySummaries(userId: string, role?: string | null): Promise<CompanySummary[]> {
+  if (role === undefined) {
+    const [row] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
+    role = row?.role;
+  }
+  if (isDeveloper(role)) return listActiveCompanySummaries();
   return db.select(summaryColumns)
     .from(userCompanies)
     .innerJoin(companies, eq(companies.id, userCompanies.companyId))
@@ -157,7 +164,7 @@ function isCompanyOptional(path: string): boolean {
 export async function companyContextMiddleware(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated?.() || !req.user) return next();
   try {
-    const accessible = await getUserCompanySummaries((req.user as any).id);
+    const accessible = await getUserCompanySummaries((req.user as any).id, (req.user as any).role ?? null);
     let activeId = req.session.activeCompanyId;
     if (!activeId || !accessible.some(c => c.id === activeId)) {
       activeId = accessible[0]?.id;

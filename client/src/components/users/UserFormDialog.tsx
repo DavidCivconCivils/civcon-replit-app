@@ -28,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ROLE_OPTIONS } from "./UserRoleBadge";
+import { useAuth } from "@/hooks/useAuth";
+import { isDeveloper } from "@shared/permissions";
 import { MIN_PASSWORD_LENGTH, type UserFormValues } from "./userFormSchema";
 
 export function UserFormDialog({ open, onOpenChange, form, isEditing, allCompanies, onSubmit, onCancel, isPending }: {
@@ -40,6 +42,8 @@ export function UserFormDialog({ open, onOpenChange, form, isEditing, allCompani
   onCancel: () => void;
   isPending: boolean;
 }) {
+  // Only a developer can grant the Developer role (the server enforces this too).
+  const canGrantDeveloper = isDeveloper(useAuth().user?.role);
   return (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
@@ -114,7 +118,7 @@ export function UserFormDialog({ open, onOpenChange, form, isEditing, allCompani
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {ROLE_OPTIONS.map(option => (
+                    {ROLE_OPTIONS.filter(option => option.value !== "developer" || canGrantDeveloper || field.value === "developer").map(option => (
                       <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                     ))}
                   </SelectContent>

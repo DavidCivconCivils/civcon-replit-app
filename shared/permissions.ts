@@ -6,6 +6,7 @@
 // them from Settings > Roles & permissions (overrides are stored in `role_permissions`).
 
 export const ROLES = [
+  "developer",
   "admin",
   "finance",
   "contracts_manager",
@@ -18,6 +19,10 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_META: Record<Role, { label: string; description: string }> = {
+  developer: {
+    label: "Developer",
+    description: "Bypasses every restriction: all permissions, every company, no limits. Receives issue reports. Only a developer can grant or change this role.",
+  },
   admin: {
     label: "Administrator",
     description: "Full access to everything. Always holds every permission and cannot be restricted.",
@@ -175,6 +180,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "users.view", module: "Administration", label: "View users", description: "See the user list, sessions and who is online.", defaults: ["admin"], adminOnly: true },
   { key: "users.manage", module: "Administration", label: "Manage users", description: "Create, edit, delete users and force a sign-out.", defaults: ["admin"], adminOnly: true },
   { key: "companies.manage", module: "Administration", label: "Manage companies", description: "Add and edit companies and choose which users can access each one.", defaults: ["admin"], adminOnly: true },
+  { key: "issues.report", module: "Administration", label: "Report issues", description: "Use the Report issue button to email a problem to the developers.", defaults: ALL },
   { key: "changelog.view", module: "Administration", label: "View what's new", description: "See release notes that apply to you.", defaults: ALL },
   { key: "changelog.manage", module: "Administration", label: "Manage release notes", description: "Create release notes and email updates to users.", defaults: ["admin"] },
   { key: "report_settings.manage", module: "Administration", label: "Manage report emails", description: "Choose who receives the daily compliance report and expired training cards alert.", defaults: ["admin"] },
@@ -199,9 +205,19 @@ export function isKnownRole(role: string): role is Role {
   return (ROLES as readonly string[]).includes(role);
 }
 
+/** Roles that hold every permission and can't be restricted. */
+export function hasFullAccess(role: string | null | undefined): boolean {
+  return role === "admin" || role === "developer";
+}
+
+/** The developer role bypasses everything, including company access and limits. */
+export function isDeveloper(role: string | null | undefined): boolean {
+  return role === "developer";
+}
+
 /** Whether a role holds a permission by default (before any administrator override). */
 export function isGrantedByDefault(role: string, key: string): boolean {
-  if (role === "admin") return true;
+  if (hasFullAccess(role)) return true;
   const def = PERMISSION_BY_KEY.get(key);
   return !!def && !def.adminOnly && def.defaults.includes(role as Role);
 }
@@ -214,7 +230,7 @@ export function resolveRolePermissions(role: string, overrides: Map<string, bool
   const get = (key: string) => (overrides instanceof Map ? overrides.get(key) : overrides[key]);
   const result = new Set<string>();
   for (const def of PERMISSIONS) {
-    if (role === "admin") {
+    if (hasFullAccess(role)) {
       result.add(def.key);
       continue;
     }
@@ -234,7 +250,7 @@ export function isOpenRequisitionStatus(status: string | null | undefined): bool
   return (OPEN_REQUISITION_STATUSES as readonly string[]).includes((status ?? "").toLowerCase());
 }
 
-// Requester may cancel their own open requisition; admin may cancel any open one.
+// Requester may cancel their own open requisition; admin/developer may cancel any open one.
 export function canCancelRequisition(role: string | null | undefined, isOwner: boolean, status: string | null | undefined): boolean {
-  return isOpenRequisitionStatus(status) && (isOwner || role === "admin");
+  return isOpenRequisitionStatus(status) && (isOwner || hasFullAccess(role));
 }

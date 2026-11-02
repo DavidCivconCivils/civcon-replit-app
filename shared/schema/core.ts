@@ -66,7 +66,7 @@ export const userCompanies = pgTable("user_companies", {
 
 // Valid user roles
 // site_manager ranks one above requester: same access, plus the daily expired-cards alert.
-export const USER_ROLES = ["admin", "finance", "contracts_manager", "financial_controller", "project_manager", "site_manager", "requester", "compliance"] as const;
+export const USER_ROLES = ["developer", "admin", "finance", "contracts_manager", "financial_controller", "project_manager", "site_manager", "requester", "compliance"] as const;
 export type UserRole = typeof USER_ROLES[number];
 
 // Types and Schemas

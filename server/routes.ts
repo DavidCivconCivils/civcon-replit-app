@@ -33,6 +33,7 @@ import { registerComplianceRoutes } from "./routes/compliance";
 import { registerLegalRoutes } from "./routes/legal";
 import { registerQuickBooksRoutes } from "./routes/quickbooks";
 import { registerSettingsRoutes } from "./routes/settings";
+import { registerIssueRoutes } from "./routes/issues";
 
 export async function registerRoutes(app: Express): Promise<Server> {
 
@@ -69,6 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerFleetRoutes(app);
   registerComplianceRoutes(app);
   registerSettingsRoutes(app);
+  registerIssueRoutes(app);
   registerQuickBooksRoutes(app);
 
   const httpServer = createServer(app);
