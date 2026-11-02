@@ -47,6 +47,10 @@ export const companies = pgTable("companies", {
   accountsEmail: varchar("accounts_email", { length: 255 }), // Where suppliers send invoices
   procurementEmail: varchar("procurement_email", { length: 255 }), // CC'd on supplier emails
   complianceEmail: varchar("compliance_email", { length: 255 }), // Subcontractor compliance requests
+  // Emails for this company are sent from (and replied to) this mailbox, e.g. a shared mailbox
+  // the app's sign-in mailbox has "Send As" permission on. Null = the default EMAIL_FROM.
+  senderEmail: varchar("sender_email", { length: 255 }),
+  senderName: varchar("sender_name", { length: 255 }), // Display name; defaults to the company name
   termsUrl: varchar("terms_url", { length: 500 }), // PO terms & conditions link
   logoFile: varchar("logo_file", { length: 255 }), // File name under /public; null = text header
   isActive: boolean("is_active").default(true).notNull(),
@@ -140,6 +144,8 @@ export const insertCompanySchema = z.object({
   // Required: requisition/PO emails are sent to (or CC'd to) this address.
   procurementEmail: z.string().trim().toLowerCase().email("A procurement email is required"),
   complianceEmail: optionalEmail,
+  senderEmail: optionalEmail,
+  senderName: optionalText(255),
   termsUrl: z.union([z.string().trim().url("Invalid URL").max(500), z.literal("")]).optional().nullable().transform(v => v ? v : null),
   isActive: z.boolean().optional(),
 });
