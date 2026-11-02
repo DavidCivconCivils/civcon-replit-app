@@ -309,6 +309,26 @@ export function registerCompanyRoutes(app: Express, isAuthenticated: any) {
     }
   });
 
+  // Sends a test email from the company's sender mailbox to the signed-in admin, so a missing
+  // "Send As" permission shows up here rather than on a supplier's PO.
+  app.post("/api/admin/companies/:id/test-email", isAuthenticated, async (req: any, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid company id" });
+    if (!(await getCompany(id))) return res.status(404).json({ message: "Company not found" });
+    try {
+      const { emailQueueService } = await import("./emailQueue");
+      const result = await emailQueueService.sendSenderTest(id, req.user.email);
+      if (!result.success) {
+        return res.status(502).json({ message: `Sending from ${result.from ?? "this mailbox"} failed: ${result.error}`, from: result.from });
+      }
+      res.json({ message: `Test email sent from ${result.from} to ${req.user.email}.`, from: result.from });
+    } catch (error) {
+      console.error("Error sending company test email:", error);
+      res.status(500).json({ message: "Failed to send test email" });
+    }
+  });
+
   // ── Admin: memberships ──
   app.get("/api/admin/companies/:id/members", isAuthenticated, async (req: any, res) => {
     if (!(await requireAdmin(req, res))) return;

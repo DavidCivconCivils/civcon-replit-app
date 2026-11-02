@@ -127,6 +127,9 @@ const CATCH_UP_MIGRATION_LOCK = 8_010_001;
 // so a failure there (e.g. an old row breaking a new foreign key) is logged and skipped.
 export async function ensureCatchUpSchema(): Promise<void> {
   await db.execute(sql`ALTER TABLE "error_logs" ADD COLUMN IF NOT EXISTS "company_id" integer`);
+  // Per-company sender mailbox (Settings > Companies).
+  await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_email" varchar(255)`);
+  await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_name" varchar(255)`);
 
   const applied = await db.execute(sql`
     SELECT 1 FROM pg_indexes WHERE indexname = 'idx_password_reset_tokens_token_hash'

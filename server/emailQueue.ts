@@ -94,8 +94,39 @@ class EmailQueueService {
 
   private async deliver(mail: Omit<SendMailOptions, 'from'>): Promise<string | undefined> {
     if (!this.transporter) throw new Error(this.configError ?? 'Email is not configured');
-    const result = await this.transporter.sendMail({ from: process.env.EMAIL_FROM || process.env.EMAIL_USER, ...mail });
+    const result = await this.transporter.sendMail({ ...(await this.senderFor(maybeCompanyId())), ...mail });
     return result.messageId;
+  }
+
+  // Who an email is from. A company with its own sender mailbox (usually a shared mailbox the
+  // signed-in EMAIL_USER has "Send As" permission on) sends from it, and replies go back to it;
+  // otherwise the default EMAIL_FROM is used.
+  private async senderFor(companyId: number | undefined): Promise<{ from?: string | { name: string; address: string }; replyTo?: string }> {
+    const fallback = { from: process.env.EMAIL_FROM || process.env.EMAIL_USER };
+    if (!companyId) return fallback;
+    const { getCompany } = await import('./companies'); // lazy: companies imports modules that import this one
+    const company = await getCompany(companyId);
+    if (!company?.senderEmail) return fallback;
+    const address = company.senderEmail;
+    return { from: { name: company.senderName || company.name, address }, replyTo: address };
+  }
+
+  /** Sends a test email from a company's sender mailbox straight away (no queue, no tracking). */
+  async sendSenderTest(companyId: number, to: string): Promise<{ success: boolean; from?: string; error?: string }> {
+    if (!this.transporter) return { success: false, error: this.configError ?? 'Email is not configured' };
+    const sender = await this.senderFor(companyId);
+    const from = typeof sender.from === 'object' ? `${sender.from.name} <${sender.from.address}>` : sender.from;
+    try {
+      await this.transporter.sendMail({
+        ...sender,
+        to,
+        subject: 'Test email from the procurement app',
+        text: `This is a test. If you can read it, emails for this company will be sent from ${from} and replies will go back to it.`,
+      });
+      return { success: true, from };
+    } catch (error) {
+      return { success: false, from, error: errorMessage(error) };
+    }
   }
 
   // Send email immediately without queuing

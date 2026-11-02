@@ -106,6 +106,8 @@ export default function CompanyManager() {
 type FormState = Omit<InsertCompany, "isActive"> & { isActive: boolean };
 
 const FIELDS: { key: keyof FormState; label: string; placeholder?: string; hint?: string; type?: string }[] = [
+  { key: "senderEmail", label: "Send emails from", placeholder: "procurement@company.co.uk", type: "email", hint: "The shared mailbox this company's emails come from; replies go back to it. The app's mailbox needs Send As permission on it in Microsoft 365. Leave blank to use the default sender." },
+  { key: "senderName", label: "Sender name", placeholder: "Defaults to the company name", hint: "The name recipients see next to the address." },
   { key: "procurementEmail", label: "Procurement email *", placeholder: "procurement@company.co.uk", type: "email", hint: "Requisition and PO emails are sent to / copied to this address." },
   { key: "accountsEmail", label: "Accounts email", placeholder: "accounts@company.co.uk", type: "email", hint: "Printed on purchase orders for invoice submission." },
   { key: "complianceEmail", label: "Compliance email", placeholder: "compliance@company.co.uk", type: "email" },
@@ -125,6 +127,8 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
     accountsEmail: company?.accountsEmail ?? "",
     procurementEmail: company?.procurementEmail ?? "",
     complianceEmail: company?.complianceEmail ?? "",
+    senderEmail: company?.senderEmail ?? "",
+    senderName: company?.senderName ?? "",
     termsUrl: company?.termsUrl ?? "",
     isActive: company?.isActive ?? true,
   }));
@@ -212,6 +216,7 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
               {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
             </div>
           ))}
+          {company && <SenderTest companyId={company.id} unsaved={(form.senderEmail ?? "") !== (company.senderEmail ?? "") || (form.senderName ?? "") !== (company.senderName ?? "")} />}
           {company && (
             <div className="flex items-center justify-between rounded-md border p-3">
               <div>
@@ -230,6 +235,26 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Sends a test email from the saved sender so a missing Send As permission shows up here.
+function SenderTest({ companyId, unsaved }: { companyId: number; unsaved: boolean }) {
+  const { toast } = useToast();
+  const test = useMutation({
+    mutationFn: async () => (await apiRequest("POST", `/api/admin/companies/${companyId}/test-email`)).json() as Promise<{ message: string }>,
+    onSuccess: data => toast({ title: "Test email sent", description: data.message }),
+    onError: (err: Error) => toast({ title: "Test email failed", description: errorMessage(err), variant: "destructive" }),
+  });
+  return (
+    <div className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-xs text-muted-foreground">
+        {unsaved ? "Save your changes first, then send a test to check the sender works." : "Send yourself a test email from this company's sender."}
+      </p>
+      <Button type="button" variant="outline" size="sm" className="min-h-[44px] shrink-0" disabled={unsaved || test.isPending} onClick={() => test.mutate()}>
+        {test.isPending ? "Sending..." : "Send test email"}
+      </Button>
+    </div>
   );
 }
 
