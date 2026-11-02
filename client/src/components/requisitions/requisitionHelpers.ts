@@ -24,32 +24,20 @@ export interface RequisitionActions {
   canTagWorksType: boolean;
 }
 
-// Mirrors the server rules (role permissions plus segregation of duties): a
-// non-admin may not approve their own requisition, nor approve two stages of
-// the same one. The final stage is Finance raising the PO.
+// Mirrors the server rules: each stage needs its permission and the requisition must be
+// at the stage before it. Anyone with the permission may approve their own requisition
+// or more than one stage. The final stage is Finance raising the PO.
 export function getRequisitionActions(req: ActionRequisition, user: ActionUser, can: Can): RequisitionActions {
   const role = user?.role;
   const status = (req.status ?? "").toLowerCase();
   const isOwner = !!user && req.requestedById === user.id;
-  const isAdmin = role === "admin";
-  const notOwnRequisition = isAdmin || !isOwner;
 
   let approvalStage: ApprovalStage | null = null;
-  if (status === "pending" && can("requisitions.approve_contracts") && notOwnRequisition) {
+  if (status === "pending" && can("requisitions.approve_contracts")) {
     approvalStage = "contracts";
-  } else if (
-    status === "contracts_approved" &&
-    can("requisitions.approve_financial") &&
-    notOwnRequisition &&
-    (isAdmin || req.contractsApprovedById !== user?.id)
-  ) {
+  } else if (status === "contracts_approved" && can("requisitions.approve_financial")) {
     approvalStage = "financial_controller";
-  } else if (
-    status === "financial_controller_approved" &&
-    can("requisitions.raise_po") &&
-    notOwnRequisition &&
-    (isAdmin || req.financialControllerApprovedById !== user?.id)
-  ) {
+  } else if (status === "financial_controller_approved" && can("requisitions.raise_po")) {
     approvalStage = "final";
   }
 
