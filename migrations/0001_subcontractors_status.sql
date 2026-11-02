@@ -1,1 +1,1 @@
-ALTER TABLE "subcontractors" ADD COLUMN "status" varchar(20) NOT NULL DEFAULT 'active';
+ALTER TABLE "subcontractors" ADD COLUMN IF NOT EXISTS "status" varchar(20) NOT NULL DEFAULT 'active';

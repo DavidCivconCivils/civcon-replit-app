@@ -25,13 +25,15 @@
 - **`.tsx`/`.ts` are canonical.** Stale compiled `.jsx`/`.js` duplicates can shadow them in the Vite/build process. Edit the `.tsx`/`.ts` source only; never `git add -A` the stale duplicates (they're gitignored).
 - **Database driver:** `server/db.ts` must use the node-postgres driver, not `neon-http`, against the Replit/helium Postgres instance. Dev and production databases are kept separate to prevent data loss.
 - Emails/PDFs run in the background (fire-and-forget) so the API responds immediately — keep this non-blocking behavior.
+- Keep source files under 500 lines: routes live in `server/routes/`, data access in `server/repositories/`, the schema in `shared/schema/`.
+- Permissions: every capability is a key in `shared/permissions.ts`, checked on the server with `requirePermission` / `can` from `server/permissions.ts` and in the client with `usePermissions()`.
 
 ## Build & Test
 
 ```bash
-npm run build    # build
-npm test         # test
-npm run lint     # lint
+npm run build                    # build
+npm run check                    # type-check
+npx tsx --test tests/*.test.ts   # test
 ```
 
 - Run the type-check/build before committing

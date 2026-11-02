@@ -1,4 +1,4 @@
-import { CheckCircle, AlertCircle, Mail, Clock, MailCheck, MailX, Eye } from "lucide-react";
+import { Mail, Clock, MailX, Eye } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
       <TooltipProvider>
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-muted border border-border cursor-help", className)}>
+            <div tabIndex={0} role="img" aria-label="Email not sent" className={cn("inline-flex items-center justify-center p-1.5 rounded-full bg-muted border border-border cursor-help", className)}>
               <Mail className="h-4 w-4 text-muted-foreground" />
             </div>
           </TooltipTrigger>
@@ -155,7 +155,7 @@ export function EmailDeliveryIndicator({ purchaseOrderId, emailStatus, className
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className={cn(
+          <div tabIndex={0} role="img" aria-label={`Email status: ${statusConfig.text}`} className={cn(
             "inline-flex items-center justify-center p-1.5 rounded-full border transition-all duration-200 hover:shadow-sm cursor-help",
             statusConfig.bgColor,
             statusConfig.borderColor,

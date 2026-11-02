@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -24,20 +25,21 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-} from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { formatApiError } from "@/lib/queryClient";
+import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { SessionExpiredHandler } from "@/components/layout/SessionExpiredHandler";
+import { readLastCompany } from "@/providers/AuthProvider";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+type LoginCompany = { id: number; name: string };
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -51,20 +53,27 @@ const registerSchema = z.object({
   lastName: z.string().optional(),
 });
 
-const resetPasswordSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-});
-
 type LoginFormValues = z.infer<typeof loginSchema>;
 type RegisterFormValues = z.infer<typeof registerSchema>;
-type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export default function Login() {
-  const { user, isLoading, isAuthenticated, loginMutation, registerMutation } = useAuth();
+  const { isLoading, isAuthenticated, loginMutation, registerMutation } = useAuth();
   const [activeTab, setActiveTab] = useState<string>("login");
-  const [resetPasswordModalOpen, setResetPasswordModalOpen] = useState(false);
-  const [resetPasswordStatus, setResetPasswordStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
-  const [location, setLocation] = useLocation();
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [registeredMessage, setRegisteredMessage] = useState<string | null>(null);
+  const [, setLocation] = useLocation();
+
+  // Companies to sign in to. The picker only appears when there is more than one.
+  const { data: loginCompanies = [] } = useQuery<LoginCompany[]>({
+    queryKey: ["/api/auth/companies"],
+    queryFn: async () => {
+      const res = await fetch("/api/auth/companies", { credentials: "include" });
+      if (!res.ok) return [];
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     // If user is already authenticated, redirect to dashboard
@@ -93,58 +102,34 @@ export default function Login() {
     },
   });
 
-  // Initialize password reset form
-  const resetPasswordForm = useForm<ResetPasswordFormValues>({
-    resolver: zodResolver(resetPasswordSchema),
-    defaultValues: {
-      email: "",
-    },
-  });
+  // Until the user picks a company, pre-select the one this email used last.
+  const loginEmail = loginForm.watch("email");
+  const effectiveCompanyId = useMemo(() => {
+    if (loginCompanies.length === 0) return undefined;
+    const preferred = selectedCompanyId ?? readLastCompany(loginEmail);
+    return loginCompanies.some(c => c.id === preferred) ? preferred : loginCompanies[0].id;
+  }, [loginCompanies, selectedCompanyId, loginEmail]);
 
   // Handle form submission
   const onLoginSubmit = (data: LoginFormValues) => {
-    loginMutation.mutate(data);
+    loginMutation.mutate({ ...data, companyId: effectiveCompanyId });
   };
 
   const onRegisterSubmit = (data: RegisterFormValues) => {
-    registerMutation.mutate(data);
+    registerMutation.mutate(data, {
+      onSuccess: (result) => {
+        setRegisteredMessage(
+          result?.pendingApproval || !result?.message
+            ? "Account created — an administrator must activate it before you can sign in."
+            : result.message,
+        );
+        loginForm.setValue("email", data.email);
+        registerForm.reset();
+        setActiveTab("login");
+      },
+    });
   };
   
-  const { toast } = useToast();
-  
-  const handleResetPassword = async (data: ResetPasswordFormValues) => {
-    try {
-      setResetPasswordStatus("pending");
-      const response = await apiRequest("POST", "/api/forgot-password", {
-        email: data.email,
-      });
-
-      // Guard against the SPA catch-all returning index.html with a 200 when the
-      // API route isn't registered (e.g. server not redeployed). A real reply is JSON.
-      const contentType = response.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) {
-        throw new Error("The reset service isn't available right now. Please try again later.");
-      }
-
-      if (response.ok) {
-        // Server responds generically so we don't leak which emails exist
-        setResetPasswordStatus("success");
-        resetPasswordForm.reset();
-      } else {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to send reset link");
-      }
-    } catch (error: any) {
-      setResetPasswordStatus("error");
-      toast({
-        title: "Couldn't send reset link",
-        description: error.message || "An error occurred. Please try again.",
-        variant: "destructive",
-      });
-      console.error("Forgot password error:", error);
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center">
@@ -196,6 +181,44 @@ export default function Login() {
                     onSubmit={loginForm.handleSubmit(onLoginSubmit)}
                     className="space-y-4"
                   >
+                    {registeredMessage && (
+                      <Alert className="border-green-500" data-testid="alert-registration-pending">
+                        <CheckCircle2 className="h-4 w-4 text-green-600" />
+                        <AlertTitle>Account created</AlertTitle>
+                        <AlertDescription>{registeredMessage}</AlertDescription>
+                      </Alert>
+                    )}
+                    {loginMutation.isError && (
+                      <Alert variant="destructive" data-testid="alert-login-error">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Sign in failed</AlertTitle>
+                        <AlertDescription>
+                          {formatApiError(loginMutation.error, "Invalid email or password")}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {loginCompanies.length > 1 && (
+                      <div className="space-y-2">
+                        <label htmlFor="login-company" className="text-sm font-medium leading-none">
+                          Company
+                        </label>
+                        <Select
+                          value={effectiveCompanyId ? String(effectiveCompanyId) : undefined}
+                          onValueChange={(value) => setSelectedCompanyId(Number(value))}
+                        >
+                          <SelectTrigger id="login-company" className="h-11" data-testid="select-login-company">
+                            <SelectValue placeholder="Choose a company" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {loginCompanies.map(company => (
+                              <SelectItem key={company.id} value={String(company.id)}>
+                                {company.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                     <FormField
                       control={loginForm.control}
                       name="email"
@@ -256,6 +279,9 @@ export default function Login() {
                     onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
                     className="space-y-4"
                   >
+                    <p className="text-sm text-muted-foreground">
+                      New accounts must be activated by an administrator before you can sign in.
+                    </p>
                     <FormField
                       control={registerForm.control}
                       name="email"
@@ -360,14 +386,15 @@ export default function Login() {
                     </button>
                   </div>
                   <div>
-                    Forgot your password?{" "}
                     <button
                       className="text-primary hover:underline"
-                      onClick={() => setResetPasswordModalOpen(true)}
+                      onClick={() => setShowForgotPassword((v) => !v)}
                       type="button"
+                      aria-expanded={showForgotPassword}
                     >
-                      Reset password
+                      Forgot your password?
                     </button>
+                    {showForgotPassword && <ForgotPasswordForm defaultEmail={loginForm.getValues("email")} />}
                   </div>
                 </div>
               ) : (
@@ -393,96 +420,6 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Reset Password Modal */}
-      <Dialog open={resetPasswordModalOpen} onOpenChange={setResetPasswordModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Reset Password</DialogTitle>
-            <DialogDescription>
-              Enter your account email and we'll send you a secure link to set a new password.
-            </DialogDescription>
-          </DialogHeader>
-
-          {resetPasswordStatus === "success" ? (
-            <div className="py-4">
-              <Alert className="bg-green-50 border-green-500">
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
-                <AlertTitle className="text-green-700">Check your email</AlertTitle>
-                <AlertDescription className="text-green-700">
-                  If that email is registered, a password reset link is on its way. The link expires in 1 hour.
-                </AlertDescription>
-              </Alert>
-              <Button
-                className="w-full mt-4"
-                variant="outline"
-                onClick={() => {
-                  setResetPasswordModalOpen(false);
-                  setResetPasswordStatus("idle");
-                }}
-              >
-                Close
-              </Button>
-            </div>
-          ) : resetPasswordStatus === "error" ? (
-            <div className="py-4">
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>
-                  Something went wrong sending the reset link. Please try again.
-                </AlertDescription>
-              </Alert>
-              <Button
-                className="w-full mt-4"
-                variant="outline"
-                onClick={() => setResetPasswordStatus("idle")}
-              >
-                Try again
-              </Button>
-            </div>
-          ) : (
-            <Form {...resetPasswordForm}>
-              <form
-                onSubmit={resetPasswordForm.handleSubmit(handleResetPassword)}
-                className="space-y-4 py-4"
-              >
-                <FormField
-                  control={resetPasswordForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="your.email@example.com"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter className="pt-4">
-                  <Button
-                    type="submit"
-                    disabled={resetPasswordStatus === "pending"}
-                    className="w-full"
-                  >
-                    {resetPasswordStatus === "pending" ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Sending...
-                      </>
-                    ) : (
-                      "Send reset link"
-                    )}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

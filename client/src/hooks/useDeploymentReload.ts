@@ -1,54 +1,33 @@
-import { useEffect, useRef } from "react";
+import { createElement, useEffect } from "react";
+import { subscribeToServerEvents } from "@/hooks/useWebSocket";
+import { toast } from "@/hooks/use-toast";
+import { ToastAction, type ToastActionElement } from "@/components/ui/toast";
 
+// Each server start sends a new deployId in its `server_hello`. When it
+// changes, offer a reload instead of forcing one, so unsaved forms aren't lost.
 export function useDeploymentReload() {
-  const deployIdRef = useRef<string | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
-  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
-    let destroyed = false;
+    let deployId: string | null = null;
+    let notified = false;
 
-    function connect() {
-      if (destroyed) return;
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-      wsRef.current = ws;
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === "server_hello") {
-            if (deployIdRef.current === null) {
-              // First connection — store the ID
-              deployIdRef.current = msg.deployId;
-            } else if (deployIdRef.current !== msg.deployId) {
-              // New deploy detected — reload after brief delay
-              console.log("[Deploy] New version detected — reloading...");
-              setTimeout(() => window.location.reload(), 1500);
-            }
-          }
-        } catch {
-          // ignore non-JSON messages
-        }
-      };
-
-      ws.onclose = () => {
-        if (destroyed) return;
-        // Reconnect after 3 seconds
-        reconnectTimer.current = setTimeout(connect, 3000);
-      };
-
-      ws.onerror = () => {
-        ws.close();
-      };
-    }
-
-    connect();
-
-    return () => {
-      destroyed = true;
-      if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
-      wsRef.current?.close();
-    };
+    return subscribeToServerEvents((message) => {
+      if (message.type !== "server_hello" || !message.deployId) return;
+      if (deployId === null) {
+        deployId = message.deployId;
+        return;
+      }
+      if (message.deployId === deployId || notified) return;
+      notified = true;
+      toast({
+        title: "A new version is available",
+        description: "Save any work in progress, then reload to update.",
+        duration: Infinity,
+        action: createElement(
+          ToastAction,
+          { altText: "Reload the page", onClick: () => window.location.reload() },
+          "Reload",
+        ) as unknown as ToastActionElement,
+      });
+    });
   }, []);
 }

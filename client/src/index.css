@@ -667,7 +667,7 @@
   .table-container-responsive {
     overflow-x: auto;
     scrollbar-width: thin;
-    scrollbar-color: hsl(var(--border)) hsl(var(--muted));
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) hsl(var(--muted));
   }
 
   .table-container-responsive::-webkit-scrollbar {
@@ -680,12 +680,12 @@
   }
 
   .table-container-responsive::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
+    background: hsl(var(--muted-foreground) / 0.35);
     border-radius: 4px;
   }
 
   .table-container-responsive::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground));
+    background: hsl(var(--muted-foreground) / 0.55);
   }
 
   /* Hide scrollbars while keeping scrollability (used by horizontally

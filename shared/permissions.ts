@@ -174,6 +174,7 @@ export const PERMISSIONS: PermissionDef[] = [
   // Administration
   { key: "users.view", module: "Administration", label: "View users", description: "See the user list, sessions and who is online.", defaults: ["admin"], adminOnly: true },
   { key: "users.manage", module: "Administration", label: "Manage users", description: "Create, edit, delete users and force a sign-out.", defaults: ["admin"], adminOnly: true },
+  { key: "companies.manage", module: "Administration", label: "Manage companies", description: "Add and edit companies and choose which users can access each one.", defaults: ["admin"], adminOnly: true },
   { key: "changelog.view", module: "Administration", label: "View what's new", description: "See release notes that apply to you.", defaults: ALL },
   { key: "changelog.manage", module: "Administration", label: "Manage release notes", description: "Create release notes and email updates to users.", defaults: ["admin"] },
   { key: "report_settings.manage", module: "Administration", label: "Manage report emails", description: "Choose who receives the daily compliance report and expired training cards alert.", defaults: ["admin"] },
@@ -222,4 +223,18 @@ export function resolveRolePermissions(role: string, overrides: Map<string, bool
     if (override === undefined ? isGrantedByDefault(role, def.key) : override) result.add(def.key);
   }
   return result;
+}
+
+// Workflow states from which a requisition may still be rejected or cancelled.
+// Once a PO is issued (processed) or the requisition is closed, it must be
+// handled through the PO instead.
+export const OPEN_REQUISITION_STATUSES = ["pending", "contracts_approved", "financial_controller_approved"] as const;
+
+export function isOpenRequisitionStatus(status: string | null | undefined): boolean {
+  return (OPEN_REQUISITION_STATUSES as readonly string[]).includes((status ?? "").toLowerCase());
+}
+
+// Requester may cancel their own open requisition; admin may cancel any open one.
+export function canCancelRequisition(role: string | null | undefined, isOwner: boolean, status: string | null | undefined): boolean {
+  return isOpenRequisitionStatus(status) && (isOwner || role === "admin");
 }

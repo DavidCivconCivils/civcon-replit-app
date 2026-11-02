@@ -1,17 +1,18 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
+import { Project, Supplier, RequisitionItem } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Edit2, Save, X, Plus, Trash2 } from "lucide-react";
-import { LoadingSelectTrigger, LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Edit2, Save, X } from "lucide-react";
+import { LoadingSelectTrigger } from "@/components/ui/loading-skeletons";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
+import { getApiErrorMessage } from "./requisitionHelpers";
+import { RequisitionItemsEditor, ItemData } from "./RequisitionItemsEditor";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -19,14 +20,22 @@ interface RequisitionViewEditLightweightProps {
   allowEdit?: boolean;
 }
 
-interface ItemData {
-  id?: number;
-  tempId?: number;
-  description: string;
-  quantity: number;
-  unit: string;
-  unitPrice: number;
-}
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Sent for Approval",
+  contracts_approved: "Contracts Approved",
+  financial_controller_approved: "Financial Controller Approved",
+  approved: "Approved",
+  processed: "Processed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+const toNumber = (value: string | number) => {
+  const n = typeof value === "number" ? value : parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const dateOnly = (value: string | null | undefined) => (value || "").slice(0, 10);
 
 export default function RequisitionViewEditLightweight({ 
   requisitionId, 
@@ -45,7 +54,7 @@ export default function RequisitionViewEditLightweight({
   const { toast } = useToast();
 
   const { data: requisition, isLoading } = useQuery({
-    queryKey: [`req-${requisitionId}`],
+    queryKey: ['/api/requisitions', requisitionId],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}`);
       return res.json();
@@ -56,7 +65,7 @@ export default function RequisitionViewEditLightweight({
   });
 
   const { data: rawItems = [] } = useQuery({
-    queryKey: [`req-items-${requisitionId}`],
+    queryKey: ['/api/requisitions', requisitionId, 'items'],
     queryFn: async () => {
       const res = await apiRequest("GET", `/api/requisitions/${requisitionId}/items`);
       return res.json();
@@ -88,58 +97,24 @@ export default function RequisitionViewEditLightweight({
     return [...suppliers].sort((a, b) => a.name.localeCompare(b.name));
   }, [suppliers]);
 
-  useEffect(() => {
-    setItems([]);
-    setProjectId(0);
-    setSupplierId(0);
-    setRequestDate("");
-    setDeliveryDate("");
-    setDeliveryAddress("");
-    setDeliveryInstructions("");
-    setWorksType(null);
-  }, [requisitionId]);
-
-  useEffect(() => {
-    if (requisition && !projectId) {
-      setProjectId(requisition.projectId);
-      setSupplierId(requisition.supplierId);
-      setRequestDate(requisition.requestDate || "");
-      setDeliveryDate(requisition.deliveryDate || "");
-      setDeliveryAddress(requisition.deliveryAddress || "");
-      setDeliveryInstructions(requisition.deliveryInstructions || "");
-      setWorksType(requisition.worksType ?? null);
-    }
-  }, [requisition, projectId]);
-
-  useEffect(() => {
-    if (rawItems.length > 0) {
-      setItems(rawItems.map((item: RequisitionItem) => ({
-        id: item.id,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unit: item.unit,
-        unitPrice: Number(item.unitPrice)
-      })));
-    }
-  }, [rawItems]);
-
+  // Edit state is initialised only when editing starts, so background refetches
+  // never overwrite changes in progress.
   const handleEdit = () => {
-    if (requisition) {
-      setProjectId(requisition.projectId);
-      setSupplierId(requisition.supplierId);
-      setRequestDate(requisition.requestDate || "");
-      setDeliveryDate(requisition.deliveryDate || "");
-      setDeliveryAddress(requisition.deliveryAddress || "");
-      setDeliveryInstructions(requisition.deliveryInstructions || "");
-      setWorksType(requisition.worksType ?? null);
-      setItems(rawItems.map((item: RequisitionItem) => ({
-        id: item.id,
-        description: item.description,
-        quantity: Number(item.quantity),
-        unit: item.unit,
-        unitPrice: Number(item.unitPrice)
-      })));
-    }
+    if (!requisition) return;
+    setProjectId(requisition.projectId);
+    setSupplierId(requisition.supplierId);
+    setRequestDate(dateOnly(requisition.requestDate));
+    setDeliveryDate(dateOnly(requisition.deliveryDate));
+    setDeliveryAddress(requisition.deliveryAddress || "");
+    setDeliveryInstructions(requisition.deliveryInstructions || "");
+    setWorksType(requisition.worksType ?? null);
+    setItems(rawItems.map((item: RequisitionItem) => ({
+      id: item.id,
+      description: item.description,
+      quantity: String(item.quantity),
+      unit: item.unit,
+      unitPrice: String(item.unitPrice)
+    })));
     setIsEditing(true);
   };
 
@@ -159,21 +134,43 @@ export default function RequisitionViewEditLightweight({
   const addItem = useCallback(() => {
     setItems(prev => [...prev, {
       description: "",
-      quantity: 1,
+      quantity: "1",
       unit: "Each",
-      unitPrice: 0,
+      unitPrice: "0",
       tempId: Date.now() + Math.random()
     }]);
   }, []);
 
-  const total = items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+  const total = items.reduce((sum, item) => sum + toNumber(item.quantity) * toNumber(item.unitPrice), 0);
+
+  const validate = (): string | null => {
+    if (!projectId) return "Please select a project.";
+    if (items.length === 0) return "At least one item is required.";
+    for (const [i, item] of items.entries()) {
+      if (!item.description.trim()) return `Item ${i + 1}: description is required.`;
+      if (!item.unit.trim()) return `Item ${i + 1}: unit is required.`;
+      if (!(toNumber(item.quantity) > 0)) return `Item ${i + 1}: quantity must be greater than 0.`;
+      if (item.unitPrice.trim() === "" || toNumber(item.unitPrice) < 0) return `Item ${i + 1}: unit price must be 0 or more.`;
+    }
+    if (!requestDate || !deliveryDate) return "Request and delivery dates are required.";
+    if (deliveryDate < requestDate) return "Delivery date cannot be before the request date.";
+    return null;
+  };
+
+  const handleSave = () => {
+    const error = validate();
+    if (error) {
+      toast({ title: "Please fix the requisition", description: error, variant: "destructive" });
+      return;
+    }
+    saveMutation.mutate();
+  };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest('PUT', `/api/requisitions/${requisitionId}`, {
         projectId,
         supplierId,
-        requestedById: requisition?.requestedById,
         requestDate,
         deliveryDate,
         deliveryAddress,
@@ -181,22 +178,21 @@ export default function RequisitionViewEditLightweight({
         deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
         worksType,
-        items: items.map(item => ({
+        items: items.map(({ tempId, ...item }) => ({
           ...item,
-          unitPrice: item.unitPrice.toString(),
-          totalPrice: (item.quantity * item.unitPrice).toFixed(2),
+          quantity: toNumber(item.quantity),
+          unitPrice: toNumber(item.unitPrice).toString(),
+          totalPrice: (toNumber(item.quantity) * toNumber(item.unitPrice)).toFixed(2),
         })),
       });
     },
     onSuccess: () => {
       toast({ title: "Success", description: "Requisition updated successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
-      queryClient.invalidateQueries({ queryKey: [`req-${requisitionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`req-items-${requisitionId}`] });
       setIsEditing(false);
     },
     onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "Error", description: getApiErrorMessage(error, "Failed to update requisition"), variant: "destructive" });
     },
   });
 
@@ -234,11 +230,11 @@ export default function RequisitionViewEditLightweight({
             )}
             {isEditing && (
               <>
-                <Button onClick={() => setIsEditing(false)} variant="outline" size="sm">
+                <Button onClick={() => setIsEditing(false)} variant="outline" size="sm" disabled={saveMutation.isPending}>
                   <X className="h-4 w-4 mr-1" />
                   Cancel
                 </Button>
-                <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} size="sm">
+                <Button onClick={handleSave} disabled={saveMutation.isPending} size="sm">
                   <Save className="h-4 w-4 mr-1" />
                   {saveMutation.isPending ? "Saving..." : "Save"}
                 </Button>
@@ -287,16 +283,13 @@ export default function RequisitionViewEditLightweight({
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Status:</p>
           <p className="text-sm sm:text-base font-medium">
-            {requisition.status === "pending" ? "Sent for Approval" :
-             requisition.status === "contracts_approved" ? "Contracts Approved" :
-             requisition.status === "rejected" ? "Rejected" :
-             requisition.status || "Draft"}
+            {STATUS_LABELS[requisition.status] ?? (requisition.status || "Draft")}
           </p>
         </div>
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Works Type:</p>
           <div className="mt-0.5">
-            <WorksTypeBadge worksType={worksType} />
+            <WorksTypeBadge worksType={isEditing ? worksType : requisition.worksType} />
           </div>
         </div>
         <div>
@@ -351,182 +344,16 @@ export default function RequisitionViewEditLightweight({
         )}
       </div>
 
-      {/* Items Summary */}
-      <div className="flex justify-between items-center mb-2">
-        <h4 className="text-sm sm:text-base font-medium">Items Summary</h4>
-        {isEditing && (
-          <Button type="button" onClick={addItem} variant="outline" size="sm" className="h-8">
-            <Plus className="h-4 w-4 mr-1" />
-            Add Item
-          </Button>
-        )}
-      </div>
-
-      {/* Mobile Card Layout */}
-      <div className="block sm:hidden space-y-3 mb-6">
-        {(isEditing ? items : rawItems).map((item: any, index: number) => {
-          const quantity = Number(item.quantity) || 0;
-          const unitPrice = Number(item.unitPrice) || 0;
-          const totalPrice = quantity * unitPrice;
-          
-          return (
-            <div key={item.id || item.tempId || index} className="bg-card border border-border rounded-lg p-3">
-              <div className="flex justify-between items-start mb-2">
-                <span className="text-xs text-muted-foreground">#{index + 1}</span>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-primary">{formatCurrency(totalPrice)}</span>
-                  {isEditing && (
-                    <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => deleteItem(index)}>
-                      <Trash2 className="h-3 w-3 text-red-500" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {isEditing ? (
-                <>
-                  <Input 
-                    value={item.description} 
-                    onChange={(e) => updateItem(index, 'description', e.target.value)}
-                    placeholder="Item description" 
-                    className="mb-2 text-sm" 
-                  />
-                  <div className="grid grid-cols-3 gap-2">
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Qty</p>
-                      <Input 
-                        type="number" 
-                        step="0.001"
-                        value={item.quantity}
-                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
-                        className="text-sm h-8"
-                      />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Unit</p>
-                      <Input 
-                        value={item.unit}
-                        onChange={(e) => updateItem(index, 'unit', e.target.value)}
-                        className="text-sm h-8" 
-                      />
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Price</p>
-                      <Input 
-                        type="number"
-                        step="0.01"
-                        value={item.unitPrice}
-                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-                        className="text-sm h-8"
-                      />
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-medium text-foreground mb-2 line-clamp-2">{item.description}</p>
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>{quantity} {item.unit}</span>
-                    <span>@ {formatCurrency(unitPrice)} each</span>
-                  </div>
-                </>
-              )}
-            </div>
-          );
-        })}
-        
-        {/* Mobile Total */}
-        <div className="bg-muted/40 rounded-lg p-3 flex justify-between items-center">
-          <span className="text-sm font-medium">Total Amount:</span>
-          <span className="text-base font-bold">{formatCurrency(isEditing ? total : parseFloat(requisition.totalAmount))}</span>
-        </div>
-      </div>
-
-      {/* Desktop Table Layout */}
-      <div className="hidden sm:block overflow-x-auto mb-6">
-        <table className="min-w-full divide-y divide-border border border-border rounded-md">
-          <thead className="bg-muted">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">#</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Description</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Quantity</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Unit Price</th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider">Total</th>
-              {isEditing && <th className="px-2 py-3 text-left text-xs font-medium text-muted-foreground tracking-wider w-10"></th>}
-            </tr>
-          </thead>
-          <tbody className="bg-card divide-y divide-border">
-            {(isEditing ? items : rawItems).map((item: any, index: number) => {
-              const quantity = Number(item.quantity) || 0;
-              const unitPrice = Number(item.unitPrice) || 0;
-              const totalPrice = quantity * unitPrice;
-              
-              return (
-                <tr key={item.id || item.tempId || index}>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{index + 1}</td>
-                  <td className="px-4 py-2 text-sm text-foreground">
-                    {isEditing ? (
-                      <Input 
-                        value={item.description}
-                        onChange={(e) => updateItem(index, 'description', e.target.value)}
-                        placeholder="Item description"
-                        className="h-8"
-                      />
-                    ) : item.description}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
-                    {isEditing ? (
-                      <Input 
-                        type="number"
-                        step="0.001"
-                        value={item.quantity}
-                        onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)}
-                        className="w-20 h-8"
-                      />
-                    ) : quantity}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
-                    {isEditing ? (
-                      <Input 
-                        value={item.unit}
-                        onChange={(e) => updateItem(index, 'unit', e.target.value)}
-                        className="w-20 h-8"
-                      />
-                    ) : item.unit}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">
-                    {isEditing ? (
-                      <Input 
-                        type="number"
-                        step="0.01"
-                        value={item.unitPrice}
-                        onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-                        className="w-24 h-8"
-                      />
-                    ) : formatCurrency(unitPrice)}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm text-foreground">{formatCurrency(totalPrice)}</td>
-                  {isEditing && (
-                    <td className="px-2 py-2 whitespace-nowrap">
-                      <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => deleteItem(index)}>
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot className="bg-muted">
-            <tr className="bg-muted/40">
-              <td colSpan={5} className="px-4 py-2 text-sm font-medium text-right">Total Amount:</td>
-              <td colSpan={isEditing ? 2 : 1} className="px-4 py-2 text-sm font-bold">
-                {formatCurrency(isEditing ? total : parseFloat(requisition.totalAmount))}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <RequisitionItemsEditor
+        isEditing={isEditing}
+        items={items}
+        rawItems={rawItems}
+        total={total}
+        savedTotalAmount={requisition.totalAmount}
+        addItem={addItem}
+        updateItem={updateItem}
+        deleteItem={deleteItem}
+      />
 
       {/* Delivery Info */}
       <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">

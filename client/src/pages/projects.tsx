@@ -1,9 +1,9 @@
-
 import { useState, useEffect } from "react";
-import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Project } from "@shared/schema";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useAuth } from "@/hooks/useAuth";
 import ProjectCard from "@/components/projects/ProjectCard";
 import ProjectForm from "@/components/projects/ProjectForm";
 import ProjectDetailView from "@/components/projects/ProjectDetailView";
@@ -16,39 +16,38 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Filter, Building2, FolderOpen, Clock, CheckCircle } from "lucide-react";
 
 export default function Projects() {
-  const { can } = usePermissions();
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
+  const search = useSearch();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("active");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [editingProject, setEditingProject] = useState<Project | null>(null);
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const { user } = useAuth();
+  const { can } = usePermissions();
+  const canEditProjects = can("projects.edit");
+  const canCreateProjects = can("projects.create");
 
   // Check if there's a new query param indicating we should open the form
   useEffect(() => {
-    const searchParams = new URLSearchParams(location.split('?')[1]);
+    const searchParams = new URLSearchParams(search);
     if (searchParams.has('new') && searchParams.get('new') === 'true') {
       setIsFormOpen(true);
       // Clear the query parameter
       setLocation('/projects', { replace: true });
     }
-  }, [location, setLocation]);
+  }, [search, setLocation]);
 
   // Fetch projects
   const { data: projects, isLoading } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
   });
 
-  // Sort numerically by project (contract) number so 2 comes before 10
-  const sortedProjects = projects ? [...projects].sort((a, b) => {
-    const aNum = parseInt(a.contractNumber?.replace(/\D/g, '') || '0');
-    const bNum = parseInt(b.contractNumber?.replace(/\D/g, '') || '0');
-    if (aNum !== bNum) return aNum - bNum;
-    return (a.contractNumber || '').localeCompare(b.contractNumber || '');
-  }) : undefined;
+  // Derive from the list so the detail view reflects edits after refetch.
+  const selectedProject = selectedProjectId !== null ? projects?.find((p) => p.id === selectedProjectId) ?? null : null;
 
   // Filter projects based on status and search term
-  const filteredProjects = sortedProjects?.filter(project => {
+  const filteredProjects = projects?.filter(project => {
     // Filter by status
     if (statusFilter !== "all" && project.status !== statusFilter) {
       return false;
@@ -88,21 +87,32 @@ export default function Projects() {
   };
 
   const handleProjectClick = (project: Project) => {
-    setSelectedProject(project);
+    setSelectedProjectId(project.id);
   };
 
   const handleBackToProjects = () => {
-    setSelectedProject(null);
+    setSelectedProjectId(null);
   };
 
-  // Show detailed view if a project is selected
+  const projectForm = isFormOpen && (
+    <ProjectForm
+      key={editingProject?.id ?? "new"}
+      project={editingProject || undefined}
+      isOpen={isFormOpen}
+      onClose={handleCloseForm}
+    />
+  );
+
   if (selectedProject) {
     return (
-      <ProjectDetailView
-        project={selectedProject}
-        onBack={handleBackToProjects}
-        onEdit={handleEditProject}
-      />
+      <>
+        <ProjectDetailView
+          project={selectedProject}
+          onBack={handleBackToProjects}
+          onEdit={canEditProjects ? handleEditProject : undefined}
+        />
+        {projectForm}
+      </>
     );
   }
 
@@ -117,11 +127,11 @@ export default function Projects() {
           </h1>
           <p className="text-muted-foreground mt-1">Manage and monitor your construction projects</p>
         </div>
-        {can('projects.create') && (
-        <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5">
-          <Plus className="mr-2 h-4 w-4" />
-          New Project
-        </Button>
+        {canCreateProjects && (
+          <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5">
+            <Plus className="mr-2 h-4 w-4" />
+            New Project
+          </Button>
         )}
       </div>
 
@@ -289,7 +299,7 @@ export default function Projects() {
             <ProjectCard
               key={project.id}
               project={project}
-              onEdit={handleEditProject}
+              onEdit={canEditProjects ? handleEditProject : undefined}
               onClick={handleProjectClick}
             />
           ))}
@@ -306,22 +316,17 @@ export default function Projects() {
                 ? "Try adjusting your filters or search terms to find the projects you're looking for."
                 : "Get started by creating your first project. Projects help you organize and track your construction work."}
             </p>
-            <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white">
-              <Plus className="mr-2 h-4 w-4" />
-              Create Your First Project
-            </Button>
+            {canCreateProjects && !(searchTerm || statusFilter !== "all") && (
+              <Button onClick={handleOpenForm} className="bg-blue-600 hover:bg-blue-700 text-white">
+                <Plus className="mr-2 h-4 w-4" />
+                Create Your First Project
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
       
-      {/* Project Form Dialog */}
-      {isFormOpen && (
-        <ProjectForm
-          project={editingProject || undefined}
-          isOpen={isFormOpen}
-          onClose={handleCloseForm}
-        />
-      )}
+      {projectForm}
     </div>
   );
 }

@@ -1,8 +1,10 @@
-import { Bell, HelpCircle, LogOut, User as UserIcon, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
+import { getRoleDisplay } from "@/components/users/UserRoleBadge";
 import { getInitials } from "@/lib/utils";
+import { useLocation } from "wouter";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +19,11 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 export default function Header() {
   const { user, logoutMutation } = useAuth();
+  const [, setLocation] = useLocation();
+  const { canAny } = usePermissions();
+  const canOpenSettings = canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage");
 
-  const handleLogout = () => {
-    console.log("handleLogout clicked!");
-    console.log("logoutMutation:", logoutMutation);
-    logoutMutation.mutate();
-  };
+  const handleLogout = () => logoutMutation.mutate();
 
   return (
     <header className="bg-card border-b border-border shadow-sm z-10">
@@ -32,30 +33,16 @@ export default function Header() {
           <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground truncate flex-1 min-w-0 pr-2">
             <span className="hidden md:inline">Civcon Office Management</span>
             <span className="hidden sm:inline md:hidden">Civcon Office</span>
-            <span className="sm:hidden">Civcon</span>
           </h2>
           <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
             <OnlineIndicator />
             <ThemeToggle />
             <NotificationCenter />
 
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full text-muted-foreground h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12" data-testid="button-help">
-                    <HelpCircle className="h-5 w-5 sm:h-6 sm:w-6" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="text-responsive-xs">Help & Support</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-
             {user && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" data-testid="button-user-menu">
+                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" aria-label="Account menu" data-testid="button-user-menu">
                     <Avatar className="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10">
                       <AvatarFallback className="bg-primary text-primary-foreground text-sm sm:text-base">
                         {getInitials(user.firstName || "", user.lastName || "")}
@@ -77,20 +64,20 @@ export default function Header() {
                       <p className="text-xs text-muted-foreground truncate">
                         {user.email}
                       </p>
-                      <p className="text-xs text-muted-foreground capitalize">
-                        {user.role}
+                      <p className="text-xs text-muted-foreground">
+                        {getRoleDisplay(user.role)}
                       </p>
                     </div>
                   </div>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="cursor-pointer">
-                    <UserIcon className="mr-2 icon-responsive-sm" />
-                    <span className="text-responsive-xs">Profile</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer">
-                    <Settings className="mr-2 icon-responsive-sm" />
-                    <span className="text-responsive-xs">Settings</span>
-                  </DropdownMenuItem>
+                  {canOpenSettings && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem className="cursor-pointer" onClick={() => setLocation("/settings")}>
+                        <Settings className="mr-2 icon-responsive-sm" />
+                        <span className="text-responsive-xs">Settings</span>
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="cursor-pointer text-destructive focus:text-destructive"

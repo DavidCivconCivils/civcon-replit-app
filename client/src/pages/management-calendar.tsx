@@ -182,6 +182,20 @@ export default function ManagementCalendarPage() {
     setUrgencyFilter(prev => prev === filter ? "all" : filter);
   };
 
+  // Summary cards act as toggle buttons for the urgency filter.
+  const urgencyCardProps = (filter: UrgencyFilter) => ({
+    role: "button",
+    tabIndex: 0,
+    "aria-pressed": urgencyFilter === filter,
+    onClick: () => handleUrgencyFilter(filter),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleUrgencyFilter(filter);
+      }
+    },
+  });
+
   const monthName = new Date(calendarDate.year, calendarDate.month, 1).toLocaleDateString("en-GB", {
     month: "long",
     year: "numeric",
@@ -222,7 +236,7 @@ export default function ManagementCalendarPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Card
           className={`border-red-200 bg-red-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "expired" ? "ring-2 ring-red-500" : ""}`}
-          onClick={() => handleUrgencyFilter("expired")}
+          {...urgencyCardProps("expired")}
         >
           <CardContent className="p-4 flex items-center gap-3">
             <AlertTriangle className="h-6 w-6 text-red-600 shrink-0" />
@@ -234,7 +248,7 @@ export default function ManagementCalendarPage() {
         </Card>
         <Card
           className={`border-orange-200 bg-orange-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "within7" ? "ring-2 ring-orange-500" : ""}`}
-          onClick={() => handleUrgencyFilter("within7")}
+          {...urgencyCardProps("within7")}
         >
           <CardContent className="p-4 flex items-center gap-3">
             <Clock className="h-6 w-6 text-orange-600 shrink-0" />
@@ -246,7 +260,7 @@ export default function ManagementCalendarPage() {
         </Card>
         <Card
           className={`border-yellow-200 bg-yellow-50 cursor-pointer transition-all hover:shadow-md ${urgencyFilter === "within30" ? "ring-2 ring-yellow-500" : ""}`}
-          onClick={() => handleUrgencyFilter("within30")}
+          {...urgencyCardProps("within30")}
         >
           <CardContent className="p-4 flex items-center gap-3">
             <Clock className="h-6 w-6 text-yellow-600 shrink-0" />
@@ -315,6 +329,7 @@ export default function ManagementCalendarPage() {
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="Previous month"
                 onClick={() => {
                   setCalendarDate((prev) => {
                     const d = new Date(prev.year, prev.month - 1, 1);
@@ -337,6 +352,7 @@ export default function ManagementCalendarPage() {
               <Button
                 variant="ghost"
                 size="sm"
+                aria-label="Next month"
                 onClick={() => {
                   setCalendarDate((prev) => {
                     const d = new Date(prev.year, prev.month + 1, 1);
@@ -374,11 +390,11 @@ export default function ManagementCalendarPage() {
                         <Badge className={`text-xs ${urgencyClass(event.daysUntil)}`}>
                           {urgencyLabel(event.daysUntil)}
                         </Badge>
-                        <Link href={event.link}>
-                          <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                        <Button asChild variant="ghost" size="sm" className="h-7 w-7 p-0">
+                          <Link href={event.link} aria-label={`Open ${event.title}`}>
                             <ExternalLink className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>

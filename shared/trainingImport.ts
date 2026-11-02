@@ -84,7 +84,7 @@ const HEADER_ALIASES: Record<TrainingImportField, string[]> = {
   cardNumber: [
     "cardidnumber", "cardnumber", "idnumber", "cardid", "cardno", "certificatenumber", "certificateno",
     "certnumber", "certno", "registrationnumber", "regnumber", "ticketnumber", "licencenumber",
-    "licensenumber", "operatorid", "operatornumber", "id", "number",
+    "licensenumber", "operatorid", "operatornumber",
   ],
   issueDate: ["issuedate", "issued", "dateofissue", "validfrom", "datepassed", "passdate"],
   expiryDate: ["expirydate", "expiry", "expires", "expirationdate", "dateofexpiry", "validuntil", "validto", "renewaldate"],
@@ -201,7 +201,8 @@ export function excelSerialToIso(serial: number): string | null {
  */
 export function normalizeDate(raw: string | number | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
-  if (typeof raw === "number") return excelSerialToIso(raw);
+  // A bare year (e.g. 2028) is not a full date, and as an Excel serial it would be 1905.
+  if (typeof raw === "number") return isBareYear(raw) ? null : excelSerialToIso(raw);
   const value = String(raw).trim();
   if (!value) return null;
 
@@ -232,8 +233,12 @@ export function normalizeDate(raw: string | number | null | undefined): string |
     return month ? endOfMonth(fullYear(Number(m[2])), month) : null;
   }
 
-  if (/^\d+(\.\d+)?$/.test(value)) return excelSerialToIso(Number(value));
+  if (/^\d+(\.\d+)?$/.test(value)) return isBareYear(Number(value)) ? null : excelSerialToIso(Number(value));
   return null;
+}
+
+function isBareYear(value: number): boolean {
+  return Number.isInteger(value) && value >= 1900 && value <= 2200;
 }
 
 export function normalizeText(value: string | null | undefined): string {
@@ -275,7 +280,7 @@ export function rowsFromTable(table: (string | number | null | undefined)[][]): 
     const value = row[index];
     if (value === null || value === undefined) return "";
     if (typeof value === "number") {
-      return isDate ? excelSerialToIso(value) ?? String(value) : String(value);
+      return isDate ? normalizeDate(value) ?? String(value) : String(value);
     }
     return normalizeText(String(value));
   };
@@ -308,8 +313,32 @@ export function daysBetween(today: string, date: string): number {
   return Math.round((b - a) / 86400000);
 }
 
+/** Today's date (YYYY-MM-DD) in the UK, so expiry checks don't shift by a day around midnight in BST. */
+export function londonToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export const EXPIRING_SOON_DAYS = 30;
+
+export type CertificationExpiryStatus = "Valid" | "Expiring Soon" | "Expired";
+
+/** Same rule as the training matrix UI: expired before today, expiring soon within 30 days. */
+export function certificationStatusFor(expiryDate: string, today: string): CertificationExpiryStatus {
+  const days = daysBetween(today, expiryDate.slice(0, 10));
+  if (days < 0) return "Expired";
+  if (days <= EXPIRING_SOON_DAYS) return "Expiring Soon";
+  return "Valid";
+}
+
+// Text starting with one of these can run as a formula when the CSV is opened in Excel/Sheets.
+const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+
+function csvCell(cell: string | number | null | undefined): string {
+  let text = String(cell ?? "");
+  if (typeof cell === "string" && FORMULA_PREFIX.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
-  return rows
-    .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-    .join("\r\n");
+  return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
 }

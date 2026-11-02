@@ -12,15 +12,71 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1743638400000,
+      "when": 1762272015835,
       "tag": "0001_subcontractors_status",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1743724800000,
+      "when": 1762272016835,
       "tag": "0002_email_queue_tracking_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1762272017835,
+      "tag": "0003_subcontractor_requisitions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1762272018835,
+      "tag": "0004_works_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1762272019835,
+      "tag": "0005_email_logs_body",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1762272020835,
+      "tag": "0006_pending_po",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1762272021835,
+      "tag": "0007_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1762272022835,
+      "tag": "0008_companies",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1762272023835,
+      "tag": "0009_catch_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793188553385,
+      "tag": "0010_replit_agent_settings",
       "breakpoints": true
     }
   ]

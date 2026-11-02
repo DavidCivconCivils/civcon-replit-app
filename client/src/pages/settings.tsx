@@ -6,6 +6,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import RolesPermissions from "@/components/settings/RolesPermissions";
 import ReportEmails from "@/components/settings/ReportEmails";
+import CompanyManager from "@/components/admin/CompanyManager";
+import { useCompanies } from "@/hooks/useCompanies";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,8 @@ export default function Settings() {
   const canEditCompany = can("company_settings.manage");
   const canManagePermissions = can("permissions.manage");
   const canManageReports = can("report_settings.manage");
+  const canManageCompanies = can("companies.manage");
+  const { activeCompany, companies } = useCompanies();
 
   const { data: company, isLoading: companyLoading, isError: companyError, refetch: refetchCompany } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
@@ -215,7 +219,8 @@ export default function Settings() {
               <Building2 className="h-5 w-5" /> Company details
             </CardTitle>
             <CardDescription>
-              The company name, registered address and contact details printed on requisitions and purchase orders.
+              The company name, registered address and contact details printed on requisitions and purchase orders
+              {companies.length > 1 && activeCompany ? ` for ${activeCompany.name} (the company you're signed in to)` : ""}.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -306,6 +311,8 @@ export default function Settings() {
           </CardContent>
         </Card>
       )}
+
+      {canManageCompanies && <CompanyManager />}
 
       {canManageReports && <ReportEmails />}
 

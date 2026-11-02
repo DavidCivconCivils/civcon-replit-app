@@ -3,6 +3,8 @@ import { db } from "./db";
 import { storage } from "./storage";
 import { emailLogs, subcontractors, subcontractorCertifications } from "@shared/schema";
 import { and, eq, gte, lt } from "drizzle-orm";
+import { currentCompanyId } from "./companyContext";
+import { getCurrentCompany } from "./companies";
 
 type ExpiredItem = {
   subcontractor: string;
@@ -35,7 +37,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
     const alreadySent = await db
       .select({ id: emailLogs.id })
       .from(emailLogs)
-      .where(and(eq(emailLogs.emailType, "subcontractor_expiry_reminder"), gte(emailLogs.sentAt, today)))
+      .where(and(eq(emailLogs.emailType, "subcontractor_expiry_reminder"), eq(emailLogs.companyId, currentCompanyId()), gte(emailLogs.sentAt, today)))
       .limit(1);
     if (alreadySent.length > 0) {
       console.log("[Subcontractors] Reminder already sent today — skipping.");
@@ -45,7 +47,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
     const activeSubs = await db
       .select()
       .from(subcontractors)
-      .where(eq(subcontractors.status, "active"));
+      .where(and(eq(subcontractors.status, "active"), eq(subcontractors.companyId, currentCompanyId())));
 
     const expiredCerts = await db
       .select({
@@ -55,7 +57,8 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
         expiryDate: subcontractorCertifications.expiryDate,
       })
       .from(subcontractorCertifications)
-      .where(lt(subcontractorCertifications.expiryDate, today));
+      .innerJoin(subcontractors, eq(subcontractors.id, subcontractorCertifications.subcontractorId))
+      .where(and(lt(subcontractorCertifications.expiryDate, today), eq(subcontractors.companyId, currentCompanyId())));
 
     const activeById = new Map(activeSubs.map(s => [s.id, s]));
     const contactOf = (s: { contactPerson: string | null; email: string | null }) =>
@@ -116,6 +119,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
       return { emailsSent: 0, itemsFound: items.length };
     }
 
+    const companyName = (await getCurrentCompany())?.name ?? "Civcon Civils";
     const cell = "padding:8px 12px;border:1px solid #e5e7eb;";
     const head = "padding:10px 12px;border:1px solid #e5e7eb;text-align:left;";
     const rows = items.map(i => `
@@ -151,7 +155,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
             </thead>
             <tbody>${rows}</tbody>
           </table>
-          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated reminder from the Civcon Civils Procurement Portal.</p>
+          <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated reminder from the ${companyName} Procurement Portal.</p>
         </div>
       </div>`;
 

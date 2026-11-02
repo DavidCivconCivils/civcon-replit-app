@@ -1,13 +1,11 @@
 // Security configuration and validation
 export function validateSecurityEnvironment() {
-  const requiredSecrets = [
-    'EMAIL_USER',
-    'EMAIL_PASS', 
-    'EMAIL_HOST',
-    'DATABASE_ENCRYPTION_KEY',
-    'API_ENCRYPTION_KEY',
-    'JWT_SECRET'
-  ];
+  // Email settings are optional at boot: without them the app runs and emails fail clearly.
+  const requiredSecrets = ['JWT_SECRET'];
+  const missingEmail = ['EMAIL_USER', 'EMAIL_PASS', 'EMAIL_HOST'].filter(name => !process.env[name]);
+  if (missingEmail.length > 0) {
+    console.warn('WARNING: email is not configured (missing ' + missingEmail.join(', ') + '); emails will fail to send');
+  }
 
   const missingSecrets = requiredSecrets.filter(secret => !process.env[secret]);
   
@@ -16,12 +14,8 @@ export function validateSecurityEnvironment() {
     throw new Error(`Missing critical security environment variables: ${missingSecrets.join(', ')}`);
   }
 
-  const encryptionKeys = ['DATABASE_ENCRYPTION_KEY', 'API_ENCRYPTION_KEY', 'JWT_SECRET'];
-  for (const key of encryptionKeys) {
-    const value = process.env[key];
-    if (value && value.length < 32) {
-      console.error(`SECURITY WARNING: ${key} should be at least 32 characters long for security`);
-    }
+  if ((process.env.JWT_SECRET ?? '').length < 32) {
+    console.error('SECURITY WARNING: JWT_SECRET should be at least 32 characters long');
   }
 
   console.log('✅ All security environment variables validated successfully');
@@ -32,7 +26,8 @@ const isDev = process.env.NODE_ENV !== 'production';
 // Enhanced security headers middleware
 export function addSecurityHeaders(req: any, res: any, next: any) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
+  // The legacy XSS auditor is itself exploitable; CSP below is the real protection.
+  res.setHeader('X-XSS-Protection', '0');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
   if (isDev) {
@@ -56,11 +51,15 @@ export function addSecurityHeaders(req: any, res: any, next: any) {
       'Content-Security-Policy',
       [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
-        "connect-src 'self' wss: ws:",
+        // Live updates use a WebSocket back to this same host only.
+        `connect-src 'self' wss://${String(req.headers.host ?? '').replace(/[^a-zA-Z0-9.:-]/g, '')}`,
         "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
       ].join('; ')
     );
   }

@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
-import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   Dialog,
@@ -14,6 +13,9 @@ import { Clock } from "lucide-react";
 
 const DEFAULT_SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 const DEFAULT_WARNING_BEFORE_MS = 5 * 60 * 1000; // 5 minutes before timeout
+const TICK_MS = 1000;
+const BROADCAST_THROTTLE_MS = 5000;
+const SESSION_EXPIRED_URL = "/login?session_expired=true";
 
 interface SessionTimeoutContextValue {
   resetTimer: () => void;
@@ -35,274 +37,142 @@ interface SessionTimeoutProviderProps {
   isAuthenticated: boolean;
 }
 
+// Logs the user out after a period without real input (pointer, keyboard,
+// touch, scroll) or mutations. Background polling never counts as activity.
+// Activity and logout are shared across tabs via BroadcastChannel.
 export function SessionTimeoutProvider({ children, isAuthenticated }: SessionTimeoutProviderProps) {
-  const [, setLocation] = useLocation();
   const [showWarning, setShowWarning] = useState(false);
   const [countdown, setCountdown] = useState(DEFAULT_WARNING_BEFORE_MS);
   const [isActive, setIsActive] = useState(true);
-  
+
   const sessionTimeoutRef = useRef(DEFAULT_SESSION_TIMEOUT_MS);
   const warningBeforeRef = useRef(DEFAULT_WARNING_BEFORE_MS);
   const lastActivityRef = useRef(Date.now());
-  const warningTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const logoutTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastBroadcastRef = useRef(0);
+  const loggingOutRef = useRef(false);
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
-  const isResettingRef = useRef(false);
 
-  const clearAllTimers = useCallback(() => {
-    if (warningTimerRef.current) {
-      clearTimeout(warningTimerRef.current);
-      warningTimerRef.current = null;
-    }
-    if (logoutTimerRef.current) {
-      clearTimeout(logoutTimerRef.current);
-      logoutTimerRef.current = null;
-    }
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-      countdownIntervalRef.current = null;
-    }
+  const redirectToLogin = useCallback(() => {
+    queryClient.clear();
+    window.location.href = SESSION_EXPIRED_URL;
   }, []);
 
   const handleLogout = useCallback(async () => {
-    clearAllTimers();
+    if (loggingOutRef.current) return;
+    loggingOutRef.current = true;
     setShowWarning(false);
     setIsActive(false);
-    
-    if (broadcastChannelRef.current) {
-      broadcastChannelRef.current.postMessage({ type: "logout" });
-    }
-    
+
+    broadcastChannelRef.current?.postMessage({ type: "logout" });
+
     try {
       await apiRequest("POST", "/api/logout");
-    } catch (error) {
-      console.error("Error during logout:", error);
+    } catch {
+      // The session may already be gone; the redirect below is what matters.
     }
-    
-    queryClient.clear();
-    setLocation("/login?session_expired=true");
-  }, [clearAllTimers, setLocation]);
+    redirectToLogin();
+  }, [redirectToLogin]);
 
-  const startCountdown = useCallback(() => {
-    setCountdown(warningBeforeRef.current);
-    setShowWarning(true);
-    
-    if (broadcastChannelRef.current) {
-      broadcastChannelRef.current.postMessage({ type: "warning", countdown: warningBeforeRef.current });
-    }
-    
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-    }
-    
-    countdownIntervalRef.current = setInterval(() => {
-      setCountdown((prev) => {
-        const newValue = prev - 1000;
-        if (newValue <= 0) {
-          handleLogout();
-          return 0;
-        }
-        return newValue;
-      });
-    }, 1000);
-    
-    if (logoutTimerRef.current) {
-      clearTimeout(logoutTimerRef.current);
-    }
-    logoutTimerRef.current = setTimeout(() => {
-      handleLogout();
-    }, warningBeforeRef.current);
-  }, [handleLogout]);
-
-  const resetTimer = useCallback(() => {
-    if (!isAuthenticated || isResettingRef.current) return;
-    
-    isResettingRef.current = true;
-    lastActivityRef.current = Date.now();
+  const markActivity = useCallback((timestamp = Date.now(), broadcast = true) => {
+    if (!isAuthenticated || loggingOutRef.current) return;
+    if (timestamp <= lastActivityRef.current) return;
+    lastActivityRef.current = timestamp;
     setShowWarning(false);
     setIsActive(true);
-    clearAllTimers();
-    
-    const warningAtMs = sessionTimeoutRef.current - warningBeforeRef.current;
-    warningTimerRef.current = setTimeout(() => {
-      startCountdown();
-    }, warningAtMs);
-    
-    if (broadcastChannelRef.current) {
-      broadcastChannelRef.current.postMessage({ type: "activity", timestamp: Date.now() });
+
+    if (broadcast && timestamp - lastBroadcastRef.current >= BROADCAST_THROTTLE_MS) {
+      lastBroadcastRef.current = timestamp;
+      broadcastChannelRef.current?.postMessage({ type: "activity", timestamp });
     }
-    
-    setTimeout(() => {
-      isResettingRef.current = false;
-    }, 100);
-  }, [isAuthenticated, clearAllTimers, startCountdown]);
+  }, [isAuthenticated]);
+
+  const resetTimer = useCallback(() => markActivity(), [markActivity]);
 
   const handleStayLoggedIn = useCallback(async () => {
-    setShowWarning(false);
-    clearAllTimers();
-    
     try {
       const response = await apiRequest("POST", "/api/session/heartbeat");
       const data = await response.json();
-      
-      if (data.sessionTimeout) {
-        sessionTimeoutRef.current = data.sessionTimeout;
-      }
-      if (data.warningBefore) {
-        warningBeforeRef.current = data.warningBefore;
-      }
-      
-      if (broadcastChannelRef.current) {
-        broadcastChannelRef.current.postMessage({ 
-          type: "extend", 
-          sessionTimeout: sessionTimeoutRef.current,
-          warningBefore: warningBeforeRef.current 
-        });
-      }
-      
-      resetTimer();
-    } catch (error) {
-      console.error("Failed to extend session:", error);
+
+      if (data.sessionTimeout) sessionTimeoutRef.current = data.sessionTimeout;
+      if (data.warningBefore) warningBeforeRef.current = data.warningBefore;
+
+      broadcastChannelRef.current?.postMessage({
+        type: "extend",
+        sessionTimeout: sessionTimeoutRef.current,
+        warningBefore: warningBeforeRef.current,
+      });
+      markActivity();
+    } catch {
       handleLogout();
     }
-  }, [clearAllTimers, resetTimer, handleLogout]);
+  }, [markActivity, handleLogout]);
 
   useEffect(() => {
     if (!isAuthenticated) {
-      clearAllTimers();
       setShowWarning(false);
       return;
     }
 
+    loggingOutRef.current = false;
+    lastActivityRef.current = Date.now();
+
     try {
       broadcastChannelRef.current = new BroadcastChannel("session_timeout");
       broadcastChannelRef.current.onmessage = (event) => {
-        const { type, timestamp, countdown: newCountdown, sessionTimeout, warningBefore } = event.data;
-        
-        if (type === "activity") {
-          lastActivityRef.current = timestamp;
-          setShowWarning(false);
-          clearAllTimers();
-          
-          const warningAtMs = sessionTimeoutRef.current - warningBeforeRef.current;
-          warningTimerRef.current = setTimeout(() => {
-            startCountdown();
-          }, warningAtMs);
-        } else if (type === "warning") {
-          clearAllTimers();
-          setCountdown(newCountdown);
-          setShowWarning(true);
-          
-          countdownIntervalRef.current = setInterval(() => {
-            setCountdown((prev) => {
-              const newValue = prev - 1000;
-              if (newValue <= 0) {
-                handleLogout();
-                return 0;
-              }
-              return newValue;
-            });
-          }, 1000);
-          
-          logoutTimerRef.current = setTimeout(() => {
-            handleLogout();
-          }, newCountdown);
+        const { type, timestamp, sessionTimeout, warningBefore } = event.data ?? {};
+        if (type === "activity" && typeof timestamp === "number") {
+          markActivity(timestamp, false);
         } else if (type === "extend") {
           if (sessionTimeout) sessionTimeoutRef.current = sessionTimeout;
           if (warningBefore) warningBeforeRef.current = warningBefore;
-          setShowWarning(false);
-          clearAllTimers();
-          
-          const warningAtMs = sessionTimeoutRef.current - warningBeforeRef.current;
-          warningTimerRef.current = setTimeout(() => {
-            startCountdown();
-          }, warningAtMs);
+          markActivity(Date.now(), false);
         } else if (type === "logout") {
-          clearAllTimers();
-          setShowWarning(false);
-          queryClient.clear();
-          setLocation("/login?session_expired=true");
+          loggingOutRef.current = true;
+          redirectToLogin();
         }
       };
-    } catch (error) {
-      console.warn("BroadcastChannel not supported:", error);
+    } catch {
+      // BroadcastChannel unsupported: each tab times out on its own.
     }
 
-    const handleActivity = () => {
-      const now = Date.now();
-      if (now - lastActivityRef.current > 1000) {
-        resetTimer();
-      }
-    };
-
-    const activityEvents = ["mousedown", "keydown", "touchstart", "scroll"];
+    const handleActivity = () => markActivity();
+    const activityEvents = ["mousedown", "keydown", "touchstart", "wheel", "scroll"];
     activityEvents.forEach((event) => {
       window.addEventListener(event, handleActivity, { passive: true });
     });
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        const elapsed = Date.now() - lastActivityRef.current;
-        if (elapsed >= sessionTimeoutRef.current) {
-          handleLogout();
-        } else if (elapsed >= sessionTimeoutRef.current - warningBeforeRef.current) {
-          const remaining = sessionTimeoutRef.current - elapsed;
-          setCountdown(remaining);
-          setShowWarning(true);
-          
-          if (countdownIntervalRef.current) {
-            clearInterval(countdownIntervalRef.current);
-          }
-          countdownIntervalRef.current = setInterval(() => {
-            setCountdown((prev) => {
-              const newValue = prev - 1000;
-              if (newValue <= 0) {
-                handleLogout();
-                return 0;
-              }
-              return newValue;
-            });
-          }, 1000);
-        }
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    const unsubscribeQuery = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === "updated" && event.query.state.status === "success") {
-        const now = Date.now();
-        if (now - lastActivityRef.current > 1000) {
-          resetTimer();
-        }
-      }
-    });
-
     const unsubscribeMutation = queryClient.getMutationCache().subscribe((event) => {
       if (event.type === "updated" && event.mutation?.state.status === "success") {
-        const now = Date.now();
-        if (now - lastActivityRef.current > 1000) {
-          resetTimer();
-        }
+        markActivity();
       }
     });
 
-    resetTimer();
+    // One deadline-based ticker: correct even when the tab was asleep and
+    // timers were throttled, and it can only trigger logout once.
+    const tick = () => {
+      if (loggingOutRef.current) return;
+      const remaining = sessionTimeoutRef.current - (Date.now() - lastActivityRef.current);
+      if (remaining <= 0) {
+        handleLogout();
+      } else if (remaining <= warningBeforeRef.current) {
+        setCountdown(remaining);
+        setShowWarning(true);
+      }
+    };
+    const intervalId = setInterval(tick, TICK_MS);
+    document.addEventListener("visibilitychange", tick);
 
     return () => {
-      clearAllTimers();
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", tick);
       activityEvents.forEach((event) => {
         window.removeEventListener(event, handleActivity);
       });
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      unsubscribeQuery();
       unsubscribeMutation();
-      if (broadcastChannelRef.current) {
-        broadcastChannelRef.current.close();
-      }
+      broadcastChannelRef.current?.close();
+      broadcastChannelRef.current = null;
     };
-  }, [isAuthenticated, clearAllTimers, handleLogout, resetTimer, startCountdown, setLocation]);
+  }, [isAuthenticated, markActivity, handleLogout, redirectToLogin]);
 
   const formatCountdown = (ms: number) => {
     const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -314,7 +184,7 @@ export function SessionTimeoutProvider({ children, isAuthenticated }: SessionTim
   return (
     <SessionTimeoutContext.Provider value={{ resetTimer, isActive }}>
       {children}
-      
+
       <Dialog open={showWarning} onOpenChange={() => {}}>
         <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
           <DialogHeader>
@@ -326,16 +196,16 @@ export function SessionTimeoutProvider({ children, isAuthenticated }: SessionTim
               You've been inactive for a while. For security, you'll be logged out soon.
             </DialogDescription>
           </DialogHeader>
-          
+
           <div className="flex flex-col items-center py-6">
-            <div className="text-5xl font-bold text-orange-600 tabular-nums">
+            <div className="text-5xl font-bold text-orange-600 tabular-nums" aria-live="polite">
               {formatCountdown(countdown)}
             </div>
             <p className="text-sm text-foreground mt-2">
               until automatic logout
             </p>
           </div>
-          
+
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button
               variant="outline"

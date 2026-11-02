@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { usePermissions } from "@/hooks/usePermissions";
 import { useMutation } from '@tanstack/react-query';
-import { X, Edit, Archive, GitMerge, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical, Tag } from 'lucide-react';
+import { X, Edit, Archive, ArchiveRestore, GitMerge, Trash2, Mail, Phone, MapPin, Package, Building2, Calendar, User, Clock, MoreVertical, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -22,9 +21,10 @@ interface SupplierDetailsPanelProps {
   };
   isOpen: boolean;
   onClose: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onArchive?: () => void;
   onMerge?: () => void;
+  onDelete?: () => void;
 }
 
 export function SupplierDetailsPanel({
@@ -34,8 +34,9 @@ export function SupplierDetailsPanel({
   onEdit,
   onArchive,
   onMerge,
+  onDelete,
 }: SupplierDetailsPanelProps) {
-  const { can } = usePermissions();
+  const isArchived = supplier.status === 'inactive';
   const { toast } = useToast();
 
   // Format date for display
@@ -109,20 +110,20 @@ export function SupplierDetailsPanel({
           {/* Action Buttons - Priority Plus Pattern */}
           <div className="flex items-center gap-2" role="toolbar" aria-label="Supplier actions">
             {/* Primary Action - Full width on mobile, auto on desktop */}
-            {can('suppliers.edit') && (
-            <Button
-              onClick={onEdit}
-              className="flex-1 md:flex-initial h-11"
-              data-testid="button-edit-supplier-panel"
-              aria-label={`Edit supplier ${supplier.name}`}
-            >
-              <Edit className="h-4 w-4 mr-2" />
-              Edit Supplier
-            </Button>
+            {onEdit && (
+              <Button
+                onClick={onEdit}
+                className="flex-1 md:flex-initial h-11"
+                data-testid="button-edit-supplier-panel"
+                aria-label={`Edit supplier ${supplier.name}`}
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Edit Supplier
+              </Button>
             )}
 
             {/* Overflow Menu - Only show if there are secondary actions */}
-            {(onArchive || onMerge) && (
+            {(onArchive || onMerge || onDelete) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -142,8 +143,8 @@ export function SupplierDetailsPanel({
                       data-testid="menu-item-archive-supplier-panel"
                       className="cursor-pointer"
                     >
-                      <Archive className="h-4 w-4 mr-2" />
-                      Archive Supplier
+                      {isArchived ? <ArchiveRestore className="h-4 w-4 mr-2" /> : <Archive className="h-4 w-4 mr-2" />}
+                      {isArchived ? "Restore Supplier" : "Archive Supplier"}
                     </DropdownMenuItem>
                   )}
                   {onMerge && (
@@ -154,6 +155,16 @@ export function SupplierDetailsPanel({
                     >
                       <GitMerge className="h-4 w-4 mr-2" />
                       Merge with Another
+                    </DropdownMenuItem>
+                  )}
+                  {onDelete && (
+                    <DropdownMenuItem
+                      onSelect={onDelete}
+                      data-testid="menu-item-delete-supplier-panel"
+                      className="cursor-pointer text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Supplier
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuContent>

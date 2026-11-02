@@ -1,6 +1,24 @@
 import { db } from './db';
 import { errorLogs } from '@shared/schema';
 import type { Request, Response, NextFunction } from 'express';
+import { maybeCompanyId } from './companyContext';
+
+// Keys whose values never belong in a log: credentials, session tokens, card data.
+const SENSITIVE_KEY = /pass(word)?|secret|token|authorization|cookie|session|api[-_]?key|otp|pin$/i;
+
+// Deep copy with sensitive values replaced, bounded in depth and size.
+export function redact(value: unknown, depth = 0): unknown {
+  if (value == null || typeof value !== 'object') {
+    return typeof value === 'string' && value.length > 2000 ? `${value.slice(0, 2000)}…` : value;
+  }
+  if (depth > 5) return '[truncated]';
+  if (Array.isArray(value)) return value.slice(0, 50).map(v => redact(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = SENSITIVE_KEY.test(key) ? '[redacted]' : redact(v, depth + 1);
+  }
+  return out;
+}
 
 interface ErrorDetails {
   endpoint?: string;
@@ -31,10 +49,11 @@ export class ErrorLogger {
         errorType: details?.statusCode ? `HTTP_${details.statusCode}` : 'APPLICATION_ERROR',
         errorMessage,
         errorStack,
-        errorDetails: JSON.stringify({
+        errorDetails: JSON.stringify(redact({
           ...details,
           timestamp: new Date().toISOString(),
-        }),
+        })),
+        companyId: maybeCompanyId() ?? null,
         url: url || null,
         userAgent: details?.userAgent || null,
         timestamp: new Date(),
@@ -47,7 +66,6 @@ export class ErrorLogger {
         userId,
         statusCode: details?.statusCode,
         endpoint: details?.endpoint,
-        details: details || {}
       });
     } catch (logError) {
       // Don't let logging errors break the application
@@ -197,7 +215,7 @@ export function withErrorLogging<T extends any[], R>(
         error instanceof Error ? error : new Error(String(error)),
         userId,
         userEmail,
-        { args }
+        { argCount: args.length }
       );
       throw error;
     }

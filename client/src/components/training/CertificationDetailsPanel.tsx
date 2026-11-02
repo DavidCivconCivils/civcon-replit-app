@@ -1,8 +1,10 @@
 import { X, Calendar, User, CheckCircle, XCircle, AlertCircle, Trash2 } from "lucide-react";
+import { useDialogA11y } from "@/hooks/useDialogA11y";
+import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 import {
@@ -63,8 +65,6 @@ export default function CertificationDetailsPanel({
   isOpen,
   onClose
 }: CertificationDetailsPanelProps) {
-  const { can } = usePermissions();
-  const canManageTraining = can("training.manage");
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
 
@@ -90,7 +90,7 @@ export default function CertificationDetailsPanel({
       toast({
         variant: "destructive",
         title: "Error",
-        description: error.message || "Failed to remove certification. Please try again.",
+        description: formatApiError(error, "Failed to remove certification. Please try again."),
       });
     },
   });
@@ -100,6 +100,11 @@ export default function CertificationDetailsPanel({
       deleteMutation.mutate(certToDelete.id);
     }
   };
+
+  const { user } = useAuth();
+  const { can } = usePermissions();
+  const canManage = can("training.manage");
+  const panelRef = useDialogA11y(isOpen && !!certificationType, onClose);
 
   if (!isOpen || !certificationType) return null;
 
@@ -164,11 +169,17 @@ export default function CertificationDetailsPanel({
         onClick={onClose}
       />
       
-      <div className="fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-muted shadow-2xl z-50 overflow-y-auto">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cert-type-details-title"
+        className="fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-muted shadow-2xl z-50 overflow-y-auto"
+      >
         <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-800 p-6 z-10">
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-4">
-              <h2 className="text-2xl font-bold text-white mb-1 line-clamp-2">
+              <h2 id="cert-type-details-title" className="text-2xl font-bold text-white mb-1 line-clamp-2">
                 {certificationType.name}
               </h2>
               <div className="flex flex-wrap gap-2 mt-3">
@@ -189,6 +200,7 @@ export default function CertificationDetailsPanel({
             
             <button
               onClick={onClose}
+              aria-label="Close"
               className="p-2 hover:bg-white/20 rounded-lg transition-colors flex-shrink-0"
               data-testid="button-close-cert-details"
             >
@@ -250,9 +262,10 @@ export default function CertificationDetailsPanel({
                       </div>
                       <div className="flex items-center gap-2">
                         {getStatusBadge(cert)}
-                        {canManageTraining && (
+                        {canManage && (
                         <button
                           onClick={() => setCertToDelete(cert)}
+                          aria-label="Remove certification"
                           className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors group"
                           title="Remove certification"
                           data-testid={`button-delete-cert-${cert.id}`}

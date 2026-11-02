@@ -5,13 +5,69 @@ import {
   UseMutationResult,
 } from "@tanstack/react-query";
 import { User } from "@shared/schema";
-import { apiRequest, queryClient, getQueryFn } from "../lib/queryClient";
+import { apiRequest, queryClient, getQueryFn, formatApiError } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 type LoginData = {
   email: string;
   password: string;
+  companyId?: number;
 };
+
+// Remembered per user so the login screen pre-selects the company that person
+// used last time, without leaking one user's choice to the next on a shared PC.
+const LAST_COMPANY_PREFIX = "civcon:lastCompanyId:";
+
+function emailKey(email: string): string {
+  const normalised = email.trim().toLowerCase();
+  let hash = 5381;
+  for (let i = 0; i < normalised.length; i++) {
+    hash = ((hash << 5) + hash + normalised.charCodeAt(i)) >>> 0;
+  }
+  return LAST_COMPANY_PREFIX + hash.toString(36);
+}
+
+export function rememberLastCompany(email: string | null | undefined, companyId: number): void {
+  if (!email) return;
+  try {
+    localStorage.removeItem("civcon:lastCompanyId");
+    localStorage.setItem(emailKey(email), String(companyId));
+  } catch {
+    // Storage may be unavailable (private mode); the picker just won't pre-select.
+  }
+}
+
+export function readLastCompany(email: string | null | undefined): number | undefined {
+  if (!email) return undefined;
+  try {
+    const value = Number(localStorage.getItem(emailKey(email)));
+    return Number.isInteger(value) && value > 0 ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// The company the server says this session is working in. If it changes behind
+// our back (e.g. access to the active company was removed), every cached list
+// belongs to the wrong company, so start over.
+let knownActiveCompanyId: number | null = null;
+
+export function reportActiveCompany(companyId: number | null | undefined): void {
+  if (!companyId) return;
+  if (knownActiveCompanyId !== null && knownActiveCompanyId !== companyId) {
+    knownActiveCompanyId = companyId;
+    queryClient.clear();
+    window.location.assign("/dashboard");
+    return;
+  }
+  knownActiveCompanyId = companyId;
+}
+
+export function resetActiveCompany(): void {
+  knownActiveCompanyId = null;
+}
+
+export type RegisterResult = { pendingApproval?: boolean; message?: string; id?: string };
 
 type RegisterData = {
   email: string;
@@ -27,7 +83,7 @@ type AuthContextType = {
   isAuthenticated: boolean;
   loginMutation: UseMutationResult<User, Error, LoginData>;
   logoutMutation: UseMutationResult<{ success: boolean }, Error, void>;
-  registerMutation: UseMutationResult<User, Error, RegisterData>;
+  registerMutation: UseMutationResult<RegisterResult, Error, RegisterData>;
 };
 
 export const AuthContext = createContext<AuthContextType | null>(null);
@@ -49,10 +105,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     gcTime: 0, // Don't cache auth data
   });
 
-  // Send a heartbeat every 30 seconds while authenticated to maintain online presence
+  // Send a heartbeat every 60 seconds while authenticated to maintain online presence
   useEffect(() => {
     if (!user) return;
-    const ping = () => apiRequest("POST", "/api/session/heartbeat").catch(() => {});
+    const ping = () =>
+      apiRequest("POST", "/api/session/heartbeat")
+        .then((res) => res.json())
+        .then((data) => reportActiveCompany(data?.activeCompanyId))
+        .catch(() => {});
     ping(); // fire immediately on mount / login
     const id = setInterval(ping, 60_000);
     return () => clearInterval(id);
@@ -63,88 +123,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await apiRequest("POST", "/api/login", credentials);
       return await res.json();
     },
-    onSuccess: (user: User) => {
+    onSuccess: (user: User & { activeCompanyId?: number }) => {
+      if (user.activeCompanyId) {
+        rememberLastCompany(user.email, user.activeCompanyId);
+        resetActiveCompany();
+        reportActiveCompany(user.activeCompanyId);
+      }
+      queryClient.removeQueries({ queryKey: ["/api/companies/mine"] });
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Login successful",
         description: `Welcome back${user.firstName ? `, ${user.firstName}` : ""}!`,
       });
     },
-    onError: (error: Error) => {
-      toast({
-        title: "Login failed",
-        description: error.message || "Invalid email or password",
-        variant: "destructive",
-      });
-    },
+    // The login page shows the server's message inline (wrong password,
+    // inactive account awaiting approval, no company access).
   });
 
+  // Self-registered accounts are created inactive and must be activated by an
+  // administrator, so registering never signs the user in.
   const registerMutation = useMutation({
-    mutationFn: async (data: RegisterData) => {
+    mutationFn: async (data: RegisterData): Promise<RegisterResult> => {
       const res = await apiRequest("POST", "/api/register", data);
       return await res.json();
     },
-    onSuccess: (user: User) => {
-      queryClient.setQueryData(["/api/user"], user);
+    onSuccess: (result) => {
       toast({
-        title: "Registration successful",
-        description: `Welcome, ${user.firstName || user.email}!`,
+        title: "Account created",
+        description: result?.pendingApproval
+          ? "An administrator must activate it before you can sign in."
+          : result?.message || "You can now sign in.",
+        duration: 8000,
       });
     },
     onError: (error: Error) => {
       toast({
         title: "Registration failed",
-        description: error.message || "Could not create account",
+        description: formatApiError(error, "Could not create account"),
         variant: "destructive",
       });
     },
   });
 
+  const finishLogout = () => {
+    queryClient.setQueryData(["/api/user"], null);
+    queryClient.clear();
+    resetActiveCompany();
+    window.location.href = "/";
+  };
+
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      console.log("Starting logout process...");
       const response = await apiRequest("POST", "/api/logout");
-      const result = await response.json();
-      console.log("Logout API response:", result);
-      return result;
+      return await response.json();
     },
-    onSuccess: (data) => {
-      console.log("Logout successful, clearing cache and redirecting...");
-      
-      // Clear user data from the client-side cache
-      queryClient.setQueryData(["/api/user"], null);
-      
-      // Force clear all queries in cache
-      queryClient.clear();
-      
-      // Add a small delay to ensure cache clearing completes
-      setTimeout(() => {
-        console.log("Redirecting to login page...");
-        // Force immediate redirect to homepage (login page)
-        window.location.href = "/";
-      }, 100);
-      
-      toast({
-        title: "Logged out",
-        description: "You have been logged out successfully.",
-      });
-    },
-    onError: (error: Error) => {
-      console.error("Logout error:", error);
-      // Even on error, try to clear the user data and redirect
-      queryClient.setQueryData(["/api/user"], null);
-      queryClient.clear();
-      
-      setTimeout(() => {
-        console.log("Redirecting after error...");
-        window.location.href = "/";
-      }, 100);
-      
-      toast({
-        title: "Logout completed",
-        description: "You have been logged out.",
-      });
-    },
+    onSuccess: finishLogout,
+    onError: finishLogout,
   });
 
   return (
