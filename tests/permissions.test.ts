@@ -50,17 +50,17 @@ test("cancel only while open, by the owner or admin", () => {
   assert.equal(isOpenRequisitionStatus("rejected"), false);
 });
 
-test("approve buttons follow stage, permission and segregation of duties", () => {
+test("approve buttons follow stage and permission", () => {
   const cm = { id: "cm", role: "contracts_manager" };
   const fc = { id: "fc", role: "financial_controller" };
   const actions = (req: Parameters<typeof getRequisitionActions>[0], user: { id: string; role: string }) =>
     getRequisitionActions(req, user, defaultsFor(user.role));
   assert.equal(actions({ status: "pending", requestedById: "req" }, cm).approvalStage, "contracts");
-  assert.equal(actions({ status: "pending", requestedById: "cm" }, cm).approvalStage, null, "own requisition");
+  assert.equal(actions({ status: "pending", requestedById: "cm" }, cm).approvalStage, "contracts", "may approve own requisition");
   assert.equal(actions({ status: "contracts_approved", requestedById: "req" }, cm).approvalStage, null, "wrong stage for role");
-  assert.equal(actions({ status: "contracts_approved", requestedById: "req", contractsApprovedById: "fc" }, fc).approvalStage, null, "approved previous stage");
+  assert.equal(actions({ status: "contracts_approved", requestedById: "req", contractsApprovedById: "fc" }, fc).approvalStage, "financial_controller", "may approve more than one stage");
   assert.equal(actions({ status: "contracts_approved", requestedById: "req", contractsApprovedById: "cm" }, fc).approvalStage, "financial_controller");
-  assert.equal(actions({ status: "financial_controller_approved", requestedById: "req", financialControllerApprovedById: "fc" }, fc).approvalStage, null, "did the FC stage");
+  assert.equal(actions({ status: "financial_controller_approved", requestedById: "req", financialControllerApprovedById: "fc" }, fc).approvalStage, "final", "FC may also raise the PO");
   assert.equal(actions({ status: "financial_controller_approved", requestedById: "req", financialControllerApprovedById: "fc" }, { id: "fin", role: "finance" }).approvalStage, "final", "finance raises the PO");
   const admin = { id: "admin", role: "admin" };
   assert.equal(actions({ status: "pending", requestedById: "admin" }, admin).approvalStage, "contracts", "admin may self-approve");

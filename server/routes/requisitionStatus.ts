@@ -42,7 +42,6 @@ export function registerRequisitionStatusRoutes(app: Express) {
       }
 
       const role = req.user.role;
-      const isAdmin = role === 'admin';
       // Each workflow step is its own permission (Administrator always holds all of them).
       const [canApproveContracts, canApproveFinancial, canRaisePo] = await Promise.all([
         can(req.user, 'requisitions.approve_contracts'),
@@ -52,29 +51,22 @@ export function registerRequisitionStatusRoutes(app: Express) {
       const isRequester = requisition.requestedById === req.user.id;
       const currentStatus = (requisition.status ?? '').toLowerCase();
 
-      // Each stage may only be performed by its role, from the stage before it.
-      // Admin may act at any stage (segregation of duties relaxed for admin by the owner);
-      // anyone else may not approve their own requisition or approve two stages of it.
+      // Each stage may only be performed by a role holding its permission, from the stage
+      // before it. People may approve their own requisitions and more than one stage (the
+      // owner's choice: small teams often have one person covering several roles).
       let hasPermission = false;
-      let selfApproval = false;
       if (status === 'contracts_approved') {
         hasPermission = canApproveContracts && currentStatus === 'pending';
-        selfApproval = !isAdmin && isRequester;
       } else if (status === 'financial_controller_approved') {
         hasPermission = canApproveFinancial && currentStatus === 'contracts_approved';
-        selfApproval = !isAdmin && (isRequester || requisition.contractsApprovedById === req.user.id);
       } else if (status === 'approved') {
         hasPermission = canRaisePo && currentStatus === 'financial_controller_approved';
-        selfApproval = !isAdmin && (isRequester || requisition.financialControllerApprovedById === req.user.id);
       } else if (status === 'rejected') {
         hasPermission = (canApproveContracts || canApproveFinancial || canRaisePo) && isOpenRequisitionStatus(currentStatus);
       } else if (status === 'cancelled') {
         hasPermission = canCancelRequisition(role, isRequester, currentStatus);
       }
 
-      if (hasPermission && selfApproval) {
-        return res.status(403).json({ message: "You can't approve a requisition you raised or already approved at an earlier stage" });
-      }
       if (!hasPermission) {
         return res.status(403).json({ message: "You don't have permission to update this requisition to that status" });
       }
