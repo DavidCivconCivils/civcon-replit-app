@@ -203,6 +203,7 @@ export function parseAffectedRoles(value: unknown): string[] {
 
 // Site managers rank one above requesters, so they also get requester-targeted updates.
 export function changelogTargetsRole(affectedRoles: string[], role: string): boolean {
+  if (role === 'developer') return true; // developers see every release note
   return affectedRoles.includes('all') || affectedRoles.includes(role) ||
     (role === 'site_manager' && affectedRoles.includes('requester'));
 }

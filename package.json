@@ -9,6 +9,7 @@
     "dev": "NODE_ENV=development tsx server/index.ts",
     "prebuild": "node scripts/clean-jsx.mjs",
     "build": "vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
+    "postbuild": "node scripts/build-info.mjs",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc",
     "db:push": "node scripts/db-push-safe.mjs",
