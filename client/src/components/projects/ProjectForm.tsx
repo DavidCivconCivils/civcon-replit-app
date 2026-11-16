@@ -85,6 +85,7 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
       siteContactName: project?.siteContactName || "",
       siteContactPhone: project?.siteContactPhone || "",
       qbprojref: project?.qbprojref || "",
+      qbCustomerId: project?.qbCustomerId ?? null,
     },
   });
 
@@ -286,7 +287,11 @@ export default function ProjectForm({ project, isOpen, onClose }: ProjectFormPro
                     <Combobox
                       options={qbOptions}
                       value={field.value || ""}
-                      onChange={field.onChange}
+                      onChange={(value) => {
+                        field.onChange(value);
+                        // Keep QuickBooks' own id too: a name breaks if it is renamed there.
+                        form.setValue("qbCustomerId", qbCustomers?.find((c) => c.fullName === value)?.id ?? null);
+                      }}
                       width="w-full"
                       disabled={isLoadingQb || qbUnavailable}
                       placeholder={

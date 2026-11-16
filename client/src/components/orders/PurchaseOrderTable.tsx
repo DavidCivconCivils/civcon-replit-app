@@ -6,6 +6,7 @@ import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { formatCurrency } from "@/lib/utils";
 import { Eye, Edit, Mail, Square, CheckSquare, Trash2, MoreVertical } from "lucide-react";
 import { EmailDeliveryIndicator } from "./EmailDeliveryIndicator";
+import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
 import { performanceFor, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
 
 interface PurchaseOrderTableProps extends PurchaseOrderListProps {
@@ -80,7 +81,10 @@ export function PurchaseOrderTable({
                     </button>
                   </ResponsiveTableCell>
                 )}
-                <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">{order.poNumber}</ResponsiveTableCell>
+                <ResponsiveTableCell essential className="font-medium font-mono text-truncate-responsive">
+                  {order.poNumber}
+                  <div className="font-sans"><QuickBooksSyncBadge order={order} /></div>
+                </ResponsiveTableCell>
                 <ResponsiveTableCell hideOnMobile className="font-mono">{requisitionLabel(order)}</ResponsiveTableCell>
                 <ResponsiveTableCell essential className="font-medium text-truncate-responsive">{order.supplier?.name || 'Unknown'}</ResponsiveTableCell>
                 <ResponsiveTableCell hideOnMobile>{renderWorksTypeTag(order)}</ResponsiveTableCell>

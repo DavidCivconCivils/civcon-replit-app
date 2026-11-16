@@ -4,6 +4,7 @@ import { PerformanceBadge } from "@/components/ui/performance-badge";
 import { formatCurrency } from "@/lib/utils";
 import { Eye, Edit, Mail, Square, CheckSquare, Trash2, Loader2 } from "lucide-react";
 import { EmailDeliveryIndicator } from "./EmailDeliveryIndicator";
+import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
 import { performanceFor, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
 
 export function PurchaseOrderMobileCards({
@@ -35,6 +36,7 @@ export function PurchaseOrderMobileCards({
                 <div>
                   <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>
                   <p className="text-responsive-xs text-muted-foreground">{order.supplier?.name || 'Unknown Supplier'}</p>
+                  <QuickBooksSyncBadge order={order} />
                 </div>
                 {isMultiSelectMode && (
                   <button
