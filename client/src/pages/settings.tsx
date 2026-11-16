@@ -166,9 +166,12 @@ export default function Settings() {
                 <dd className="font-medium text-foreground capitalize">{status.environment}</dd>
               </div>
               <div className="flex justify-between sm:block">
-                <dt className="text-muted-foreground">Token expires</dt>
+                <dt className="text-muted-foreground">Access token renews</dt>
                 <dd className="font-medium text-foreground">
                   {status.expiresAt ? new Date(status.expiresAt).toLocaleString("en-GB") : "—"}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    Renews automatically. You only need to reconnect if QuickBooks is unused for 100 days.
+                  </span>
                 </dd>
               </div>
               <div className="flex justify-between sm:block">
