@@ -12,16 +12,8 @@ import ErrorLogger from "../errorLogger";
 import { invalidateCache } from "../middleware/caching";
 import { companyName, companyProcurementEmail, loadDeliveryAddressRecord } from "./shared";
 import { logStatusChange } from "./requisitionStatusLog";
-import { z } from "zod";
 import { saveItemCoding } from "../repositories/quickbooksSync";
-
-const qbId = z.string().trim().min(1).max(50).nullable();
-const itemCodingSchema = z.array(z.object({
-  itemId: z.number().int().positive(),
-  qbAccountId: qbId,
-  qbClassId: qbId,
-  qbTaxCodeId: qbId,
-})).max(500);
+import { itemCodingSchema } from "../quickbooksCoding";
 
 export function registerRequisitionStatusRoutes(app: Express) {
   app.put('/api/requisitions/:id/status', isAuthenticated, async (req: any, res: Response) => {

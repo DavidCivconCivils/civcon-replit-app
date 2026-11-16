@@ -1,10 +1,11 @@
 // Sends an issued portal PO to the current company's QuickBooks file as a Purchase Order.
 // Never throws: the outcome is recorded on the PO (sent / failed / skipped) so Finance
 // can see it and retry.
+import { createHash } from "crypto";
 import { storage } from "./storage";
-import { qbRequest, runQuery, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
+import { qbRequest, runQuery, qbString, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
 import { buildQuickBooksPurchaseOrder, qbDocNumber } from "./quickbooksPoBuilder";
-import { qbString } from "./quickbooksLists";
+import { pickAdoptablePo } from "./quickbooksCoding";
 import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
 
 export interface QbSyncResult {
@@ -29,6 +30,10 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
     const ctx = await getPoSyncContext(poId);
     if (!ctx) return { status: "failed", error: "Purchase order not found" };
     if (ctx.po.qbPoId) return { status: "sent", qbPoId: ctx.po.qbPoId };
+    // Only issued POs go to QuickBooks: not pending ones, and not cancelled ones.
+    if (ctx.po.status !== "issued") {
+      return { status: "failed", error: `Only issued purchase orders can be sent to QuickBooks (this one is ${ctx.po.status}).` };
+    }
 
     if (!(await storage.getQuickBooksTokens())) {
       await markPoQuickBooksSync(poId, { status: "skipped" });
@@ -67,13 +72,18 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
     }
 
     // If an earlier attempt created it but we never recorded the Id, adopt it, don't duplicate.
+    // Same number alone isn't enough: it must be this supplier's PO.
     const existing = await runQuery(
-      `SELECT Id FROM PurchaseOrder WHERE DocNumber = '${qbString(qbDocNumber(ctx.po.poNumber))}'`,
+      `SELECT * FROM PurchaseOrder WHERE DocNumber = '${qbString(qbDocNumber(ctx.po.poNumber))}'`,
     );
-    let qbPoId: string | undefined = existing?.QueryResponse?.PurchaseOrder?.[0]?.Id;
+    let qbPoId: string | undefined = pickAdoptablePo(existing?.QueryResponse?.PurchaseOrder ?? [], ctx.supplier!.qbVendorId!) ?? undefined;
 
     if (!qbPoId) {
-      const created = await qbRequest("POST", "purchaseorder", { body: payload });
+      // QuickBooks ignores a repeat of the same request id, so a double-send (even from two
+      // server instances) can't create two POs. The hash changes with the payload, so a
+      // corrected retry after a rejection isn't mistaken for a repeat.
+      const requestid = `po${poId}-${createHash("sha1").update(JSON.stringify(payload)).digest("hex").slice(0, 16)}`;
+      const created = await qbRequest("POST", "purchaseorder", { body: payload, query: { requestid } });
       qbPoId = created?.PurchaseOrder?.Id ? String(created.PurchaseOrder.Id) : undefined;
       if (!qbPoId) throw new Error("QuickBooks accepted the request but returned no purchase order Id");
     }

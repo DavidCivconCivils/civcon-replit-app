@@ -1,6 +1,6 @@
 // QuickBooks reference lists (accounts, classes, VAT codes, vendors) for the current
 // company, plus coding suggestions from past transactions.
-import { queryAll, runQuery } from "./quickbooks";
+import { queryAll, runQuery, qbString } from "./quickbooks";
 import { currentCompanyId } from "./companyContext";
 import { extractQbLines, tallyCoding, type CodingSuggestion, type QbVendorRef } from "./quickbooksCoding";
 import { getSupplierCodingHistory, getSupplierQbVendorId } from "./repositories/quickbooksSync";
@@ -67,9 +67,6 @@ export const fetchVendors = () =>
         email: v.PrimaryEmailAddr?.Address ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)));
-
-// QBO string literals escape a single quote with a backslash.
-export const qbString = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
 const HISTORY_SIZE = 50;
 

@@ -3,7 +3,7 @@
 import { suppliers, projects, requisitions, requisitionItems, purchaseOrders } from "@shared/schema";
 import type { PurchaseOrder, RequisitionItem, Supplier, Project } from "@shared/schema";
 import { txDb as db } from "../dbTransaction";
-import { eq, and, desc, inArray, isNotNull } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, ne } from "drizzle-orm";
 import { currentCompanyId as cid } from "../companyContext";
 
 export interface PoSyncContext {
@@ -119,12 +119,12 @@ export async function getSupplierQbVendorId(supplierId: number): Promise<string 
   return row?.qbVendorId ?? null;
 }
 
-// Active suppliers, for matching against QuickBooks vendors.
+// Suppliers still in use (not inactive), for matching against QuickBooks vendors.
 export async function listSuppliersForMatching() {
   return db
     .select({ id: suppliers.id, name: suppliers.name, email: suppliers.email, qbVendorId: suppliers.qbVendorId })
     .from(suppliers)
-    .where(eq(suppliers.companyId, cid()));
+    .where(and(eq(suppliers.companyId, cid()), ne(suppliers.status, "inactive")));
 }
 
 export async function setSupplierQbVendor(supplierId: number, vendorId: string | null): Promise<void> {

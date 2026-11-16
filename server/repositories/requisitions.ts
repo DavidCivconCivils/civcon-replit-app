@@ -7,6 +7,7 @@ import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { companyRequisitionIds, NotInCompanyError, likePattern, numberPrefix } from "./common";
 import { ProjectStorage } from "./projects";
+import { carryOverCoding } from "../quickbooksCoding";
 
 export class RequisitionStorage extends ProjectStorage {
   async getRequisitionsPaginated(options: {
@@ -252,16 +253,8 @@ export class RequisitionStorage extends ProjectStorage {
   async replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void> {
     await inTransaction(async () => {
       // Items are deleted and re-inserted (new ids), so the Financial Controller's QuickBooks
-      // coding is carried over to the new line that matches an old one by description and unit.
-      const previous = await this.getRequisitionItems(requisitionId);
-      const unclaimed = [...previous];
-      const carried = items.map((item) => {
-        if (item.qbAccountId || item.qbClassId || item.qbTaxCodeId) return item;
-        const at = unclaimed.findIndex((p) => p.description === item.description && p.unit === item.unit);
-        if (at < 0) return item;
-        const [old] = unclaimed.splice(at, 1);
-        return { ...item, qbAccountId: old.qbAccountId, qbClassId: old.qbClassId, qbTaxCodeId: old.qbTaxCodeId };
-      });
+      // coding is carried over to the matching new lines.
+      const carried = carryOverCoding(await this.getRequisitionItems(requisitionId), items);
 
       await this.deleteRequisitionItems(requisitionId);
       if (carried.length > 0) await this.createRequisitionItems(requisitionId, carried);

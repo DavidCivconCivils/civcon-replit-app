@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tallyCoding, extractQbLines, matchVendors, normaliseName } from "../server/quickbooksCoding";
+import { tallyCoding, extractQbLines, matchVendors, normaliseName, carryOverCoding, pickAdoptablePo, itemCodingSchema } from "../server/quickbooksCoding";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, type PoBuildInput } from "../server/quickbooksPoBuilder";
 import { isGrantedByDefault } from "../shared/permissions";
 
@@ -160,4 +160,65 @@ test("quickbooks.push is held by the finance side, not requesters", () => {
     assert.equal(isGrantedByDefault(role, "quickbooks.push"), true, role);
   }
   assert.equal(isGrantedByDefault("requester", "quickbooks.push"), false);
+});
+
+// ===== Carrying coding through item edits (items are deleted and re-inserted) =====
+const coded = (description: string, unit: string, account: string | null) =>
+  ({ description, unit, qbAccountId: account, qbClassId: null, qbTaxCodeId: null });
+
+test("carryOverCoding matches lines by description and unit, in any order", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10"), coded("Delivery", "each", "20")],
+    [coded("Delivery", "each", null), coded("Stone", "tonne", null), coded("New item", "each", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["20", "10", null]);
+});
+
+test("carryOverCoding never overwrites coding that was submitted, or claims one old line twice", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10")],
+    [coded("Stone", "tonne", "99"), coded("Stone", "tonne", null), coded("Stone", "tonne", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["99", "10", null]);
+});
+
+test("carryOverCoding keeps coding by position when a description is edited and the line count is unchanged", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10"), coded("Delivery", "each", "20")],
+    [coded("Type 1 stone", "tonne", null), coded("Delivery", "each", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["10", "20"]);
+});
+
+test("carryOverCoding does not guess by position when lines were added or removed", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10")],
+    [coded("Sand", "tonne", null), coded("Gravel", "tonne", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), [null, null]);
+});
+
+// ===== Not duplicating a PO that already exists in QuickBooks =====
+test("pickAdoptablePo only adopts a PO with the same number AND the same vendor", () => {
+  const found = [{ Id: "5", VendorRef: { value: "50" } }, { Id: "6", VendorRef: { value: "77" } }];
+  assert.equal(pickAdoptablePo(found, "77"), "6");
+  assert.equal(pickAdoptablePo(found, "999"), null); // same number, different supplier: not ours
+  assert.equal(pickAdoptablePo([], "50"), null);
+  assert.equal(pickAdoptablePo([{ Id: "7" }], "50"), null);
+});
+
+// ===== Payload edge cases =====
+test("buildQuickBooksPurchaseOrder omits ShipAddr entirely when there is no delivery address", () => {
+  const input = baseInput();
+  input.deliveryAddress = null;
+  const p = buildQuickBooksPurchaseOrder(input).payload as any;
+  assert.equal("ShipAddr" in p, false);
+});
+
+// ===== FC coding input =====
+test("itemCodingSchema accepts ids or nulls and rejects blank ids and bad item ids", () => {
+  const ok = [{ itemId: 3, qbAccountId: "70", qbClassId: null, qbTaxCodeId: "S" }];
+  assert.equal(itemCodingSchema.safeParse(ok).success, true);
+  assert.equal(itemCodingSchema.safeParse([{ ...ok[0], qbAccountId: "  " }]).success, false);
+  assert.equal(itemCodingSchema.safeParse([{ ...ok[0], itemId: 0 }]).success, false);
 });

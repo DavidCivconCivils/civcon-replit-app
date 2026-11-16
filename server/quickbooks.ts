@@ -247,6 +247,9 @@ export async function qbRequest(
   return response?.json ?? null;
 }
 
+// QBO string literals escape a single quote with a backslash.
+export const qbString = (value: string) => value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
 // Runs a QBO SQL query.
 export function runQuery(query: string): Promise<any> {
   return qbRequest('GET', 'query', { query: { query } });

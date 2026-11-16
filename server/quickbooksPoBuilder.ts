@@ -53,6 +53,7 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
   }
   if (missing.length > 0) return { payload: null, missing };
 
+  const shipAddr = addressLines(input.deliveryAddress);
   const lines = input.items.map((item) => ({
     DetailType: "AccountBasedExpenseLineDetail",
     Amount: money(item.totalPrice),
@@ -74,7 +75,7 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
       // Line amounts are net; QuickBooks adds the VAT from each line's tax code.
       GlobalTaxCalculation: "TaxExcluded",
       Line: lines,
-      ShipAddr: addressLines(input.deliveryAddress),
+      ...(Object.keys(shipAddr).length > 0 && { ShipAddr: shipAddr }),
       // Internal note, deliberately not the vendor-facing Memo.
       ...(input.po.financialControllerNote && { PrivateNote: input.po.financialControllerNote.slice(0, 4000) }),
     },

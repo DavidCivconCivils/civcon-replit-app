@@ -1,5 +1,7 @@
 // Pure helpers for the QuickBooks PO push: suggesting line coding from history,
-// and matching portal suppliers to QuickBooks vendors. No database or network access.
+// matching portal suppliers to QuickBooks vendors, and keeping coding through edits.
+// No database or network access.
+import { z } from "zod";
 
 export interface CodedLine {
   accountId?: string | null;
@@ -36,6 +38,67 @@ export function tallyCoding(portalLines: CodedLine[], qbLines: CodedLine[]): Cod
   const pick = (field: keyof CodedLine) =>
     mostCommon(portalLines.map((l) => l[field])) ?? mostCommon(qbLines.map((l) => l[field]));
   return { accountId: pick("accountId"), classId: pick("classId"), taxCodeId: pick("taxCodeId") };
+}
+
+// What the Financial Controller submits at approval: coding per requisition item.
+const qbId = z.string().trim().min(1).max(50).nullable();
+export const itemCodingSchema = z.array(z.object({
+  itemId: z.number().int().positive(),
+  qbAccountId: qbId,
+  qbClassId: qbId,
+  qbTaxCodeId: qbId,
+})).max(500);
+
+// ===== Keeping coding through item edits =====
+// Editing a requisition/PO deletes and re-inserts its items, so the new rows have to
+// pick up the coding the old ones carried.
+export interface ItemCodingFields {
+  qbAccountId?: string | null;
+  qbClassId?: string | null;
+  qbTaxCodeId?: string | null;
+}
+type CodableItem = { description: string; unit: string } & ItemCodingFields;
+
+const hasCoding = (i: ItemCodingFields) => !!(i.qbAccountId || i.qbClassId || i.qbTaxCodeId);
+const withCodingOf = <N extends ItemCodingFields>(next: N, from: ItemCodingFields): N => ({
+  ...next,
+  qbAccountId: from.qbAccountId ?? null,
+  qbClassId: from.qbClassId ?? null,
+  qbTaxCodeId: from.qbTaxCodeId ?? null,
+});
+
+// A line takes the coding of the old line with the same description and unit. If a
+// description was edited and the number of lines is unchanged, it falls back to the same
+// position. Never guesses by position when lines were added or removed, and never
+// overwrites coding that was submitted with the new line.
+export function carryOverCoding<N extends CodableItem>(previous: CodableItem[], next: N[]): N[] {
+  const claimed = new Set<number>();
+  const result = [...next];
+
+  next.forEach((item, i) => {
+    if (hasCoding(item)) return;
+    const at = previous.findIndex((p, j) => !claimed.has(j) && hasCoding(p) && p.description === item.description && p.unit === item.unit);
+    if (at >= 0) {
+      claimed.add(at);
+      result[i] = withCodingOf(item, previous[at]);
+    }
+  });
+
+  if (previous.length === next.length) {
+    next.forEach((item, i) => {
+      if (hasCoding(result[i]) || claimed.has(i) || !hasCoding(previous[i])) return;
+      claimed.add(i);
+      result[i] = withCodingOf(item, previous[i]);
+    });
+  }
+  return result;
+}
+
+// Of the QuickBooks POs found under a PO number, the one that is really this PO: same
+// number AND same vendor. The number alone isn't enough (QuickBooks shortens long numbers,
+// and another supplier's PO may share one).
+export function pickAdoptablePo(found: { Id: string; VendorRef?: { value?: string } }[], vendorId: string): string | null {
+  return found.find((po) => po.VendorRef?.value === vendorId)?.Id ?? null;
 }
 
 // Pulls the account/class/VAT coding out of QuickBooks Bill, Purchase and PurchaseOrder
