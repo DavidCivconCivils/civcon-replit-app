@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import type { RequisitionItem } from "@shared/schema";
 
@@ -78,6 +79,31 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
       <p className="text-xs text-muted-foreground">
         Couldn't load QuickBooks codes. You can still approve; Finance will code this order in QuickBooks.
       </p>
+    );
+  }
+
+  // Show a loading state until the lists and the suggestion have all arrived and been applied,
+  // so Account/Class/VAT don't pop in one by one.
+  const loadingCoding = accounts.isLoading || classes.isLoading || taxCodes.isLoading
+    || !suggestionSettled || Object.keys(coding).length === 0;
+  if (loadingCoding) {
+    return (
+      <div className="grid gap-3" data-testid="qb-item-coding-loading" aria-busy="true">
+        <div>
+          <Label>QuickBooks coding</Label>
+          <p className="text-xs text-muted-foreground">Loading accounts, classes and VAT codes from QuickBooks…</p>
+        </div>
+        {items.map((item) => (
+          <div key={item.id} className="rounded-md border border-border p-3 grid gap-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-9 w-full" />
+            <div className="grid grid-cols-2 gap-2">
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-full" />
+            </div>
+          </div>
+        ))}
+      </div>
     );
   }
 
