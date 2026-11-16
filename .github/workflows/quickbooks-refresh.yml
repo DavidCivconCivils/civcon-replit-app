@@ -1,10 +1,10 @@
 name: QuickBooks token refresh
 
-# Keeps the QuickBooks connection alive by calling the app's cron endpoint daily.
+# Keeps the QuickBooks connection alive by calling the app's cron endpoint every 45 minutes (access tokens last 1 hour).
 # Each refresh renews the 100-day refresh-token window.
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '*/45 * * * *'
   workflow_dispatch:
 
 jobs:
