@@ -14,7 +14,7 @@ import { checkAndSendSubcontractorExpiryReminders } from "../subcontractorRemind
 import { ensureQuickBooksTokenFresh } from "../quickbooks";
 import { getAllUserCompanyIds, setUserCompanies, listActiveCompanySummaries } from "../companies";
 import { currentCompanyId, maybeCompanyId, runWithCompany } from "../companyContext";
-import { passwordSchema, userWriteSchema, DEPLOY_ID } from "./shared";
+import { passwordSchema, userWriteSchema } from "./shared";
 import { can } from "../permissions";
 import { isDeveloper, hasFullAccess } from "@shared/permissions";
 
@@ -25,9 +25,6 @@ function touchesDeveloper(actor: { role?: string | null }, ...roles: (string | n
 }
 
 export function registerAdminRoutes(app: Express) {
-  app.get('/api/version', (_req, res) => {
-    res.json({ deployId: DEPLOY_ID });
-  });
   // Internal cron endpoints — replace in-process daily schedulers so the web
   // container can actually idle out on Replit Autoscale. Trigger these from
   // a free external cron (cron-job.org / GitHub Actions / Replit Scheduled
@@ -60,6 +57,18 @@ export function registerAdminRoutes(app: Express) {
     }
     return results;
   }
+  // Outstanding-work digest, overdue reminders and the Monday summary (each once a day at most).
+  app.post('/api/internal/cron/outstanding', async (req, res) => {
+    if (!requireCronSecret(req, res)) return;
+    try {
+      const { runOutstandingJobs } = await import('../outstandingJobs');
+      await runOutstandingJobs();
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('[cron] outstanding jobs failed:', err);
+      res.status(500).json({ ok: false });
+    }
+  });
   app.post('/api/internal/cron/compliance-reminders', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {

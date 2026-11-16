@@ -32,9 +32,13 @@ import { registerFleetRoutes } from "./routes/fleet";
 import { registerComplianceRoutes } from "./routes/compliance";
 import { registerLegalRoutes } from "./routes/legal";
 import { registerQuickBooksRoutes } from "./routes/quickbooks";
+import { registerQuickBooksListRoutes } from "./routes/quickbooksLists";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerIssueRoutes } from "./routes/issues";
 import { registerCompanyLogoRoutes } from "./companyLogo";
+import { registerAppUpdateRoutes } from "./appUpdates";
+import { registerOutstandingRoutes, invalidateOutstanding } from "./outstanding";
+import { getBuildInfo } from "./buildInfo";
 
 export async function registerRoutes(app: Express): Promise<Server> {
 
@@ -50,6 +54,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Company selection, switching and admin management
   registerCompanyRoutes(app, isAuthenticated);
   registerCompanyLogoRoutes(app, isAuthenticated);
+  registerAppUpdateRoutes(app, isAuthenticated);
+  registerOutstandingRoutes(app, isAuthenticated);
   registerRequisitionStatusRoutes(app);
   registerRequisitionDocumentsRoutes(app);
   registerPurchaseOrderEmailsRoutes(app);
@@ -74,6 +80,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerSettingsRoutes(app);
   registerIssueRoutes(app);
   registerQuickBooksRoutes(app);
+  registerQuickBooksListRoutes(app);
 
   const httpServer = createServer(app);
 
@@ -119,7 +126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (ws as any).companyId = companyId;
         clients.add(ws);
         if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID }));
+          ws.send(JSON.stringify({ type: 'server_hello', deployId: DEPLOY_ID, buildId: getBuildInfo().buildId }));
         }
       } catch (error) {
         console.error('WebSocket authentication failed:', error);
@@ -141,6 +148,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // outside any company are dropped rather than sent to everyone; a notification
   // only goes to the user it is for.
   const broadcast = (data: any) => {
+    // A requisition or PO moved: outstanding counts are out of date.
+    if (typeof data?.type === 'string' && /^(requisition|purchase_order)_/.test(data.type)) invalidateOutstanding();
     const companyId = maybeCompanyId();
     if (companyId === undefined) return;
     const targetUserId = data?.type === 'notification_created' ? data?.data?.userId : undefined;
@@ -155,6 +164,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Store broadcast function globally for use in other modules
   (global as any).broadcast = broadcast;
+  // App-wide messages (e.g. a forced update) go to every signed-in tab, whatever its company.
+  (global as any).broadcastAll = (data: any) => {
+    const message = JSON.stringify(data);
+    clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) client.send(message);
+    });
+  };
   
   // Global error handler (should be last middleware)
   app.use(ErrorLogger.errorMiddleware());

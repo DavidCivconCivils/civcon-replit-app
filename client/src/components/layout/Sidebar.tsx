@@ -31,6 +31,8 @@ import {
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
 import CompanySwitcher from "./CompanySwitcher";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useOutstanding } from "@/hooks/useOutstanding";
+import { ListChecks } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 import { getRoleDisplay } from "@/components/users/UserRoleBadge";
 
@@ -60,6 +62,8 @@ export default function Sidebar({ isOpen }: SidebarProps) {
   const [location] = useLocation();
   const { user, logoutMutation } = useAuth();
   const { can, canAny } = usePermissions();
+  const outstanding = useOutstanding();
+  const myWorkTotal = outstanding.companies.reduce((n, c) => n + c.total, 0);
   const canViewTracking = can("email_tracking.view");
   const canViewUsers = can("users.view");
   const canOpenSettings = canAny("company_settings.manage", "companies.manage", "quickbooks.view", "permissions.manage", "report_settings.manage");
@@ -127,6 +131,9 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   {can("dashboard.view") && (
                     <NavLink href="/dashboard" icon={<LayoutDashboard className="icon-responsive-sm" />} text="Dashboard" active={isActive("/dashboard")} />
                   )}
+                  {outstanding.stages.length > 0 && (
+                    <NavLink href="/my-work" icon={<ListChecks className="icon-responsive-sm" />} text="My work" active={isActive("/my-work")} count={myWorkTotal} />
+                  )}
                   {can("projects.view") && (
                     <NavLink href="/projects" icon={<Building className="icon-responsive-sm" />} text="Projects" active={isActive("/projects")} />
                   )}
@@ -137,13 +144,13 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                     <NavLink href="/catalog" icon={<Package className="icon-responsive-sm" />} text="Catalog" active={isActive("/catalog")} />
                   )}
                   {canAny("requisitions.view_own", "requisitions.view_all") && (
-                    <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={isActive("/requisitions")} />
+                    <NavLink href="/requisitions" icon={<ScrollText className="icon-responsive-sm" />} text="Requisitions" active={isActive("/requisitions")} count={outstanding.countHere("contracts")} elsewhere={outstanding.countElsewhere("contracts")} />
                   )}
                   {can("requisitions.approve_financial") && (
-                    <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={isActive("/awaiting-fc")} />
+                    <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={isActive("/awaiting-fc")} count={outstanding.countHere("fc")} elsewhere={outstanding.countElsewhere("fc")} />
                   )}
                   {canAny("purchase_orders.view", "purchase_orders.email") && (
-                    <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={isActive("/orders")} />
+                    <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={isActive("/orders")} count={outstanding.countHere("raise_po") + outstanding.countHere("issue_po")} elsewhere={outstanding.countElsewhere("raise_po") + outstanding.countElsewhere("issue_po")} />
                   )}
                   {can("emergency.create") && (
                     <NavButtonLink
@@ -279,9 +286,13 @@ interface NavLinkProps {
   icon: React.ReactNode;
   text: string;
   active: boolean;
+  /** Items waiting for the user here. */
+  count?: number;
+  /** Items at the same stage waiting in the user's other companies. */
+  elsewhere?: number;
 }
 
-function NavLink({ href, icon, text, active }: NavLinkProps) {
+function NavLink({ href, icon, text, active, count = 0, elsewhere = 0 }: NavLinkProps) {
   return (
     <Link href={href} aria-current={active ? "page" : undefined}>
       <div className={cn(
@@ -297,6 +308,20 @@ function NavLink({ href, icon, text, active }: NavLinkProps) {
           {icon}
         </span>
         <span className="truncate">{text}</span>
+        {(count > 0 || elsewhere > 0) && (
+          <span className="ml-auto flex flex-shrink-0 items-center gap-1 pl-2">
+            {count > 0 && (
+              <span className="rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold leading-none text-white" title={`${count} waiting for you here`}>
+                {count}
+              </span>
+            )}
+            {elsewhere > 0 && (
+              <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-sidebar-foreground" title={`${elsewhere} more waiting in your other companies`}>
+                +{elsewhere}
+              </span>
+            )}
+          </span>
+        )}
       </div>
     </Link>
   );

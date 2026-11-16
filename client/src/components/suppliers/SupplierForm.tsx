@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Combobox } from "@/components/ui/combobox";
+import { usePermissions } from "@/hooks/usePermissions";
 import { X, Plus } from "lucide-react";
 
 const DEFAULT_CATEGORIES = [
@@ -69,6 +71,16 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
     refetchOnWindowFocus: 'always',
   });
 
+  // QuickBooks vendors for the link picker. 409 when not connected, so no retries and the
+  // field simply doesn't appear.
+  const { can } = usePermissions();
+  const { data: qbVendors } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ["/api/quickbooks/vendors"],
+    enabled: isOpen && can("quickbooks.view"),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const existingCategories = allSuppliers
     ?.flatMap(s => s.categories || [])
     .filter((cat, index, self) => self.indexOf(cat) === index) || [];
@@ -84,6 +96,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
       phone: supplier?.phone || "",
       contactPerson: supplier?.contactPerson || "",
       accountNumber: supplier?.accountNumber || "",
+      qbVendorId: supplier?.qbVendorId ?? null,
       categories: supplier?.categories || [],
     },
   });
@@ -97,6 +110,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
         phone: supplier.phone || "",
         contactPerson: supplier.contactPerson || "",
         accountNumber: supplier.accountNumber || "",
+        qbVendorId: supplier.qbVendorId ?? null,
         categories: supplier.categories || [],
       });
     } else if (isOpen && !supplier) {
@@ -107,6 +121,7 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
         phone: "",
         contactPerson: "",
         accountNumber: "",
+        qbVendorId: null,
         categories: [],
       });
     }
@@ -310,7 +325,33 @@ export default function SupplierForm({ supplier, isOpen, onClose }: SupplierForm
                 </FormItem>
               )}
             />
-            
+            {/* Only when QuickBooks is connected and its vendors could be loaded */}
+            {qbVendors && (
+              <FormField
+                control={form.control}
+                name="qbVendorId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>QuickBooks supplier</FormLabel>
+                    <FormControl>
+                      <Combobox
+                        options={qbVendors.map((v) => ({ value: v.id, label: v.name }))}
+                        value={field.value || ""}
+                        onChange={(value) => field.onChange(value || null)}
+                        width="w-full"
+                        placeholder="Select the matching QuickBooks supplier"
+                        emptyText="No matching QuickBooks supplier"
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Needed to send this supplier's purchase orders to QuickBooks.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             <FormField
               control={form.control}
               name="categories"

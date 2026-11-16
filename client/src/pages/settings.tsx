@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import RolesPermissions from "@/components/settings/RolesPermissions";
 import ReportEmails from "@/components/settings/ReportEmails";
+import QuickBooksSupplierLinks from "@/components/settings/QuickBooksSupplierLinks";
 import CompanyManager from "@/components/admin/CompanyManager";
 import { useCompanies } from "@/hooks/useCompanies";
 import { useToast } from "@/hooks/use-toast";
@@ -144,7 +145,7 @@ export default function Settings() {
                 )}
               </CardTitle>
               <CardDescription>
-                Link your QuickBooks Online company to sync procurement data.
+                Link your QuickBooks Online company. Issued purchase orders are sent to it automatically.
               </CardDescription>
             </div>
           </div>
@@ -179,7 +180,7 @@ export default function Settings() {
             </dl>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No QuickBooks company is linked yet. Connect one to enable accounting sync.
+              No QuickBooks company is linked yet. Connect one to send purchase orders to it automatically.
             </p>
           )}
 
@@ -189,6 +190,7 @@ export default function Settings() {
                 <Link2 className="h-4 w-4 mr-2" />
                 {status?.connected ? "Reconnect QuickBooks" : "Connect QuickBooks"}
               </Button>
+              {status?.connected && <QuickBooksSupplierLinks />}
               {status?.connected && (
                 <Button
                   variant="outline"

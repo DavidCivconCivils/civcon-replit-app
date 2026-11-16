@@ -21,6 +21,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Requisition } from "@shared/schema";
 import { ApprovalStepper } from "@/components/ui/approval-stepper";
 import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers";
+import ItemCodingTable, { type ItemCoding } from "./ItemCodingTable";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -37,6 +38,7 @@ export default function RequisitionApprovalDialog({
 }: RequisitionApprovalDialogProps) {
   const [poNumber, setPoNumber] = useState("");
   const [financialControllerNote, setFinancialControllerNote] = useState("");
+  const [itemCoding, setItemCoding] = useState<ItemCoding[]>([]);
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const { toast } = useToast();
@@ -104,7 +106,7 @@ export default function RequisitionApprovalDialog({
         return { purchaseOrder: await response.json(), raisedPo: true, sentToSupplier: sendToSupplier === true };
       }
 
-      const requestBody: Record<string, string> = {};
+      const requestBody: Record<string, unknown> = {};
 
       if (stage === 'contracts') {
         requestBody.status = 'contracts_approved';
@@ -114,6 +116,7 @@ export default function RequisitionApprovalDialog({
         }
         requestBody.status = 'financial_controller_approved';
         requestBody.financialControllerNote = financialControllerNote.trim();
+        if (itemCoding.length > 0) requestBody.itemCoding = itemCoding;
       } else {
         throw new Error('You cannot approve this requisition at its current stage');
       }
@@ -247,6 +250,7 @@ export default function RequisitionApprovalDialog({
   const handleClose = () => {
     setPoNumber("");
     setFinancialControllerNote("");
+    setItemCoding([]);
     setRejectionReason("");
     setShowRejectionForm(false);
     onClose();
@@ -336,6 +340,14 @@ export default function RequisitionApprovalDialog({
                 />
                 <p className="text-xs text-muted-foreground">This note is required. It is sent to Finance, who reads it before raising the PO.</p>
               </div>
+            )}
+            {stage === 'financial_controller' && requisitionId !== null && (
+              <ItemCodingTable
+                requisitionId={requisitionId}
+                supplierId={requisition?.supplierId ?? null}
+                disabled={isLoading}
+                onChange={setItemCoding}
+              />
             )}
             {stage === 'final' && (
               <div className="grid gap-2">

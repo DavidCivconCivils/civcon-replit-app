@@ -7,6 +7,7 @@ import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { companyRequisitionIds, NotInCompanyError, likePattern, numberPrefix } from "./common";
 import { ProjectStorage } from "./projects";
+import { carryOverCoding } from "../quickbooksCoding";
 
 export class RequisitionStorage extends ProjectStorage {
   async getRequisitionsPaginated(options: {
@@ -251,8 +252,12 @@ export class RequisitionStorage extends ProjectStorage {
   // Replaces a requisition's items and recomputes its total, atomically.
   async replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void> {
     await inTransaction(async () => {
+      // Items are deleted and re-inserted (new ids), so the Financial Controller's QuickBooks
+      // coding is carried over to the matching new lines.
+      const carried = carryOverCoding(await this.getRequisitionItems(requisitionId), items);
+
       await this.deleteRequisitionItems(requisitionId);
-      if (items.length > 0) await this.createRequisitionItems(requisitionId, items);
+      if (carried.length > 0) await this.createRequisitionItems(requisitionId, carried);
     });
   }
 

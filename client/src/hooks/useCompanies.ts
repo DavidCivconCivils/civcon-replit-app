@@ -25,16 +25,20 @@ export function useCompanies() {
   }, [query.data?.activeCompanyId]);
 
   const switchMutation = useMutation({
-    mutationFn: async (companyId: number) => {
+    mutationFn: async (target: number | { companyId: number; path: string }) => {
+      const companyId = typeof target === "number" ? target : target.companyId;
       const res = await apiRequest("POST", "/api/companies/switch", { companyId });
       return res.json();
     },
-    onSuccess: (_data, companyId) => {
+    onSuccess: (_data, target) => {
+      const companyId = typeof target === "number" ? target : target.companyId;
+      // Only paths inside the app (e.g. /awaiting-fc), never another site.
+      const path = typeof target === "number" || !target.path.startsWith("/") || target.path.startsWith("//") ? "/dashboard" : target.path;
       rememberLastCompany(user?.email, companyId);
       // Every cached list belongs to the old company: drop it all and reload,
       // which also reconnects the live-update socket for the new company.
       queryClient.clear();
-      window.location.assign("/dashboard");
+      window.location.assign(path);
     },
   });
 
@@ -43,7 +47,10 @@ export function useCompanies() {
     activeCompanyId: query.data?.activeCompanyId ?? null,
     activeCompany: query.data?.activeCompany ?? null,
     isLoading: query.isLoading,
-    switchCompany: switchMutation.mutate,
+    switchCompany: (companyId: number, options?: Parameters<typeof switchMutation.mutate>[1]) => switchMutation.mutate(companyId, options),
+    /** Switch company (if needed) and open a page there. */
+    openInCompany: (companyId: number, path: string, options?: Parameters<typeof switchMutation.mutate>[1]) =>
+      switchMutation.mutate({ companyId, path }, options),
     isSwitching: switchMutation.isPending,
     switchError: switchMutation.error,
   };

@@ -45,11 +45,13 @@ function invalidateForMessage(queryClient: QueryClient, message: WebSocketMessag
     case 'requisition_updated':
     case 'requisition_created':
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/outstanding'] });
       break;
 
     case 'purchase_order_updated':
     case 'purchase_order_created':
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/outstanding'] });
       break;
 
     case 'EMERGENCY_PO_CREATED':

@@ -7,7 +7,7 @@
     "clean:jsx": "node scripts/clean-jsx.mjs",
     "predev": "node scripts/clean-jsx.mjs",
     "dev": "NODE_ENV=development tsx server/index.ts",
-    "prebuild": "node scripts/clean-jsx.mjs",
+    "prebuild": "node scripts/clean-jsx.mjs && node scripts/build-info.mjs",
     "build": "vite build && esbuild server/index.ts --platform=node --packages=external --bundle --format=esm --outdir=dist",
     "start": "NODE_ENV=production node dist/index.js",
     "check": "tsc",

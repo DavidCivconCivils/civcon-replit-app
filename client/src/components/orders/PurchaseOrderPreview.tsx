@@ -5,6 +5,7 @@ import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 import { CompanyLogo } from "@/components/layout/CompanyLogo";
+import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
 
 interface PurchaseOrderPreviewProps {
   data: PurchaseOrder & {
@@ -46,6 +47,10 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         </div>
       </div>
       
+      <div className="no-print mb-4">
+        <QuickBooksSyncBadge order={data} detailed />
+      </div>
+
       {/* Financial Controller allocation note — shown prominently so Finance keys it into
           QuickBooks against the correct code before issuing. */}
       {(data.financialControllerNote || requisition?.financialControllerNote) && (

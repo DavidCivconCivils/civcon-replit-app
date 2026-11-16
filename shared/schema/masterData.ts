@@ -20,6 +20,7 @@ export const projects = pgTable("projects", {
   siteContactName: varchar("site_contact_name", { length: 255 }), // Site contact person name
   siteContactPhone: varchar("site_contact_phone", { length: 50 }), // Site contact phone number
   qbprojref: varchar("qbprojref", { length: 100 }), // QuickBooks Project Reference for export
+  qbCustomerId: varchar("qb_customer_id", { length: 50 }), // QuickBooks Customer/Project Id, sent on PO lines
   userId: varchar("user_id").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -68,6 +69,7 @@ export const suppliers = pgTable("suppliers", {
   phone: varchar("phone", { length: 50 }),
   contactPerson: varchar("contact_person", { length: 255 }),
   accountNumber: varchar("account_number", { length: 100 }), // Our account number with this supplier
+  qbVendorId: varchar("qb_vendor_id", { length: 50 }), // Linked QuickBooks vendor, needed to send POs
   categories: text("categories").array(), // Supplier capabilities/categories like Materials, PPE, Waste Mgmt
   status: varchar("status", { length: 20 }).default("active").notNull(), // active, inactive, pending
   userId: varchar("user_id").references(() => users.id),

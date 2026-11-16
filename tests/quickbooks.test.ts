@@ -1,0 +1,224 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tallyCoding, extractQbLines, matchVendors, normaliseName, carryOverCoding, pickAdoptablePo, itemCodingSchema } from "../server/quickbooksCoding";
+import { buildQuickBooksPurchaseOrder, qbDocNumber, type PoBuildInput } from "../server/quickbooksPoBuilder";
+import { isGrantedByDefault } from "../shared/permissions";
+
+// ===== Coding suggestions =====
+test("tallyCoding picks the most frequent value per field", () => {
+  const result = tallyCoding([], [
+    { accountId: "10", classId: "1", taxCodeId: "S" },
+    { accountId: "20", classId: "1", taxCodeId: "S" },
+    { accountId: "20", classId: "2", taxCodeId: "Z" },
+    { accountId: "20", classId: "1", taxCodeId: "S" },
+  ]);
+  assert.deepEqual(result, { accountId: "20", classId: "1", taxCodeId: "S" });
+});
+
+test("tallyCoding prefers the portal's own history and falls back to QuickBooks per field", () => {
+  const result = tallyCoding(
+    [{ accountId: "5", classId: null, taxCodeId: null }],
+    [{ accountId: "20", classId: "1", taxCodeId: "S" }],
+  );
+  assert.deepEqual(result, { accountId: "5", classId: "1", taxCodeId: "S" });
+});
+
+test("tallyCoding returns nulls when there is no history, and the first-seen value wins a tie", () => {
+  assert.deepEqual(tallyCoding([], []), { accountId: null, classId: null, taxCodeId: null });
+  assert.equal(tallyCoding([{ accountId: "newest" }, { accountId: "older" }], []).accountId, "newest");
+});
+
+test("extractQbLines reads expense-line coding and ignores other line types", () => {
+  const lines = extractQbLines([
+    { Line: [
+      { DetailType: "AccountBasedExpenseLineDetail", AccountBasedExpenseLineDetail: { AccountRef: { value: "7" }, ClassRef: { value: "2" }, TaxCodeRef: { value: "S" } } },
+      { DetailType: "SubTotalLineDetail" },
+    ] },
+    { Line: [{ AccountBasedExpenseLineDetail: { AccountRef: { value: "9" } } }] },
+    {},
+  ]);
+  assert.deepEqual(lines, [
+    { accountId: "7", classId: "2", taxCodeId: "S" },
+    { accountId: "9", classId: null, taxCodeId: null },
+  ]);
+});
+
+// ===== Vendor matching =====
+test("normaliseName ignores case, punctuation and company suffixes", () => {
+  assert.equal(normaliseName("Travis Perkins Ltd."), normaliseName("TRAVIS PERKINS LIMITED"));
+  assert.equal(normaliseName("Smith & Sons (UK) Ltd"), normaliseName("smith and sons"));
+});
+
+test("matchVendors links a single clear name match and skips already-linked suppliers", () => {
+  const { confident, review } = matchVendors(
+    [
+      { id: 1, name: "Travis Perkins Ltd" },
+      { id: 2, name: "Already Linked", qbVendorId: "99" },
+    ],
+    [{ id: "50", name: "TRAVIS PERKINS" }, { id: "99", name: "Already Linked" }],
+  );
+  assert.deepEqual(confident, [{ supplierId: 1, vendorId: "50" }]);
+  assert.deepEqual(review, []);
+});
+
+test("matchVendors falls back to email when the name differs", () => {
+  const { confident } = matchVendors(
+    [{ id: 1, name: "Aggregates Direct", email: "Accounts@Agg.example" }],
+    [{ id: "7", name: "AD Holdings", email: "accounts@agg.example" }],
+  );
+  assert.deepEqual(confident, [{ supplierId: 1, vendorId: "7" }]);
+});
+
+test("matchVendors sends ambiguous, partial and missing matches to review", () => {
+  const { confident, review } = matchVendors(
+    [
+      { id: 1, name: "Acme" },
+      { id: 2, name: "Acme Plant Hire" },
+      { id: 3, name: "Nothing Like It" },
+    ],
+    [
+      { id: "1", name: "Acme" },
+      { id: "2", name: "ACME Ltd" },
+      { id: "3", name: "Acme Plant Hire Services" },
+    ],
+  );
+  assert.deepEqual(confident, []);
+  assert.deepEqual(review.map((r) => r.supplierId), [1, 2, 3]);
+  assert.equal(review[0].candidates.length, 2); // two vendors normalise to "acme"
+  // Partial matches are only suggestions for a person to choose from, so overlap is fine.
+  assert.ok(review[1].candidates.some((v) => v.id === "3"));
+  assert.equal(review[2].candidates.length, 0);
+});
+
+test("matchVendors never auto-links two suppliers to the same vendor", () => {
+  const { confident, review } = matchVendors(
+    [{ id: 1, name: "Acme Ltd" }, { id: 2, name: "ACME Limited" }],
+    [{ id: "5", name: "Acme" }],
+  );
+  assert.deepEqual(confident, []);
+  assert.equal(review.length, 2);
+});
+
+// ===== PO payload =====
+const baseInput = (): PoBuildInput => ({
+  po: { poNumber: "PO-0001", issueDate: "2026-11-16", financialControllerNote: "Allocate to groundworks" },
+  items: [
+    { description: "Type 1 stone", quantity: "10.000", unit: "tonne", unitPrice: "25.50", totalPrice: "255.00", qbAccountId: "70", qbClassId: "3", qbTaxCodeId: "S" },
+    { description: "Delivery", quantity: "1", unit: "each", unitPrice: "40.00", totalPrice: "40.00", qbAccountId: "71", qbClassId: null, qbTaxCodeId: null },
+  ],
+  supplier: { name: "Travis Perkins", qbVendorId: "50" },
+  project: { name: "Site 42", qbCustomerId: "88" },
+  deliveryAddress: "1 High Street, Leeds, LS1 1AA",
+});
+
+test("buildQuickBooksPurchaseOrder maps vendor, project and per-line coding", () => {
+  const { payload, missing } = buildQuickBooksPurchaseOrder(baseInput());
+  assert.deepEqual(missing, []);
+  const p = payload as any;
+  assert.deepEqual(p.VendorRef, { value: "50" });
+  assert.equal(p.DocNumber, "PO-0001");
+  assert.equal(p.TxnDate, "2026-11-16");
+  assert.equal(p.GlobalTaxCalculation, "TaxExcluded");
+  assert.equal(p.PrivateNote, "Allocate to groundworks");
+  assert.equal(p.Memo, undefined); // the internal note is not vendor-facing
+  assert.deepEqual(p.ShipAddr, { Line1: "1 High Street", Line2: "Leeds", Line3: "LS1 1AA" });
+
+  const [first, second] = p.Line;
+  assert.equal(first.Amount, 255);
+  assert.match(first.Description, /Type 1 stone \(10 tonne @ 25\.50\)/);
+  assert.deepEqual(first.AccountBasedExpenseLineDetail, {
+    AccountRef: { value: "70" },
+    CustomerRef: { value: "88" },
+    ClassRef: { value: "3" },
+    TaxCodeRef: { value: "S" },
+  });
+  // Class and VAT are omitted when not set, not sent as empty references.
+  assert.deepEqual(Object.keys(second.AccountBasedExpenseLineDetail).sort(), ["AccountRef", "CustomerRef"]);
+});
+
+test("buildQuickBooksPurchaseOrder reports what is missing instead of building", () => {
+  const input = baseInput();
+  input.supplier = { name: "Travis Perkins", qbVendorId: null };
+  input.project = { name: "Site 42", qbCustomerId: null };
+  input.items[1].qbAccountId = null;
+  const { payload, missing } = buildQuickBooksPurchaseOrder(input);
+  assert.equal(payload, null);
+  assert.equal(missing.length, 3);
+  assert.match(missing[0], /Travis Perkins.*not linked to a QuickBooks vendor/);
+  assert.match(missing[1], /Site 42.*not linked to a QuickBooks project/);
+  assert.match(missing[2], /1 line has no expense account/);
+});
+
+test("qbDocNumber truncates to QuickBooks' 21-character limit", () => {
+  assert.equal(qbDocNumber("PO-1"), "PO-1");
+  assert.equal(qbDocNumber("X".repeat(30)).length, 21);
+});
+
+// ===== Permissions =====
+test("quickbooks.push is held by the finance side, not requesters", () => {
+  for (const role of ["admin", "finance", "financial_controller"]) {
+    assert.equal(isGrantedByDefault(role, "quickbooks.push"), true, role);
+  }
+  assert.equal(isGrantedByDefault("requester", "quickbooks.push"), false);
+});
+
+// ===== Carrying coding through item edits (items are deleted and re-inserted) =====
+const coded = (description: string, unit: string, account: string | null) =>
+  ({ description, unit, qbAccountId: account, qbClassId: null, qbTaxCodeId: null });
+
+test("carryOverCoding matches lines by description and unit, in any order", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10"), coded("Delivery", "each", "20")],
+    [coded("Delivery", "each", null), coded("Stone", "tonne", null), coded("New item", "each", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["20", "10", null]);
+});
+
+test("carryOverCoding never overwrites coding that was submitted, or claims one old line twice", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10")],
+    [coded("Stone", "tonne", "99"), coded("Stone", "tonne", null), coded("Stone", "tonne", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["99", "10", null]);
+});
+
+test("carryOverCoding keeps coding by position when a description is edited and the line count is unchanged", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10"), coded("Delivery", "each", "20")],
+    [coded("Type 1 stone", "tonne", null), coded("Delivery", "each", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), ["10", "20"]);
+});
+
+test("carryOverCoding does not guess by position when lines were added or removed", () => {
+  const out = carryOverCoding(
+    [coded("Stone", "tonne", "10")],
+    [coded("Sand", "tonne", null), coded("Gravel", "tonne", null)],
+  );
+  assert.deepEqual(out.map((i) => i.qbAccountId), [null, null]);
+});
+
+// ===== Not duplicating a PO that already exists in QuickBooks =====
+test("pickAdoptablePo only adopts a PO with the same number AND the same vendor", () => {
+  const found = [{ Id: "5", VendorRef: { value: "50" } }, { Id: "6", VendorRef: { value: "77" } }];
+  assert.equal(pickAdoptablePo(found, "77"), "6");
+  assert.equal(pickAdoptablePo(found, "999"), null); // same number, different supplier: not ours
+  assert.equal(pickAdoptablePo([], "50"), null);
+  assert.equal(pickAdoptablePo([{ Id: "7" }], "50"), null);
+});
+
+// ===== Payload edge cases =====
+test("buildQuickBooksPurchaseOrder omits ShipAddr entirely when there is no delivery address", () => {
+  const input = baseInput();
+  input.deliveryAddress = null;
+  const p = buildQuickBooksPurchaseOrder(input).payload as any;
+  assert.equal("ShipAddr" in p, false);
+});
+
+// ===== FC coding input =====
+test("itemCodingSchema accepts ids or nulls and rejects blank ids and bad item ids", () => {
+  const ok = [{ itemId: 3, qbAccountId: "70", qbClassId: null, qbTaxCodeId: "S" }];
+  assert.equal(itemCodingSchema.safeParse(ok).success, true);
+  assert.equal(itemCodingSchema.safeParse([{ ...ok[0], qbAccountId: "  " }]).success, false);
+  assert.equal(itemCodingSchema.safeParse([{ ...ok[0], itemId: 0 }]).success, false);
+});

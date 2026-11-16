@@ -5,7 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWebSocket } from "@/hooks/useWebSocket";
-import { useDeploymentReload } from "@/hooks/useDeploymentReload";
+import { UpdateNotice } from "@/components/layout/UpdateNotice";
 import { clientErrorLogger } from "@/lib/errorLogger";
 
 import Login from "@/pages/login";
@@ -20,6 +20,7 @@ import { ShieldAlert } from "lucide-react";
 
 // Pages load on first visit, so the initial download stays small.
 const Dashboard = React.lazy(() => import("@/pages/dashboard"));
+const MyWork = React.lazy(() => import("@/pages/my-work"));
 const Projects = React.lazy(() => import("@/pages/projects"));
 const Suppliers = React.lazy(() => import("@/pages/suppliers"));
 const SupplierItems = React.lazy(() => import("@/pages/supplier-items"));
@@ -85,6 +86,12 @@ function Router() {
       <Route path="/dashboard">
         <MainLayout>
           <ProtectedRoute component={Dashboard} requires={["dashboard.view"]} />
+        </MainLayout>
+      </Route>
+
+      <Route path="/my-work">
+        <MainLayout>
+          <ProtectedRoute component={MyWork} />
         </MainLayout>
       </Route>
 
@@ -214,6 +221,7 @@ function App() {
         <SessionTimeoutWrapper>
           <TooltipProvider>
             <WebSocketProvider />
+            <UpdateNotice />
             <Toaster />
             <Router />
           </TooltipProvider>
@@ -227,7 +235,6 @@ function App() {
 function WebSocketProvider() {
   const { isAuthenticated } = useAuth();
   useWebSocket(isAuthenticated);
-  useDeploymentReload();
 
   // Initialize error logger
   React.useEffect(() => {

@@ -37,7 +37,12 @@ export default function Orders() {
   const canSendEmails = can('purchase_orders.email');
   const canDeletePurchaseOrders = can('purchase_orders.delete');
   const canTagWorksType = can('requisitions.tag_works_type');
-  const [activeTab, setActiveTab] = useState(() => (canCreatePurchaseOrders ? "ready-for-po" : "orders"));
+  // ?tab= picks the tab (links from "Waiting for you" and My work); otherwise the usual default.
+  const [activeTab, setActiveTab] = useState(() => {
+    const tab = new URLSearchParams(search).get("tab");
+    if (tab === "orders" || tab === "ready-for-po" || tab === "pending-po") return tab;
+    return canCreatePurchaseOrders ? "ready-for-po" : "orders";
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<PurchaseOrderFilterValues>(EMPTY_PO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);

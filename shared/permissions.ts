@@ -165,6 +165,7 @@ export const PERMISSIONS: PermissionDef[] = [
   // Finance & integrations
   { key: "quickbooks.view", module: "Finance & integrations", label: "View QuickBooks status", description: "See whether QuickBooks is connected and list its customers.", defaults: FINANCE_SIDE },
   { key: "quickbooks.manage", module: "Finance & integrations", label: "Connect / disconnect QuickBooks", description: "Link or unlink the QuickBooks company.", defaults: ["admin"], adminOnly: true },
+  { key: "quickbooks.push", module: "Finance & integrations", label: "Send / retry POs to QuickBooks", description: "Send an issued purchase order to QuickBooks again if it failed or was not sent.", defaults: FINANCE_SIDE },
   { key: "company_settings.manage", module: "Finance & integrations", label: "Edit company details", description: "Change the company name, address and contact details printed on requisitions and POs.", defaults: FINANCE_SIDE },
 
   // Logs & email
@@ -180,6 +181,8 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "users.view", module: "Administration", label: "View users", description: "See the user list, sessions and who is online.", defaults: ["admin"], adminOnly: true },
   { key: "users.manage", module: "Administration", label: "Manage users", description: "Create, edit, delete users and force a sign-out.", defaults: ["admin"], adminOnly: true },
   { key: "companies.manage", module: "Administration", label: "Manage companies", description: "Add and edit companies and choose which users can access each one.", defaults: ["admin"], adminOnly: true },
+  { key: "outstanding.digest", module: "Dashboard & reports", label: "Daily 'waiting for you' email", description: "A weekday morning email listing requisitions and POs waiting for you in every company you work in (only sent when something is waiting).", defaults: ALL },
+  { key: "outstanding.weekly_summary", module: "Dashboard & reports", label: "Weekly outstanding summary", description: "A Monday email showing, for every company, what's waiting at each stage and the longest waits.", defaults: ["admin"] },
   { key: "issues.report", module: "Administration", label: "Report issues", description: "Use the Report issue button to email a problem to the developers.", defaults: ALL },
   { key: "changelog.view", module: "Administration", label: "View what's new", description: "See release notes that apply to you.", defaults: ALL },
   { key: "changelog.manage", module: "Administration", label: "Manage release notes", description: "Create release notes and email updates to users.", defaults: ["admin"] },

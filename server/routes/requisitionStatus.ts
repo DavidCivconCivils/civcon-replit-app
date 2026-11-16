@@ -12,6 +12,8 @@ import ErrorLogger from "../errorLogger";
 import { invalidateCache } from "../middleware/caching";
 import { companyName, companyProcurementEmail, loadDeliveryAddressRecord } from "./shared";
 import { logStatusChange } from "./requisitionStatusLog";
+import { saveItemCoding } from "../repositories/quickbooksSync";
+import { itemCodingSchema } from "../quickbooksCoding";
 
 export function registerRequisitionStatusRoutes(app: Express) {
   app.put('/api/requisitions/:id/status', isAuthenticated, async (req: any, res: Response) => {
@@ -32,6 +34,12 @@ export function registerRequisitionStatusRoutes(app: Express) {
       if (status === 'financial_controller_approved' && !financialControllerNote) {
         return res.status(400).json({ message: "A note for the finance team is required" });
       }
+      // Optional per-line QuickBooks coding, only meaningful at the FC step.
+      const parsedCoding = itemCodingSchema.safeParse(req.body?.itemCoding ?? []);
+      if (!parsedCoding.success) {
+        return res.status(400).json({ message: "Invalid QuickBooks coding" });
+      }
+      const itemCoding = status === 'financial_controller_approved' ? parsedCoding.data : [];
       if (status === 'rejected' && !rejectionReason) {
         return res.status(400).json({ message: "Rejection reason is required" });
       }
@@ -96,6 +104,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
         await advisoryLock(`requisition:${id}`);
         const updated = await storage.transitionRequisitionStatus(id, [currentStatus], updateData);
         if (!updated) return null;
+        await saveItemCoding(id, itemCoding);
 
         let cancelledPo: any = null;
         // Rejecting/cancelling while a Pending PO exists cancels that PO, so no orphan
