@@ -22,6 +22,7 @@ import { Requisition } from "@shared/schema";
 import { ApprovalStepper } from "@/components/ui/approval-stepper";
 import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers";
 import ItemCodingTable, { type ItemCoding } from "./ItemCodingTable";
+import SupplierVendorPicker from "./SupplierVendorPicker";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -362,6 +363,7 @@ export default function RequisitionApprovalDialog({
                 />
               </div>
             )}
+            {stage === 'final' && <SupplierVendorPicker supplierId={requisition?.supplierId} disabled={isLoading} />}
             {/* Finance/Admin: show the Financial Controller's allocation note read-only */}
             {requisition?.status === 'financial_controller_approved' && (requisition as any)?.financialControllerNote && (
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-md">

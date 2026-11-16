@@ -2,7 +2,8 @@
 // "Auto-link clear matches" is an optional shortcut for the ones with an obvious match.
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
+import { qbApi, qbErrorMessage } from "@/lib/quickbooksApi";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,22 +14,7 @@ import type { Supplier } from "@shared/schema";
 
 interface Vendor { id: string; name: string; email?: string | null }
 
-const STALE_SERVER =
-  "The server sent back a web page instead of data. It is most likely still running the version from before the QuickBooks update: restart or re-publish the app, then try again.";
-
-// Calls the API and turns "got HTML instead of JSON" into a message a person can act on.
-async function qbApi<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await apiRequest(method, url, body);
-  if (!(res.headers.get("content-type") ?? "").includes("application/json")) {
-    throw new Error(STALE_SERVER);
-  }
-  return res.json();
-}
-
-const message = (error: unknown) => {
-  if (error instanceof Error && error.message === STALE_SERVER) return STALE_SERVER;
-  return formatApiError(error, "QuickBooks could not be reached.");
-};
+const message = qbErrorMessage;
 
 export default function QuickBooksSupplierLinks() {
   const { toast } = useToast();
