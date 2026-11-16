@@ -253,6 +253,41 @@ export function isOpenRequisitionStatus(status: string | null | undefined): bool
   return (OPEN_REQUISITION_STATUSES as readonly string[]).includes((status ?? "").toLowerCase());
 }
 
+// The status a requisition must be in before each approval step can be taken.
+export const REQUISITION_STEP_FROM_STATUS: Record<string, string> = {
+  contracts_approved: "pending",
+  financial_controller_approved: "contracts_approved",
+  approved: "financial_controller_approved",
+};
+
+const REQUISITION_STATUS_LABELS: Record<string, string> = {
+  pending: "awaiting contracts approval",
+  contracts_approved: "awaiting Financial Controller approval",
+  financial_controller_approved: "awaiting a purchase order",
+  approved: "approved",
+  processed: "PO issued",
+  rejected: "rejected",
+  cancelled: "cancelled",
+};
+
+export function requisitionStatusLabel(status: string | null | undefined): string {
+  const s = (status ?? "").toLowerCase();
+  return REQUISITION_STATUS_LABELS[s] ?? s;
+}
+
+/**
+ * Why a user who HOLDS the permission for a step still can't take it: the requisition has
+ * already moved on (someone else approved/rejected/cancelled it). Null if the step is allowed
+ * from the current status.
+ */
+export function requisitionAlreadyMovedOn(step: string, currentStatus: string | null | undefined): string | null {
+  const current = (currentStatus ?? "").toLowerCase();
+  if (step === "rejected") return isOpenRequisitionStatus(current) ? null : `This requisition is already ${requisitionStatusLabel(current)}.`;
+  const from = REQUISITION_STEP_FROM_STATUS[step];
+  if (!from || current === from) return null;
+  return `This requisition has already moved on: it is now ${requisitionStatusLabel(current)}. Refresh to see the latest.`;
+}
+
 // Requester may cancel their own open requisition; admin/developer may cancel any open one.
 export function canCancelRequisition(role: string | null | undefined, isOwner: boolean, status: string | null | undefined): boolean {
   return isOpenRequisitionStatus(status) && (isOwner || hasFullAccess(role));

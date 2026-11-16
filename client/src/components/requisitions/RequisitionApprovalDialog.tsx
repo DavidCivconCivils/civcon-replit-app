@@ -59,7 +59,14 @@ export default function RequisitionApprovalDialog({
       return response.json();
     },
     enabled: requisitionId !== null && isOpen,
+    // Always show the live status: another approver may have moved it on since the list loaded.
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
+
+  const refreshStale = () => {
+    queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+  };
 
   const actions = requisition ? getRequisitionActions(requisition, user, can) : null;
   const stage = actions?.approvalStage ?? null;
@@ -189,6 +196,7 @@ export default function RequisitionApprovalDialog({
       handleClose();
     },
     onError: (error: Error) => {
+      if (/^(403|409):/.test(error.message)) refreshStale();
       toast({
         title: "Approval failed",
         description: getApiErrorMessage(error, "Failed to approve requisition"),
@@ -222,6 +230,7 @@ export default function RequisitionApprovalDialog({
       handleClose();
     },
     onError: (error: Error) => {
+      if (/^(403|409):/.test(error.message)) refreshStale();
       toast({
         title: "Rejection failed",
         description: getApiErrorMessage(error, "Failed to reject requisition"),

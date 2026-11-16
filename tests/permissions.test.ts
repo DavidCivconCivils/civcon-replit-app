@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PERMISSIONS, ROLES, canCancelRequisition, hasFullAccess, isDeveloper, isGrantedByDefault, isOpenRequisitionStatus, resolveRolePermissions } from "../shared/permissions";
+import { PERMISSIONS, ROLES, canCancelRequisition, hasFullAccess, isDeveloper, isGrantedByDefault, isOpenRequisitionStatus, requisitionAlreadyMovedOn, resolveRolePermissions } from "../shared/permissions";
 import { requisitionRequestSchema, sumItemTotals } from "../shared/schema";
 import { getRequisitionActions } from "../client/src/components/requisitions/requisitionHelpers";
 
@@ -106,4 +106,12 @@ test("developer holds every permission, including administrator-only ones, and c
 
 test("every role can report issues by default", () => {
   for (const role of ROLES) assert.ok(isGrantedByDefault(role, "issues.report"), role);
+});
+
+test("a requisition that already moved on is reported as such, not as missing permission", () => {
+  assert.equal(requisitionAlreadyMovedOn("contracts_approved", "pending"), null);
+  assert.match(requisitionAlreadyMovedOn("contracts_approved", "contracts_approved") ?? "", /already moved on/);
+  assert.match(requisitionAlreadyMovedOn("contracts_approved", "cancelled") ?? "", /cancelled/);
+  assert.equal(requisitionAlreadyMovedOn("rejected", "pending"), null);
+  assert.match(requisitionAlreadyMovedOn("rejected", "rejected") ?? "", /already rejected/);
 });

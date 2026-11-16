@@ -3,7 +3,7 @@ import { type Express, type Response } from "express";
 import { escapeHtml as htmlEscape } from "../htmlEscape";
 import { storage } from "../storage";
 import { vendorForRequisition, requesterForRequisition } from "../pdfData";
-import { canCancelRequisition, isOpenRequisitionStatus } from "@shared/permissions";
+import { canCancelRequisition, isOpenRequisitionStatus, requisitionAlreadyMovedOn } from "@shared/permissions";
 import { can } from "../permissions";
 import { isAuthenticated } from "../auth";
 import { type InsertRequisition } from "@shared/schema";
@@ -76,6 +76,18 @@ export function registerRequisitionStatusRoutes(app: Express) {
       }
 
       if (!hasPermission) {
+        // Holding the step's permission but being at the wrong status means someone else
+        // already moved the requisition on — say so instead of a misleading "no permission".
+        const holdsStepPermission =
+          (status === 'contracts_approved' && canApproveContracts) ||
+          (status === 'financial_controller_approved' && canApproveFinancial) ||
+          (status === 'approved' && canRaisePo) ||
+          (status === 'rejected' && (canApproveContracts || canApproveFinancial || canRaisePo));
+        const movedOn = holdsStepPermission ? requisitionAlreadyMovedOn(status, currentStatus) : null;
+        if (movedOn) {
+          invalidateCache('/api/requisitions');
+          return res.status(409).json({ message: movedOn });
+        }
         return res.status(403).json({ message: "You don't have permission to update this requisition to that status" });
       }
 
