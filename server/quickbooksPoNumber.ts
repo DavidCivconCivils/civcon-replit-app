@@ -16,7 +16,7 @@ async function recentQuickBooksNumbers(): Promise<string[] | null> {
   try {
     if (!(await storage.getQuickBooksTokens())) return null;
     const res = await runQuery(
-      "SELECT DocNumber FROM PurchaseOrder ORDERBY MetaData.CreateTime DESC MAXRESULTS 200",
+      "SELECT DocNumber FROM PurchaseOrder ORDERBY MetaData.CreateTime DESC MAXRESULTS 20",
     );
     const rows: Array<{ DocNumber?: string }> = res?.QueryResponse?.PurchaseOrder ?? [];
     return rows.map((r) => r.DocNumber ?? "").filter(Boolean);
@@ -29,10 +29,12 @@ async function recentQuickBooksNumbers(): Promise<string[] | null> {
 export async function suggestNextPoNumber(): Promise<PoNumberSuggestion> {
   const [qb, portal] = await Promise.all([recentQuickBooksNumbers(), storage.getRecentPoNumbers(200)]);
 
-  // QuickBooks first so its newest number decides the prefix; the highest across both wins.
-  const suggested = nextPoNumber([...(qb ?? []), ...portal]);
-  if (!suggested) return { suggested: null, source: null };
-  return { suggested, source: qb && nextPoNumber(qb) ? "quickbooks" : "portal" };
+  // The last PO created in QuickBooks decides the next number; the portal's last PO is the
+  // fallback when QuickBooks is not connected or has nothing to continue from.
+  const fromQb = qb ? nextPoNumber(qb) : null;
+  if (fromQb) return { suggested: fromQb, source: "quickbooks" };
+  const fromPortal = nextPoNumber(portal);
+  return fromPortal ? { suggested: fromPortal, source: "portal" } : { suggested: null, source: null };
 }
 
 // True if QuickBooks already has a PO with this number. Fails open (false) on any error.
