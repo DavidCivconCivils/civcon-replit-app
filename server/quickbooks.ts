@@ -176,7 +176,12 @@ export async function createToken(url: string) {
 // Refresh access token
 export async function refreshToken() {
   try {
-    const authResponse = await companyClient().refresh();
+    // Not client.refresh(): it checks the refresh token's local expiry, which is always
+    // 0 for a token hydrated from the DB (we don't store x_refresh_token_expires_in), so
+    // it would throw "Refresh token is invalid" before ever calling Intuit. Intuit is the
+    // authority on whether the refresh token is still valid.
+    const client = companyClient();
+    const authResponse = await client.refreshUsingToken(client.getToken().refresh_token);
     const token = authResponse.getToken();
 
     if (!token.access_token || !token.refresh_token || !token.realmId || !token.expires_in) {
