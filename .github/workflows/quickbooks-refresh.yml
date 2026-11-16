@@ -1,0 +1,32 @@
+name: QuickBooks token refresh
+
+# Keeps the QuickBooks connection alive by calling the app's cron endpoint daily.
+# Each refresh renews the 100-day refresh-token window.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call quickbooks-refresh endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o response.json -w '%{http_code}' -X POST \
+            "$APP_URL/api/internal/cron/quickbooks-refresh" \
+            -H "x-cron-secret: $CRON_SECRET")
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "Endpoint returned HTTP $status"
+            exit 1
+          fi
+          # The endpoint returns 200 even if one company failed; fail the job in that case too.
+          if jq -e '[.companies[]? | select(.ok == false)] | length > 0' response.json > /dev/null; then
+            echo "At least one company failed to refresh"
+            exit 1
+          fi
