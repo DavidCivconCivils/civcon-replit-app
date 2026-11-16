@@ -127,7 +127,12 @@ export default function QuickBooksSupplierLinks() {
                 {suppliers.map((s) => {
                   const linked = currentLink(s);
                   return (
-                    <div key={s.id} className="grid gap-1.5 rounded-md border border-border p-3">
+                    <div
+                      key={s.id}
+                      className={`grid gap-1.5 rounded-md border p-3 ${
+                        linked ? "border-border" : "border-amber-300 bg-amber-50 dark:border-amber-700/60 dark:bg-amber-950/30"
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{s.name}</p>
