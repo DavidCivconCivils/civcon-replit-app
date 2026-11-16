@@ -3,6 +3,7 @@ import { type Express, type Response } from "express";
 import { z } from "zod";
 import { isAuthenticated } from "../auth";
 import { requirePermission } from "../permissions";
+import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
 import { fetchClasses, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
 import { matchVendors } from "../quickbooksCoding";
@@ -61,6 +62,7 @@ export function registerQuickBooksListRoutes(app: Express) {
       for (const m of confident) {
         await setSupplierQbVendor(m.supplierId, m.vendorId);
       }
+      invalidateCache("/api/suppliers");
       const names = new Map(suppliers.map((s) => [s.id, s.name]));
       res.json({
         linked: confident.length,
@@ -81,6 +83,7 @@ export function registerQuickBooksListRoutes(app: Express) {
     }
     try {
       await setSupplierQbVendor(supplierId, parsed.data.vendorId);
+      invalidateCache("/api/suppliers"); // the supplier list is cached; show the new link at once
       res.json({ message: "Supplier link saved" });
     } catch (error) {
       console.error("Error linking supplier to QuickBooks vendor:", error);
