@@ -5,6 +5,15 @@ import { forcedReloadAt, isNewBuildLive, isStaleCodeError, looksLikeAForm, type 
 
 const CHECK_EVERY_MS = 60_000;
 const STALE_RELOAD_KEY = "app:staleCodeReloadAt";
+const FORCE_HANDLED_KEY = "app:forceUpdateHandled";
+
+function readHandled(): string | null {
+  try {
+    return localStorage.getItem(FORCE_HANDLED_KEY);
+  } catch {
+    return null;
+  }
+}
 
 export type AppUpdateState = {
   /** A newer build is live; this tab will update at the next safe moment. */
@@ -45,6 +54,17 @@ export function useAppUpdates(): AppUpdateState {
   const [forcedBy, setForcedBy] = useState<string | null>(null);
   const updateReadyRef = useRef(false);
   updateReadyRef.current = updateReady;
+  const forceStampRef = useRef<string | null>(null);
+
+  // Remember this forced update was acted on, so the reloaded tab doesn't show it again.
+  const reloadForForced = useCallback(() => {
+    try {
+      if (forceStampRef.current) localStorage.setItem(FORCE_HANDLED_KEY, forceStampRef.current);
+    } catch {
+      // storage unavailable: the clock-corrected check still applies
+    }
+    reload();
+  }, []);
 
   const check = useCallback(async () => {
     try {
@@ -53,8 +73,9 @@ export function useAppUpdates(): AppUpdateState {
       const version = (await res.json()) as VersionResponse;
       // Re-evaluated every time: during a switchover a tab can briefly reach an older server.
       setUpdateReady(isNewBuildLive(BUILD_ID, version.buildId));
-      const at = forcedReloadAt(LOADED_AT, version, Date.now());
+      const at = forcedReloadAt(LOADED_AT, version, Date.now(), readHandled());
       if (at !== null) {
+        forceStampRef.current = version.forceUpdate?.at ?? null;
         setForcedAt((prev) => prev ?? at);
         setForcedBy(version.forceUpdate?.byName || null);
       }
@@ -104,9 +125,9 @@ export function useAppUpdates(): AppUpdateState {
   // Emergency countdown.
   useEffect(() => {
     if (forcedAt === null) return;
-    const timer = window.setTimeout(reload, Math.max(0, forcedAt - Date.now()));
+    const timer = window.setTimeout(reloadForForced, Math.max(0, forcedAt - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [forcedAt]);
+  }, [forcedAt, reloadForForced]);
 
   // A page's code was replaced by a newer build (old tab): reload once instead of breaking.
   useEffect(() => {
@@ -138,5 +159,5 @@ export function useAppUpdates(): AppUpdateState {
     };
   }, []);
 
-  return { updateReady, forcedAt, forcedBy, reloadNow: reload };
+  return { updateReady, forcedAt, forcedBy, reloadNow: forcedAt !== null ? reloadForForced : reload };
 }

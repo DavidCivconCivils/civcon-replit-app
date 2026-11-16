@@ -21,6 +21,27 @@ test("a forced update only reloads tabs opened before it, after the warning", ()
   assert.equal(forcedReloadAt(forcedAt - 1000, { forceUpdate: null }, forcedAt), null);
 });
 
+test("a device clock behind the server does not re-trigger the forced update", () => {
+  const forcedAt = Date.parse("2026-11-02T12:00:00Z");
+  const behind = 3 * 60_000; // device is 3 minutes behind the server
+  const now = forcedAt + 10 * 60_000 - behind; // device time, 10 min after the force
+  const serverTime = new Date(forcedAt + 10 * 60_000).toISOString();
+  const version = { forceUpdate: { at: new Date(forcedAt).toISOString(), byName: "Ada" }, forceUpdateWarningSeconds: 60, serverTime };
+  assert.equal(forcedReloadAt(now - 5 * 60_000, version, now), null, "tab loaded 5 min ago, after the force");
+  const loadedBefore = forcedAt - behind - 60_000; // genuinely opened before the force
+  const nowSoon = forcedAt + 5_000 - behind;
+  const v2 = { ...version, serverTime: new Date(forcedAt + 5_000).toISOString() };
+  assert.equal(forcedReloadAt(loadedBefore, v2, nowSoon), nowSoon + 60_000, "older tab still gets the full warning");
+});
+
+test("a forced update already acted on is not shown again", () => {
+  const forcedAt = Date.parse("2026-11-02T12:00:00Z");
+  const at = new Date(forcedAt).toISOString();
+  const version = { forceUpdate: { at, byName: "Ada" }, forceUpdateWarningSeconds: 60 };
+  assert.equal(forcedReloadAt(forcedAt - 1000, version, forcedAt + 1000, at), null);
+  assert.notEqual(forcedReloadAt(forcedAt - 1000, version, forcedAt + 1000, "older"), null);
+});
+
 test("form pages and stale-code errors are recognised", () => {
   assert.equal(looksLikeAForm("/requisitions/new"), true);
   assert.equal(looksLikeAForm("/purchase-orders/12/edit"), true);

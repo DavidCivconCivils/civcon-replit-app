@@ -49,6 +49,7 @@ export function registerAppUpdateRoutes(app: Express, isAuthenticated: any) {
     res.set("Cache-Control", "no-store");
     res.json({
       deployId: DEPLOY_ID,
+      serverTime: new Date().toISOString(),
       ...getBuildInfo(),
       forceUpdate: await getForceUpdate(),
       forceUpdateWarningSeconds: FORCE_UPDATE_WARNING_SECONDS,
