@@ -4,7 +4,7 @@
 import { createHash } from "crypto";
 import { storage } from "./storage";
 import { qbRequest, runQuery, qbString, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
-import { buildQuickBooksPurchaseOrder, qbDocNumber } from "./quickbooksPoBuilder";
+import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField } from "./quickbooksPoBuilder";
 import { pickAdoptablePo } from "./quickbooksCoding";
 import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
 
@@ -58,7 +58,17 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
       }
     }
 
+    // Fill a "requisition" PO custom field if this company has one. Never blocks the send.
+    let customFieldId: string | null = null;
+    try {
+      const prefs = await runQuery("SELECT * FROM Preferences");
+      customFieldId = findRequisitionCustomField(prefs?.QueryResponse?.Preferences?.[0]);
+    } catch (error) {
+      console.error("Could not read QuickBooks PO custom fields:", error instanceof Error ? error.message : error);
+    }
+
     const { payload, missing } = buildQuickBooksPurchaseOrder({
+      requisition: { number: ctx.requisitionNumber, customFieldId },
       po: ctx.po,
       items: ctx.items,
       supplier: ctx.supplier,

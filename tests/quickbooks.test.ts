@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tallyCoding, extractQbLines, matchVendors, suggestQbCustomers, normaliseName, carryOverCoding, pickAdoptablePo, itemCodingSchema } from "../server/quickbooksCoding";
-import { buildQuickBooksPurchaseOrder, qbDocNumber, type PoBuildInput } from "../server/quickbooksPoBuilder";
+import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField, type PoBuildInput } from "../server/quickbooksPoBuilder";
 import { isGrantedByDefault } from "../shared/permissions";
 
 // ===== Coding suggestions =====
@@ -241,4 +241,48 @@ test("suggestQbCustomers prefers the QB project ref and ranks real projects firs
 
 test("suggestQbCustomers returns nothing when there is no match", () => {
   assert.deepEqual(suggestQbCustomers({ name: "Zzz Tower" }, qbCustomers), []);
+});
+
+// ===== Requisition custom field =====
+const prefsWith = (fields: Array<[string, string | boolean]>) => ({
+  VendorAndPurchasesPrefs: {
+    POCustomField: [{
+      CustomField: fields.map(([Name, v]) =>
+        typeof v === "boolean" ? { Name, Type: "BooleanType", BooleanValue: v } : { Name, Type: "StringType", StringValue: v }),
+    }],
+  },
+});
+
+test("findRequisitionCustomField returns the enabled requisition field's id", () => {
+  const prefs = prefsWith([
+    ["PurchasePrefs.UsePurchaseCustom1", false],
+    ["PurchasePrefs.PurchaseCustomName1", "Site"],
+    ["PurchasePrefs.UsePurchaseCustom2", true],
+    ["PurchasePrefs.PurchaseCustomName2", "Requisition No."],
+  ]);
+  assert.equal(findRequisitionCustomField(prefs), "2");
+  assert.equal(findRequisitionCustomField(prefsWith([
+    ["PurchasePrefs.UsePurchaseCustom1", true],
+    ["PurchasePrefs.PurchaseCustomName1", "Req #"],
+  ])), "1");
+});
+
+test("findRequisitionCustomField ignores disabled, unrelated and malformed prefs", () => {
+  assert.equal(findRequisitionCustomField(prefsWith([
+    ["PurchasePrefs.UsePurchaseCustom1", false],
+    ["PurchasePrefs.PurchaseCustomName1", "Requisition"],
+  ])), null);
+  assert.equal(findRequisitionCustomField(prefsWith([
+    ["PurchasePrefs.UsePurchaseCustom1", true],
+    ["PurchasePrefs.PurchaseCustomName1", "Site"],
+  ])), null);
+  assert.equal(findRequisitionCustomField(undefined), null);
+  assert.equal(findRequisitionCustomField({ VendorAndPurchasesPrefs: { POCustomField: "x" } }), null);
+});
+
+test("buildQuickBooksPurchaseOrder adds the requisition custom field only when one is configured", () => {
+  const withField = buildQuickBooksPurchaseOrder({ ...baseInput(), requisition: { number: "REQ-0001", customFieldId: "2" } });
+  assert.deepEqual(withField.payload?.CustomField, [{ DefinitionId: "2", Type: "StringType", StringValue: "REQ-0001" }]);
+  const without = buildQuickBooksPurchaseOrder({ ...baseInput(), requisition: { number: "REQ-0001", customFieldId: null } });
+  assert.equal(without.payload && "CustomField" in without.payload, false);
 });

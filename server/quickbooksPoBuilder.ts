@@ -15,6 +15,33 @@ export interface PoBuildInput {
   supplier: { name: string; qbVendorId: string | null } | null;
   project: { name: string; qbCustomerId: string | null } | null;
   deliveryAddress: string | null;
+  /** Portal requisition number, and the QuickBooks PO custom field to put it in (if the company has one) */
+  requisition?: { number: string; customFieldId: string | null };
+}
+
+// Finds the company's enabled PO custom field that looks like a requisition number
+// (e.g. "Requisition No.", "Req #") in QuickBooks Preferences. Returns its DefinitionId.
+export function findRequisitionCustomField(prefs: any): string | null {
+  try {
+    const groups = prefs?.VendorAndPurchasesPrefs?.POCustomField;
+    if (!Array.isArray(groups)) return null;
+    for (const group of groups) {
+      for (const field of group?.CustomField ?? []) {
+        const name = String(field?.Name ?? "");
+        const match = /^PurchasePrefs\.PurchaseCustomName(\d)$/.exec(name);
+        if (!match) continue;
+        const label = String(field?.StringValue ?? "");
+        if (!/requisition|\breq\b/i.test(label)) continue;
+        const enabled = (group.CustomField as any[]).some(
+          (f) => f?.Name === `PurchasePrefs.UsePurchaseCustom${match[1]}` && f?.BooleanValue === true,
+        );
+        if (enabled) return match[1];
+      }
+    }
+  } catch {
+    // fall through
+  }
+  return null;
 }
 
 export interface PoBuildResult {
@@ -75,6 +102,13 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
       // Line amounts are net; QuickBooks adds the VAT from each line's tax code.
       GlobalTaxCalculation: "TaxExcluded",
       Line: lines,
+      ...(input.requisition?.customFieldId && input.requisition.number && {
+        CustomField: [{
+          DefinitionId: input.requisition.customFieldId,
+          Type: "StringType",
+          StringValue: input.requisition.number.slice(0, 31),
+        }],
+      }),
       ...(Object.keys(shipAddr).length > 0 && { ShipAddr: shipAddr }),
       // Internal note, deliberately not the vendor-facing Memo.
       ...(input.po.financialControllerNote && { PrivateNote: input.po.financialControllerNote.slice(0, 4000) }),

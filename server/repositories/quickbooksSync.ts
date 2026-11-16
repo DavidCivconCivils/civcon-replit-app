@@ -12,6 +12,7 @@ export interface PoSyncContext {
   supplier: Supplier | null;
   project: Project | null;
   deliveryAddress: string | null;
+  requisitionNumber: string;
   /** The PO is for a subcontractor rather than a supplier */
   forSubcontractor: boolean;
 }
@@ -45,6 +46,7 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
     supplier: supplier ?? null,
     project: project ?? null,
     deliveryAddress: row.requisition.deliveryAddress ?? null,
+    requisitionNumber: row.requisition.requisitionNumber,
     forSubcontractor: !row.requisition.supplierId && !!row.requisition.subcontractorId,
   };
 }
