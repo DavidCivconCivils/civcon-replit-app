@@ -11,6 +11,7 @@ import { invalidateCache } from "../middleware/caching";
 import { ukDateString, getClientIp } from "./shared";
 import { sendNewPurchaseOrderEmails } from "./purchaseOrderNewEmails";
 import { can } from "../permissions";
+import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
 
 export function registerPurchaseOrderActionsRoutes(app: Express) {
   // Finance raises the PO manually for a Financial-Controller-approved requisition,
@@ -106,6 +107,13 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/dashboard');
       invalidateCache('/api/requisitions');
       res.status(201).json(purchaseOrder);
+
+      // Send to QuickBooks in the background too. The outcome (sent / failed / skipped) is
+      // recorded on the PO, so Finance can see and retry it; it never affects the PO itself.
+      const createdPoId = purchaseOrder.id;
+      void syncPurchaseOrderToQuickBooks(createdPoId).catch((bgErr) => {
+        console.error(`Background QuickBooks send failed for PO ${createdPoId}:`, bgErr);
+      });
 
       if (sendToSupplier) {
         const po = purchaseOrder;
@@ -215,6 +223,11 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
       res.json(updatedOrder);
+
+      // Same background send as a newly raised PO.
+      void syncPurchaseOrderToQuickBooks(updatedOrder.id).catch((bgErr) => {
+        console.error(`Background QuickBooks send failed for PO ${updatedOrder.id}:`, bgErr);
+      });
     } catch (error) {
       console.error("Error issuing purchase order:", error);
       res.status(500).json({ message: "Failed to issue purchase order" });

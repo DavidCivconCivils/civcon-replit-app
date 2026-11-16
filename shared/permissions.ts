@@ -165,6 +165,7 @@ export const PERMISSIONS: PermissionDef[] = [
   // Finance & integrations
   { key: "quickbooks.view", module: "Finance & integrations", label: "View QuickBooks status", description: "See whether QuickBooks is connected and list its customers.", defaults: FINANCE_SIDE },
   { key: "quickbooks.manage", module: "Finance & integrations", label: "Connect / disconnect QuickBooks", description: "Link or unlink the QuickBooks company.", defaults: ["admin"], adminOnly: true },
+  { key: "quickbooks.push", module: "Finance & integrations", label: "Send / retry POs to QuickBooks", description: "Send an issued purchase order to QuickBooks again if it failed or was not sent.", defaults: FINANCE_SIDE },
   { key: "company_settings.manage", module: "Finance & integrations", label: "Edit company details", description: "Change the company name, address and contact details printed on requisitions and POs.", defaults: FINANCE_SIDE },
 
   // Logs & email

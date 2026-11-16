@@ -1,0 +1,142 @@
+// Data access for the QuickBooks PO push: what to send, where to record the outcome,
+// the Financial Controller's line coding, and the supplier/project links.
+import { suppliers, projects, requisitions, requisitionItems, purchaseOrders } from "@shared/schema";
+import type { PurchaseOrder, RequisitionItem, Supplier, Project } from "@shared/schema";
+import { txDb as db } from "../dbTransaction";
+import { eq, and, desc, inArray, isNotNull } from "drizzle-orm";
+import { currentCompanyId as cid } from "../companyContext";
+
+export interface PoSyncContext {
+  po: PurchaseOrder;
+  items: RequisitionItem[];
+  supplier: Supplier | null;
+  project: Project | null;
+  deliveryAddress: string | null;
+  /** The PO is for a subcontractor rather than a supplier */
+  forSubcontractor: boolean;
+}
+
+// Everything needed to build the QuickBooks PO, scoped to the current company.
+export async function getPoSyncContext(poId: number): Promise<PoSyncContext | null> {
+  const [row] = await db
+    .select({ po: purchaseOrders, requisition: requisitions })
+    .from(purchaseOrders)
+    .innerJoin(requisitions, eq(requisitions.id, purchaseOrders.requisitionId))
+    .where(and(eq(purchaseOrders.id, poId), eq(purchaseOrders.companyId, cid())));
+  if (!row) return null;
+
+  const items = await db
+    .select()
+    .from(requisitionItems)
+    .where(eq(requisitionItems.requisitionId, row.requisition.id))
+    .orderBy(requisitionItems.id);
+
+  const [supplier] = row.requisition.supplierId
+    ? await db.select().from(suppliers).where(and(eq(suppliers.id, row.requisition.supplierId), eq(suppliers.companyId, cid())))
+    : [];
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, row.requisition.projectId), eq(projects.companyId, cid())));
+
+  return {
+    po: row.po,
+    items,
+    supplier: supplier ?? null,
+    project: project ?? null,
+    deliveryAddress: row.requisition.deliveryAddress ?? null,
+    forSubcontractor: !row.requisition.supplierId && !!row.requisition.subcontractorId,
+  };
+}
+
+export type QbSyncStatus = "not_sent" | "sent" | "failed" | "skipped";
+
+export async function markPoQuickBooksSync(
+  poId: number,
+  update: { status: QbSyncStatus; qbPoId?: string | null; error?: string | null },
+): Promise<void> {
+  await db
+    .update(purchaseOrders)
+    .set({
+      qbSyncStatus: update.status,
+      qbSyncError: update.error ?? null,
+      qbSyncedAt: update.status === "sent" ? new Date() : null,
+      ...(update.qbPoId !== undefined && { qbPoId: update.qbPoId }),
+    })
+    .where(and(eq(purchaseOrders.id, poId), eq(purchaseOrders.companyId, cid())));
+}
+
+export interface ItemCodingInput {
+  itemId: number;
+  qbAccountId: string | null;
+  qbClassId: string | null;
+  qbTaxCodeId: string | null;
+}
+
+// Saves the FC's coding onto the requisition's items. Only items that belong to the
+// requisition are touched, so an id from another requisition is ignored.
+export async function saveItemCoding(requisitionId: number, coding: ItemCodingInput[]): Promise<void> {
+  if (coding.length === 0) return;
+  const owned = await db
+    .select({ id: requisitionItems.id })
+    .from(requisitionItems)
+    .where(and(eq(requisitionItems.requisitionId, requisitionId), inArray(requisitionItems.id, coding.map((c) => c.itemId))));
+  const ownedIds = new Set(owned.map((r) => r.id));
+
+  for (const c of coding) {
+    if (!ownedIds.has(c.itemId)) continue;
+    await db
+      .update(requisitionItems)
+      .set({ qbAccountId: c.qbAccountId, qbClassId: c.qbClassId, qbTaxCodeId: c.qbTaxCodeId })
+      .where(eq(requisitionItems.id, c.itemId));
+  }
+}
+
+// Coding the portal itself has recorded on this supplier's earlier requisitions, newest first.
+export async function getSupplierCodingHistory(supplierId: number, limit = 200) {
+  return db
+    .select({
+      accountId: requisitionItems.qbAccountId,
+      classId: requisitionItems.qbClassId,
+      taxCodeId: requisitionItems.qbTaxCodeId,
+    })
+    .from(requisitionItems)
+    .innerJoin(requisitions, eq(requisitions.id, requisitionItems.requisitionId))
+    .where(and(
+      eq(requisitions.supplierId, supplierId),
+      eq(requisitions.companyId, cid()),
+      isNotNull(requisitionItems.qbAccountId),
+    ))
+    .orderBy(desc(requisitionItems.id))
+    .limit(limit);
+}
+
+export async function getSupplierQbVendorId(supplierId: number): Promise<string | null> {
+  const [row] = await db
+    .select({ qbVendorId: suppliers.qbVendorId })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, cid())));
+  return row?.qbVendorId ?? null;
+}
+
+// Active suppliers, for matching against QuickBooks vendors.
+export async function listSuppliersForMatching() {
+  return db
+    .select({ id: suppliers.id, name: suppliers.name, email: suppliers.email, qbVendorId: suppliers.qbVendorId })
+    .from(suppliers)
+    .where(eq(suppliers.companyId, cid()));
+}
+
+export async function setSupplierQbVendor(supplierId: number, vendorId: string | null): Promise<void> {
+  await db
+    .update(suppliers)
+    .set({ qbVendorId: vendorId })
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, cid())));
+}
+
+export async function setProjectQbCustomer(projectId: number, customerId: string): Promise<void> {
+  await db
+    .update(projects)
+    .set({ qbCustomerId: customerId })
+    .where(and(eq(projects.id, projectId), eq(projects.companyId, cid())));
+}

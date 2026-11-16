@@ -1,0 +1,147 @@
+// Pure helpers for the QuickBooks PO push: suggesting line coding from history,
+// and matching portal suppliers to QuickBooks vendors. No database or network access.
+
+export interface CodedLine {
+  accountId?: string | null;
+  classId?: string | null;
+  taxCodeId?: string | null;
+}
+
+export interface CodingSuggestion {
+  accountId: string | null;
+  classId: string | null;
+  taxCodeId: string | null;
+}
+
+// Most frequent value; the first one seen wins a tie, so pass newest history first.
+function mostCommon(values: (string | null | undefined)[]): string | null {
+  const counts = new Map<string, number>();
+  for (const v of values) {
+    if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const [value, count] of counts) {
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+// Per field, prefer what the portal itself recorded for this supplier; fall back to
+// what QuickBooks history shows.
+export function tallyCoding(portalLines: CodedLine[], qbLines: CodedLine[]): CodingSuggestion {
+  const pick = (field: keyof CodedLine) =>
+    mostCommon(portalLines.map((l) => l[field])) ?? mostCommon(qbLines.map((l) => l[field]));
+  return { accountId: pick("accountId"), classId: pick("classId"), taxCodeId: pick("taxCodeId") };
+}
+
+// Pulls the account/class/VAT coding out of QuickBooks Bill, Purchase and PurchaseOrder
+// records (only expense-account lines carry it).
+export function extractQbLines(transactions: any[]): CodedLine[] {
+  const lines: CodedLine[] = [];
+  for (const txn of transactions) {
+    for (const line of txn?.Line ?? []) {
+      const detail = line?.AccountBasedExpenseLineDetail;
+      if (!detail) continue;
+      lines.push({
+        accountId: detail.AccountRef?.value ?? null,
+        classId: detail.ClassRef?.value ?? null,
+        taxCodeId: detail.TaxCodeRef?.value ?? null,
+      });
+    }
+  }
+  return lines;
+}
+
+// ===== Supplier ↔ vendor matching =====
+export interface PortalSupplierRef {
+  id: number;
+  name: string;
+  email?: string | null;
+  qbVendorId?: string | null;
+}
+
+export interface QbVendorRef {
+  id: string;
+  name: string;
+  email?: string | null;
+}
+
+export interface VendorMatchResult {
+  /** Safe to link without a person looking at it */
+  confident: { supplierId: number; vendorId: string }[];
+  /** Needs a person: no match, or several possible ones */
+  review: { supplierId: number; candidates: QbVendorRef[] }[];
+}
+
+const COMPANY_WORDS = new Set(["ltd", "limited", "plc", "llp", "inc", "uk", "co", "company", "the"]);
+
+export function normaliseName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !COMPANY_WORDS.has(w))
+    .join(" ");
+}
+
+function normaliseEmail(email?: string | null): string {
+  return (email ?? "").trim().toLowerCase();
+}
+
+export function matchVendors(suppliers: PortalSupplierRef[], vendors: QbVendorRef[]): VendorMatchResult {
+  const byName = new Map<string, QbVendorRef[]>();
+  const byEmail = new Map<string, QbVendorRef[]>();
+  for (const v of vendors) {
+    const n = normaliseName(v.name);
+    if (n) byName.set(n, [...(byName.get(n) ?? []), v]);
+    const e = normaliseEmail(v.email);
+    if (e) byEmail.set(e, [...(byEmail.get(e) ?? []), v]);
+  }
+
+  const confident: VendorMatchResult["confident"] = [];
+  const review: VendorMatchResult["review"] = [];
+
+  for (const s of suppliers) {
+    if (s.qbVendorId) continue; // already linked
+
+    const name = normaliseName(s.name);
+    const nameMatches = name ? byName.get(name) ?? [] : [];
+    const emailMatches = byEmail.get(normaliseEmail(s.email)) ?? [];
+
+    if (nameMatches.length === 1) {
+      confident.push({ supplierId: s.id, vendorId: nameMatches[0].id });
+    } else if (nameMatches.length === 0 && emailMatches.length === 1) {
+      confident.push({ supplierId: s.id, vendorId: emailMatches[0].id });
+    } else {
+      const candidates = nameMatches.length > 0
+        ? nameMatches
+        : vendors
+            .filter((v) => {
+              const vn = normaliseName(v.name);
+              return name && vn && (vn.includes(name) || name.includes(vn));
+            })
+            .slice(0, 5);
+      review.push({ supplierId: s.id, candidates });
+    }
+  }
+
+  // Two suppliers claiming the same vendor is never safe to auto-link.
+  const claims = new Map<string, number>();
+  for (const c of confident) claims.set(c.vendorId, (claims.get(c.vendorId) ?? 0) + 1);
+  const safe: VendorMatchResult["confident"] = [];
+  for (const c of confident) {
+    if ((claims.get(c.vendorId) ?? 0) > 1) {
+      const vendor = vendors.find((v) => v.id === c.vendorId);
+      review.push({ supplierId: c.supplierId, candidates: vendor ? [vendor] : [] });
+    } else {
+      safe.push(c);
+    }
+  }
+
+  return { confident: safe, review };
+}

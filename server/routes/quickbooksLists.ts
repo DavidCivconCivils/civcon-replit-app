@@ -1,0 +1,100 @@
+// QuickBooks reference lists, coding suggestions, supplier↔vendor linking and PO retry.
+import { type Express, type Response } from "express";
+import { z } from "zod";
+import { isAuthenticated } from "../auth";
+import { requirePermission } from "../permissions";
+import { QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
+import { fetchClasses, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
+import { matchVendors } from "../quickbooksCoding";
+import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
+import { listSuppliersForMatching, setSupplierQbVendor } from "../repositories/quickbooksSync";
+
+// Same error shape as the customers endpoint: 409 when not connected, 502 when QuickBooks failed.
+function sendQuickBooksError(res: Response, error: unknown, what: string) {
+  if (error instanceof QuickBooksNotConnectedError) {
+    return res.status(409).json({ message: "QuickBooks is not connected", connected: false });
+  }
+  // Log only the extracted detail: the raw axios error carries the bearer and refresh tokens.
+  const detail = describeQuickBooksError(error);
+  console.error(`Error fetching QuickBooks ${what}:`, detail);
+  return res.status(502).json({ message: `Failed to fetch ${what} from QuickBooks`, detail });
+}
+
+const linkSchema = z.object({ vendorId: z.string().min(1).max(50).nullable() });
+
+export function registerQuickBooksListRoutes(app: Express) {
+  const lists: [string, string, () => Promise<unknown>][] = [
+    ["classes", "classes", fetchClasses],
+    ["accounts", "accounts", fetchExpenseAccounts],
+    ["tax-codes", "VAT codes", fetchTaxCodes],
+    ["vendors", "vendors", fetchVendors],
+  ];
+  for (const [path, label, load] of lists) {
+    app.get(`/api/quickbooks/${path}`, isAuthenticated, requirePermission("quickbooks.view"), async (_req, res) => {
+      try {
+        res.json(await load());
+      } catch (error) {
+        sendQuickBooksError(res, error, label);
+      }
+    });
+  }
+
+  // Account / Class / VAT this supplier has used before, to prefill the FC's coding.
+  app.get("/api/quickbooks/suggestions", isAuthenticated, requirePermission("quickbooks.view"), async (req, res) => {
+    const supplierId = Number(req.query.supplierId);
+    if (!Number.isInteger(supplierId) || supplierId <= 0) {
+      return res.status(400).json({ message: "supplierId is required" });
+    }
+    try {
+      res.json(await suggestCoding(supplierId));
+    } catch (error) {
+      sendQuickBooksError(res, error, "suggestions");
+    }
+  });
+
+  // Links every supplier that has one clear match; returns the rest for a person to review.
+  app.post("/api/quickbooks/vendors/auto-match", isAuthenticated, requirePermission("quickbooks.manage"), async (_req, res) => {
+    try {
+      clearQuickBooksListCache(); // match against QuickBooks as it is right now
+      const [suppliers, vendors] = await Promise.all([listSuppliersForMatching(), fetchVendors()]);
+      const { confident, review } = matchVendors(suppliers, vendors);
+      for (const m of confident) {
+        await setSupplierQbVendor(m.supplierId, m.vendorId);
+      }
+      const names = new Map(suppliers.map((s) => [s.id, s.name]));
+      res.json({
+        linked: confident.length,
+        review: review.map((r) => ({ supplierId: r.supplierId, supplierName: names.get(r.supplierId) ?? "", candidates: r.candidates })),
+        vendors,
+      });
+    } catch (error) {
+      sendQuickBooksError(res, error, "vendors");
+    }
+  });
+
+  // Manual link / unlink from the review screen.
+  app.put("/api/quickbooks/suppliers/:id/vendor", isAuthenticated, requirePermission("quickbooks.manage"), async (req, res) => {
+    const supplierId = Number(req.params.id);
+    const parsed = linkSchema.safeParse(req.body);
+    if (!Number.isInteger(supplierId) || !parsed.success) {
+      return res.status(400).json({ message: "Invalid supplier or vendor" });
+    }
+    try {
+      await setSupplierQbVendor(supplierId, parsed.data.vendorId);
+      res.json({ message: "Supplier link saved" });
+    } catch (error) {
+      console.error("Error linking supplier to QuickBooks vendor:", error);
+      res.status(500).json({ message: "Failed to save the link" });
+    }
+  });
+
+  // Retry (or first send) of an issued PO.
+  app.post("/api/purchase-orders/:id/quickbooks-sync", isAuthenticated, requirePermission("quickbooks.push"), async (req, res) => {
+    const poId = Number(req.params.id);
+    if (!Number.isInteger(poId) || poId <= 0) {
+      return res.status(400).json({ message: "Invalid purchase order" });
+    }
+    const result = await syncPurchaseOrderToQuickBooks(poId);
+    res.json(result);
+  });
+}

@@ -53,6 +53,10 @@ export const requisitionItems = pgTable("requisition_items", {
   unit: varchar("unit", { length: 50 }).notNull(),
   unitPrice: numeric("unit_price", { precision: 12, scale: 2 }).notNull(),
   totalPrice: numeric("total_price", { precision: 12, scale: 2 }).notNull(),
+  // QuickBooks coding, set by the Financial Controller at approval
+  qbAccountId: varchar("qb_account_id", { length: 50 }),
+  qbClassId: varchar("qb_class_id", { length: 50 }),
+  qbTaxCodeId: varchar("qb_tax_code_id", { length: 50 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
@@ -75,6 +79,11 @@ export const purchaseOrders = pgTable("purchase_orders", {
   issuedByName: varchar("issued_by_name", { length: 255 }), // Stored name for historical purposes
   issuedAt: timestamp("issued_at"), // When Finance issued the PO
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
+  // QuickBooks sync state: not_sent | sent | failed | skipped
+  qbPoId: varchar("qb_po_id", { length: 50 }),
+  qbSyncStatus: varchar("qb_sync_status", { length: 20 }).notNull().default("not_sent"),
+  qbSyncError: text("qb_sync_error"),
+  qbSyncedAt: timestamp("qb_synced_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

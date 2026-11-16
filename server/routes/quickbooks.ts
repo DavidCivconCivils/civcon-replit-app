@@ -4,6 +4,7 @@ import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { can, requirePermission } from "../permissions";
 import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
+import { clearQuickBooksListCache } from "../quickbooksLists";
 import { getUserCompanySummaries } from "../companies";
 import { currentCompanyId, runWithCompany } from "../companyContext";
 
@@ -57,6 +58,7 @@ export function registerQuickBooksRoutes(app: Express) {
       // intuit-oauth expects the full callback URL (query string included)
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
       await runWithCompany(verified.companyId, () => createQuickBooksToken(fullUrl));
+      clearQuickBooksListCache(verified.companyId); // a different QuickBooks file may now be linked
       // Send the admin back into the app with a success flag
       res.redirect('/settings?quickbooks=connected');
     } catch (error) {
@@ -129,6 +131,7 @@ export function registerQuickBooksRoutes(app: Express) {
     }
     try {
       await storage.clearQuickBooksTokens();
+      clearQuickBooksListCache();
       res.json({ message: 'QuickBooks disconnected' });
     } catch (error) {
       console.error('Error disconnecting QuickBooks:', error);

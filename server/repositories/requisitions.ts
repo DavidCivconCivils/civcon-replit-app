@@ -251,8 +251,20 @@ export class RequisitionStorage extends ProjectStorage {
   // Replaces a requisition's items and recomputes its total, atomically.
   async replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void> {
     await inTransaction(async () => {
+      // Items are deleted and re-inserted (new ids), so the Financial Controller's QuickBooks
+      // coding is carried over to the new line that matches an old one by description and unit.
+      const previous = await this.getRequisitionItems(requisitionId);
+      const unclaimed = [...previous];
+      const carried = items.map((item) => {
+        if (item.qbAccountId || item.qbClassId || item.qbTaxCodeId) return item;
+        const at = unclaimed.findIndex((p) => p.description === item.description && p.unit === item.unit);
+        if (at < 0) return item;
+        const [old] = unclaimed.splice(at, 1);
+        return { ...item, qbAccountId: old.qbAccountId, qbClassId: old.qbClassId, qbTaxCodeId: old.qbTaxCodeId };
+      });
+
       await this.deleteRequisitionItems(requisitionId);
-      if (items.length > 0) await this.createRequisitionItems(requisitionId, items);
+      if (carried.length > 0) await this.createRequisitionItems(requisitionId, carried);
     });
   }
 

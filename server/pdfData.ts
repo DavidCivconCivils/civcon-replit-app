@@ -21,6 +21,7 @@ export async function vendorForRequisition(requisition: Requisition): Promise<Su
       status: sub.status,
       userId: null,
       accountNumber: null,
+      qbVendorId: null,
       categories: null,
       createdBy: null,
       createdAt: sub.createdAt,

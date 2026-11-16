@@ -1,0 +1,96 @@
+// Sends an issued portal PO to the current company's QuickBooks file as a Purchase Order.
+// Never throws: the outcome is recorded on the PO (sent / failed / skipped) so Finance
+// can see it and retry.
+import { storage } from "./storage";
+import { qbRequest, runQuery, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
+import { buildQuickBooksPurchaseOrder, qbDocNumber } from "./quickbooksPoBuilder";
+import { qbString } from "./quickbooksLists";
+import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
+
+export interface QbSyncResult {
+  status: QbSyncStatus;
+  qbPoId?: string;
+  error?: string;
+}
+
+// Stops a double-click (or the create and issue hooks) sending the same PO twice at once.
+const inFlight = new Set<number>();
+
+function failureText(error: unknown): string {
+  const d = describeQuickBooksError(error);
+  // Only the extracted detail: the raw axios error carries bearer tokens.
+  return [d.fault ?? d.message, d.hint].filter(Boolean).join(" — ").slice(0, 1000);
+}
+
+export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyncResult> {
+  if (inFlight.has(poId)) return { status: "not_sent", error: "A send is already in progress" };
+  inFlight.add(poId);
+  try {
+    const ctx = await getPoSyncContext(poId);
+    if (!ctx) return { status: "failed", error: "Purchase order not found" };
+    if (ctx.po.qbPoId) return { status: "sent", qbPoId: ctx.po.qbPoId };
+
+    if (!(await storage.getQuickBooksTokens())) {
+      await markPoQuickBooksSync(poId, { status: "skipped" });
+      return { status: "skipped" };
+    }
+
+    // Subcontractors have no QuickBooks vendor link yet, so these stay a manual entry.
+    if (ctx.forSubcontractor) {
+      const error = "Subcontractor orders are not sent to QuickBooks yet. Enter this one in QuickBooks by hand.";
+      await markPoQuickBooksSync(poId, { status: "skipped", error });
+      return { status: "skipped", error };
+    }
+
+    // A project picked before project IDs were stored only has its QuickBooks name.
+    let customerId = ctx.project?.qbCustomerId ?? null;
+    if (ctx.project && !customerId && ctx.project.qbprojref) {
+      const wanted = ctx.project.qbprojref.trim().toLowerCase();
+      const found = (await fetchQuickBooksCustomers()).find((c) => c.fullName.trim().toLowerCase() === wanted);
+      if (found) {
+        customerId = found.id;
+        await setProjectQbCustomer(ctx.project.id, found.id);
+      }
+    }
+
+    const { payload, missing } = buildQuickBooksPurchaseOrder({
+      po: ctx.po,
+      items: ctx.items,
+      supplier: ctx.supplier,
+      project: ctx.project && { name: ctx.project.name, qbCustomerId: customerId },
+      deliveryAddress: ctx.deliveryAddress,
+    });
+    if (!payload) {
+      const error = missing.join("; ");
+      await markPoQuickBooksSync(poId, { status: "failed", error });
+      return { status: "failed", error };
+    }
+
+    // If an earlier attempt created it but we never recorded the Id, adopt it, don't duplicate.
+    const existing = await runQuery(
+      `SELECT Id FROM PurchaseOrder WHERE DocNumber = '${qbString(qbDocNumber(ctx.po.poNumber))}'`,
+    );
+    let qbPoId: string | undefined = existing?.QueryResponse?.PurchaseOrder?.[0]?.Id;
+
+    if (!qbPoId) {
+      const created = await qbRequest("POST", "purchaseorder", { body: payload });
+      qbPoId = created?.PurchaseOrder?.Id ? String(created.PurchaseOrder.Id) : undefined;
+      if (!qbPoId) throw new Error("QuickBooks accepted the request but returned no purchase order Id");
+    }
+
+    await markPoQuickBooksSync(poId, { status: "sent", qbPoId: String(qbPoId) });
+    return { status: "sent", qbPoId: String(qbPoId) };
+  } catch (error) {
+    if (error instanceof QuickBooksNotConnectedError) {
+      await markPoQuickBooksSync(poId, { status: "skipped" }).catch(() => {});
+      return { status: "skipped" };
+    }
+    const text = failureText(error);
+    console.error(`QuickBooks PO ${poId} not sent:`, text);
+    await markPoQuickBooksSync(poId, { status: "failed", error: text }).catch((e) =>
+      console.error("Could not record QuickBooks failure:", e));
+    return { status: "failed", error: text };
+  } finally {
+    inFlight.delete(poId);
+  }
+}

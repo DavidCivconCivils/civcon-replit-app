@@ -214,8 +214,13 @@ function getApiBaseUrl(): string {
     : 'https://sandbox-quickbooks.api.intuit.com';
 }
 
-// Runs a QBO SQL query, refreshing the access token first if it is close to expiry.
-async function runQuery(query: string): Promise<any> {
+// Calls the QuickBooks accounting API for the current company, refreshing the access
+// token first if it is close to expiry. `path` is relative to the company, e.g. "purchaseorder".
+export async function qbRequest(
+  method: 'GET' | 'POST',
+  path: string,
+  options: { query?: Record<string, string>; body?: unknown } = {},
+): Promise<any> {
   const status = await ensureQuickBooksTokenFresh();
   if (!status.connected) {
     throw new QuickBooksNotConnectedError();
@@ -226,13 +231,45 @@ async function runQuery(query: string): Promise<any> {
     throw new QuickBooksNotConnectedError();
   }
 
-  const url = `${getApiBaseUrl()}/v3/company/${stored.realmId}/query`
-    + `?query=${encodeURIComponent(query)}&minorversion=${QB_MINOR_VERSION}`;
+  const params = new URLSearchParams({ ...options.query, minorversion: QB_MINOR_VERSION });
+  const url = `${getApiBaseUrl()}/v3/company/${stored.realmId}/${path}?${params.toString()}`;
 
   // NOTE: makeApiCall spreads the AuthResponse, so prototype helpers like getJson()
   // are not available on the result — the parsed body is the `json` own-property.
-  const response: any = await companyClient().makeApiCall({ url });
+  const response: any = await companyClient().makeApiCall({
+    url,
+    method,
+    ...(options.body !== undefined && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(options.body),
+    }),
+  });
   return response?.json ?? null;
+}
+
+// Runs a QBO SQL query.
+export function runQuery(query: string): Promise<any> {
+  return qbRequest('GET', 'query', { query: { query } });
+}
+
+// Pages through every row of an entity (QBO caps one query at 1000 rows). `where` is
+// an optional QBO WHERE clause body, e.g. "Active = true".
+export async function queryAll<T = any>(entity: string, where?: string, cap = 5000): Promise<T[]> {
+  const pageSize = 500;
+  const rows: T[] = [];
+  for (let start = 1; ; start += pageSize) {
+    const data = await runQuery(
+      `SELECT * FROM ${entity}${where ? ` WHERE ${where}` : ''} STARTPOSITION ${start} MAXRESULTS ${pageSize}`,
+    );
+    const batch: T[] = data?.QueryResponse?.[entity] ?? [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    if (rows.length >= cap) {
+      console.warn(`QuickBooks ${entity} list truncated at ${cap} records`);
+      break;
+    }
+  }
+  return rows;
 }
 
 // intuit-oauth throws a bare "Response has an Error" and hides Intuit's actual
@@ -311,26 +348,7 @@ export interface QuickBooksCustomer {
 // single Customer query returns both. Both are returned (tagged) because a company
 // that doesn't use the Projects feature would otherwise get an empty picker.
 export async function fetchQuickBooksCustomers(): Promise<QuickBooksCustomer[]> {
-  const collected: any[] = [];
-  const pageSize = 500;
-  let startPosition = 1;
-
-  // QBO caps a single query at 1000 rows, so page until a short page comes back.
-  for (;;) {
-    const data = await runQuery(
-      `SELECT * FROM Customer STARTPOSITION ${startPosition} MAXRESULTS ${pageSize}`
-    );
-    const batch: any[] = data?.QueryResponse?.Customer ?? [];
-    collected.push(...batch);
-
-    if (batch.length < pageSize) break;
-    startPosition += pageSize;
-
-    if (collected.length >= 5000) {
-      console.warn('QuickBooks customer list truncated at 5000 records');
-      break;
-    }
-  }
+  const collected = await queryAll('Customer');
 
   return collected.map((c) => ({
     id: String(c.Id),
