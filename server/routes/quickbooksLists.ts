@@ -2,7 +2,7 @@
 import { type Express, type Response } from "express";
 import { z } from "zod";
 import { isAuthenticated } from "../auth";
-import { requirePermission } from "../permissions";
+import { requirePermission, requireAnyPermission } from "../permissions";
 import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
 import { fetchClasses, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
@@ -74,8 +74,9 @@ export function registerQuickBooksListRoutes(app: Express) {
     }
   });
 
-  // Manual link / unlink from the review screen.
-  app.put("/api/quickbooks/suppliers/:id/vendor", isAuthenticated, requirePermission("quickbooks.manage"), async (req, res) => {
+  // Manual link / unlink for one supplier, from Settings or from the PO step where Finance
+  // notices QuickBooks does not know the supplier.
+  app.put("/api/quickbooks/suppliers/:id/vendor", isAuthenticated, requireAnyPermission("quickbooks.manage", "quickbooks.push"), async (req, res) => {
     const supplierId = Number(req.params.id);
     const parsed = linkSchema.safeParse(req.body);
     if (!Number.isInteger(supplierId) || !parsed.success) {
