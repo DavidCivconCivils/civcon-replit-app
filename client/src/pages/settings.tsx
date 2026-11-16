@@ -82,6 +82,12 @@ export default function Settings() {
   const { data: status, isLoading } = useQuery<QuickBooksStatus>({
     queryKey: ["/api/quickbooks/status"],
     enabled: !!user && canViewQuickBooks,
+    // The server renews the access token whenever this is fetched, so never show a cached
+    // "expired" state: refetch on open, on focus, and every 5 minutes while the page is up.
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 5 * 60 * 1000,
   });
 
   // Surface the result of the OAuth redirect (?quickbooks=connected|error)
