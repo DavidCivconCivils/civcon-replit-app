@@ -134,9 +134,18 @@ export async function setSupplierQbVendor(supplierId: number, vendorId: string |
     .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, cid())));
 }
 
-export async function setProjectQbCustomer(projectId: number, customerId: string): Promise<void> {
+export async function getProjectForQb(projectId: number) {
+  const [row] = await db
+    .select({ id: projects.id, name: projects.name, qbprojref: projects.qbprojref, qbCustomerId: projects.qbCustomerId })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.companyId, cid())));
+  return row ?? null;
+}
+
+// Pass the QuickBooks full name to also keep the project form's QB Project Ref in step.
+export async function setProjectQbCustomer(projectId: number, customerId: string, fullName?: string): Promise<void> {
   await db
     .update(projects)
-    .set({ qbCustomerId: customerId })
+    .set({ qbCustomerId: customerId, ...(fullName ? { qbprojref: fullName } : {}) })
     .where(and(eq(projects.id, projectId), eq(projects.companyId, cid())));
 }

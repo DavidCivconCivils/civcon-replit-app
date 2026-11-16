@@ -4,11 +4,11 @@ import { z } from "zod";
 import { isAuthenticated } from "../auth";
 import { requirePermission, requireAnyPermission } from "../permissions";
 import { invalidateCache } from "../middleware/caching";
-import { QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
+import { QuickBooksNotConnectedError, describeQuickBooksError, fetchQuickBooksCustomers } from "../quickbooks";
 import { fetchClasses, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
-import { matchVendors } from "../quickbooksCoding";
+import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
-import { listSuppliersForMatching, setSupplierQbVendor } from "../repositories/quickbooksSync";
+import { listSuppliersForMatching, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer } from "../repositories/quickbooksSync";
 
 // Same error shape as the customers endpoint: 409 when not connected, 502 when QuickBooks failed.
 function sendQuickBooksError(res: Response, error: unknown, what: string) {
@@ -89,6 +89,40 @@ export function registerQuickBooksListRoutes(app: Express) {
     } catch (error) {
       console.error("Error linking supplier to QuickBooks vendor:", error);
       res.status(500).json({ message: "Failed to save the link" });
+    }
+  });
+
+  // Suggested QuickBooks projects for a project that isn't linked yet, plus the full list to pick from.
+  app.get("/api/quickbooks/projects/:id/customer-suggestions", isAuthenticated, requirePermission("quickbooks.view"), async (req, res) => {
+    const projectId = Number(req.params.id);
+    if (!Number.isInteger(projectId) || projectId <= 0) return res.status(400).json({ message: "Invalid project" });
+    try {
+      const project = await getProjectForQb(projectId);
+      if (!project) return res.status(404).json({ message: "Project not found" });
+      const customers = await fetchQuickBooksCustomers();
+      customers.sort((a, b) => (a.isProject !== b.isProject ? (a.isProject ? -1 : 1) : a.fullName.localeCompare(b.fullName)));
+      res.json({ suggestions: suggestQbCustomers(project, customers), customers });
+    } catch (error) {
+      sendQuickBooksError(res, error, "projects");
+    }
+  });
+
+  // Link a project to its QuickBooks project from the approval step.
+  app.put("/api/quickbooks/projects/:id/customer", isAuthenticated, requireAnyPermission("quickbooks.manage", "quickbooks.push"), async (req, res) => {
+    const projectId = Number(req.params.id);
+    const parsed = z.object({ customerId: z.string().min(1).max(50) }).safeParse(req.body);
+    if (!Number.isInteger(projectId) || projectId <= 0 || !parsed.success) {
+      return res.status(400).json({ message: "Invalid project or QuickBooks project" });
+    }
+    try {
+      if (!(await getProjectForQb(projectId))) return res.status(404).json({ message: "Project not found" });
+      const customer = (await fetchQuickBooksCustomers()).find((c) => c.id === parsed.data.customerId);
+      if (!customer) return res.status(400).json({ message: "That QuickBooks project was not found" });
+      await setProjectQbCustomer(projectId, customer.id, customer.fullName);
+      invalidateCache("/api/projects");
+      res.json({ message: "Project link saved" });
+    } catch (error) {
+      sendQuickBooksError(res, error, "projects");
     }
   });
 

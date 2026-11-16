@@ -208,3 +208,30 @@ export function matchVendors(suppliers: PortalSupplierRef[], vendors: QbVendorRe
 
   return { confident: safe, review };
 }
+
+export interface QbCustomerRef {
+  id: string;
+  name: string;
+  fullName: string;
+  isProject: boolean;
+}
+
+// Suggests QuickBooks projects/customers for a portal project that isn't linked yet.
+// Exact normalised matches first, then partial ones; real QuickBooks Projects before plain customers.
+export function suggestQbCustomers<C extends QbCustomerRef>(
+  project: { name: string; qbprojref?: string | null },
+  customers: C[],
+  limit = 5,
+): C[] {
+  const wanted = [project.qbprojref, project.name].map((w) => normaliseName(w ?? "")).filter(Boolean);
+  if (wanted.length === 0) return [];
+  const scored: { c: C; score: number }[] = [];
+  for (const c of customers) {
+    const names = [normaliseName(c.fullName), normaliseName(c.name)].filter(Boolean);
+    let score = 0;
+    if (wanted.some((w) => names.includes(w))) score = 2;
+    else if (wanted.some((w) => names.some((n) => n.includes(w) || w.includes(n)))) score = 1;
+    if (score > 0) scored.push({ c, score: score * 2 + (c.isProject ? 1 : 0) });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.c);
+}

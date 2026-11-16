@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tallyCoding, extractQbLines, matchVendors, normaliseName, carryOverCoding, pickAdoptablePo, itemCodingSchema } from "../server/quickbooksCoding";
+import { tallyCoding, extractQbLines, matchVendors, suggestQbCustomers, normaliseName, carryOverCoding, pickAdoptablePo, itemCodingSchema } from "../server/quickbooksCoding";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, type PoBuildInput } from "../server/quickbooksPoBuilder";
 import { isGrantedByDefault } from "../shared/permissions";
 
@@ -221,4 +221,24 @@ test("itemCodingSchema accepts ids or nulls and rejects blank ids and bad item i
   assert.equal(itemCodingSchema.safeParse(ok).success, true);
   assert.equal(itemCodingSchema.safeParse([{ ...ok[0], qbAccountId: "  " }]).success, false);
   assert.equal(itemCodingSchema.safeParse([{ ...ok[0], itemId: 0 }]).success, false);
+});
+
+const qbCustomers = [
+  { id: "1", name: "Site 42 Extension", fullName: "Acme Ltd:Site 42 Extension", isProject: false },
+  { id: "2", name: "Site 42", fullName: "Acme Ltd:Site 42", isProject: true },
+  { id: "3", name: "Other Job", fullName: "Other Job", isProject: true },
+];
+
+test("suggestQbCustomers ranks an exact match above a partial one", () => {
+  const out = suggestQbCustomers({ name: "Site 42" }, qbCustomers);
+  assert.deepEqual(out.map((c) => c.id), ["2", "1"]);
+});
+
+test("suggestQbCustomers prefers the QB project ref and ranks real projects first", () => {
+  const out = suggestQbCustomers({ name: "Whatever", qbprojref: "Acme Ltd:Site 42" }, qbCustomers);
+  assert.equal(out[0].id, "2");
+});
+
+test("suggestQbCustomers returns nothing when there is no match", () => {
+  assert.deepEqual(suggestQbCustomers({ name: "Zzz Tower" }, qbCustomers), []);
 });

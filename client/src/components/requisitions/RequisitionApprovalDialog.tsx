@@ -23,6 +23,7 @@ import { ApprovalStepper } from "@/components/ui/approval-stepper";
 import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers";
 import ItemCodingTable, { type ItemCoding } from "./ItemCodingTable";
 import SupplierVendorPicker from "./SupplierVendorPicker";
+import ProjectCustomerPicker from "./ProjectCustomerPicker";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -342,6 +343,7 @@ export default function RequisitionApprovalDialog({
                 <p className="text-xs text-muted-foreground">This note is required. It is sent to Finance, who reads it before raising the PO.</p>
               </div>
             )}
+            {stage === 'financial_controller' && <ProjectCustomerPicker projectId={requisition?.projectId} disabled={isLoading} />}
             {stage === 'financial_controller' && requisitionId !== null && (
               <ItemCodingTable
                 requisitionId={requisitionId}
@@ -363,6 +365,7 @@ export default function RequisitionApprovalDialog({
                 />
               </div>
             )}
+            {stage === 'final' && <ProjectCustomerPicker projectId={requisition?.projectId} disabled={isLoading} />}
             {stage === 'final' && <SupplierVendorPicker supplierId={requisition?.supplierId} disabled={isLoading} />}
             {/* Finance/Admin: show the Financial Controller's allocation note read-only */}
             {requisition?.status === 'financial_controller_approved' && (requisition as any)?.financialControllerNote && (
