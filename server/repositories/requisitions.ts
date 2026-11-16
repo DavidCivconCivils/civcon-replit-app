@@ -8,6 +8,7 @@ import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { companyRequisitionIds, NotInCompanyError, likePattern, numberPrefix } from "./common";
 import { ProjectStorage } from "./projects";
 import { carryOverCoding } from "../quickbooksCoding";
+import { itemsFingerprint } from "@shared/requisitionFingerprint";
 
 export class RequisitionStorage extends ProjectStorage {
   async getRequisitionsPaginated(options: {
@@ -157,7 +158,30 @@ export class RequisitionStorage extends ProjectStorage {
     }
   }
 
-  async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition> {
+  // An identical requisition from the same person in the last 2 minutes is an accidental
+  // double submit (double-click, retry, second tab). Called under a per-user lock.
+  private async findRecentDuplicateRequisition(data: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition | undefined> {
+    if (!data.requestedById) return undefined;
+    const since = new Date(Date.now() - 2 * 60 * 1000);
+    const candidates = await db.select().from(requisitions).where(and(
+      eq(requisitions.companyId, cid()),
+      eq(requisitions.requestedById, data.requestedById),
+      eq(requisitions.projectId, data.projectId),
+      data.supplierId ? eq(requisitions.supplierId, data.supplierId) : sql`${requisitions.supplierId} IS NULL`,
+      data.subcontractorId ? eq(requisitions.subcontractorId, data.subcontractorId) : sql`${requisitions.subcontractorId} IS NULL`,
+      eq(requisitions.totalAmount, String(data.totalAmount)),
+      sql`${requisitions.status} NOT IN ('cancelled', 'rejected')`,
+      sql`${requisitions.createdAt} > ${since}`,
+    ));
+    const wanted = itemsFingerprint(items);
+    for (const candidate of candidates) {
+      const existing = await db.select().from(requisitionItems).where(eq(requisitionItems.requisitionId, candidate.id));
+      if (itemsFingerprint(existing) === wanted) return candidate;
+    }
+    return undefined;
+  }
+
+  async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition & { duplicate?: boolean }> {
     try {
       await this.assertRequisitionReferences(requisitionData);
 
@@ -175,6 +199,12 @@ export class RequisitionStorage extends ProjectStorage {
       const numberPattern = `${prefix}REQ-${year}-%`;
 
       return await inTransaction(async () => {
+        if (requisitionData.requestedById) {
+          await advisoryLock(`requisition-submit:${requisitionData.requestedById}`);
+          const duplicate = await this.findRecentDuplicateRequisition(requisitionData, items);
+          if (duplicate) return { ...duplicate, duplicate: true };
+        }
+
         // Requisition numbers are unique across all companies, so the sequence is
         // read across all companies sharing this prefix, under a lock.
         await advisoryLock(`requisition-number:${numberPattern}`);

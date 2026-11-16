@@ -162,8 +162,10 @@ export function registerRequisitionsRoutes(app: Express) {
       }
 
       // Create the requisition
-      const requisition = await storage.createRequisition(requisitionData, items);
-      
+      const { duplicate, ...requisition } = await storage.createRequisition(requisitionData, items);
+      // An accidental double submit: hand back the original, with no second email or log.
+      if (duplicate) return res.status(200).json(requisition);
+
       // Log the requisition creation to system logs
       try {
         const project = await storage.getProject(requisition.projectId);

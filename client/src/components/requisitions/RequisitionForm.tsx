@@ -178,16 +178,25 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     calculateTotals,
   });
 
+  // Blocks a second submit while validation is still running (isPending is false until then).
+  const submittingRef = useRef(false);
+  const releaseSubmit = { onSettled: () => { submittingRef.current = false; } };
+
   const handleSubmitAndEmail = async () => {
+    if (submittingRef.current || mutation.isPending) return;
+    submittingRef.current = true;
     const isValid = await form.trigger();
-    if (isValid) {
-      const values = form.getValues();
-      mutation.mutate({ ...values, emailToFinance: true });
+    if (!isValid) {
+      submittingRef.current = false;
+      return;
     }
+    mutation.mutate({ ...form.getValues(), emailToFinance: true }, releaseSubmit);
   };
 
   const onSubmit = (data: FormValues) => {
-    mutation.mutate(data);
+    if (submittingRef.current || mutation.isPending) return;
+    submittingRef.current = true;
+    mutation.mutate(data, releaseSubmit);
   };
 
   // Validate the current step before navigating tabs

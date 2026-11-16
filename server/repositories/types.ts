@@ -92,7 +92,7 @@ export interface IStorage {
     };
   }>;
   getRequisition(id: number): Promise<Requisition | undefined>;
-  createRequisition(requisition: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition>;
+  createRequisition(requisition: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition & { duplicate?: boolean }>;
   updateRequisition(id: number, requisition: Partial<InsertRequisition>): Promise<Requisition | undefined>;
   transitionRequisitionStatus(id: number, expectedStatuses: string[], data: Partial<InsertRequisition>): Promise<Requisition | undefined>;
   replaceRequisitionItems(requisitionId: number, items: InsertRequisitionItem[]): Promise<void>;
