@@ -12,8 +12,24 @@ import { ukDateString, getClientIp } from "./shared";
 import { sendNewPurchaseOrderEmails } from "./purchaseOrderNewEmails";
 import { can } from "../permissions";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
+import { suggestNextPoNumber, poNumberUsedInQuickBooks } from "../quickbooksPoNumber";
 
 export function registerPurchaseOrderActionsRoutes(app: Express) {
+  // The next PO number in this company's sequence, from QuickBooks and the portal.
+  app.get('/api/purchase-orders/next-number', isAuthenticated, async (req: any, res) => {
+    try {
+      const user = await storage.getUser(req.user.id);
+      if (!user || !(await can(user, 'purchase_orders.create'))) {
+        return res.status(403).json({ message: "Only finance and admin team members can create purchase orders" });
+      }
+      res.set('Cache-Control', 'no-store');
+      res.json(await suggestNextPoNumber());
+    } catch (error) {
+      console.error("Error suggesting PO number:", error);
+      res.status(500).json({ message: "Failed to suggest a PO number" });
+    }
+  });
+
   // Finance raises the PO manually for a Financial-Controller-approved requisition,
   // entering the real PO number. "Submit PO" (sendToSupplier: false) only records it;
   // "Submit & send to supplier" also emails it, in the background.
@@ -65,6 +81,14 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
             issues: compliance.issues
           });
         }
+      }
+
+      // Someone may have keyed this number straight into QuickBooks.
+      if (await poNumberUsedInQuickBooks(body.poNumber)) {
+        return res.status(400).json({
+          message: `Purchase Order number ${body.poNumber} is already used in QuickBooks. Please use a different PO number.`,
+          error: 'DUPLICATE_PO_NUMBER',
+        });
       }
 
       const issuerName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;

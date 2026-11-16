@@ -81,6 +81,17 @@ export class PurchaseOrderStorage extends RequisitionStorage {
     return !!row;
   }
 
+  // The current company's latest PO numbers, newest first.
+  async getRecentPoNumbers(limit: number): Promise<string[]> {
+    const rows = await db
+      .select({ poNumber: purchaseOrders.poNumber })
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.companyId, cid()))
+      .orderBy(desc(purchaseOrders.createdAt))
+      .limit(limit);
+    return rows.map((r) => r.poNumber);
+  }
+
   async createPurchaseOrder(purchaseOrderData: InsertPurchaseOrder): Promise<PurchaseOrder> {
     let poNumber = purchaseOrderData.poNumber;
 

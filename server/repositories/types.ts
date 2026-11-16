@@ -101,6 +101,7 @@ export interface IStorage {
   deleteRequisitionItems(requisitionId: number): Promise<void>;
 
   getPurchaseOrder(id: number): Promise<PurchaseOrder | undefined>;
+  getRecentPoNumbers(limit: number): Promise<string[]>;
   createPurchaseOrder(purchaseOrder: InsertPurchaseOrder): Promise<PurchaseOrder>;
   updatePurchaseOrder(id: number, purchaseOrder: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
   transitionPurchaseOrderStatus(id: number, expectedStatus: string, data: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;

@@ -65,6 +65,34 @@ export default function RequisitionApprovalDialog({
   const stage = actions?.approvalStage ?? null;
   const canReject = actions?.canReject ?? false;
 
+  // Suggests the next PO number in the company's sequence (from QuickBooks and the portal).
+  const {
+    data: suggestion,
+    isFetching: isFetchingSuggestion,
+    refetch: refetchSuggestion,
+  } = useQuery<{ suggested: string | null; source: 'quickbooks' | 'portal' | null }>({
+    queryKey: ['/api/purchase-orders/next-number'],
+    queryFn: async () => {
+      const response = await apiRequest('GET', '/api/purchase-orders/next-number');
+      return response.json();
+    },
+    enabled: isOpen && stage === 'final',
+    staleTime: 0,
+    retry: false,
+  });
+
+  // Fill the box once the fresh suggestion lands, never over something already typed.
+  useEffect(() => {
+    if (!isFetchingSuggestion && suggestion?.suggested && !poNumber) {
+      setPoNumber(suggestion.suggested);
+    }
+  }, [suggestion, isFetchingSuggestion, poNumber]);
+
+  const refreshSuggestion = async () => {
+    const result = await refetchSuggestion();
+    if (result.data?.suggested) setPoNumber(result.data.suggested);
+  };
+
   const getDialogTitle = () => {
     if (stage === 'contracts') return hasFullAccess(user?.role) ? "Contracts Manager Approval (Admin)" : "Contracts Manager Approval";
     if (stage === 'financial_controller') return "Financial Controller Approval";
@@ -166,6 +194,8 @@ export default function RequisitionApprovalDialog({
         description: getApiErrorMessage(error, "Failed to approve requisition"),
         variant: "destructive",
       });
+      // The number was taken (e.g. someone else raised a PO): offer the next free one.
+      if (stage === 'final' && /already/i.test(error.message)) void refreshSuggestion();
     },
   });
 
@@ -251,6 +281,7 @@ export default function RequisitionApprovalDialog({
 
   const handleClose = () => {
     setPoNumber("");
+    queryClient.removeQueries({ queryKey: ['/api/purchase-orders/next-number'] });
     setFinancialControllerNote("");
     setItemCoding([]);
     setRejectionReason("");
@@ -363,6 +394,25 @@ export default function RequisitionApprovalDialog({
                   disabled={isLoading}
                   maxLength={50}
                 />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {isFetchingSuggestion
+                      ? "Looking up the next number…"
+                      : suggestion?.suggested
+                        ? `Suggested from ${suggestion.source === 'quickbooks' ? 'QuickBooks' : 'the portal'} (next after the latest PO). You can change it.`
+                        : "No previous PO number found to continue from."}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2"
+                    onClick={() => void refreshSuggestion()}
+                    disabled={isLoading || isFetchingSuggestion}
+                  >
+                    Use next number
+                  </Button>
+                </div>
               </div>
             )}
             {stage === 'final' && <ProjectCustomerPicker projectId={requisition?.projectId} disabled={isLoading} />}
