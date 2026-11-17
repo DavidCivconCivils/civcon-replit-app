@@ -800,6 +800,21 @@
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
   }
 
+  /* Frosted-glass panel (rounded rectangle) for page sections. */
+  .glass-panel {
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 0.62);
+    border: 1px solid rgb(255 255 255 / 0.75);
+    backdrop-filter: blur(16px) saturate(1.4);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    box-shadow: 0 6px 22px hsl(214 90% 30% / 0.10), inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+  .dark .glass-panel {
+    background: hsl(222 40% 10% / 0.55);
+    border-color: rgb(255 255 255 / 0.09);
+    box-shadow: 0 6px 22px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
   .badge-soft-info {
     background: hsl(var(--primary) / 0.12);
     color: hsl(var(--primary));
