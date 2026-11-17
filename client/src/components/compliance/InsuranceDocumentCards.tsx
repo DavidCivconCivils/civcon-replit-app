@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
 import { Edit, Trash2 } from "lucide-react";
-import { formatDate, type InsuranceDocument } from "./complianceTypes";
+import { formatDate, replacedDocumentIds, type InsuranceDocument } from "./complianceTypes";
 import { DaysRemainingBadge } from "./DaysRemainingBadge";
 
 interface InsuranceDocumentCardsProps {
@@ -12,6 +12,7 @@ interface InsuranceDocumentCardsProps {
 }
 
 export function InsuranceDocumentCards({ documents, canWrite, onEdit, onDelete }: InsuranceDocumentCardsProps) {
+  const replaced = replacedDocumentIds(documents);
   return (
     <div className="md:hidden">
       <MobileCardList breakpoint="md">
@@ -23,7 +24,7 @@ export function InsuranceDocumentCards({ documents, canWrite, onEdit, onDelete }
                   <p className="text-sm font-semibold text-foreground truncate">{doc.name}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{doc.type}</p>
                 </div>
-                <DaysRemainingBadge expiryDate={doc.expiryDate} />
+                <DaysRemainingBadge expiryDate={doc.expiryDate} replaced={replaced.has(doc.id)} />
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">

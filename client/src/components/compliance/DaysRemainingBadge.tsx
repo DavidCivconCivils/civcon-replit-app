@@ -1,8 +1,12 @@
 import { Badge } from "@/components/ui/badge";
 import { getDaysRemaining } from "./complianceTypes";
 
-export function DaysRemainingBadge({ expiryDate }: { expiryDate: string }) {
+export function DaysRemainingBadge({ expiryDate, replaced = false }: { expiryDate: string; replaced?: boolean }) {
   const days = getDaysRemaining(expiryDate);
+
+  if (replaced && days < 0) {
+    return <Badge variant="secondary" title="A newer document of this type has replaced it">Replaced</Badge>;
+  }
 
   if (days < 0) {
     return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Expired</Badge>;

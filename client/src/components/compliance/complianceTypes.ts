@@ -39,6 +39,23 @@ export function getDaysRemaining(expiryDate: string): number {
   return daysUntil(expiryDate) ?? 0;
 }
 
+/**
+ * IDs of expired documents that a later document of the same type has replaced. They stay on file but are
+ * no longer a problem, matching the calendar and the daily email, which both hide them.
+ */
+export function replacedDocumentIds(documents: InsuranceDocument[]): Set<number> {
+  const latest = new Map<string, number>();
+  for (const doc of documents) {
+    const time = parseDateOnly(doc.expiryDate)?.getTime() ?? -Infinity;
+    latest.set(doc.type, Math.max(latest.get(doc.type) ?? -Infinity, time));
+  }
+  return new Set(
+    documents
+      .filter(doc => getDaysRemaining(doc.expiryDate) < 0 && (parseDateOnly(doc.expiryDate)?.getTime() ?? -Infinity) < (latest.get(doc.type) ?? -Infinity))
+      .map(doc => doc.id),
+  );
+}
+
 export function formatDate(dateStr: string | null): string {
   const d = parseDateOnly(dateStr);
   return d ? d.toLocaleDateString("en-GB") : "-";

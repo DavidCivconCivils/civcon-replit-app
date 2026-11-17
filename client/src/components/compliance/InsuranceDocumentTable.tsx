@@ -9,7 +9,7 @@ import {
   ResponsiveTableActions,
 } from "@/components/ui/responsive-table";
 import { Edit, Trash2 } from "lucide-react";
-import { formatDate, type InsuranceDocument } from "./complianceTypes";
+import { formatDate, replacedDocumentIds, type InsuranceDocument } from "./complianceTypes";
 import { DaysRemainingBadge } from "./DaysRemainingBadge";
 
 interface InsuranceDocumentTableProps {
@@ -20,6 +20,7 @@ interface InsuranceDocumentTableProps {
 }
 
 export function InsuranceDocumentTable({ documents, canWrite, onEdit, onDelete }: InsuranceDocumentTableProps) {
+  const replaced = replacedDocumentIds(documents);
   return (
     <div className="hidden md:block overflow-x-auto">
       <ResponsiveTable>
@@ -37,7 +38,7 @@ export function InsuranceDocumentTable({ documents, canWrite, onEdit, onDelete }
         </ResponsiveTableHeader>
         <ResponsiveTableBody>
           {documents.map((doc) => (
-            <ResponsiveTableRow key={doc.id} data-testid={`row-document-${doc.id}`}>
+            <ResponsiveTableRow key={doc.id} data-testid={`row-document-${doc.id}`} className={replaced.has(doc.id) ? "opacity-60" : undefined}>
               <ResponsiveTableCell essential className="font-semibold">{doc.name}</ResponsiveTableCell>
               <ResponsiveTableCell hideOnTablet>{doc.type}</ResponsiveTableCell>
               <ResponsiveTableCell hideOnTablet>{doc.policyNumber || "-"}</ResponsiveTableCell>
@@ -45,7 +46,7 @@ export function InsuranceDocumentTable({ documents, canWrite, onEdit, onDelete }
               <ResponsiveTableCell hideOnTablet>{formatDate(doc.startDate)}</ResponsiveTableCell>
               <ResponsiveTableCell essential>{formatDate(doc.expiryDate)}</ResponsiveTableCell>
               <ResponsiveTableCell essential>
-                <DaysRemainingBadge expiryDate={doc.expiryDate} />
+                <DaysRemainingBadge expiryDate={doc.expiryDate} replaced={replaced.has(doc.id)} />
               </ResponsiveTableCell>
               {canWrite && (
                 <ResponsiveTableCell essential className="text-right">
