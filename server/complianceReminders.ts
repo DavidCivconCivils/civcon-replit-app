@@ -5,7 +5,8 @@ import { emailLogs, emailQueue } from "@shared/schema";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { daysBetween, londonToday } from "@shared/trainingImport";
 import { getReportConfig, resolveReportRecipients } from "./reportSettings";
-import { buildExpiredCardsEmail, type ExpiredCard } from "./trainingExpiryEmail";
+import { buildExpiredCardsEmail, type ExpiredCard, type MissingTraining } from "./trainingExpiryEmail";
+import { missingRequiredTypes } from "@shared/expiry";
 import { currentCompanyId } from "./companyContext";
 import { getCurrentCompany } from "./companies";
 import { escapeHtml } from "./htmlEscape";
@@ -368,9 +369,10 @@ async function sendExpiredCardAlertsLocked(none: ExpiredCardAlertResult): Promis
     return none;
   }
 
-  const [certifications, employees] = await Promise.all([
+  const [certifications, employees, certTypes] = await Promise.all([
     storage.getActiveEmployeeCertificationsForCalendar(),
     storage.getEmployees(),
+    storage.getCertificationTypes(),
   ]);
 
   const roles = new Map(employees.map(e => [e.id, e.role]));
@@ -393,9 +395,25 @@ async function sendExpiredCardAlertsLocked(none: ExpiredCardAlertResult): Promis
     });
   }
 
-  const email = buildExpiredCardsEmail(expiredCards, today, (await getCurrentCompany())?.name);
+  // Active operatives with no record at all of a certification type marked as required.
+  const missing: MissingTraining[] = [];
+  for (const emp of employees) {
+    if (emp.status !== 'active') continue;
+    const held = certifications.filter(c => c.employeeId === emp.id);
+    const gaps = missingRequiredTypes(held, certTypes);
+    if (gaps.length === 0) continue;
+    missing.push({
+      employeeId: emp.id,
+      employeeName: `${emp.firstName} ${emp.lastName}`.trim(),
+      jobRole: emp.role ?? null,
+      phone: emp.phone ?? null,
+      certificationNames: gaps.map(t => t.name),
+    });
+  }
+
+  const email = buildExpiredCardsEmail(expiredCards, today, (await getCurrentCompany())?.name, missing);
   if (!email) {
-    console.log("[Expired cards] No active operatives with expired cards — no email sent.");
+    console.log("[Expired cards] No active operatives with expired or missing required cards — no email sent.");
     return none;
   }
 

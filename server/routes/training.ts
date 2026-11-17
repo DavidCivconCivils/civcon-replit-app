@@ -6,7 +6,7 @@ import { expiryStatus } from "@shared/expiry";
 import { storage, InUseError } from "../storage";
 import { isAuthenticated } from "../auth";
 import { insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema } from "@shared/schema";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { sendEmail } from "../email";
 import { txDb as db } from "../dbTransaction";
@@ -14,6 +14,9 @@ import ErrorLogger from "../errorLogger";
 import { trainingImportRequestSchema, runTrainingImport } from "../trainingImport";
 import { companyName, companyComplianceEmail, formatDate } from "./shared";
 import { can, requirePermission } from "../permissions";
+
+// Status is a closed list: a typo such as "Active" would silently drop an employee from every alert.
+const employeeRequestSchema = insertEmployeeSchema.extend({ status: z.enum(["active", "inactive"]).default("active") });
 
 export function registerTrainingRoutes(app: Express) {
   // Training Matrix - Job Role routes
@@ -77,7 +80,7 @@ export function registerTrainingRoutes(app: Express) {
         return res.status(403).json({ message: "Only admin users can add employees" });
       }
 
-      const validatedData = insertEmployeeSchema.parse(req.body);
+      const validatedData = employeeRequestSchema.parse(req.body);
       const employee = await storage.createEmployee(validatedData);
       res.json(employee);
     } catch (error) {
@@ -95,7 +98,7 @@ export function registerTrainingRoutes(app: Express) {
         return res.status(403).json({ message: "Only admin users can update employees" });
       }
 
-      const validatedData = insertEmployeeSchema.partial().parse(req.body);
+      const validatedData = employeeRequestSchema.partial().parse(req.body);
       const employee = await storage.updateEmployee(Number(req.params.id), validatedData);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });

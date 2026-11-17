@@ -48,3 +48,26 @@ test("footer names the company, not a hardcoded one", () => {
   assert.ok(!email.html.includes("Civcon"));
   assert.match(buildExpiredCardsEmail([card({})], "2026-10-12")!.html, /alert from the Training Matrix/);
 });
+
+test("sends a missing-required-training email even when no card has expired", () => {
+  const email = buildExpiredCardsEmail([], "2026-10-12", undefined, [
+    { employeeId: 3, employeeName: "Sam Reid", jobRole: "Labourer", phone: null, certificationNames: ["CSCS", "Asbestos Awareness"] },
+  ])!;
+  assert.ok(email);
+  assert.equal(email.cardCount, 0);
+  assert.equal(email.missingOperativeCount, 1);
+  assert.match(email.subject, /Missing required training: 1 operative/);
+  assert.match(email.html, /Sam Reid/);
+  assert.match(email.html, /CSCS, Asbestos Awareness/);
+  assert.match(email.text, /Sam Reid: CSCS, Asbestos Awareness/);
+});
+
+test("adds the missing section after the expired cards when both exist", () => {
+  const email = buildExpiredCardsEmail([card({})], "2026-10-12", undefined, [
+    { employeeId: 3, employeeName: "Sam Reid", jobRole: null, phone: null, certificationNames: ["CSCS"] },
+  ])!;
+  assert.match(email.subject, /^Expired cards:/);
+  assert.match(email.html, /Missing required training/);
+  assert.equal(email.operativeCount, 1);
+  assert.equal(email.missingOperativeCount, 1);
+});

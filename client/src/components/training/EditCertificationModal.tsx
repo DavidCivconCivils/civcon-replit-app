@@ -30,8 +30,9 @@ export default function EditCertificationModal({
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [validityPeriodMonths, setValidityPeriodMonths] = useState("");
+  const [isRequired, setIsRequired] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -42,6 +43,7 @@ export default function EditCertificationModal({
       setDescription(certificationType.description || "");
       setCategory(certificationType.category || "");
       setValidityPeriodMonths(certificationType.validityPeriodMonths?.toString() || "");
+      setIsRequired(certificationType.isRequired);
     }
   }, [certificationType]);
 
@@ -66,6 +68,7 @@ export default function EditCertificationModal({
         description: description.trim() || null,
         category: category.trim() || null,
         validityPeriodMonths: validityPeriodMonths ? parseInt(validityPeriodMonths) : null,
+        isRequired,
       });
 
       queryClient.invalidateQueries({ queryKey: ["/api/training/certification-types"] });
@@ -185,6 +188,21 @@ export default function EditCertificationModal({
               data-testid="input-cert-validity"
             />
           </div>
+
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isRequired}
+              onChange={(e) => setIsRequired(e.target.checked)}
+              disabled={isSubmitting}
+              className="mt-1"
+              data-testid="checkbox-cert-required"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-foreground dark:text-muted-foreground">Required for all active employees</span>
+              <span className="block text-xs text-muted-foreground">Employees with no record of this certification are flagged as missing.</span>
+            </span>
+          </label>
 
           <div className="flex gap-3 pt-4">
             <button

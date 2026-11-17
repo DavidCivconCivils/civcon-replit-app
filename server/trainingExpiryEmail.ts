@@ -13,12 +13,22 @@ export type ExpiredCard = {
   expiryDate: string; // YYYY-MM-DD
 };
 
+/** An active operative with required certification types they hold no record of at all. */
+export type MissingTraining = {
+  employeeId: number;
+  employeeName: string;
+  jobRole: string | null;
+  phone: string | null;
+  certificationNames: string[];
+};
+
 export type ExpiredCardsEmail = {
   subject: string;
   html: string;
   text: string;
   operativeCount: number;
   cardCount: number;
+  missingOperativeCount: number;
 };
 
 function ukDate(isoDate: string): string {
@@ -30,8 +40,34 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const cell = "padding:8px 12px;border:1px solid #e5e7eb;";
 
-export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, companyName?: string): ExpiredCardsEmail | null {
-  if (cards.length === 0) return null;
+export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, companyName?: string, missing: MissingTraining[] = []): ExpiredCardsEmail | null {
+  if (cards.length === 0 && missing.length === 0) return null;
+
+  const missingSorted = [...missing].sort((a, b) => a.employeeName.localeCompare(b.employeeName));
+  const missingHtml = missingSorted.length === 0 ? "" : `
+          <h3 style="color:#991b1b;margin:24px 0 8px;">Missing required training (${plural(missingSorted.length, "operative")})</h3>
+          <p>These operatives have no record at all of a certification that is marked as required.</p>
+          <table style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f3f4f6;">
+                <th style="${cell}text-align:left;">Operative</th>
+                <th style="${cell}text-align:left;">Missing</th>
+              </tr>
+            </thead>
+            <tbody>${missingSorted.map((m) => {
+              const details = [m.jobRole, m.phone].filter(Boolean).map((v) => escapeHtml(v!)).join(" · ");
+              return `
+              <tr>
+                <td style="${cell}font-weight:600;">${escapeHtml(m.employeeName)}${details ? ` <span style="font-weight:400;color:#6b7280;">— ${details}</span>` : ""}</td>
+                <td style="${cell}">${m.certificationNames.map((n) => escapeHtml(n)).join(", ")}</td>
+              </tr>`;
+            }).join("")}</tbody>
+          </table>`;
+  const missingText = missingSorted.length === 0 ? "" : [
+    "",
+    `MISSING REQUIRED TRAINING (${plural(missingSorted.length, "operative")})`,
+    ...missingSorted.map((m) => `  - ${m.employeeName}: ${m.certificationNames.join(", ")}`),
+  ].join("\n");
 
   const byOperative = new Map<number, ExpiredCard[]>();
   for (const card of cards) {
@@ -41,7 +77,9 @@ export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, comp
     .map((list) => list.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)))
     .sort((a, b) => a[0].employeeName.localeCompare(b[0].employeeName));
 
-  const subject = `Expired cards: ${plural(operatives.length, "operative")} must re-upload or leave site (${ukDate(today)})`;
+  const subject = cards.length === 0
+    ? `Missing required training: ${plural(missingSorted.length, "operative")} (${ukDate(today)})`
+    : `Expired cards: ${plural(operatives.length, "operative")} must re-upload or leave site (${ukDate(today)})`;
   const warning =
     "Anything out of date means the groundworker must either upload their renewed card or leave site, in line with HS&E requirements.";
 
@@ -74,11 +112,11 @@ export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, comp
   const html = `
       <div style="font-family:Arial,sans-serif;max-width:800px;margin:0 auto;">
         <div style="background:#991b1b;padding:20px;border-radius:8px 8px 0 0;">
-          <h2 style="color:white;margin:0;">Expired Cards &amp; Tickets — Action Required</h2>
-          <p style="color:#fecaca;margin:4px 0 0;">${plural(operatives.length, "operative")} · ${plural(cards.length, "expired card")} · ${ukDate(today)}</p>
+          <h2 style="color:white;margin:0;">${cards.length === 0 ? "Missing Required Training — Action Required" : "Expired Cards &amp; Tickets — Action Required"}</h2>
+          <p style="color:#fecaca;margin:4px 0 0;">${cards.length === 0 ? plural(missingSorted.length, "operative") : `${plural(operatives.length, "operative")} · ${plural(cards.length, "expired card")}`} · ${ukDate(today)}</p>
         </div>
         <div style="padding:24px;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 8px 8px;">
-          <p>The operatives below hold cards or tickets that have <strong>expired</strong> and need to upload an update of their cards.</p>
+          ${cards.length === 0 ? "" : `<p>The operatives below hold cards or tickets that have <strong>expired</strong> and need to upload an update of their cards.</p>
           <p style="padding:12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:6px;color:#9a3412;"><strong>${escapeHtml(warning)}</strong></p>
           <table style="width:100%;border-collapse:collapse;margin-top:16px;">
             <thead>
@@ -90,7 +128,8 @@ export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, comp
               </tr>
             </thead>
             <tbody>${rows}</tbody>
-          </table>
+          </table>`}
+          ${missingHtml}
           <p style="margin-top:20px;">Once a renewed card is uploaded and the training matrix is updated, the operative drops off this list. If a groundworker has left the business, set them to <strong>Inactive</strong> in the Training Matrix and they will no longer be reported.</p>
           <p style="margin-top:28px;color:#6b7280;font-size:14px;">This is an automated daily alert from the ${companyName ? `${escapeHtml(companyName)} ` : ""}Training Matrix.</p>
         </div>
@@ -106,15 +145,18 @@ export function buildExpiredCardsEmail(cards: ExpiredCard[], today: string, comp
     return `${first.employeeName}${details ? ` (${details})` : ""}\n${lines.join("\n")}`;
   });
   const text = [
-    `EXPIRED CARDS & TICKETS — ACTION REQUIRED (${ukDate(today)})`,
-    "",
-    "The operatives below hold cards or tickets that have expired and need to upload an update of their cards.",
-    warning,
-    "",
-    textLines.join("\n\n"),
+    cards.length === 0 ? `MISSING REQUIRED TRAINING — ACTION REQUIRED (${ukDate(today)})` : `EXPIRED CARDS & TICKETS — ACTION REQUIRED (${ukDate(today)})`,
+    ...(cards.length === 0 ? [] : [
+      "",
+      "The operatives below hold cards or tickets that have expired and need to upload an update of their cards.",
+      warning,
+      "",
+      textLines.join("\n\n"),
+    ]),
+    missingText,
     "",
     "If a groundworker has left the business, set them to Inactive in the Training Matrix and they will no longer be reported.",
   ].join("\n");
 
-  return { subject, html, text, operativeCount: operatives.length, cardCount: cards.length };
+  return { subject, html, text, operativeCount: operatives.length, cardCount: cards.length, missingOperativeCount: missingSorted.length };
 }
