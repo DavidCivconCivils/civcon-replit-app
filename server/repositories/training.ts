@@ -6,6 +6,7 @@ import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { companyEmployeeIds, NotInCompanyError, InUseError } from "./common";
+import { storedCertStatusFor } from "@shared/expiry";
 import { LogStorage } from "./logs";
 
 export class TrainingStorage extends LogStorage {
@@ -286,7 +287,9 @@ export class TrainingStorage extends LogStorage {
     }
   }
 
-  async createEmployeeCertification(certificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
+  async createEmployeeCertification(rawCertificationData: InsertEmployeeCertification): Promise<EmployeeCertification> {
+    // Stored status vocabulary is fixed: revoked/suspended/pending are kept, the rest follows the expiry date.
+    const certificationData = { ...rawCertificationData, status: storedCertStatusFor(rawCertificationData.expiryDate, rawCertificationData.status) };
     try {
       if (!(await this.getEmployee(certificationData.employeeId))) {
         throw new NotInCompanyError('Employee', certificationData.employeeId);
@@ -329,8 +332,21 @@ export class TrainingStorage extends LogStorage {
     }
   }
 
-  async updateEmployeeCertification(id: number, certificationData: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined> {
+  async updateEmployeeCertification(id: number, rawCertificationData: Partial<InsertEmployeeCertification>): Promise<EmployeeCertification | undefined> {
+    const certificationData = { ...rawCertificationData };
     try {
+      if (certificationData.status !== undefined || certificationData.expiryDate !== undefined) {
+        const [current] = await db
+          .select({ expiryDate: employeeCertifications.expiryDate, status: employeeCertifications.status })
+          .from(employeeCertifications)
+          .where(and(eq(employeeCertifications.id, id), inArray(employeeCertifications.employeeId, companyEmployeeIds())));
+        if (current) {
+          certificationData.status = storedCertStatusFor(
+            certificationData.expiryDate ?? current.expiryDate,
+            certificationData.status ?? current.status,
+          );
+        }
+      }
       const [certification] = await db
         .update(employeeCertifications)
         .set({ ...certificationData, employeeId: undefined, updatedAt: new Date() })

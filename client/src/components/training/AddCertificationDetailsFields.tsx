@@ -119,10 +119,10 @@ export function AddCertificationDetailsFields({ formData, errors, handleChange }
           className="w-full px-4 py-3 border-2 border-border dark:border-border rounded-xl focus:outline-none focus:border-blue-500 bg-white dark:bg-muted text-foreground dark:text-white"
           data-testid="select-status"
         >
-          <option value="Valid">Valid</option>
-          <option value="Expired">Expired</option>
-          <option value="Pending">Pending</option>
-          <option value="Revoked">Revoked</option>
+          <option value="valid">Active (valid / expiring / expired follows the expiry date)</option>
+          <option value="pending">Pending</option>
+          <option value="revoked">Revoked</option>
+          <option value="suspended">Suspended</option>
         </select>
       </div>
 

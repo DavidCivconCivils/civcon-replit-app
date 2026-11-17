@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { db as Database } from "./db";
 import { employees, jobRoles, certificationTypes, employeeCertifications } from "@shared/schema";
 import { currentCompanyId } from "./companyContext";
+import { storedCertStatusFor } from "@shared/expiry";
 import {
   TRAINING_IMPORT_MAX_ROWS,
   buildCertificationName,
@@ -402,16 +403,20 @@ export async function runTrainingImport(
 
     for (const write of writes) {
       if (write.existingCertificationId) {
+        // Planning leaves status out for revoked/suspended cards, so it is only normalised when present.
+        const values = write.values.status === undefined
+          ? write.values
+          : { ...write.values, status: storedCertStatusFor(write.values.expiryDate, write.values.status, today) };
         await tx
           .update(employeeCertifications)
-          .set({ ...write.values, updatedAt: new Date() })
+          .set({ ...values, updatedAt: new Date() })
           .where(and(eq(employeeCertifications.id, write.existingCertificationId), inArray(employeeCertifications.employeeId, companyEmployeeIds)));
       } else {
         await tx.insert(employeeCertifications).values({
           employeeId: await resolveEmployee(write.employee),
           certificationTypeId: await resolveCertType(write.certType),
           ...write.values,
-          status: write.values.status ?? certificationStatusFor(write.values.expiryDate, today),
+          status: storedCertStatusFor(write.values.expiryDate, write.values.status ?? null, today),
         });
       }
     }

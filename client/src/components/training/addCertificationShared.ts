@@ -59,7 +59,7 @@ export function emptyAddCertificationForm(): AddCertificationFormData {
     certificateNumber: "",
     issueDate: "",
     expiryDate: "",
-    status: "Valid",
+    status: "valid",
     documentUrl: "",
     notes: "",
     validityPeriodMonths: ""

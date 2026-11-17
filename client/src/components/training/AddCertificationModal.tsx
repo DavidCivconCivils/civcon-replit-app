@@ -59,7 +59,7 @@ export default function AddCertificationModal({ isOpen, onClose }: AddCertificat
       ...prev,
       category: "",
       variant: "",
-      status: "Valid",
+      status: "valid",
       documentUrl: "",
       notes: "",
       validityPeriodMonths: ""
