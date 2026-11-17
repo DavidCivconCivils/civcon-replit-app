@@ -57,11 +57,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
       <Sidebar isOpen={isSidebarOpen} />
       
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="relative flex-1 flex flex-col overflow-hidden">
         <Header />
         
         {/* Main content container with responsive padding */}
-        <main className="flex-1 overflow-y-auto bg-background p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 safe-area-bottom safe-area-x">
+        <main className="flex-1 overflow-y-auto bg-background p-2 xs:p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 pt-[72px] md:pt-20 lg:pt-20 xl:pt-20 safe-area-bottom safe-area-x">
           <div className="max-w-full mx-auto">
             <PageTransition>
               {children}

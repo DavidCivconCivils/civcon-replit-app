@@ -28,35 +28,32 @@ export default function Header() {
   const handleLogout = () => logoutMutation.mutate();
 
   return (
-    <header className="bg-card border-b border-border shadow-sm z-10">
-      {/* pl-14 on mobile/tablet leaves room for the hamburger menu button (hidden at md:) */}
-      <div className="pl-14 pr-2 md:pl-4 md:pr-4 lg:px-6 xl:px-8 py-2 sm:py-3 md:py-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm sm:text-base md:text-lg font-semibold text-foreground truncate flex-1 min-w-0 pr-2">
-            <span className="hidden md:inline">Civcon Office Management</span>
-            <span className="hidden sm:inline md:hidden">Civcon Office</span>
-          </h2>
-          <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 lg:space-x-4 flex-shrink-0">
-            <OnlineIndicator />
-            <VersionInfo />
-            {can("issues.report") && <ReportIssueButton />}
-            <ThemeToggle />
-            <NotificationCenter />
+    // Floating "split islands": status | actions | avatar. Content scrolls underneath.
+    // pl-16 on mobile keeps clear of the fixed hamburger button (hidden at md:).
+    <header className="absolute inset-x-0 top-0 z-20 pointer-events-none flex items-start justify-between gap-2 pt-3 pr-3 pl-16 md:pl-4 md:pr-5 lg:pr-6">
+      <div className="glass-island pointer-events-auto hidden sm:flex items-center gap-1 px-1.5 py-1">
+        <OnlineIndicator />
+        <VersionInfo />
+      </div>
+      <div className="pointer-events-auto flex items-center gap-2.5 ml-auto">
+        <div className="glass-island flex items-center gap-0.5 px-1.5 py-1">
+          {can("issues.report") && <ReportIssueButton />}
+          <ThemeToggle className="rounded-full" />
+          <NotificationCenter />
+        </div>
 
-            {user && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="rounded-full flex items-center gap-2 p-1.5 min-h-[44px]" aria-label="Account menu" data-testid="button-user-menu">
-                    <Avatar className="h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10">
-                      <AvatarFallback className="bg-primary text-primary-foreground text-sm sm:text-base">
-                        {getInitials(user.firstName || "", user.lastName || "")}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="hidden lg:inline-block font-medium text-sm">
-                      {user.firstName || user.email}
-                    </span>
-                  </Button>
-                </DropdownMenuTrigger>
+        {user && (
+          <div className="glass-island p-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full h-10 w-10 p-0 hover:bg-transparent" aria-label="Account menu" data-testid="button-user-menu">
+                  <Avatar className="h-10 w-10 ring-2 ring-primary ring-offset-2 ring-offset-background">
+                    <AvatarFallback className="bg-primary text-primary-foreground text-sm">
+                      {getInitials(user.firstName || "", user.lastName || "")}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <div className="flex items-center gap-2 p-2 sm:p-3">
                     <div className="flex flex-col space-y-0.5 min-w-0">
@@ -94,10 +91,9 @@ export default function Header() {
                     </span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            </DropdownMenu>
           </div>
-        </div>
+        )}
       </div>
     </header>
   );

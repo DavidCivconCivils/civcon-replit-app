@@ -43,7 +43,7 @@ export function VersionInfo() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted border border-border hover:bg-accent transition-colors select-none min-h-[32px]"
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-transparent hover:bg-foreground/5 transition-colors select-none min-h-[32px]"
         aria-label={`App version ${label}. Show release notes`}
         title="Version and release notes"
         data-testid="button-version"

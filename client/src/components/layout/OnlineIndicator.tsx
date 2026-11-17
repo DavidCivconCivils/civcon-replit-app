@@ -39,11 +39,11 @@ export function OnlineIndicator() {
 
   const badge = (
     <div
-      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-default select-none"
+      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-transparent cursor-default select-none"
       data-testid="online-indicator"
     >
       <OnlineDot />
-      <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
+      <span className="text-xs font-medium text-green-700 dark:text-green-400 whitespace-nowrap">{label}</span>
     </div>
   );
 
@@ -55,11 +55,11 @@ export function OnlineIndicator() {
     <Popover>
       <PopoverTrigger asChild>
         <div
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-pointer select-none hover:bg-green-100 transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-transparent cursor-pointer select-none hover:bg-green-500/10 transition-colors"
           data-testid="online-indicator"
         >
           <OnlineDot />
-          <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
+          <span className="text-xs font-medium text-green-700 dark:text-green-400 whitespace-nowrap">{label}</span>
         </div>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-48 p-2">

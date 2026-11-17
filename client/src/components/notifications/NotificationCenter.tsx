@@ -151,7 +151,7 @@ export function NotificationCenter() {
         <AnimatedButton
           variant="ghost"
           size="icon"
-          className="relative overflow-visible interactive-scale gentle-bounce h-11 w-11 sm:h-12 sm:w-12 md:h-12 md:w-12"
+          className="relative overflow-visible interactive-scale gentle-bounce h-10 w-10 rounded-full"
           ripple={false}
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
           data-testid="button-notifications"

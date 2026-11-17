@@ -64,16 +64,15 @@ export function ReportIssueButton() {
   return (
     <>
       <Button
-        variant="outline"
-        size="sm"
-        className="min-h-[36px] gap-1.5 px-2.5 border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+        variant="ghost"
+        size="icon"
+        className="h-10 w-10 rounded-full text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
         onClick={() => setOpen(true)}
         aria-label="Report an issue"
         title="Report an issue"
         data-testid="button-report-issue"
       >
-        <Bug className="h-4 w-4" />
-        <span className="hidden sm:inline text-sm font-semibold">Report issue</span>
+        <Bug className="h-5 w-5" />
       </Button>
 
       <Dialog open={open} onOpenChange={(next) => !report.isPending && setOpen(next)}>
