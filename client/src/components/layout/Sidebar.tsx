@@ -25,7 +25,6 @@ import {
   AlertTriangle,
   Truck,
   ShieldCheck,
-  CalendarDays,
   ClipboardCheck
 } from "lucide-react";
 import EmergencyBreakdownWizard from "@/components/emergency/EmergencyBreakdownWizard";
@@ -193,9 +192,6 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   )}
                   {can("compliance.view") && (
                     <NavLink href="/compliance" icon={<ShieldCheck className="icon-responsive-sm" />} text="Compliance" active={isActive("/compliance")} />
-                  )}
-                  {can("calendar.view") && (
-                    <NavLink href="/management-calendar" icon={<CalendarDays className="icon-responsive-sm" />} text="Calendar" active={isActive("/management-calendar")} />
                   )}
                 </>
               )}

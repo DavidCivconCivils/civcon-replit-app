@@ -36,7 +36,6 @@ const SettingsPage = React.lazy(() => import("@/pages/settings"));
 const TrainingMatrix = React.lazy(() => import("@/pages/training-matrix"));
 const FleetPage = React.lazy(() => import("@/pages/fleet"));
 const Compliance = React.lazy(() => import("@/pages/compliance"));
-const ManagementCalendar = React.lazy(() => import("@/pages/management-calendar"));
 
 function AccessDenied() {
   return (
@@ -188,12 +187,6 @@ function Router() {
       <Route path="/compliance">
         <MainLayout>
           <ProtectedRoute component={Compliance} requires={["compliance.view"]} />
-        </MainLayout>
-      </Route>
-
-      <Route path="/management-calendar">
-        <MainLayout>
-          <ProtectedRoute component={ManagementCalendar} requires={["calendar.view"]} />
         </MainLayout>
       </Route>
 

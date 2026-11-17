@@ -144,10 +144,10 @@ function MonthCalendar({ events, year, month }: { events: CalendarEvent[]; year:
   );
 }
 
-export default function ManagementCalendarPage() {
+export function ComplianceCalendar() {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [urgencyFilter, setUrgencyFilter] = useState<UrgencyFilter>("all");
-  const [view, setView] = useState<"list" | "calendar">("list");
+  const [view, setView] = useState<"list" | "calendar">("calendar");
   const [calendarDate, setCalendarDate] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -204,13 +204,13 @@ export default function ManagementCalendarPage() {
   const grouped = useMemo(() => groupByMonth(filtered), [filtered]);
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <section className="space-y-4" aria-label="Compliance calendar">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Calendar className="h-8 w-8 text-primary" />
+          <Calendar className="h-6 w-6 text-primary" />
           <div>
-            <h1 className="text-2xl font-bold">Management Calendar</h1>
+            <h2 className="text-lg font-semibold">Compliance Calendar</h2>
             <p className="text-sm text-muted-foreground">MOT, training, and compliance expiry dates</p>
           </div>
         </div>
@@ -404,6 +404,6 @@ export default function ManagementCalendarPage() {
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

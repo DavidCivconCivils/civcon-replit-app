@@ -1,9 +1,11 @@
 import { useAuth } from "@/hooks/useAuth";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatsCard } from "@/components/dashboard/StatsCard";
 import { RecentRequisitions } from "@/components/dashboard/RecentRequisitions";
 import { ProjectsTable } from "@/components/dashboard/ProjectsTable";
 import { OrderPerformanceStats } from "@/components/dashboard/OrderPerformanceStats";
+import { ComplianceCalendar } from "@/components/dashboard/ComplianceCalendar";
 import ChangeLogSection from "@/components/dashboard/ChangeLogSection";
 import { OutstandingAcrossCompanies } from "@/components/outstanding/OutstandingAcrossCompanies";
 import { FloatingActionButton } from "@/components/ui/floating-action-button";
@@ -17,7 +19,6 @@ import {
   RefreshCw,
   Clock,
   AlertTriangle,
-  GraduationCap,
   Package,
   ChevronDown,
   ChevronUp,
@@ -37,15 +38,6 @@ interface AgingRequisition {
   totalAmount: string;
   createdAt: string;
   daysAging: number;
-}
-
-interface ExpiringCertification {
-  id: number;
-  employeeName: string;
-  certificationName: string;
-  expiryDate: string;
-  daysUntilExpiry: number;
-  status: 'expired' | 'critical' | 'warning' | 'upcoming';
 }
 
 interface RequisitionAwaitingPO {
@@ -68,8 +60,6 @@ interface DashboardStats {
   totalPurchaseOrders: number;
   monthlySpend: number;
   agingRequisitions: AgingRequisition[];
-  expiringCertifications: ExpiringCertification[];
-  expiringCertificationsTotal?: number;
   requisitionsAwaitingPO: RequisitionAwaitingPO[];
   worksTypeBreakdown?: {
     normalWorksCount: number;
@@ -82,6 +72,7 @@ interface DashboardStats {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { can } = usePermissions();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -120,6 +111,7 @@ export default function Dashboard() {
     await queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
     await queryClient.invalidateQueries({ queryKey: ['/api/projects'] });
     await queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });
+    await queryClient.invalidateQueries({ queryKey: ['/api/calendar/events'] });
     setIsRefreshing(false);
   };
 
@@ -127,13 +119,6 @@ export default function Dashboard() {
     if (daysAging >= 7) return <Badge variant="destructive" className="text-xs">Critical</Badge>;
     if (daysAging >= 5) return <Badge variant="outline" className="text-xs badge-soft-warning">Urgent</Badge>;
     return <Badge variant="outline" className="text-xs badge-soft-warning">Aging</Badge>;
-  };
-
-  const getExpiryBadge = (status: string, days: number) => {
-    if (status === 'expired') return <Badge variant="destructive" className="text-xs">{Math.abs(days)}d overdue</Badge>;
-    if (status === 'critical') return <Badge variant="destructive" className="text-xs">{days}d left</Badge>;
-    if (status === 'warning') return <Badge variant="outline" className="text-xs badge-soft-warning">{days}d left</Badge>;
-    return <Badge variant="outline" className="text-xs badge-soft-info">{days}d left</Badge>;
   };
 
   return (
@@ -162,6 +147,8 @@ export default function Dashboard() {
       />
 
       <OutstandingAcrossCompanies />
+
+      {can("calendar.view") && <ComplianceCalendar />}
 
       {/* Key Metrics - Only actionable stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -241,7 +228,7 @@ export default function Dashboard() {
       )}
 
       {/* Actionable Alerts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Aging Requisitions */}
         <Card className="shadow-sm">
           <CardHeader className="p-4 pb-2">
@@ -289,62 +276,6 @@ export default function Dashboard() {
                     onClick={() => handleNavigation('/requisitions?status=pending')}
                   >
                     View all pending
-                  </Button>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Training Expirations */}
-        <Card className="shadow-sm">
-          <CardHeader className="p-4 pb-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full surface-soft-danger flex items-center justify-center">
-                  <GraduationCap className="w-4 h-4" />
-                </div>
-                <CardTitle className="text-sm font-medium text-foreground">Training Expirations</CardTitle>
-              </div>
-              {stats.expiringCertifications.length > 0 && (
-                <Badge variant="outline" className="badge-soft-danger">
-                  {stats.expiringCertificationsTotal ?? stats.expiringCertifications.length}
-                </Badge>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 pt-2">
-            {stats.expiringCertifications.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No expired or expiring certifications</p>
-            ) : (
-              <div className="space-y-2">
-                {stats.expiringCertifications.map((cert) => (
-                  <button
-                    type="button"
-                    key={cert.id} 
-                    className="w-full text-left flex items-center justify-between p-2 rounded-lg bg-muted hover:bg-muted/70 cursor-pointer"
-                    onClick={() => handleNavigation('/training-matrix')}
-                    data-testid={`expiring-cert-${cert.id}`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground truncate">{cert.employeeName}</p>
-                      <p className="text-xs text-muted-foreground truncate">{cert.certificationName}</p>
-                    </div>
-                    <div className="flex items-center gap-2 ml-2">
-                      {getExpiryBadge(cert.status, cert.daysUntilExpiry)}
-                    </div>
-                  </button>
-                ))}
-                {stats.expiringCertifications.length > 0 && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
-                    onClick={() => handleNavigation('/training-matrix')}
-                  >
-                    {(stats.expiringCertificationsTotal ?? 0) > stats.expiringCertifications.length
-                      ? `View all ${stats.expiringCertificationsTotal} in the training matrix`
-                      : "View training matrix"}
                   </Button>
                 )}
               </div>
