@@ -1,0 +1,30 @@
+name: Compliance reminders
+
+# Triggers the app's compliance-reminders job once a day (the job de-duplicates, so extra runs are harmless).
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call compliance-reminders endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o response.json -w '%{http_code}' -X POST             "$APP_URL/api/internal/cron/compliance-reminders"             -H "x-cron-secret: $CRON_SECRET"             -H 'content-type: application/json'             -d '{}')
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "Endpoint returned HTTP $status"
+            exit 1
+          fi
+          # Endpoints return 200 even if one company failed; fail the job in that case too.
+          if jq -e '[.companies[]? | select(.ok == false)] | length > 0' response.json > /dev/null; then
+            echo "At least one company failed"
+            exit 1
+          fi
