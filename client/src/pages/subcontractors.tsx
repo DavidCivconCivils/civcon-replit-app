@@ -24,6 +24,7 @@ export default function Subcontractors() {
   const { can } = usePermissions();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
   const [selectedSubcontractor, setSelectedSubcontractor] = useState<Subcontractor | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [viewCertificationsFor, setViewCertificationsFor] = useState<Subcontractor | null>(null);
@@ -128,12 +129,16 @@ export default function Subcontractors() {
     },
   });
 
+  // Inactive subcontractors are hidden (and left out of the counts) unless "Show inactive" is on.
+  const inactiveCount = subcontractors?.filter(s => s.status !== "active").length ?? 0;
+  const shownSubcontractors = showInactive ? (subcontractors ?? []) : (subcontractors ?? []).filter(s => s.status === "active");
+
   // Filter subcontractors based on search
-  const filteredSubcontractors = subcontractors?.filter(subcontractor =>
+  const filteredSubcontractors = shownSubcontractors.filter(subcontractor =>
     subcontractor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     subcontractor.contactPerson?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     subcontractor.email?.toLowerCase().includes(searchQuery.toLowerCase())
-  ) || [];
+  );
 
   const handleEdit = (subcontractor: Subcontractor) => {
     setSelectedSubcontractor(subcontractor);
@@ -217,6 +222,17 @@ export default function Subcontractors() {
                 className="pl-10"
               />
             </div>
+            {inactiveCount > 0 && (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer mt-3">
+                <input
+                  type="checkbox"
+                  checked={showInactive}
+                  onChange={(e) => setShowInactive(e.target.checked)}
+                  data-testid="toggle-show-inactive-subcontractors"
+                />
+                Show inactive ({inactiveCount})
+              </label>
+            )}
           </CardContent>
         </Card>
         
@@ -226,7 +242,7 @@ export default function Subcontractors() {
               <Users className="h-5 w-5 text-blue-500" />
               <div>
                 <p className="text-sm text-muted-foreground">Total</p>
-                <p className="text-xl font-bold">{subcontractors?.length || 0}</p>
+                <p className="text-xl font-bold">{shownSubcontractors.length}</p>
               </div>
             </div>
           </CardContent>
@@ -239,7 +255,7 @@ export default function Subcontractors() {
               <div>
                 <p className="text-sm text-muted-foreground">Expiring Soon</p>
                 <p className="text-xl font-bold">
-                  {subcontractors?.filter(isInsuranceExpiringOrExpired).length || 0}
+                  {shownSubcontractors.filter(isInsuranceExpiringOrExpired).length}
                 </p>
               </div>
             </div>

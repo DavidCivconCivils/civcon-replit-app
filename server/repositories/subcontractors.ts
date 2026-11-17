@@ -87,6 +87,11 @@ export class SubcontractorStorage extends UserStorage {
     const issues: string[] = [];
     const display = (d: string) => d.split('-').reverse().join('/');
 
+    // An inactive subcontractor can't be ordered from, whatever its paperwork says.
+    if (subcontractor.status !== 'active') {
+      issues.push('Subcontractor is inactive');
+    }
+
     const publicLiability = ukDate(subcontractor.publicLiabilityExpiryDate);
     if (publicLiability < today) {
       issues.push(`Public Liability Insurance expired on ${display(publicLiability)}`);

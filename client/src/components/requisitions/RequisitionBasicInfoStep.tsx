@@ -183,10 +183,13 @@ export function RequisitionBasicInfoStep({
                 <FormLabel>Subcontractor <span className="text-red-500">*</span></FormLabel>
                 <FormControl>
                   <Combobox
-                    options={(subcontractors as any[]).map((sc) => ({
-                      value: sc.id.toString(),
-                      label: sc.name
-                    }))}
+                    // Inactive subcontractors can't be ordered from (keeping the current pick so an existing order still shows).
+                    options={(subcontractors as any[])
+                      .filter((sc) => (sc.status ?? "active") === "active" || sc.id === watchedSubcontractorId)
+                      .map((sc) => ({
+                        value: sc.id.toString(),
+                        label: sc.status && sc.status !== "active" ? `${sc.name} (inactive)` : sc.name
+                      }))}
                     value={field.value?.toString() || ""}
                     onChange={(value) => field.onChange(parseInt(value))}
                     placeholder="Search subcontractors..."
