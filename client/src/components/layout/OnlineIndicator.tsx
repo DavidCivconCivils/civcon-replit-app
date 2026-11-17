@@ -12,13 +12,22 @@ interface OnlineData {
   users?: { id: string; name: string }[];
 }
 
+export function OnlineDot({ className = "" }: { className?: string }) {
+  return (
+    <span className={`relative flex h-2.5 w-2.5 flex-shrink-0 ${className}`}>
+      <span className="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 animate-ping" />
+      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-green-500" />
+    </span>
+  );
+}
+
 export function OnlineIndicator() {
   const { user } = useAuth();
   const { can } = usePermissions();
 
   const { data } = useQuery<OnlineData>({
     queryKey: ["/api/users/online-count"],
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
     staleTime: 0,
     enabled: !!user,
   });
@@ -33,7 +42,7 @@ export function OnlineIndicator() {
       className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-default select-none"
       data-testid="online-indicator"
     >
-      <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
+      <OnlineDot />
       <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
     </div>
   );
@@ -49,7 +58,7 @@ export function OnlineIndicator() {
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 border border-green-200 cursor-pointer select-none hover:bg-green-100 transition-colors"
           data-testid="online-indicator"
         >
-          <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
+          <OnlineDot />
           <span className="text-xs font-medium text-green-700 whitespace-nowrap">{label}</span>
         </div>
       </PopoverTrigger>
@@ -58,7 +67,7 @@ export function OnlineIndicator() {
         <ul className="space-y-1">
           {data.users.map((u) => (
             <li key={u.id} className="flex items-center gap-2 px-1 py-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0" />
+              <OnlineDot />
               <span className="text-sm text-foreground truncate">{u.name}</span>
             </li>
           ))}

@@ -151,7 +151,7 @@ export function registerAdminRoutes(app: Express) {
         req.session.touch();
       }
 
-      // Update lastSeenAt so online presence is tracked at 2-minute resolution
+      // Update lastSeenAt so online presence is tracked (60s online window)
       await storage.updateUser(req.user.id, { lastSeenAt: new Date() });
 
       // Return session timeout configuration (30 minutes in milliseconds)
@@ -290,7 +290,8 @@ export function registerAdminRoutes(app: Express) {
 
       // Delete all sessions for this user
       const deletedCount = await storage.deleteUserSessions(targetUserId);
-      
+      await storage.updateUser(targetUserId, { lastSeenAt: null });
+
       res.json({ 
         success: true, 
         message: `${targetUser.firstName} ${targetUser.lastName} has been logged out`,

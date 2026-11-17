@@ -105,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     gcTime: 0, // Don't cache auth data
   });
 
-  // Send a heartbeat every 60 seconds while authenticated to maintain online presence
+  // Send a heartbeat every 20 seconds while authenticated to maintain online presence
   useEffect(() => {
     if (!user) return;
     const ping = () =>
@@ -114,8 +114,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .then((data) => reportActiveCompany(data?.activeCompanyId))
         .catch(() => {});
     ping(); // fire immediately on mount / login
-    const id = setInterval(ping, 60_000);
-    return () => clearInterval(id);
+    const id = setInterval(ping, 20_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") ping();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", ping);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", ping);
+    };
   }, [user?.id]);
 
   const loginMutation = useMutation({

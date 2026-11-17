@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Edit, Trash, Mail, LogOut } from "lucide-react";
 import { UserRoleBadge } from "./UserRoleBadge";
+import { OnlineDot } from "@/components/layout/OnlineIndicator";
 
 export interface UserListProps {
   users: User[];
@@ -68,7 +69,7 @@ export function UsersDesktopTable({
                       className="bg-green-50 text-green-700 border-green-200 w-fit"
                       data-testid={`status-online-${user.id}`}
                     >
-                      <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
+                      <OnlineDot className="mr-1.5" />
                       Online
                     </Badge>
                   ) : (
@@ -191,7 +192,7 @@ export function UsersMobileCards({
                       className="bg-green-50 text-green-700 border-green-200"
                       data-testid={`status-online-${user.id}`}
                     >
-                      <span className="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
+                      <OnlineDot className="mr-1.5" />
                       Online
                     </Badge>
                   ) : (

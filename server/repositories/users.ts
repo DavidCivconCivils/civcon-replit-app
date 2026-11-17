@@ -8,6 +8,9 @@ import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid } from "../companyContext";
 import { companyUserIds, ukWeekStart } from "./common";
 
+// A user counts as "online" if their last heartbeat was within this window
+const ONLINE_WINDOW_MS = 60 * 1000;
+
 export class UserStorage {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
@@ -106,12 +109,11 @@ export class UserStorage {
 
   async getActiveSessions(): Promise<string[]> {
     try {
-      // Consider a user "online" if they sent a heartbeat in the last 2 minutes
-      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS);
       const activeUsers = await db
         .select({ id: users.id })
         .from(users)
-        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true), inArray(users.id, companyUserIds())));
+        .where(and(gte(users.lastSeenAt, cutoff), eq(users.isActive, true), inArray(users.id, companyUserIds())));
       return activeUsers.map(u => u.id);
     } catch (error) {
       console.error("Error fetching active sessions:", error);
@@ -122,7 +124,7 @@ export class UserStorage {
 
   async getOnlineUsers(): Promise<{ id: string; name: string }[]> {
     try {
-      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const cutoff = new Date(Date.now() - ONLINE_WINDOW_MS);
       const activeUsers = await db
         .select({
           id: users.id,
@@ -131,7 +133,7 @@ export class UserStorage {
           email: users.email,
         })
         .from(users)
-        .where(and(gte(users.lastSeenAt, twoMinutesAgo), eq(users.isActive, true), inArray(users.id, companyUserIds())));
+        .where(and(gte(users.lastSeenAt, cutoff), eq(users.isActive, true), inArray(users.id, companyUserIds())));
       return activeUsers.map(u => ({
         id: u.id,
         name: u.firstName && u.lastName

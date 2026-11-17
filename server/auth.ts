@@ -318,6 +318,8 @@ export function setupAuth(app: Express) {
   app.post("/api/logout", async (req: any, res, next) => {
     // Log the logout event before destroying the session
     if (req.user) {
+      // Drop off the online list immediately
+      await storage.updateUser(req.user.id, { lastSeenAt: null }).catch(() => {});
       try {
         await storage.createSystemLog({
           userId: req.user.id,
