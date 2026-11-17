@@ -5,7 +5,7 @@ import { isAuthenticated } from "../auth";
 import { requirePermission, requireAnyPermission } from "../permissions";
 import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError, fetchQuickBooksCustomers } from "../quickbooks";
-import { fetchClasses, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
+import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
 import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
 import { listSuppliersForMatching, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer } from "../repositories/quickbooksSync";
@@ -27,6 +27,7 @@ export function registerQuickBooksListRoutes(app: Express) {
   const lists: [string, string, () => Promise<unknown>][] = [
     ["classes", "classes", fetchClasses],
     ["accounts", "accounts", fetchExpenseAccounts],
+    ["items", "products and services", fetchItems],
     ["tax-codes", "VAT codes", fetchTaxCodes],
     ["vendors", "vendors", fetchVendors],
   ];

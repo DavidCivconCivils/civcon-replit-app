@@ -57,6 +57,7 @@ export const requisitionItems = pgTable("requisition_items", {
   qbAccountId: varchar("qb_account_id", { length: 50 }),
   qbClassId: varchar("qb_class_id", { length: 50 }),
   qbTaxCodeId: varchar("qb_tax_code_id", { length: 50 }),
+  qbItemId: varchar("qb_item_id", { length: 50 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

@@ -11,13 +11,14 @@ import type { RequisitionItem } from "@shared/schema";
 
 export interface ItemCoding {
   itemId: number;
+  qbItemId: string | null;
   qbAccountId: string | null;
   qbClassId: string | null;
   qbTaxCodeId: string | null;
 }
 
 interface QbOption { id: string; name: string }
-interface Suggestion { accountId: string | null; classId: string | null; taxCodeId: string | null }
+interface Suggestion { itemId?: string | null; accountId: string | null; classId: string | null; taxCodeId: string | null }
 
 interface Props {
   requisitionId: number;
@@ -38,6 +39,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     enabled: connected,
   });
   const accounts = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/accounts"], enabled: connected });
+  const qbItems = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/items"], enabled: connected });
   const classes = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/classes"], enabled: connected });
   const taxCodes = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/tax-codes"], enabled: connected });
   const suggestion = useQuery<Suggestion>({
@@ -56,6 +58,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     seeded.current = true;
     const s = suggestion.data;
     setCoding(Object.fromEntries(items.map((i) => [i.id, {
+      qbItemId: i.qbItemId ?? s?.itemId ?? null,
       qbAccountId: i.qbAccountId ?? s?.accountId ?? null,
       qbClassId: i.qbClassId ?? s?.classId ?? null,
       qbTaxCodeId: i.qbTaxCodeId ?? s?.taxCodeId ?? null,
@@ -68,6 +71,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coding, connected]);
 
+  const itemOptions = useMemo(() => toOptions(qbItems.data), [qbItems.data]);
   const accountOptions = useMemo(() => toOptions(accounts.data), [accounts.data]);
   const classOptions = useMemo(() => toOptions(classes.data), [classes.data]);
   const taxOptions = useMemo(() => toOptions(taxCodes.data), [taxCodes.data]);
@@ -84,7 +88,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
 
   // Show a loading state until the lists and the suggestion have all arrived and been applied,
   // so Account/Class/VAT don't pop in one by one.
-  const loadingCoding = accounts.isLoading || classes.isLoading || taxCodes.isLoading
+  const loadingCoding = accounts.isLoading || qbItems.isLoading || classes.isLoading || taxCodes.isLoading
     || !suggestionSettled || Object.keys(coding).length === 0;
   if (loadingCoding) {
     return (
@@ -117,7 +121,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
   };
 
   const showClass = classOptions.length > 0; // a company that doesn't track Classes has none
-  const missing = items.filter((i) => !coding[i.id]?.qbAccountId).length;
+  const missing = items.filter((i) => !coding[i.id]?.qbAccountId && !coding[i.id]?.qbItemId).length;
 
   return (
     <div className="grid gap-3" data-testid="qb-item-coding">
@@ -125,7 +129,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
         <div>
           <Label>QuickBooks coding</Label>
           <p className="text-xs text-muted-foreground">
-            Choose the account{showClass ? ", Class" : ""} and VAT for each line. Suggested from this supplier's earlier orders.
+            Choose the Product/Service{showClass ? ", Class" : ""} and VAT for each line (or an expense account if there is no suitable Product/Service). Suggested from this supplier's earlier orders.
           </p>
         </div>
         {items.length > 1 && (
@@ -142,15 +146,29 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
             <span className="font-normal text-muted-foreground"> ({Number(item.quantity)} {item.unit} @ £{Number(item.unitPrice).toFixed(2)})</span>
           </p>
           <Combobox
-            options={accountOptions}
-            value={coding[item.id]?.qbAccountId ?? ""}
-            onChange={(v) => set(item.id, { qbAccountId: v || null })}
-            placeholder={accounts.isLoading ? "Loading accounts..." : "Expense account"}
-            emptyText="No matching account"
+            options={itemOptions}
+            value={coding[item.id]?.qbItemId ?? ""}
+            onChange={(v) => set(item.id, { qbItemId: v || null })}
+            placeholder="Product/Service"
+            emptyText="No matching Product/Service"
             width="w-[280px]"
             className="w-full"
-            disabled={disabled || accounts.isLoading}
+            disabled={disabled}
           />
+          {coding[item.id]?.qbItemId ? (
+            <p className="text-xs text-muted-foreground">Posts to this Product/Service's own account.</p>
+          ) : (
+            <Combobox
+              options={accountOptions}
+              value={coding[item.id]?.qbAccountId ?? ""}
+              onChange={(v) => set(item.id, { qbAccountId: v || null })}
+              placeholder={accounts.isLoading ? "Loading accounts..." : "Expense account (if no Product/Service)"}
+              emptyText="No matching account"
+              width="w-[280px]"
+              className="w-full"
+              disabled={disabled || accounts.isLoading}
+            />
+          )}
           <div className={showClass ? "grid grid-cols-2 gap-2" : "grid"}>
             {showClass && (
               <Combobox
@@ -180,7 +198,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
 
       {missing > 0 && (
         <p className="text-xs text-amber-700">
-          {missing} line{missing === 1 ? " has" : "s have"} no account yet. The PO can't be sent to QuickBooks until every line has one.
+          {missing} line{missing === 1 ? " has" : "s have"} no Product/Service or account yet. The PO can't be sent to QuickBooks until every line has one.
         </p>
       )}
     </div>

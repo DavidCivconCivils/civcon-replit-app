@@ -8,6 +8,7 @@ export interface PoBuildInput {
     unit: string;
     unitPrice: string | number;
     totalPrice: string | number;
+    qbItemId?: string | null;
     qbAccountId: string | null;
     qbClassId: string | null;
     qbTaxCodeId: string | null;
@@ -71,9 +72,9 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
   if (!input.project?.qbCustomerId) {
     missing.push(`Project${input.project ? ` "${input.project.name}"` : ""} is not linked to a QuickBooks project`);
   }
-  const uncoded = input.items.filter((i) => !i.qbAccountId).length;
+  const uncoded = input.items.filter((i) => !i.qbItemId && !i.qbAccountId).length;
   if (uncoded > 0) {
-    missing.push(`${uncoded} line${uncoded === 1 ? " has" : "s have"} no expense account`);
+    missing.push(`${uncoded} line${uncoded === 1 ? " has" : "s have"} no Product/Service or expense account`);
   }
   if (input.items.length === 0) {
     missing.push("The PO has no lines");
@@ -81,17 +82,33 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
   if (missing.length > 0) return { payload: null, missing };
 
   const shipAddr = addressLines(input.deliveryAddress);
-  const lines = input.items.map((item) => ({
-    DetailType: "AccountBasedExpenseLineDetail",
-    Amount: money(item.totalPrice),
-    Description: `${item.description} (${Number(item.quantity)} ${item.unit} @ ${money(item.unitPrice).toFixed(2)})`.slice(0, 4000),
-    AccountBasedExpenseLineDetail: {
-      AccountRef: ref(item.qbAccountId!),
+  const lines = input.items.map((item) => {
+    const shared = {
       CustomerRef: ref(input.project!.qbCustomerId!),
       ...(item.qbClassId && { ClassRef: ref(item.qbClassId) }),
       ...(item.qbTaxCodeId && { TaxCodeRef: ref(item.qbTaxCodeId) }),
-    },
-  }));
+    };
+    // A Product/Service puts the line under "Item details" with QTY and RATE filled in.
+    if (item.qbItemId) {
+      return {
+        DetailType: "ItemBasedExpenseLineDetail",
+        Amount: money(item.totalPrice),
+        Description: item.description.slice(0, 4000),
+        ItemBasedExpenseLineDetail: {
+          ItemRef: ref(item.qbItemId),
+          Qty: Number(item.quantity),
+          UnitPrice: money(item.unitPrice),
+          ...shared,
+        },
+      };
+    }
+    return {
+      DetailType: "AccountBasedExpenseLineDetail",
+      Amount: money(item.totalPrice),
+      Description: `${item.description} (${Number(item.quantity)} ${item.unit} @ ${money(item.unitPrice).toFixed(2)})`.slice(0, 4000),
+      AccountBasedExpenseLineDetail: { AccountRef: ref(item.qbAccountId!), ...shared },
+    };
+  });
 
   return {
     missing,

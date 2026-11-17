@@ -4,12 +4,14 @@
 import { z } from "zod";
 
 export interface CodedLine {
+  itemId?: string | null;
   accountId?: string | null;
   classId?: string | null;
   taxCodeId?: string | null;
 }
 
 export interface CodingSuggestion {
+  itemId: string | null;
   accountId: string | null;
   classId: string | null;
   taxCodeId: string | null;
@@ -37,13 +39,14 @@ function mostCommon(values: (string | null | undefined)[]): string | null {
 export function tallyCoding(portalLines: CodedLine[], qbLines: CodedLine[]): CodingSuggestion {
   const pick = (field: keyof CodedLine) =>
     mostCommon(portalLines.map((l) => l[field])) ?? mostCommon(qbLines.map((l) => l[field]));
-  return { accountId: pick("accountId"), classId: pick("classId"), taxCodeId: pick("taxCodeId") };
+  return { itemId: pick("itemId"), accountId: pick("accountId"), classId: pick("classId"), taxCodeId: pick("taxCodeId") };
 }
 
 // What the Financial Controller submits at approval: coding per requisition item.
 const qbId = z.string().trim().min(1).max(50).nullable();
 export const itemCodingSchema = z.array(z.object({
   itemId: z.number().int().positive(),
+  qbItemId: qbId.optional().default(null),
   qbAccountId: qbId,
   qbClassId: qbId,
   qbTaxCodeId: qbId,
@@ -53,15 +56,17 @@ export const itemCodingSchema = z.array(z.object({
 // Editing a requisition/PO deletes and re-inserts its items, so the new rows have to
 // pick up the coding the old ones carried.
 export interface ItemCodingFields {
+  qbItemId?: string | null;
   qbAccountId?: string | null;
   qbClassId?: string | null;
   qbTaxCodeId?: string | null;
 }
 type CodableItem = { description: string; unit: string } & ItemCodingFields;
 
-const hasCoding = (i: ItemCodingFields) => !!(i.qbAccountId || i.qbClassId || i.qbTaxCodeId);
+const hasCoding = (i: ItemCodingFields) => !!(i.qbItemId || i.qbAccountId || i.qbClassId || i.qbTaxCodeId);
 const withCodingOf = <N extends ItemCodingFields>(next: N, from: ItemCodingFields): N => ({
   ...next,
+  qbItemId: from.qbItemId ?? null,
   qbAccountId: from.qbAccountId ?? null,
   qbClassId: from.qbClassId ?? null,
   qbTaxCodeId: from.qbTaxCodeId ?? null,
@@ -107,9 +112,11 @@ export function extractQbLines(transactions: any[]): CodedLine[] {
   const lines: CodedLine[] = [];
   for (const txn of transactions) {
     for (const line of txn?.Line ?? []) {
-      const detail = line?.AccountBasedExpenseLineDetail;
+      const itemDetail = line?.ItemBasedExpenseLineDetail;
+      const detail = line?.AccountBasedExpenseLineDetail ?? itemDetail;
       if (!detail) continue;
       lines.push({
+        itemId: itemDetail?.ItemRef?.value ?? null,
         accountId: detail.AccountRef?.value ?? null,
         classId: detail.ClassRef?.value ?? null,
         taxCodeId: detail.TaxCodeRef?.value ?? null,

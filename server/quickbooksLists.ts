@@ -48,6 +48,14 @@ export const fetchExpenseAccounts = () =>
       }))
       .sort(byName));
 
+// Products/Services a PO line can be booked to (Item details in QuickBooks).
+export const fetchItems = () =>
+  cached("items", async (): Promise<QbOption[]> =>
+    (await queryAll("Item", "Active = true"))
+      .filter((i) => ["NonInventory", "Service", "Inventory"].includes(i.Type))
+      .map((i) => ({ id: String(i.Id), name: i.FullyQualifiedName ?? i.Name }))
+      .sort(byName));
+
 export const fetchTaxCodes = () =>
   cached("taxcodes", async (): Promise<QbOption[]> => {
     const all = await queryAll("TaxCode", "Active = true");

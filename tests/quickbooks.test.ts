@@ -12,7 +12,7 @@ test("tallyCoding picks the most frequent value per field", () => {
     { accountId: "20", classId: "2", taxCodeId: "Z" },
     { accountId: "20", classId: "1", taxCodeId: "S" },
   ]);
-  assert.deepEqual(result, { accountId: "20", classId: "1", taxCodeId: "S" });
+  assert.deepEqual(result, { itemId: null, accountId: "20", classId: "1", taxCodeId: "S" });
 });
 
 test("tallyCoding prefers the portal's own history and falls back to QuickBooks per field", () => {
@@ -20,11 +20,11 @@ test("tallyCoding prefers the portal's own history and falls back to QuickBooks 
     [{ accountId: "5", classId: null, taxCodeId: null }],
     [{ accountId: "20", classId: "1", taxCodeId: "S" }],
   );
-  assert.deepEqual(result, { accountId: "5", classId: "1", taxCodeId: "S" });
+  assert.deepEqual(result, { itemId: null, accountId: "5", classId: "1", taxCodeId: "S" });
 });
 
 test("tallyCoding returns nulls when there is no history, and the first-seen value wins a tie", () => {
-  assert.deepEqual(tallyCoding([], []), { accountId: null, classId: null, taxCodeId: null });
+  assert.deepEqual(tallyCoding([], []), { itemId: null, accountId: null, classId: null, taxCodeId: null });
   assert.equal(tallyCoding([{ accountId: "newest" }, { accountId: "older" }], []).accountId, "newest");
 });
 
@@ -38,8 +38,8 @@ test("extractQbLines reads expense-line coding and ignores other line types", ()
     {},
   ]);
   assert.deepEqual(lines, [
-    { accountId: "7", classId: "2", taxCodeId: "S" },
-    { accountId: "9", classId: null, taxCodeId: null },
+    { itemId: null, accountId: "7", classId: "2", taxCodeId: "S" },
+    { itemId: null, accountId: "9", classId: null, taxCodeId: null },
   ]);
 });
 
@@ -136,6 +136,34 @@ test("buildQuickBooksPurchaseOrder maps vendor, project and per-line coding", ()
   assert.deepEqual(Object.keys(second.AccountBasedExpenseLineDetail).sort(), ["AccountRef", "CustomerRef"]);
 });
 
+test("buildQuickBooksPurchaseOrder puts a line with a Product/Service under Item details", () => {
+  const input = baseInput();
+  input.items[0].qbItemId = "900";
+  input.items[1].qbAccountId = null;
+  input.items[1].qbItemId = "901";
+  const { payload, missing } = buildQuickBooksPurchaseOrder(input);
+  assert.deepEqual(missing, []);
+  const [first, second] = (payload as any).Line;
+  assert.equal(first.DetailType, "ItemBasedExpenseLineDetail");
+  assert.equal(first.Amount, 255);
+  assert.equal(first.Description, "Type 1 stone");
+  assert.equal(first.AccountBasedExpenseLineDetail, undefined);
+  assert.deepEqual(first.ItemBasedExpenseLineDetail, {
+    ItemRef: { value: "900" },
+    Qty: 10,
+    UnitPrice: 25.5,
+    CustomerRef: { value: "88" },
+    ClassRef: { value: "3" },
+    TaxCodeRef: { value: "S" },
+  });
+  assert.deepEqual(second.ItemBasedExpenseLineDetail.ItemRef, { value: "901" });
+});
+
+test("extractQbLines reads item-based lines too", () => {
+  const lines = extractQbLines([{ Line: [{ ItemBasedExpenseLineDetail: { ItemRef: { value: "9" }, ClassRef: { value: "2" } } }] }]);
+  assert.deepEqual(lines, [{ itemId: "9", accountId: null, classId: "2", taxCodeId: null }]);
+});
+
 test("buildQuickBooksPurchaseOrder reports what is missing instead of building", () => {
   const input = baseInput();
   input.supplier = { name: "Travis Perkins", qbVendorId: null };
@@ -146,7 +174,7 @@ test("buildQuickBooksPurchaseOrder reports what is missing instead of building",
   assert.equal(missing.length, 3);
   assert.match(missing[0], /Travis Perkins.*not linked to a QuickBooks vendor/);
   assert.match(missing[1], /Site 42.*not linked to a QuickBooks project/);
-  assert.match(missing[2], /1 line has no expense account/);
+  assert.match(missing[2], /1 line has no Product\/Service or expense account/);
 });
 
 test("qbDocNumber truncates to QuickBooks' 21-character limit", () => {

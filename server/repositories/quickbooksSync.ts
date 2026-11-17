@@ -3,7 +3,7 @@
 import { suppliers, projects, requisitions, requisitionItems, purchaseOrders } from "@shared/schema";
 import type { PurchaseOrder, RequisitionItem, Supplier, Project } from "@shared/schema";
 import { txDb as db } from "../dbTransaction";
-import { eq, and, desc, inArray, isNotNull, ne } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { currentCompanyId as cid } from "../companyContext";
 
 export interface PoSyncContext {
@@ -70,6 +70,7 @@ export async function markPoQuickBooksSync(
 
 export interface ItemCodingInput {
   itemId: number;
+  qbItemId?: string | null;
   qbAccountId: string | null;
   qbClassId: string | null;
   qbTaxCodeId: string | null;
@@ -89,7 +90,7 @@ export async function saveItemCoding(requisitionId: number, coding: ItemCodingIn
     if (!ownedIds.has(c.itemId)) continue;
     await db
       .update(requisitionItems)
-      .set({ qbAccountId: c.qbAccountId, qbClassId: c.qbClassId, qbTaxCodeId: c.qbTaxCodeId })
+      .set({ qbItemId: c.qbItemId ?? null, qbAccountId: c.qbAccountId, qbClassId: c.qbClassId, qbTaxCodeId: c.qbTaxCodeId })
       .where(eq(requisitionItems.id, c.itemId));
   }
 }
@@ -98,6 +99,7 @@ export async function saveItemCoding(requisitionId: number, coding: ItemCodingIn
 export async function getSupplierCodingHistory(supplierId: number, limit = 200) {
   return db
     .select({
+      itemId: requisitionItems.qbItemId,
       accountId: requisitionItems.qbAccountId,
       classId: requisitionItems.qbClassId,
       taxCodeId: requisitionItems.qbTaxCodeId,
@@ -107,7 +109,7 @@ export async function getSupplierCodingHistory(supplierId: number, limit = 200) 
     .where(and(
       eq(requisitions.supplierId, supplierId),
       eq(requisitions.companyId, cid()),
-      isNotNull(requisitionItems.qbAccountId),
+      or(isNotNull(requisitionItems.qbAccountId), isNotNull(requisitionItems.qbItemId)),
     ))
     .orderBy(desc(requisitionItems.id))
     .limit(limit);
