@@ -6,6 +6,7 @@ export const vehicleFormSchema = z.object({
   make: z.string().min(1, "Make is required").max(100),
   model: z.string().min(1, "Model is required").max(100),
   driver: z.string().max(255).optional().nullable(),
+  driverUserId: z.string().optional().nullable(),
   motDate: z.string().optional().nullable(),
   taxDate: z.string().optional().nullable(),
   serviceDate: z.string().optional().nullable(),

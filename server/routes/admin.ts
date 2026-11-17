@@ -223,6 +223,22 @@ export function registerAdminRoutes(app: Express) {
       res.status(500).json({ message: "Failed to fetch users" });
     }
   });
+  // Minimal user list for pickers (linking an employee or a vehicle driver to a login). No emails or roles.
+  app.get('/api/users/options', isAuthenticated, async (req: any, res) => {
+    try {
+      const allowed = (await can(req.user, 'users.view')) || (await can(req.user, 'training.manage')) || (await can(req.user, 'vehicles.manage'));
+      if (!allowed) return res.status(403).json({ message: "Unauthorized access" });
+      const users = await storage.getUsers();
+      res.json(users.map(u => ({
+        id: u.id,
+        name: [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email,
+        isActive: u.isActive !== false,
+      })));
+    } catch (error) {
+      console.error("Error fetching user options:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
   // Get active sessions (admin only)
   app.get('/api/users/active-sessions', isAuthenticated, async (req: any, res) => {
     try {
@@ -402,9 +418,16 @@ export function registerAdminRoutes(app: Express) {
       if (newPassword || roleChanged || changes.isActive === false) {
         if (userId !== req.user.id) await storage.deleteUserSessions(userId);
       }
-      
+
+      // Deactivating a login also marks their linked training employee(s) inactive, so they drop out of
+      // the training alerts. Reactivating does not undo it: that stays a manual choice.
+      let deactivatedEmployees = 0;
+      if (changes.isActive === false && existingUser.isActive !== false) {
+        deactivatedEmployees = await storage.deactivateEmployeesForUser(userId);
+      }
+
       const { password, ...userWithoutPassword } = updatedUser;
-      res.json(userWithoutPassword);
+      res.json({ ...userWithoutPassword, deactivatedEmployees });
     } catch (error) {
       console.error("Error updating user:", error);
       res.status(500).json({ message: "Failed to update user" });

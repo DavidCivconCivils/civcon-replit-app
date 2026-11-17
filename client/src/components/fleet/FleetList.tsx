@@ -17,6 +17,22 @@ import {
 import type { Vehicle } from "@shared/schema";
 import { getDateStatus, type SortField, type SortDirection } from "./fleetTypes";
 
+// The server flags vehicles whose linked driver login has been deactivated.
+const driverInactive = (vehicle: Vehicle) => (vehicle as Vehicle & { driverInactive?: boolean }).driverInactive === true;
+
+function DriverInactiveBadge() {
+  return (
+    <Badge
+      variant="outline"
+      className="ml-2 border-amber-400 text-amber-700 dark:text-amber-400"
+      title="This driver's login has been deactivated. Reassign the vehicle if they have left."
+      data-testid="badge-driver-inactive"
+    >
+      Driver inactive
+    </Badge>
+  );
+}
+
 interface FleetListProps {
   vehicles: Vehicle[];
   onEdit?: (vehicle: Vehicle) => void;
@@ -113,7 +129,10 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                       <span className="font-medium">{vehicle.make}</span>
                       <span className="text-muted-foreground ml-1">{vehicle.model}</span>
                     </ResponsiveTableCell>
-                    <ResponsiveTableCell hideOnTablet>{vehicle.driver || "-"}</ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnTablet>
+                      {vehicle.driver || "-"}
+                      {driverInactive(vehicle) && <DriverInactiveBadge />}
+                    </ResponsiveTableCell>
                     <ResponsiveTableCell hideOnMobile>
                       <div className="flex items-center gap-1.5">
                         <span className={
@@ -228,7 +247,10 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div>
                           <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Driver</p>
-                          <p className="text-foreground mt-0.5 truncate">{vehicle.driver || "-"}</p>
+                          <p className="text-foreground mt-0.5 truncate">
+                            {vehicle.driver || "-"}
+                            {driverInactive(vehicle) && <DriverInactiveBadge />}
+                          </p>
                         </div>
                         <div>
                           <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">MOT Date</p>

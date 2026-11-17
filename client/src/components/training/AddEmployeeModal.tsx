@@ -8,6 +8,7 @@ import { z } from "zod";
 import { useQuery } from "@tanstack/react-query";
 import type { JobRole } from "@shared/schema";
 import { DropdownPortal } from "@/components/ui/dropdown-portal";
+import { LinkedUserSelect } from "@/components/users/LinkedUserSelect";
 
 type AddEmployeeModalProps = {
   isOpen: boolean;
@@ -24,7 +25,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
     jobRoleId: 0,
     department: "",
     startDate: "",
-    status: "active"
+    status: "active",
+    userId: ""
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -94,6 +96,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
         phone: formData.phone || null,
         department: formData.department || null,
         startDate: formData.startDate || null,
+        userId: formData.userId || null,
       };
       insertEmployeeSchema.parse(dataToValidate);
       setErrors({});
@@ -128,6 +131,7 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
         phone: formData.phone || null,
         department: formData.department || null,
         startDate: formData.startDate || null,
+        userId: formData.userId || null,
       };
 
       await apiRequest("POST", "/api/training/employees", dataToSubmit);
@@ -147,7 +151,8 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
         jobRoleId: 0,
         department: "",
         startDate: "",
-        status: "active"
+        status: "active",
+        userId: ""
       });
       setJobRoleInput("");
       setDropdownOpen(false);
@@ -219,6 +224,20 @@ export default function AddEmployeeModal({ isOpen, onClose }: AddEmployeeModalPr
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
+                  Linked user account
+                </label>
+                <LinkedUserSelect
+                  value={formData.userId}
+                  onChange={(userId) => setFormData(prev => ({ ...prev, userId: userId ?? "" }))}
+                  testId="select-linked-user"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Optional. If this login is deactivated, the employee is marked inactive automatically.
+                </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -109,12 +109,17 @@ export default function UsersPage() {
       const res = await apiRequest("PUT", `/api/users/${id}`, data);
       return await res.json();
     },
-    onSuccess: () => {
+    onSuccess: (updated: { deactivatedEmployees?: number }) => {
+      const employees = updated?.deactivatedEmployees ?? 0;
       toast({
         title: "User updated",
-        description: "The user has been successfully updated.",
+        description: employees > 0
+          ? `The user has been updated. ${employees} linked training employee${employees === 1 ? " was" : "s were"} also marked inactive.`
+          : "The user has been successfully updated.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      if (employees > 0) queryClient.invalidateQueries({ queryKey: ["/api/training/employees"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
       setIsDialogOpen(false);
       setEditingUser(null);
       form.reset();

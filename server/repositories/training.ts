@@ -90,6 +90,16 @@ export class TrainingStorage extends LogStorage {
     }
   }
 
+  async deactivateEmployeesForUser(userId: string): Promise<number> {
+    // A login account can exist in several companies, so this is deliberately not company-scoped.
+    const rows = await db
+      .update(employees)
+      .set({ status: 'inactive', updatedAt: new Date() })
+      .where(and(eq(employees.userId, userId), eq(employees.status, 'active')))
+      .returning({ id: employees.id });
+    return rows.length;
+  }
+
   async updateEmployee(id: number, employeeData: Partial<InsertEmployee>): Promise<Employee | undefined> {
     try {
       const [employee] = await db

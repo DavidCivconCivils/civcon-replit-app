@@ -175,6 +175,8 @@ export interface IStorage {
   getEmployee(id: number): Promise<EmployeeWithDetails | undefined>;
   createEmployee(employee: InsertEmployee): Promise<Employee>;
   updateEmployee(id: number, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
+  /** Marks every active employee linked to this login account inactive (all companies); returns how many changed. */
+  deactivateEmployeesForUser(userId: string): Promise<number>;
   deleteEmployee(id: number): Promise<boolean>;
 
   // Training Matrix - Certification Type operations

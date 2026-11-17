@@ -12,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import type { Vehicle } from "@shared/schema";
 import { vehicleFormSchema, type VehicleFormValues } from "./fleetTypes";
+import { LinkedUserSelect } from "@/components/users/LinkedUserSelect";
 
 interface VehicleFormModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
       make: "",
       model: "",
       driver: "",
+      driverUserId: null,
       motDate: "",
       taxDate: "",
       serviceDate: "",
@@ -87,6 +89,7 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
         make: vehicle.make || "",
         model: vehicle.model || "",
         driver: vehicle.driver || "",
+        driverUserId: vehicle.driverUserId || null,
         motDate: vehicle.motDate || "",
         taxDate: vehicle.taxDate || "",
         serviceDate: vehicle.serviceDate || "",
@@ -100,6 +103,7 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
         make: "",
         model: "",
         driver: "",
+        driverUserId: null,
         motDate: "",
         taxDate: "",
         serviceDate: "",
@@ -115,6 +119,7 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
     onSubmit({
       ...data,
       registration: data.registration.toUpperCase(),
+      driverUserId: data.driverUserId || null,
       motDate: data.motDate || null,
       taxDate: data.taxDate || null,
       serviceDate: data.serviceDate || null,
@@ -236,6 +241,30 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
                   <FormControl>
                     <Input {...field} value={field.value || ""} placeholder="Driver name" data-testid="input-driver" />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="driverUserId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Driver's login account</FormLabel>
+                  <FormControl>
+                    <LinkedUserSelect
+                      value={field.value}
+                      onChange={(userId, user) => {
+                        field.onChange(userId);
+                        // Fill the driver name from the account when it hasn't been typed yet.
+                        if (user && !form.getValues("driver")) form.setValue("driver", user.name);
+                      }}
+                      className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                      testId="select-driver-user"
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">Optional. The fleet list warns when this login is deactivated.</p>
                   <FormMessage />
                 </FormItem>
               )}

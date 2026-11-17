@@ -141,6 +141,9 @@ export async function ensureCatchUpSchema(): Promise<void> {
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_sync_status" varchar(20) DEFAULT 'not_sent' NOT NULL`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_sync_error" text`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_synced_at" timestamp`,
+    // Employee and driver links to login accounts (migration 0012).
+    sql`ALTER TABLE "employees" ADD COLUMN IF NOT EXISTS "user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
+    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "driver_user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
   ]) {
     await db.execute(stmt);
   }

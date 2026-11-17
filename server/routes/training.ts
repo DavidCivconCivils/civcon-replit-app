@@ -81,6 +81,9 @@ export function registerTrainingRoutes(app: Express) {
       }
 
       const validatedData = employeeRequestSchema.parse(req.body);
+      if (validatedData.userId && !(await storage.getUser(validatedData.userId))) {
+        return res.status(400).json({ message: "The linked user account does not exist" });
+      }
       const employee = await storage.createEmployee(validatedData);
       res.json(employee);
     } catch (error) {
@@ -99,6 +102,9 @@ export function registerTrainingRoutes(app: Express) {
       }
 
       const validatedData = employeeRequestSchema.partial().parse(req.body);
+      if (validatedData.userId && !(await storage.getUser(validatedData.userId))) {
+        return res.status(400).json({ message: "The linked user account does not exist" });
+      }
       const employee = await storage.updateEmployee(Number(req.params.id), validatedData);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });

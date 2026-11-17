@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { LinkedUserSelect } from "@/components/users/LinkedUserSelect";
 
 type Employee = {
   id: number;
@@ -16,6 +17,7 @@ type Employee = {
   department: string | null;
   startDate: string | null;
   status: string;
+  userId?: string | null;
 };
 
 type JobRole = {
@@ -40,6 +42,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
     department: employee.department || "",
     startDate: employee.startDate || "",
     status: employee.status,
+    userId: employee.userId || "",
   });
 
   const { data: jobRoles = [] } = useQuery<JobRole[]>({
@@ -95,6 +98,7 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
       department: formData.department || null,
       startDate: formData.startDate || null,
       status: formData.status,
+      userId: formData.userId || null,
     };
 
     updateMutation.mutate(dataToSubmit);
@@ -269,6 +273,20 @@ export default function EditEmployeeModal({ employee, isOpen, onClose }: EditEmp
                     <option value="inactive">Inactive</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground dark:text-muted-foreground mb-2">
+                  Linked user account
+                </label>
+                <LinkedUserSelect
+                  value={formData.userId}
+                  onChange={(userId) => setFormData(prev => ({ ...prev, userId: userId ?? "" }))}
+                  testId="select-linked-user"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Optional. If this login is deactivated, the employee is marked inactive automatically.
+                </p>
               </div>
             </div>
 

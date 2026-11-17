@@ -2,7 +2,7 @@
 import { pgTable, text, varchar, timestamp, index, integer, serial, boolean, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { companies } from "./core";
+import { companies, users } from "./core";
 
 export const jobRoles = pgTable("job_roles", {
   id: serial("id").primaryKey(),
@@ -21,6 +21,8 @@ export const employees = pgTable("employees", {
   department: varchar("department", { length: 100 }),
   startDate: date("start_date"),
   status: varchar("status", { length: 20 }).default("active").notNull(),
+  // Optional link to a login account: deactivating the user marks this employee inactive.
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

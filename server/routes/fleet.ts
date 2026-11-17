@@ -17,7 +17,11 @@ export function registerFleetRoutes(app: Express) {
   app.get('/api/vehicles', isAuthenticated, requirePermission('vehicles.view'), async (req: any, res) => {
     try {
       const vehicles = await storage.getVehicles();
-      res.json(vehicles);
+      // Flag vehicles whose linked driver's login has been deactivated, so the fleet page can warn.
+      const driverIds = Array.from(new Set(vehicles.map(v => v.driverUserId).filter((id): id is string => !!id)));
+      const drivers = await Promise.all(driverIds.map(id => storage.getUser(id)));
+      const inactiveDrivers = new Set(driverIds.filter((_, i) => drivers[i]?.isActive === false));
+      res.json(vehicles.map(v => ({ ...v, driverInactive: !!v.driverUserId && inactiveDrivers.has(v.driverUserId) })));
     } catch (error) {
       console.error('Error fetching vehicles:', error);
       res.status(500).json({ message: 'Failed to fetch vehicles' });
@@ -42,6 +46,9 @@ export function registerFleetRoutes(app: Express) {
   app.post('/api/vehicles', isAuthenticated, requirePermission('vehicles.manage'), async (req: any, res) => {
     try {
       const validatedData = vehicleRequestSchema.parse(req.body);
+      if (validatedData.driverUserId && !(await storage.getUser(validatedData.driverUserId))) {
+        return res.status(400).json({ message: 'The linked driver account does not exist' });
+      }
       const vehicle = await storage.createVehicle(validatedData);
       res.status(201).json(vehicle);
     } catch (error) {
@@ -62,6 +69,9 @@ export function registerFleetRoutes(app: Express) {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ message: 'Invalid vehicle ID' });
       const validatedData = vehicleRequestSchema.partial().parse(req.body);
+      if (validatedData.driverUserId && !(await storage.getUser(validatedData.driverUserId))) {
+        return res.status(400).json({ message: 'The linked driver account does not exist' });
+      }
       const vehicle = await storage.updateVehicle(id, validatedData);
       if (!vehicle) {
         return res.status(404).json({ message: 'Vehicle not found' });

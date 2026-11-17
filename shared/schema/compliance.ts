@@ -83,6 +83,8 @@ export const vehicles = pgTable("vehicles", {
   make: varchar("make", { length: 100 }).notNull(),
   model: varchar("model", { length: 100 }).notNull(),
   driver: varchar("driver", { length: 255 }),
+  // Optional link to the driver's login account (the free-text name above stays as the display fallback).
+  driverUserId: varchar("driver_user_id").references(() => users.id, { onDelete: "set null" }),
   motDate: date("mot_date"),
   taxDate: date("tax_date"),
   serviceDate: date("service_date"),
