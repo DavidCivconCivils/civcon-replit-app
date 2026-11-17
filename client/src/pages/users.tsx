@@ -52,7 +52,7 @@ export default function UsersPage() {
   // Fetch active sessions
   const { data: activeSessions = [] } = useQuery<string[]>({
     queryKey: ["/api/users/active-sessions"],
-    refetchInterval: 30000, // Refresh every 30 seconds to match heartbeat cadence
+    refetchInterval: 10000, // Refresh every 10 seconds so online status feels live
   });
 
   // Form setup
@@ -241,6 +241,10 @@ export default function UsersPage() {
     return activeSessions.includes(userId);
   };
 
+  // Order: online, then offline, then inactive (stable within each group)
+  const statusRank = (user: User) => (!user.isActive ? 2 : isUserOnline(user.id) ? 0 : 1);
+  const sortedUsers = [...filteredUsers].sort((a, b) => statusRank(a) - statusRank(b));
+
   // Format last login time
   const formatLastLogin = (lastLoginAt: Date | string | null | undefined) => {
     if (!lastLoginAt) return "Never";
@@ -252,7 +256,7 @@ export default function UsersPage() {
   };
 
   const listProps: UserListProps = {
-    users: filteredUsers,
+    users: sortedUsers,
     isAdmin,
     isUserOnline,
     formatLastLogin,
