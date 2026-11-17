@@ -11,6 +11,8 @@ export const vehicleFormSchema = z.object({
   taxDate: z.string().optional().nullable(),
   serviceDate: z.string().optional().nullable(),
   insuranceDate: z.string().optional().nullable(),
+  hasChapter8: z.boolean().default(false),
+  hasBeacons: z.boolean().default(false),
   status: z.string().default("active"),
   notes: z.string().optional().nullable(),
 });

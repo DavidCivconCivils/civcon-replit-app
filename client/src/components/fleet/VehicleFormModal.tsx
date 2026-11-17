@@ -13,6 +13,12 @@ import { useToast } from "@/hooks/use-toast";
 import type { Vehicle } from "@shared/schema";
 import { vehicleFormSchema, type VehicleFormValues } from "./fleetTypes";
 import { LinkedUserSelect } from "@/components/users/LinkedUserSelect";
+import { Checkbox } from "@/components/ui/checkbox";
+
+const EQUIPMENT_OPTIONS = [
+  { name: "hasChapter8", title: "Chapter 8 markings", hint: "Rear chevrons fitted", testId: "checkbox-chapter8" },
+  { name: "hasBeacons", title: "Amber beacons", hint: "Roof beacons fitted", testId: "checkbox-beacons" },
+] as const;
 
 interface VehicleFormModalProps {
   isOpen: boolean;
@@ -38,6 +44,8 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
       taxDate: "",
       serviceDate: "",
       insuranceDate: "",
+      hasChapter8: false,
+      hasBeacons: false,
       status: "active",
       notes: "",
     },
@@ -94,6 +102,8 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
         taxDate: vehicle.taxDate || "",
         serviceDate: vehicle.serviceDate || "",
         insuranceDate: vehicle.insuranceDate || "",
+        hasChapter8: vehicle.hasChapter8 ?? false,
+        hasBeacons: vehicle.hasBeacons ?? false,
         status: vehicle.status || "active",
         notes: vehicle.notes || "",
       });
@@ -108,6 +118,8 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
         taxDate: "",
         serviceDate: "",
         insuranceDate: "",
+        hasChapter8: false,
+        hasBeacons: false,
         status: "active",
         notes: "",
       });
@@ -230,6 +242,37 @@ export function VehicleFormModal({ isOpen, onClose, vehicle, onSubmit, isPending
                   </FormItem>
                 )}
               />
+            </div>
+
+            <div className="space-y-2">
+              <FormLabel>Road safety equipment</FormLabel>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {EQUIPMENT_OPTIONS.map((opt) => (
+                  <FormField
+                    key={opt.name}
+                    control={form.control}
+                    name={opt.name}
+                    render={({ field }) => (
+                      <label
+                        className={`flex items-start gap-3 rounded-md border p-3 cursor-pointer transition-colors ${
+                          field.value ? "border-primary bg-primary/10" : "border-input hover:bg-muted/50"
+                        }`}
+                      >
+                        <Checkbox
+                          checked={!!field.value}
+                          onCheckedChange={(checked) => field.onChange(checked === true)}
+                          className="mt-0.5"
+                          data-testid={opt.testId}
+                        />
+                        <span className="leading-tight">
+                          <span className="block text-sm font-semibold">{opt.title}</span>
+                          <span className="block text-xs text-muted-foreground">{opt.hint}</span>
+                        </span>
+                      </label>
+                    )}
+                  />
+                ))}
+              </div>
             </div>
 
             <FormField

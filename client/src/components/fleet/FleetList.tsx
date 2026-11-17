@@ -20,6 +20,16 @@ import { getDateStatus, type SortField, type SortDirection } from "./fleetTypes"
 // The server flags vehicles whose linked driver login has been deactivated.
 const driverInactive = (vehicle: Vehicle) => (vehicle as Vehicle & { driverInactive?: boolean }).driverInactive === true;
 
+function EquipmentBadges({ vehicle }: { vehicle: Vehicle }) {
+  if (!vehicle.hasChapter8 && !vehicle.hasBeacons) return null;
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {vehicle.hasChapter8 && <Badge variant="outline" className="text-[10px] px-1.5 py-0" data-testid={`badge-chapter8-${vehicle.id}`}>Ch 8</Badge>}
+      {vehicle.hasBeacons && <Badge variant="outline" className="text-[10px] px-1.5 py-0" data-testid={`badge-beacons-${vehicle.id}`}>Beacons</Badge>}
+    </span>
+  );
+}
+
 function DriverInactiveBadge() {
   return (
     <Badge
@@ -128,6 +138,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                     <ResponsiveTableCell hideOnMobile>
                       <span className="font-medium">{vehicle.make}</span>
                       <span className="text-muted-foreground ml-1">{vehicle.model}</span>
+                      <EquipmentBadges vehicle={vehicle} />
                     </ResponsiveTableCell>
                     <ResponsiveTableCell hideOnTablet>
                       {vehicle.driver || "-"}
@@ -238,6 +249,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                             <span className="font-medium">{vehicle.make}</span>
                             <span className="text-muted-foreground ml-1">{vehicle.model}</span>
                           </p>
+                          <EquipmentBadges vehicle={vehicle} />
                         </div>
                         <Badge variant={vehicle.status === "active" ? "default" : "secondary"}>
                           {vehicle.status}

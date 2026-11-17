@@ -1,5 +1,5 @@
 // Subcontractors, fleet vehicles and insurance documents.
-import { pgTable, text, varchar, timestamp, jsonb, index, integer, serial, date, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, jsonb, index, integer, serial, date, unique, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users, companies } from "./core";
@@ -94,6 +94,8 @@ export const vehicles = pgTable("vehicles", {
   fuelType: varchar("fuel_type", { length: 50 }),
   engineSize: varchar("engine_size", { length: 20 }),
   colour: varchar("colour", { length: 50 }),
+  hasChapter8: boolean("has_chapter8").default(false).notNull(), // Chapter 8 rear markings fitted
+  hasBeacons: boolean("has_beacons").default(false).notNull(), // Amber beacons fitted
   motData: jsonb("mot_data"), // Full MOT history from DVSA API
   motDataFetchedAt: timestamp("mot_data_fetched_at"), // When MOT data was last fetched from DVSA
   createdAt: timestamp("created_at").defaultNow(),

@@ -144,6 +144,9 @@ export async function ensureCatchUpSchema(): Promise<void> {
     // Employee and driver links to login accounts (migration 0012).
     sql`ALTER TABLE "employees" ADD COLUMN IF NOT EXISTS "user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
     sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "driver_user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
+    // Chapter 8 / beacons flags on vehicles (migration 0013).
+    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "has_chapter8" boolean DEFAULT false NOT NULL`,
+    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "has_beacons" boolean DEFAULT false NOT NULL`,
   ]) {
     await db.execute(stmt);
   }
