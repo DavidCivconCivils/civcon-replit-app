@@ -166,8 +166,11 @@ export type DvsaRefreshResult = {
   failures: { vehicleId: number; registration: string; error: string }[];
 };
 
-/** Refreshes MOT data for the current company's active vehicles due within `windowDays` (1-90, default 45). */
-export async function refreshAllVehicleMot(opts: { onlyExpiringWithinDays?: number } = {}): Promise<DvsaRefreshResult> {
+/**
+ * Refreshes MOT data for the current company's in-service vehicles (anything not inactive) due within
+ * `windowDays` (1-90, default 45), or every one of them when `all` is set.
+ */
+export async function refreshAllVehicleMot(opts: { onlyExpiringWithinDays?: number; all?: boolean } = {}): Promise<DvsaRefreshResult> {
   const windowDays = clampWindowDays(opts.onlyExpiringWithinDays);
   const result: DvsaRefreshResult = { ok: true, windowDays, considered: 0, refreshed: 0, notFound: 0, failed: 0, failures: [] };
 
@@ -177,10 +180,11 @@ export async function refreshAllVehicleMot(opts: { onlyExpiringWithinDays?: numb
   }
 
   try {
-    const allActive = (await storage.getVehicles()).filter((v) => v.status === "active");
+    const allActive = (await storage.getVehicles()).filter((v) => v.status !== "inactive");
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() + windowDays);
     const vehicles = allActive.filter((v) => {
+      if (opts.all) return true;
       if (!v.motDate) return true; // never fetched yet
       const expiry = new Date(v.motDate);
       return isNaN(expiry.getTime()) || expiry <= cutoff;
@@ -190,7 +194,7 @@ export async function refreshAllVehicleMot(opts: { onlyExpiringWithinDays?: numb
       console.log(`[DVSA] No vehicles with MOT due within ${windowDays} days — nothing to refresh.`);
       return result;
     }
-    console.log(`[DVSA] Refreshing ${vehicles.length} of ${allActive.length} active vehicles.`);
+    console.log(`[DVSA] Refreshing ${vehicles.length} of ${allActive.length} in-service vehicles.`);
 
     await getDvsaToken();
 

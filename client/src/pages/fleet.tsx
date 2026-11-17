@@ -43,7 +43,14 @@ export default function FleetPage() {
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeOnly, setActiveOnly] = useState(true);
+  // Hide inactive vehicles by default; the choice is remembered between visits.
+  const [activeOnly, setActiveOnlyState] = useState(() => {
+    try { return localStorage.getItem("fleet.hideInactive") !== "false"; } catch { return true; }
+  });
+  const setActiveOnly = (value: boolean) => {
+    setActiveOnlyState(value);
+    try { localStorage.setItem("fleet.hideInactive", String(value)); } catch { /* storage unavailable */ }
+  };
 
   const { data: vehicles = [], isLoading } = useQuery<Vehicle[]>({
     queryKey: ['/api/vehicles'],
@@ -197,18 +204,22 @@ export default function FleetPage() {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [selectedVehicle]);
 
+  // KPIs and the bulk refresh only ever cover in-service vehicles (anything not marked inactive),
+  // whatever the "hide inactive" toggle shows. Maintenance vehicles still need their MOT/tax/insurance.
+  const trackedVehicles = useMemo(() => vehicles.filter(v => v.status !== "inactive"), [vehicles]);
+
   const stats = useMemo(() => {
-    const motExpired = vehicles.filter(v => getDateStatus(v.motDate) === "expired").length;
-    const motDueSoon = vehicles.filter(v => getDateStatus(v.motDate) === "expiring-soon").length;
-    const serviceActions = vehicles.filter(v => getDateStatus(v.serviceDate) !== "ok").length;
+    const motExpired = trackedVehicles.filter(v => getDateStatus(v.motDate) === "expired").length;
+    const motDueSoon = trackedVehicles.filter(v => getDateStatus(v.motDate) === "expiring-soon").length;
+    const serviceActions = trackedVehicles.filter(v => getDateStatus(v.serviceDate) !== "ok").length;
 
     return {
-      total: vehicles.length,
+      total: trackedVehicles.length,
       motExpired,
       motDueSoon,
       serviceActions
     };
-  }, [vehicles]);
+  }, [trackedVehicles]);
 
   // Sort handler for table headers
   const handleSort = (field: SortField) => {
@@ -226,7 +237,7 @@ export default function FleetPage() {
 
     // Apply active filter
     if (activeOnly) {
-      result = result.filter(v => v.status === "active");
+      result = result.filter(v => v.status !== "inactive");
     }
 
     // Apply search filter
@@ -300,7 +311,7 @@ export default function FleetPage() {
               size="sm"
               className="border-red-300 text-red-700 hover:bg-red-50"
               onClick={() => {
-                const expired = vehicles.filter(v => getDateStatus(v.motDate) === "expired" && v.status === 'active');
+                const expired = trackedVehicles.filter(v => getDateStatus(v.motDate) === "expired");
                 expired.forEach(v => handleRefreshMot(v));
               }}
               disabled={refreshingIds.size > 0}
@@ -315,7 +326,7 @@ export default function FleetPage() {
             onClick={() => setActiveOnly(!activeOnly)}
           >
             <CheckCircle2 className="h-4 w-4 mr-1.5" />
-            Active Only
+            Hide Inactive
           </Button>
           <Button
             variant="default"

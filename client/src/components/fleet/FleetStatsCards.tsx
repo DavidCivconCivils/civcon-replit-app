@@ -57,7 +57,7 @@ export function FleetStatsCards({ stats }: FleetStatsCardsProps) {
         </CardHeader>
         <CardContent>
           <div className="text-3xl font-bold text-orange-600" data-testid="text-service-actions">{stats.serviceActions}</div>
-          <p className="text-xs text-muted-foreground">Due within 30 days</p>
+          <p className="text-xs text-muted-foreground">Overdue or due within 30 days</p>
         </CardContent>
       </Card>
     </div>

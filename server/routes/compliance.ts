@@ -96,7 +96,7 @@ export function registerComplianceRoutes(app: Express) {
       res.json({
         message: result.emailsSent > 0
           ? `Sent reminders to ${result.emailsSent} user(s) for ${result.docsFound} expiring document(s).`
-          : "No documents are currently expiring — no emails were sent.",
+          : "No emails were sent: nothing is expiring, today's report has already gone out, or the report is switched off in Settings.",
         emailsSent: result.emailsSent,
         docsFound: result.docsFound,
       });
@@ -143,9 +143,9 @@ export function registerComplianceRoutes(app: Express) {
         return Math.round((Date.parse(`${dateStr}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / (1000 * 60 * 60 * 24));
       };
 
-      // Fleet events — skip inactive/sold vehicles
+      // Fleet events — skip inactive/sold vehicles (vehicles in maintenance still need their dates tracked)
       for (const v of vehicles) {
-        if (v.status !== 'active') continue;
+        if (v.status === 'inactive') continue;
         if (v.motDate) events.push({ id: `mot-${v.id}`, title: `MOT — ${v.registration}`, date: toDateString(v.motDate)!, type: 'mot', category: 'fleet', daysUntil: daysUntil(v.motDate), link: '/fleet' });
         if (v.taxDate) events.push({ id: `tax-${v.id}`, title: `Road Tax — ${v.registration}`, date: toDateString(v.taxDate)!, type: 'tax', category: 'fleet', daysUntil: daysUntil(v.taxDate), link: '/fleet' });
         if (v.serviceDate) events.push({ id: `service-${v.id}`, title: `Service — ${v.registration}`, date: toDateString(v.serviceDate)!, type: 'service', category: 'fleet', daysUntil: daysUntil(v.serviceDate), link: '/fleet' });

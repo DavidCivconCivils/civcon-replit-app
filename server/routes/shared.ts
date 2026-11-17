@@ -63,7 +63,11 @@ export const insuranceDocumentRequestSchema = insertInsuranceDocumentSchema.omit
 });
 
 // Vehicle fields a client may set; cached MOT data is written only by the server.
-export const vehicleRequestSchema = insertVehicleSchema.omit({ motData: true, motDataFetchedAt: true });
+// Status is a closed list: a typo such as "Active" would silently drop a vehicle from every alert.
+export const VEHICLE_STATUSES = ["active", "inactive", "maintenance"] as const;
+export const vehicleRequestSchema = insertVehicleSchema
+  .omit({ motData: true, motDataFetchedAt: true })
+  .extend({ status: z.enum(VEHICLE_STATUSES).default("active") });
 
 // Catalogue item fields a client may set; the supplier comes from the URL.
 export const supplierItemRequestSchema = z.object({

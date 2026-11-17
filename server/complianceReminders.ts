@@ -122,12 +122,23 @@ async function sendComplianceReport(): Promise<{ emailsSent: number; docsFound: 
     storage.getActiveEmployeeCertificationsForCalendar(),
   ]);
 
-  // Filter vehicles: active, has motDate, expiring within 60 days (or already expired)
-  const expiringMots = allVehicles.filter(v => {
-    if (v.status !== 'active') return false;
-    if (!v.motDate) return false;
-    return daysUntil(v.motDate, today) <= 60;
-  });
+  // Fleet: every in-service vehicle (anything not inactive, so vehicles in maintenance still count),
+  // with each MOT / tax / service / insurance date that is expired or within 60 days.
+  const FLEET_DATES = [
+    { key: 'motDate', label: 'MOT' },
+    { key: 'taxDate', label: 'Road Tax' },
+    { key: 'serviceDate', label: 'Service' },
+    { key: 'insuranceDate', label: 'Insurance' },
+  ] as const;
+  const expiringMots: { vehicle: typeof allVehicles[number]; label: string; date: string }[] = [];
+  for (const vehicle of allVehicles) {
+    if (vehicle.status === 'inactive') continue;
+    for (const f of FLEET_DATES) {
+      const date = vehicle[f.key];
+      if (date && daysUntil(date, today) <= 60) expiringMots.push({ vehicle, label: f.label, date });
+    }
+  }
+  expiringMots.sort((a, b) => daysUntil(a.date, today) - daysUntil(b.date, today));
 
   // Filter certifications: has expiryDate, expiring within 60 days (or already expired)
   const expiringCerts = allCertifications.filter(c => {
@@ -182,30 +193,32 @@ async function sendComplianceReport(): Promise<{ emailsSent: number; docsFound: 
       </table>`;
   }
 
-  // ── Fleet MOT section ───────────────────────────────────────────────────
+  // ── Fleet section (MOT, tax, service, insurance) ────────────────────────
   let motSection = '';
   if (expiringMots.length > 0) {
-    const rows = expiringMots.map(v => {
-      const days = daysUntil(v.motDate!, today);
+    const rows = expiringMots.map(({ vehicle: v, label, date }) => {
+      const days = daysUntil(date, today);
       const colour = statusColour(days);
       const makeModel = [v.make, v.model].filter(Boolean).join(' ') || '—';
       return `
         <tr>
           <td style="${cell}font-weight:600;">${escapeHtml(v.registration || '—')}</td>
           <td style="${cell}">${escapeHtml(makeModel)}</td>
-          <td style="${cell}">${formatDate(v.motDate!)}</td>
+          <td style="${cell}">${label}</td>
+          <td style="${cell}">${formatDate(date)}</td>
           <td style="${cell}color:${colour};font-weight:700;">${daysText(days)}</td>
           <td style="${cell}color:${colour};font-weight:700;">${statusLabel(days)}</td>
         </tr>`;
     }).join('');
     motSection = `
-      <h3 style="color:#1e3a5f;margin:24px 0 8px;">Fleet MOTs (${expiringMots.length})</h3>
+      <h3 style="color:#1e3a5f;margin:24px 0 8px;">Fleet (${expiringMots.length})</h3>
       <table style="width:100%;border-collapse:collapse;">
         <thead>
           <tr style="background:#f3f4f6;">
             <th style="${headCell}">Registration</th>
             <th style="${headCell}">Make / Model</th>
-            <th style="${headCell}">MOT Expiry</th>
+            <th style="${headCell}">Item</th>
+            <th style="${headCell}">Expiry</th>
             <th style="${headCell}">Days Remaining</th>
             <th style="${headCell}">Status</th>
           </tr>
@@ -250,7 +263,7 @@ async function sendComplianceReport(): Promise<{ emailsSent: number; docsFound: 
   // ── Subject line ─────────────────────────────────────────────────────────
   const subjectParts: string[] = [];
   if (expiringDocs.length > 0) subjectParts.push(`${expiringDocs.length} insurance doc${expiringDocs.length !== 1 ? 's' : ''}`);
-  if (expiringMots.length > 0) subjectParts.push(`${expiringMots.length} MOT${expiringMots.length !== 1 ? 's' : ''}`);
+  if (expiringMots.length > 0) subjectParts.push(`${expiringMots.length} fleet item${expiringMots.length !== 1 ? 's' : ''}`);
   if (expiringCerts.length > 0) subjectParts.push(`${expiringCerts.length} training cert${expiringCerts.length !== 1 ? 's' : ''}`);
   const companyName = (await getCurrentCompany())?.name?.trim() || null;
   const subject = `Daily Compliance Report${companyName ? ` (${companyName})` : ''}: ${subjectParts.join(', ')} expiring soon`;
@@ -281,11 +294,11 @@ async function sendComplianceReport(): Promise<{ emailsSent: number; docsFound: 
     });
   }
   if (expiringMots.length > 0) {
-    textLines.push('\nFLEET MOTs:');
-    expiringMots.forEach(v => {
-      const days = daysUntil(v.motDate!, today);
+    textLines.push('\nFLEET:');
+    expiringMots.forEach(({ vehicle: v, label, date }) => {
+      const days = daysUntil(date, today);
       const makeModel = [v.make, v.model].filter(Boolean).join(' ') || 'Unknown';
-      textLines.push(`  ${v.registration || 'Unknown'} (${makeModel}) — MOT expires ${formatDate(v.motDate!)} (${daysText(days)})`);
+      textLines.push(`  ${v.registration || 'Unknown'} (${makeModel}) — ${label} expires ${formatDate(date)} (${daysText(days)})`);
     });
   }
   if (expiringCerts.length > 0) {
@@ -314,7 +327,7 @@ async function sendComplianceReport(): Promise<{ emailsSent: number; docsFound: 
     }
   }
 
-  console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users — ${expiringDocs.length} insurance docs, ${expiringMots.length} MOTs, ${expiringCerts.length} training certs.`);
+  console.log(`[Compliance] Reminder sent to ${successCount}/${userEmails.length} users — ${expiringDocs.length} insurance docs, ${expiringMots.length} fleet items, ${expiringCerts.length} training certs.`);
   return { emailsSent: successCount, docsFound: totalItems };
 }
 

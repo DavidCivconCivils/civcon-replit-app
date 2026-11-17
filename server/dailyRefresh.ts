@@ -13,8 +13,6 @@ import { storedCertStatusFor } from "@shared/expiry";
 
 const RUN_HOUR_UTC = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Large enough that every active vehicle is refreshed, not just those due soon.
-const ALL_VEHICLES_WINDOW_DAYS = 36500;
 
 function certStatusFor(expiryDate: string | Date, current: string): string {
   return storedCertStatusFor(expiryDate, current);
@@ -52,7 +50,7 @@ export async function runDailyRefresh(): Promise<void> {
 async function runDailyRefreshForCompany(code: string): Promise<void> {
   console.log(`[DailyRefresh] Starting daily MOT + training matrix refresh for ${code}...`);
   try {
-    await refreshAllVehicleMot({ onlyExpiringWithinDays: ALL_VEHICLES_WINDOW_DAYS });
+    await refreshAllVehicleMot({ all: true });
   } catch (err) {
     console.error("[DailyRefresh] MOT refresh failed:", err);
   }

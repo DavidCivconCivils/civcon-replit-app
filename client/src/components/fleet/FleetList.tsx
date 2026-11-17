@@ -35,6 +35,11 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
     return format(parseISO(dateStr), "dd/MM/yyyy");
   };
 
+  const dateClass = (dateStr: string | null) => {
+    const status = getDateStatus(dateStr);
+    return status === "expired" ? "text-red-700 font-bold" : status === "expiring-soon" ? "text-orange-600 font-semibold" : "";
+  };
+
   // Sortable header component
   const SortableHeader = ({ field, children, ...rest }: { field: SortField; children: React.ReactNode; hideOnMobile?: boolean; hideOnTablet?: boolean; essential?: boolean }) => {
     const isActive = sortField === field;
@@ -76,6 +81,8 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                 <ResponsiveTableHeaderCell hideOnTablet>Driver</ResponsiveTableHeaderCell>
                 <SortableHeader field="motDate" hideOnMobile>MOT Date</SortableHeader>
                 <ResponsiveTableHeaderCell hideOnTablet>Tax Date</ResponsiveTableHeaderCell>
+                <ResponsiveTableHeaderCell hideOnTablet>Service Date</ResponsiveTableHeaderCell>
+                <ResponsiveTableHeaderCell hideOnTablet>Insurance Date</ResponsiveTableHeaderCell>
                 <ResponsiveTableHeaderCell essential>Status</ResponsiveTableHeaderCell>
                 <ResponsiveTableHeaderCell essential className="text-right">Actions</ResponsiveTableHeaderCell>
               </ResponsiveTableRow>
@@ -83,13 +90,13 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
             <ResponsiveTableBody>
               {vehicles.length === 0 ? (
                 <ResponsiveTableRow>
-                  <ResponsiveTableCell essential colSpan={7} className="text-center py-8 text-muted-foreground">
-                    No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
+                  <ResponsiveTableCell essential colSpan={9} className="text-center py-8 text-muted-foreground">
+                    No vehicles match your search or filter. Try adjusting the search or turn off "Hide Inactive".
                   </ResponsiveTableCell>
                 </ResponsiveTableRow>
               ) : (
                 vehicles.map((vehicle) => (
-                  <ResponsiveTableRow key={vehicle.id} data-testid={`row-vehicle-${vehicle.id}`}>
+                  <ResponsiveTableRow key={vehicle.id} data-testid={`row-vehicle-${vehicle.id}`} className={vehicle.status === "inactive" ? "opacity-50" : undefined}>
                     <ResponsiveTableCell essential>
                       <Badge
                         className="font-mono text-sm bg-yellow-400 text-black hover:bg-yellow-500 hover:scale-105 px-3 py-1 cursor-pointer transition-transform"
@@ -115,7 +122,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                         }>
                           {formatDateDisplay(vehicle.motDate)}
                         </span>
-                        {onRefreshMot && getDateStatus(vehicle.motDate) === "expired" && (
+                        {onRefreshMot && vehicle.status !== "inactive" && getDateStatus(vehicle.motDate) === "expired" && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -137,9 +144,15 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                         {formatDateDisplay(vehicle.taxDate)}
                       </span>
                     </ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnTablet>
+                      <span className={dateClass(vehicle.serviceDate)}>{formatDateDisplay(vehicle.serviceDate)}</span>
+                    </ResponsiveTableCell>
+                    <ResponsiveTableCell hideOnTablet>
+                      <span className={dateClass(vehicle.insuranceDate)}>{formatDateDisplay(vehicle.insuranceDate)}</span>
+                    </ResponsiveTableCell>
                     <ResponsiveTableCell essential>
                       <Badge variant={vehicle.status === "active" ? "default" : "secondary"}>
-                        {vehicle.status}
+                        {vehicle.status === "inactive" ? "Inactive" : vehicle.status}
                       </Badge>
                     </ResponsiveTableCell>
                     <ResponsiveTableCell essential className="text-right">
@@ -179,7 +192,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
         <div className="md:hidden p-3">
           {vehicles.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              No vehicles match your search or filter. Try adjusting the search or disable "Active Only".
+              No vehicles match your search or filter. Try adjusting the search or turn off "Hide Inactive".
             </div>
           ) : (
             <MobileCardList breakpoint="md">
@@ -190,7 +203,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                   <MobileCardItem
                     key={vehicle.id}
                     onClick={() => onViewDetails(vehicle)}
-                    className="rounded-xl shadow-sm border border-border"
+                    className={`rounded-xl shadow-sm border border-border ${vehicle.status === "inactive" ? "opacity-50" : ""}`}
                     data-testid={`card-vehicle-${vehicle.id}`}
                   >
                     <div className="space-y-3">
@@ -226,7 +239,7 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                             }>
                               {formatDateDisplay(vehicle.motDate)}
                             </span>
-                            {onRefreshMot && motStatus === "expired" && (
+                            {onRefreshMot && vehicle.status !== "inactive" && motStatus === "expired" && (
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -251,6 +264,14 @@ export function FleetList({ vehicles, onEdit, onDelete, onViewDetails, onRefresh
                           }`}>
                             {formatDateDisplay(vehicle.taxDate)}
                           </p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Service Date</p>
+                          <p className={`mt-0.5 ${dateClass(vehicle.serviceDate) || "text-foreground"}`}>{formatDateDisplay(vehicle.serviceDate)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide font-medium">Insurance Date</p>
+                          <p className={`mt-0.5 ${dateClass(vehicle.insuranceDate) || "text-foreground"}`}>{formatDateDisplay(vehicle.insuranceDate)}</p>
                         </div>
                       </div>
 
