@@ -65,7 +65,7 @@ export function PurchaseOrderEditItems({ form, fields, append, remove }: Purchas
                       <FormItem>
                         <FormLabel>Quantity</FormLabel>
                         <FormControl>
-                          <Input {...field} type="number" min="0.001" step="0.001" />
+                          <Input {...field} type="number" min="0.001" step="any" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
