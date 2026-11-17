@@ -190,8 +190,8 @@ export function ProjectDeliveryManager({ projectId }: ProjectDeliveryManagerProp
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-lg font-medium">Delivery Addresses</h3>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
