@@ -17,6 +17,25 @@ function git(args: string[]): string | null {
   }
 }
 
+export type BuildCommit = { hash: string; date: string; subject: string };
+
+/** Recent commits, newest first: from the build record in production, from git in development. */
+export function getBuildCommits(): BuildCommit[] {
+  if (process.env.NODE_ENV === "production") {
+    try {
+      const raw = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), "dist/build-info.json"), "utf8"));
+      return Array.isArray(raw.commits) ? raw.commits : [];
+    } catch {
+      return [];
+    }
+  }
+  return (git(["log", "--no-merges", "-300", "--format=%h%x09%cI%x09%s"]) ?? "")
+    .split("\n")
+    .map((line) => line.split("\t"))
+    .filter((p) => p.length >= 3)
+    .map(([hash, date, ...subject]) => ({ hash, date, subject: subject.join("\t") }));
+}
+
 export function getBuildInfo(): BuildInfo {
   if (cached) return cached;
   if (process.env.NODE_ENV === "production") {

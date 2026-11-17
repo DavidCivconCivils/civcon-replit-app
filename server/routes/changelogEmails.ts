@@ -152,7 +152,7 @@ export function registerChangelogEmailsRoutes(app: Express) {
                 </div>
                 
                 ${changeLog.howToUse ? `
-                <div style="background-color: #ecfdf5; border-left: 4px solid: #10b981; padding: 20px;">
+                <div style="background-color: #ecfdf5; border-left: 4px solid #10b981; padding: 20px;">
                   <h3 style="margin: 0 0 15px 0; color: #1e293b; font-size: 16px;">How to Use:</h3>
                   ${formatDescription(changeLog.howToUse)}
                 </div>
@@ -416,12 +416,12 @@ Generated on ${new Date().toLocaleDateString('en-GB')}
 Recent Updates (${changelogs.length} items):
 
 ${changelogs.map((log, index) => `
-${index + 1}. ${htmlEscape(String(log.title ?? ''))} (${htmlEscape(String(log.version ?? ''))})
+${index + 1}. ${log.title ?? ''} (${log.version ?? ''})
    Released: ${new Date(log.releaseDate).toLocaleDateString('en-GB')}
    Type: ${log.type.toUpperCase()} | Impact: ${log.impact.toUpperCase()}
    
    What's Changed:
-   ${htmlEscape(String(log.description ?? ''))}
+   ${log.description ?? ''}
    
    ${log.howToUse ? `How to Use:\n   ${log.howToUse}\n` : ''}
    

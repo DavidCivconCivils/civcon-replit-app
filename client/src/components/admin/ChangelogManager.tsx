@@ -94,14 +94,14 @@ export default function ChangelogManager() {
         const error = await response.json();
         throw new Error(error.message || 'Failed to sync from git');
       }
-      return response.json() as Promise<{ created: number; entries: string[] }>;
+      return response.json() as Promise<{ created: number; updated: number; entries: string[] }>;
     },
     onSuccess: (data) => {
       setIsSyncing(false);
       toast({
-        title: data.created > 0 ? 'Sync complete' : 'Nothing new',
-        description: data.created > 0
-          ? `Created ${data.created} changelog ${data.created === 1 ? 'entry' : 'entries'} from recent commits`
+        title: data.created + data.updated > 0 ? 'Sync complete' : 'Nothing new',
+        description: data.created + data.updated > 0
+          ? `Created ${data.created} and updated ${data.updated} changelog entries from recent commits`
           : 'No new commits found since last changelog entry',
       });
       queryClient.invalidateQueries({ queryKey: ['/api/change-logs'] });

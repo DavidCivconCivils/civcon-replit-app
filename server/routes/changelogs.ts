@@ -6,7 +6,8 @@ import { fromZodError } from "zod-validation-error";
 import { txDb as db } from "../dbTransaction";
 import { changeLogs } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
-import { execFileAsync, ukDateString, parseAffectedRoles, changelogTargetsRole } from "./shared";
+import { parseAffectedRoles, changelogTargetsRole } from "./shared";
+import { syncChangelogFromCommits } from "../changelogSync";
 import { can, requirePermission } from "../permissions";
 
 export function registerChangelogsRoutes(app: Express) {
@@ -99,7 +100,7 @@ export function registerChangelogsRoutes(app: Express) {
     }
   });
   // Mark all change logs as read
-  app.post('/api/change-logs/mark-all-read', isAuthenticated, async (req: any, res) => {
+  app.post('/api/change-logs/mark-all-read', isAuthenticated, requirePermission('changelog.view'), async (req: any, res) => {
     try {
       const { changeLogs, userChangeLogReads } = await import('@shared/schema');
       const { eq, and, notExists } = await import('drizzle-orm');
@@ -177,89 +178,7 @@ export function registerChangelogsRoutes(app: Express) {
         return res.status(403).json({ message: 'Only admin users can sync changelogs from git' });
       }
 
-      // Find most recent changelog entry to determine --since date (desc so we get newest, not oldest)
-      const [latestEntry] = await db
-        .select({ releaseDate: changeLogs.releaseDate })
-        .from(changeLogs)
-        .orderBy(desc(changeLogs.releaseDate))
-        .limit(1);
-
-      // Commits from the day after the last entry, so a day isn't included twice.
-      const since = latestEntry?.releaseDate
-        ? new Date(new Date(`${latestEntry.releaseDate}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000)
-        : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      const sinceStr = since.toISOString().split('T')[0];
-
-      let gitOutput = '';
-      try {
-        // Async and without a shell, so it neither blocks the server nor interprets input.
-        const { stdout } = await execFileAsync('git', ['log', '--oneline', '--no-merges', `--since=${sinceStr}`], {
-          encoding: 'utf8', timeout: 10000, cwd: process.cwd(),
-        });
-        gitOutput = stdout.trim();
-      } catch {
-        return res.status(500).json({ message: 'Failed to read git log — is this a git repository?' });
-      }
-
-      if (!gitOutput) {
-        return res.json({ created: 0, entries: [] });
-      }
-
-      const commitGroups: Record<string, string[]> = {};
-      for (const line of gitOutput.split('\n')) {
-        const message = line.replace(/^[a-f0-9]+\s+/, '').trim();
-        if (!message) continue;
-        let type: 'feature' | 'bugfix' | 'security' | 'improvement' = 'improvement';
-        if (/^feat(\(.*?\))?:/i.test(message)) type = 'feature';
-        else if (/^fix(\(.*?\))?:/i.test(message)) type = 'bugfix';
-        else if (/^security(\(.*?\))?:/i.test(message)) type = 'security';
-        else if (/^(refactor|perf|chore|improvement)(\(.*?\))?:/i.test(message)) type = 'improvement';
-        if (!commitGroups[type]) commitGroups[type] = [];
-        commitGroups[type].push(message);
-      }
-
-      if (Object.keys(commitGroups).length === 0) {
-        return res.json({ created: 0, entries: [] });
-      }
-
-      // Version and release date are the same UK calendar day.
-      const releaseDateStr = ukDateString();
-      const version = releaseDateStr.replace(/-/g, '.');
-
-      const existing = await db
-        .select({ type: changeLogs.type, version: changeLogs.version })
-        .from(changeLogs)
-        .where(eq(changeLogs.version, version));
-      const existingKeys = new Set(existing.map((e: any) => `${e.version}:${e.type}`));
-
-      const impactMap: Record<string, 'low' | 'medium' | 'high'> = {
-        security: 'high', feature: 'medium', bugfix: 'low', improvement: 'low',
-      };
-      const created: string[] = [];
-
-      for (const [type, messages] of Object.entries(commitGroups)) {
-        if (existingKeys.has(`${version}:${type}`)) continue;
-        const firstMsg = messages[0].replace(/^[a-z]+(\(.*?\))?:\s*/i, '');
-        const title = firstMsg.charAt(0).toUpperCase() + firstMsg.slice(1);
-        const description = messages.map(m => `• ${m}`).join('\n');
-
-        // Insert directly — no Zod parse, pass releaseDate as YYYY-MM-DD string
-        await db.insert(changeLogs).values({
-          version,
-          type: type as any,
-          title,
-          description,
-          impact: impactMap[type] ?? 'low',
-          affectedRoles: ['all'],
-          status: 'released',
-          isVisible: true,
-          releaseDate: releaseDateStr,
-          createdBy: req.user.id,
-        });
-        created.push(title);
-      }
-
-      res.json({ created: created.length, entries: created });
+      res.json(await syncChangelogFromCommits(req.user.id));
     } catch (error) {
       console.error('Failed to sync changelog from git:', error);
       res.status(500).json({ message: 'Failed to sync changelog from git' });

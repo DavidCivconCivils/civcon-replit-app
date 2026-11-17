@@ -13,6 +13,13 @@ function git(args) {
   }
 }
 
+// Recent commits (newest first), so the deployed app can write its own release notes.
+const commits = (git(["log", "--no-merges", "-300", "--format=%h%x09%cI%x09%s"]) ?? "")
+  .split("\n")
+  .map((line) => line.split("\t"))
+  .filter((p) => p.length >= 3)
+  .map(([hash, date, ...subject]) => ({ hash, date, subject: subject.join("\t") }));
+
 const builtAt = new Date().toISOString();
 const commit = git(["rev-parse", "--short", "HEAD"]);
 const info = {
@@ -20,6 +27,7 @@ const info = {
   commit,
   commitDate: git(["log", "-1", "--format=%cI"]),
   builtAt,
+  commits,
 };
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/build-info.json", JSON.stringify(info, null, 2) + "\n");

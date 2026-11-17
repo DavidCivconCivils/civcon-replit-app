@@ -171,6 +171,11 @@ app.use((req, res, next) => {
     log(`serving on port ${port}`);
     startDailyRefresh();
     startOutstandingJobs();
+    // Write release notes for this build's commits; failures only get logged.
+    import("./changelogSync")
+      .then(({ syncChangelogFromCommits }) => syncChangelogFromCommits())
+      .then((r) => r.created + r.updated > 0 && console.log(`[changelog] ${r.created} added, ${r.updated} updated`))
+      .catch((e) => console.error("[changelog] startup sync failed:", e));
   });
 
 })().catch((err) => {
