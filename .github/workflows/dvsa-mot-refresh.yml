@@ -1,0 +1,35 @@
+name: DVSA MOT refresh
+
+# Refreshes MOT data for in-service vehicles by calling the app's cron endpoint once a day.
+# Runs after the in-process 03:00 UTC refresh; both are idempotent.
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Call dvsa-refresh endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          status=$(curl -sS -o response.json -w '%{http_code}' -X POST \
+            "$APP_URL/api/internal/cron/dvsa-refresh" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H 'content-type: application/json' \
+            -d '{}')
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "Endpoint returned HTTP $status"
+            exit 1
+          fi
+          # Fail loudly if DVSA credentials are missing rather than silently doing nothing.
+          if jq -e '[.companies[]? | select(.skipped == "not_configured")] | length > 0' response.json > /dev/null; then
+            echo "DVSA API credentials are not configured for at least one company"
+            exit 1
+          fi
