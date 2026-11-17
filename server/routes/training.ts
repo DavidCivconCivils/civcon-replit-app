@@ -2,6 +2,7 @@
 import { type Express } from "express";
 import { escapeHtml as htmlEscape } from "../htmlEscape";
 import { londonToday } from "@shared/trainingImport";
+import { expiryStatus } from "@shared/expiry";
 import { storage, InUseError } from "../storage";
 import { isAuthenticated } from "../auth";
 import { insertJobRoleSchema, insertEmployeeSchema, insertCertificationTypeSchema, insertEmployeeCertificationSchema } from "@shared/schema";
@@ -138,6 +139,10 @@ export function registerTrainingRoutes(app: Express) {
         return res.status(404).json({ message: "Employee not found" });
       }
 
+      if (employee.status !== "active") {
+        return res.status(400).json({ message: "Reminders can't be sent to inactive employees" });
+      }
+
       if (!employee.email) {
         return res.status(400).json({ message: "Employee has no email address on file" });
       }
@@ -152,28 +157,9 @@ export function registerTrainingRoutes(app: Express) {
         certificationType: certTypesMap.get(cert.certificationTypeId) ?? { name: 'Unknown certification' }
       }));
       
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const thirtyDaysFromNow = new Date(today);
-      thirtyDaysFromNow.setDate(today.getDate() + 30);
-
-      const expiredCerts = certificationsWithTypes.filter(cert => {
-        const expiryDate = new Date(cert.expiryDate);
-        expiryDate.setHours(0, 0, 0, 0);
-        return expiryDate < today;
-      });
-
-      const expiringSoonCerts = certificationsWithTypes.filter(cert => {
-        const expiryDate = new Date(cert.expiryDate);
-        expiryDate.setHours(0, 0, 0, 0);
-        return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
-      });
-
-      const validCerts = certificationsWithTypes.filter(cert => {
-        const expiryDate = new Date(cert.expiryDate);
-        expiryDate.setHours(0, 0, 0, 0);
-        return expiryDate > thirtyDaysFromNow;
-      });
+      const expiredCerts = certificationsWithTypes.filter(cert => expiryStatus(cert.expiryDate) === "expired");
+      const expiringSoonCerts = certificationsWithTypes.filter(cert => expiryStatus(cert.expiryDate) === "due_soon");
+      const validCerts = certificationsWithTypes.filter(cert => expiryStatus(cert.expiryDate) === "ok");
 
       let emailHtml = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">

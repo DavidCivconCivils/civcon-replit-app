@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { daysUntil } from "@/lib/utils";
+import { expiryStatus } from "@shared/expiry";
 
 export const vehicleFormSchema = z.object({
   registration: z.string().min(1, "Registration is required").max(20),
@@ -48,9 +48,8 @@ export interface VehicleMotData {
 
 // Shared by the stats cards and the list so both agree on "due today".
 export function getDateStatus(dateStr: string | null): "expired" | "expiring-soon" | "ok" {
-  const diff = daysUntil(dateStr);
-  if (diff === null) return "ok";
-  if (diff < 0) return "expired";
-  if (diff <= 30) return "expiring-soon";
+  const status = expiryStatus(dateStr);
+  if (status === "expired") return "expired";
+  if (status === "due_soon") return "expiring-soon";
   return "ok";
 }

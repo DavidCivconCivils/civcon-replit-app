@@ -7,6 +7,7 @@ import { useState } from "react";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
+import { getCertificationStatus } from "@/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,6 +68,7 @@ export default function CertificationDetailsPanel({
 }: CertificationDetailsPanelProps) {
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   const { data: employeeCertifications = [] } = useQuery<EmployeeCertificationWithEmployee[]>({
     queryKey: [`/api/training/certification-types/${certificationType?.id}/employees`],
@@ -108,35 +110,31 @@ export default function CertificationDetailsPanel({
 
   if (!isOpen || !certificationType) return null;
 
-  // Normalize to start-of-day to avoid time-of-day comparison issues
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  
-  const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+  // Inactive employees are hidden (and left out of the counts) unless "Show inactive" is on.
+  const inactiveCount = employeeCertifications.filter(cert => cert.employee.status !== "active").length;
+  const visibleCerts = showInactive
+    ? employeeCertifications
+    : employeeCertifications.filter(cert => cert.employee.status === "active");
 
-  const expiredCerts = employeeCertifications.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate < today;
-  });
-  
-  const expiringSoonCerts = employeeCertifications.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate >= today && expiryDate <= thirtyDaysFromNow;
-  });
-  
-  const validCerts = employeeCertifications.filter(cert => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    return expiryDate > thirtyDaysFromNow;
-  });
+  const statusOf = (cert: EmployeeCertificationWithEmployee) => getCertificationStatus(cert);
+  const countable = visibleCerts.filter(cert => cert.employee.status === "active");
+  const expiredCerts = countable.filter(cert => ["Expired", "Revoked", "Suspended"].includes(statusOf(cert)));
+  const expiringSoonCerts = countable.filter(cert => statusOf(cert) === "Expiring Soon");
+  const validCerts = countable.filter(cert => statusOf(cert) === "Valid");
 
   const getStatusBadge = (cert: EmployeeCertificationWithEmployee) => {
-    const expiryDate = new Date(cert.expiryDate);
-    expiryDate.setHours(0, 0, 0, 0);
-    
-    if (expiryDate < today) {
+    const status = statusOf(cert);
+
+    if (status === "Revoked" || status === "Suspended") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
+          <XCircle className="w-3 h-3" />
+          {status}
+        </span>
+      );
+    }
+
+    if (status === "Expired") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
           <XCircle className="w-3 h-3" />
@@ -144,8 +142,8 @@ export default function CertificationDetailsPanel({
         </span>
       );
     }
-    
-    if (expiryDate <= thirtyDaysFromNow) {
+
+    if (status === "Expiring Soon") {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400">
           <AlertCircle className="w-3 h-3" />
@@ -233,11 +231,22 @@ export default function CertificationDetailsPanel({
 
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-lg font-bold text-foreground dark:text-white">
-              Employees ({employeeCertifications.length})
+              Employees ({visibleCerts.length})
             </h3>
+            {inactiveCount > 0 && (
+              <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showInactive}
+                  onChange={(e) => setShowInactive(e.target.checked)}
+                  data-testid="toggle-show-inactive-cert-employees"
+                />
+                Show inactive ({inactiveCount})
+              </label>
+            )}
           </div>
 
-          {employeeCertifications.length === 0 ? (
+          {visibleCerts.length === 0 ? (
             <div className="text-center py-12 px-4">
               <User className="w-16 h-16 text-muted-foreground dark:text-muted-foreground mx-auto mb-4" />
               <p className="text-muted-foreground dark:text-muted-foreground font-medium">
@@ -246,15 +255,18 @@ export default function CertificationDetailsPanel({
             </div>
           ) : (
             <div className="space-y-3">
-              {employeeCertifications.map((cert) => (
+              {visibleCerts.map((cert) => (
                   <div
                     key={cert.id}
-                    className="bg-white dark:bg-muted border-2 border-border dark:border-border rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+                    className={`bg-white dark:bg-muted border-2 border-border dark:border-border rounded-lg p-4 hover:border-blue-500 dark:hover:border-blue-500 transition-colors ${cert.employee.status !== "active" ? "opacity-60" : ""}`}
                   >
                     <div className="flex justify-between items-start mb-2">
                       <div className="flex-1">
                         <p className="font-semibold text-foreground dark:text-white">
                           {cert.employee.firstName} {cert.employee.lastName}
+                          {cert.employee.status !== "active" && (
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">Inactive</span>
+                          )}
                         </p>
                         <p className="text-sm text-muted-foreground dark:text-muted-foreground">
                           {cert.employee.role}

@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/utils";
+import { daysUntilExpiry } from "@shared/expiry";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -23,13 +24,7 @@ import type { CertificationType, Employee, EmployeeCertification } from "./train
 
 type AttentionFilter = "all" | "overdue" | "soon";
 
-const daysUntil = (date: string) => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-};
+const daysUntil = (date: string) => daysUntilExpiry(date) ?? 0;
 
 export function DashboardView({ employees, certifications, certificationTypes, onAddTraining, onViewEmployees, onEmployeeClick }: {
   employees: Employee[];

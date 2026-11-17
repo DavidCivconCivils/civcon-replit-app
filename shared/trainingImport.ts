@@ -306,19 +306,8 @@ export function rowsFromTable(table: (string | number | null | undefined)[][]): 
   return { rows, missing: [] };
 }
 
-/** Days from `today` (YYYY-MM-DD) until `date` (YYYY-MM-DD); negative once expired. */
-export function daysBetween(today: string, date: string): number {
-  const a = Date.parse(`${today}T00:00:00Z`);
-  const b = Date.parse(`${date}T00:00:00Z`);
-  return Math.round((b - a) / 86400000);
-}
-
-/** Today's date (YYYY-MM-DD) in the UK, so expiry checks don't shift by a day around midnight in BST. */
-export function londonToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-}
-
-export const EXPIRING_SOON_DAYS = 30;
+import { daysBetween, EXPIRING_SOON_DAYS } from "./expiry";
+export { daysBetween, londonToday, EXPIRING_SOON_DAYS } from "./expiry";
 
 export type CertificationExpiryStatus = "Valid" | "Expiring Soon" | "Expired";
 

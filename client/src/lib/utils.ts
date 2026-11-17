@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { differenceInCalendarDays, format, startOfDay } from "date-fns";
+import { expiryStatus } from "@shared/expiry";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -194,14 +195,13 @@ export type CertificationStatus = 'Valid' | 'Expiring Soon' | 'Expired' | 'Revok
 
 export function getCertificationStatus(cert: { status: string; expiryDate: string }): CertificationStatus {
   const dbStatus = cert.status?.toLowerCase() || '';
-  
+
   if (dbStatus === 'revoked') return 'Revoked';
   if (dbStatus === 'suspended') return 'Suspended';
-  
-  const days = daysUntil(cert.expiryDate);
-  if (days === null) return 'Valid';
-  if (days < 0) return 'Expired';
-  if (days <= 30) return 'Expiring Soon';
+
+  const status = expiryStatus(cert.expiryDate);
+  if (status === 'expired') return 'Expired';
+  if (status === 'due_soon') return 'Expiring Soon';
 
   return 'Valid';
 }

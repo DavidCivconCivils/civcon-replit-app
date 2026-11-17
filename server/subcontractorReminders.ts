@@ -5,6 +5,7 @@ import { emailLogs, subcontractors, subcontractorCertifications } from "@shared/
 import { and, eq, gte, lt } from "drizzle-orm";
 import { currentCompanyId } from "./companyContext";
 import { getCurrentCompany } from "./companies";
+import { ukToday } from "@shared/expiry";
 
 type ExpiredItem = {
   subcontractor: string;
@@ -30,8 +31,8 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
   try {
     console.log("[Subcontractors] Checking for expired subcontractor insurance and certifications...");
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // UK midnight, not server-local, so the cutoff matches the other reminder jobs.
+    const today = new Date(`${ukToday()}T00:00:00Z`);
 
     // Deduplication: skip if a subcontractor_expiry_reminder was already sent today
     const alreadySent = await db

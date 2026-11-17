@@ -3,6 +3,7 @@ import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { sendExpiredCardAlerts } from "./complianceReminders";
 import { listActiveCompanySummaries } from "./companies";
 import { runWithCompany } from "./companyContext";
+import { storedCertStatusFor } from "@shared/expiry";
 
 // In-process daily refresh of MOT data and training matrix statuses, plus the
 // daily expired-cards alert (sent at most once a day). This runs
@@ -16,15 +17,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const ALL_VEHICLES_WINDOW_DAYS = 36500;
 
 function certStatusFor(expiryDate: string | Date, current: string): string {
-  const dbStatus = current?.toLowerCase() || "";
-  if (dbStatus === "revoked" || dbStatus === "suspended") return current;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDate);
-  expiry.setHours(0, 0, 0, 0);
-  if (expiry < today) return "expired";
-  if (expiry <= new Date(today.getTime() + 30 * DAY_MS)) return "expiring";
-  return "valid";
+  return storedCertStatusFor(expiryDate, current);
 }
 
 export async function refreshTrainingMatrixStatuses(): Promise<number> {
