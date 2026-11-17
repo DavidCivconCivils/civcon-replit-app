@@ -19,6 +19,7 @@ export function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmpl
   const handleGenerateReport = () => {
     const today = format(new Date(), 'yyyy-MM-dd');
     const roles = new Map(employees.map(emp => [emp.id, emp.role]));
+    const employeeStatus = new Map(employees.map(emp => [emp.id, emp.status === 'active' ? 'Active' : 'Inactive']));
     const rows = certifications
       .map(cert => [
         `${cert.employee?.firstName ?? ''} ${cert.employee?.lastName ?? ''}`.trim(),
@@ -32,6 +33,7 @@ export function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmpl
         getCertificationStatus(cert),
         daysBetween(today, cert.expiryDate),
         cert.notes || '',
+        employeeStatus.get(cert.employeeId) || (cert.employee?.status === 'active' ? 'Active' : 'Inactive'),
       ])
       .sort((a, b) =>
         String(a[0]).localeCompare(String(b[0])) ||
@@ -39,7 +41,8 @@ export function PageHeader({ activeView, setActiveView, onAddTraining, onAddEmpl
         String(a[3]).localeCompare(String(b[3]))
       );
 
-    const csvContent = toCsv([[...TRAINING_REPORT_HEADERS], ...rows]);
+    // "Employee Status" is not an import column, so the report still re-imports cleanly.
+    const csvContent = toCsv([[...TRAINING_REPORT_HEADERS, "Employee Status"], ...rows]);
     
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);

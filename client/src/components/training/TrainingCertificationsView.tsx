@@ -10,13 +10,19 @@ import CertificationActions from "./CertificationTypeActions";
 import { EmptyState } from "./TrainingDashboardView";
 import type { CertificationType, EmployeeCertification } from "./trainingTypes";
 
-export function CertificationsView({ certificationTypes, certifications, onCertTypeClick, onEditCertType }: {
+export function CertificationsView({ certificationTypes, certifications: allCertifications, showInactive, setShowInactive, onCertTypeClick, onEditCertType }: {
   certificationTypes: CertificationType[];
   certifications: EmployeeCertification[];
+  showInactive: boolean;
+  setShowInactive: (show: boolean) => void;
   onCertTypeClick: (certType: CertificationType) => void;
   onEditCertType?: (certType: CertificationType) => void;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
+
+  // Employee counts leave out inactive employees unless "Show inactive" is on.
+  const inactiveCount = new Set(allCertifications.filter(c => c.employee?.status !== "active").map(c => c.employeeId)).size;
+  const certifications = showInactive ? allCertifications : allCertifications.filter(c => c.employee?.status === "active");
 
   // Calculate employee counts for each certification type
   const certTypesWithCounts = certificationTypes.map(certType => {
@@ -99,6 +105,17 @@ export function CertificationsView({ certificationTypes, certifications, onCertT
               data-testid="input-search-certifications"
             />
           </div>
+          {inactiveCount > 0 && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(e) => setShowInactive(e.target.checked)}
+                data-testid="toggle-show-inactive-certifications"
+              />
+              Show inactive employees ({inactiveCount})
+            </label>
+          )}
         </div>
 
         {!hasResults ? (

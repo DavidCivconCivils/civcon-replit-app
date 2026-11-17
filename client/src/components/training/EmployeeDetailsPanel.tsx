@@ -272,7 +272,7 @@ export default function EmployeeDetailsPanel({
           {(canManage || canSendReminders) && (
             <EmployeeActionButtons
               onEdit={canManage ? () => setIsEditModalOpen(true) : undefined}
-              onSendReminder={canSendReminders ? () => setIsSendReminderConfirmOpen(true) : undefined}
+              onSendReminder={canSendReminders && localStatus === 'active' ? () => setIsSendReminderConfirmOpen(true) : undefined}
               onDelete={canManage ? () => setIsDeleteConfirmOpen(true) : undefined}
             />
           )}

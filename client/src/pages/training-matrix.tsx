@@ -22,6 +22,8 @@ export default function TrainingMatrix() {
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  // Inactive employees are hidden everywhere in the matrix unless this is on.
+  const [showInactive, setShowInactive] = useState(false);
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
   const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -89,6 +91,9 @@ export default function TrainingMatrix() {
               <EmployeesView 
                 employees={employees}
                 certifications={certifications}
+                certificationTypes={certificationTypes}
+                showInactive={showInactive}
+                setShowInactive={setShowInactive}
                 searchTerm={searchTerm}
                 setSearchTerm={setSearchTerm}
                 statusFilter={statusFilter}
@@ -104,6 +109,8 @@ export default function TrainingMatrix() {
               <CertificationsView 
                 certificationTypes={certificationTypes}
                 certifications={certifications}
+                showInactive={showInactive}
+                setShowInactive={setShowInactive}
                 onCertTypeClick={(certType) => {
                   setSelectedCertType(certType);
                   setIsCertDetailsOpen(true);

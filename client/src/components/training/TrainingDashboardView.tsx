@@ -7,7 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/utils";
-import { daysUntilExpiry } from "@shared/expiry";
+import { daysUntilExpiry, missingRequiredTypes } from "@shared/expiry";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -22,7 +22,7 @@ import {
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 import type { CertificationType, Employee, EmployeeCertification } from "./trainingTypes";
 
-type AttentionFilter = "all" | "overdue" | "soon";
+type AttentionFilter = "all" | "overdue" | "soon" | "missing";
 
 const daysUntil = (date: string) => daysUntilExpiry(date) ?? 0;
 
@@ -31,7 +31,7 @@ export function DashboardView({ employees, certifications, certificationTypes, o
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
   onAddTraining?: () => void;
-  onViewEmployees: (filter: "all" | "expiring" | "expired") => void;
+  onViewEmployees: (filter: "all" | "expiring" | "expired" | "missing") => void;
   onEmployeeClick: (employee: Employee) => void;
 }) {
   const { user } = useAuth();
@@ -65,6 +65,15 @@ export function DashboardView({ employees, certifications, certificationTypes, o
   );
   const VISIBLE_ROWS = 8;
   const visibleAttention = showAll ? filteredAttention : filteredAttention.slice(0, VISIBLE_ROWS);
+
+  // Required certification types an active employee holds no certificate for at all.
+  const hasRequiredTypes = certificationTypes.some(t => t.isRequired);
+  const missingRows = activeEmployees.flatMap(employee =>
+    missingRequiredTypes(activeCertifications.filter(c => c.employeeId === employee.id), certificationTypes)
+      .map(type => ({ employee, type }))
+  );
+  const showingMissing = attentionFilter === "missing";
+  const visibleMissing = showAll ? missingRows : missingRows.slice(0, VISIBLE_ROWS);
 
   // Coverage: share of certificates in date, per certification type (weakest first)
   const coverage = certificationTypes
@@ -111,7 +120,7 @@ export function DashboardView({ employees, certifications, certificationTypes, o
   return (
     <div className="space-y-6">
       {/* KPI strip: each tile jumps to the matching employee list */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 bg-card border border-border rounded-lg divide-x divide-y lg:divide-y-0 divide-border overflow-hidden">
+      <div className={`grid grid-cols-2 ${hasRequiredTypes ? "lg:grid-cols-5" : "lg:grid-cols-4"} bg-card border border-border rounded-lg divide-x divide-y lg:divide-y-0 divide-border overflow-hidden`}>
         <Kpi
           label="Active employees"
           value={String(activeEmployees.length)}
@@ -142,6 +151,16 @@ export function DashboardView({ employees, certifications, certificationTypes, o
           onClick={() => onViewEmployees("expired")}
           testId="kpi-overdue"
         />
+        {hasRequiredTypes && (
+          <Kpi
+            label="Missing required"
+            value={String(missingRows.length)}
+            hint="Required training never recorded"
+            tone={missingRows.length > 0 ? "danger" : "ok"}
+            onClick={() => onViewEmployees("missing")}
+            testId="kpi-missing"
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -157,6 +176,7 @@ export function DashboardView({ employees, certifications, certificationTypes, o
                 ["all", `All (${attention.length})`],
                 ["overdue", `Overdue (${overdueCount})`],
                 ["soon", `Due soon (${soonCount})`],
+                ...(hasRequiredTypes ? [["missing", `Missing (${missingRows.length})`] as [AttentionFilter, string]] : []),
               ] as [AttentionFilter, string][]).map(([key, label]) => (
                 <button
                   key={key}
@@ -173,7 +193,46 @@ export function DashboardView({ employees, certifications, certificationTypes, o
             </div>
           </div>
 
-          {filteredAttention.length === 0 ? (
+          {showingMissing ? (
+            missingRows.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 py-12 text-center">
+                <CheckCircle2 className="h-8 w-8 text-green-600" />
+                <p className="font-medium text-foreground">No missing training</p>
+                <p className="text-sm text-muted-foreground">Every active employee holds each required certification.</p>
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-border">
+                  {visibleMissing.map(({ employee, type }) => (
+                    <li
+                      key={`${employee.id}-${type.id}`}
+                      className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 cursor-pointer"
+                      onClick={() => onEmployeeClick(employee)}
+                      data-testid={`missing-row-${employee.id}-${type.id}`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-foreground truncate">
+                          {employee.firstName} {employee.lastName}
+                          <span className="font-normal text-muted-foreground"> · {employee.role}</span>
+                        </p>
+                        <p className="text-sm text-muted-foreground truncate">{type.name}</p>
+                      </div>
+                      <span className="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium border bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-900">
+                        Missing
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {missingRows.length > VISIBLE_ROWS && (
+                  <div className="px-4 py-2.5 border-t border-border text-center">
+                    <Button variant="link" size="sm" onClick={() => setShowAll(!showAll)} data-testid="button-toggle-all-missing">
+                      {showAll ? "Show fewer" : `Show all ${missingRows.length}`}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )
+          ) : filteredAttention.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-center">
               <CheckCircle2 className="h-8 w-8 text-green-600" />
               <p className="font-medium text-foreground">Nothing needs attention</p>

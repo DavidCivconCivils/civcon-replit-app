@@ -1,11 +1,15 @@
 import { Search } from "lucide-react";
 import { getCertificationStatus } from "@/lib/utils";
+import { missingRequiredTypes } from "@shared/expiry";
 import { EmptyState } from "./TrainingDashboardView";
-import type { Employee, EmployeeCertification } from "./trainingTypes";
+import type { CertificationType, Employee, EmployeeCertification } from "./trainingTypes";
 
-export function EmployeesView({ employees, certifications, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick }: {
+export function EmployeesView({ employees, certifications, certificationTypes, showInactive, setShowInactive, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick }: {
   employees: Employee[];
   certifications: EmployeeCertification[];
+  certificationTypes: CertificationType[];
+  showInactive: boolean;
+  setShowInactive: (show: boolean) => void;
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   statusFilter: string;
@@ -13,7 +17,12 @@ export function EmployeesView({ employees, certifications, searchTerm, setSearch
   onAddEmployee?: () => void;
   onEmployeeClick: (employee: Employee) => void;
 }) {
-  const filteredEmployees = employees.filter(emp => {
+  // Inactive employees are hidden (and left out of every status filter) unless "Show inactive" is on,
+  // so the counts here match the dashboard.
+  const inactiveCount = employees.filter(emp => emp.status !== "active").length;
+  const pool = showInactive ? employees : employees.filter(emp => emp.status === "active");
+
+  const filteredEmployees = pool.filter(emp => {
     const matchesSearch = 
       emp.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -26,10 +35,16 @@ export function EmployeesView({ employees, certifications, searchTerm, setSearch
     const empCerts = certifications.filter(c => c.employeeId === emp.id);
     
     if (statusFilter === "compliant") {
-      return empCerts.every(cert => {
+      // Compliant means nothing expired AND no required training missing (an empty record is not compliant
+      // when something is required).
+      return missingRequiredTypes(empCerts, certificationTypes).length === 0 && empCerts.every(cert => {
         const status = getCertificationStatus(cert);
         return status === 'Valid' || status === 'Expiring Soon';
       });
+    }
+
+    if (statusFilter === "missing") {
+      return missingRequiredTypes(empCerts, certificationTypes).length > 0;
     }
     
     if (statusFilter === "expiring") {
@@ -71,12 +86,24 @@ export function EmployeesView({ employees, certifications, searchTerm, setSearch
             <option value="compliant">✅ Compliant Only</option>
             <option value="expiring">⚠️ Expiring Soon</option>
             <option value="expired">❌ Expired</option>
+            {certificationTypes.some(t => t.isRequired) && <option value="missing">🕳️ Missing Required Training</option>}
           </select>
         </div>
         <div className="flex items-center justify-between mt-4">
           <p className="text-sm text-muted-foreground dark:text-muted-foreground font-medium">
-            Showing <span className="font-bold text-foreground dark:text-white">{filteredEmployees.length}</span> of <span className="font-bold text-foreground dark:text-white">{employees.length}</span> employees
+            Showing <span className="font-bold text-foreground dark:text-white">{filteredEmployees.length}</span> of <span className="font-bold text-foreground dark:text-white">{pool.length}</span> employees
           </p>
+          {inactiveCount > 0 && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(e) => setShowInactive(e.target.checked)}
+                data-testid="toggle-show-inactive-employees"
+              />
+              Show inactive ({inactiveCount})
+            </label>
+          )}
           {employees.length === 0 && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground dark:text-muted-foreground">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
@@ -111,10 +138,12 @@ export function EmployeesView({ employees, certifications, searchTerm, setSearch
               <tbody>
                 {filteredEmployees.map((employee) => {
                   const empCerts = certifications.filter(c => c.employeeId === employee.id);
+                  const isInactive = employee.status !== "active";
+                  const missingCount = isInactive ? 0 : missingRequiredTypes(empCerts, certificationTypes).length;
                   return (
                     <tr
                       key={employee.id}
-                      className="group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors"
+                      className={`group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors ${isInactive ? "opacity-60" : ""}`}
                       onClick={() => onEmployeeClick(employee)}
                       data-testid={`employee-row-${employee.id}`}
                     >
@@ -126,12 +155,21 @@ export function EmployeesView({ employees, certifications, searchTerm, setSearch
                       </td>
                       <td className="px-6 py-4 text-foreground dark:text-white font-medium">{employee.role}</td>
                       <td className="px-6 py-4 text-center">
-                        <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-                          {employee.status}
+                        <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${
+                          isInactive
+                            ? "bg-muted text-muted-foreground border border-border"
+                            : "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                        }`}>
+                          {isInactive ? "Inactive" : "Active"}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">
                         <span className="text-2xl font-black text-foreground dark:text-white">{empCerts.length}</span>
+                        {missingCount > 0 && (
+                          <span className="ml-2 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
+                            {missingCount} missing
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
