@@ -4,13 +4,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BookOpen, Sparkles, Bug, Shield, TrendingUp, Calendar, Users, AlertCircle, CheckCircle2, Clock, Mail } from 'lucide-react';
 import { parseDateOnly } from "@/lib/utils";
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { ChangelogHistory } from '@/components/changelog/ChangelogHistory';
 
 interface ChangeLog {
   id: number;
@@ -61,7 +61,7 @@ const getImpactColor = (impact: string) => {
 
 export default function ChangeLogSection() {
   const [selectedChangeLog, setSelectedChangeLog] = useState<ChangeLog | null>(null);
-  const [showAll, setShowAll] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -181,7 +181,7 @@ export default function ChangeLogSection() {
   };
 
   const unreadCount = changeLogs.filter(item => !item.isRead).length;
-  const displayedLogs = showAll ? changeLogs : changeLogs.slice(0, 3);
+  const displayedLogs = changeLogs.slice(0, 3);
 
   if (isLoading) {
     return (
@@ -270,7 +270,7 @@ export default function ChangeLogSection() {
               <p className="text-sm">No system updates available</p>
             </div>
           ) : (
-            <ScrollArea className={showAll ? "h-[500px]" : "h-[300px]"} style={{ maxHeight: showAll ? '500px' : '300px' }}>
+            <div>
             {/* Timeline Design */}
             <div className="relative">
               {/* Connecting vertical line */}
@@ -367,36 +367,53 @@ export default function ChangeLogSection() {
                 ))}
               </div>
               
-              {!showAll && changeLogs.length > 3 && (
+              {changeLogs.length > 3 && (
                 <div className="text-center pt-6">
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setShowAll(true)}
+                    onClick={() => setHistoryOpen(true)}
                     className="text-primary hover:text-primary/80"
+                    data-testid="button-view-full-history"
                   >
-                    View {changeLogs.length - 3} more updates...
-                  </Button>
-                </div>
-              )}
-              
-              {showAll && changeLogs.length > 3 && (
-                <div className="text-center pt-6">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAll(false)}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    Show less
+                    View full history ({changeLogs.length} updates)
                   </Button>
                 </div>
               )}
             </div>
-          </ScrollArea>
+          </div>
           )}
         </CardContent>
       </Card>
+
+      {/* Full history: date tree + scrollable list */}
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>System update history</DialogTitle>
+          </DialogHeader>
+          <ChangelogHistory
+            logs={changeLogs}
+            onItemClick={handleItemClick}
+            renderItemExtra={(item) => can('changelog.manage') ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={(e) => { e.stopPropagation(); emailChangeLogMutation.mutate(item.id); }}
+                disabled={emailChangeLogMutation.isPending}
+                className="flex-shrink-0 h-8 w-8 p-0"
+                aria-label="Email this update"
+              >
+                {emailChangeLogMutation.isPending && emailChangeLogMutation.variables === item.id ? (
+                  <Clock className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4" />
+                )}
+              </Button>
+            ) : null}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Detailed Change Log Dialog */}
       <Dialog open={!!selectedChangeLog} onOpenChange={() => setSelectedChangeLog(null)}>
