@@ -93,7 +93,7 @@ export function RequisitionItemsMobileList({
                       {...field}
                       type="number"
                       min="0.001"
-                      step="0.001"
+                      step="any"
                       className="text-sm"
                       placeholder="Qty"
                       onChange={(e) => {

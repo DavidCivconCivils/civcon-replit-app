@@ -80,8 +80,8 @@ export function RequisitionItemsEditor({
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Qty</p>
                       <Input 
-                        type="number" 
-                        step="0.001"
+                        type="number"
+                        step="any"
                         min="0.001"
                         aria-label={`Item ${index + 1} quantity`}
                         value={item.quantity}
@@ -168,7 +168,7 @@ export function RequisitionItemsEditor({
                     {isEditing ? (
                       <Input 
                         type="number"
-                        step="0.001"
+                        step="any"
                         min="0.001"
                         aria-label={`Item ${index + 1} quantity`}
                         value={item.quantity}

@@ -96,7 +96,7 @@ export function RequisitionItemsDesktopTable({
                       {...field}
                       type="number"
                       min="0.001"
-                      step="0.001"
+                      step="any"
                       className="block w-20 border-0 p-0 focus:ring-0 text-sm text-foreground text-center mx-auto"
                       placeholder="Qty"
                       onChange={(e) => {
