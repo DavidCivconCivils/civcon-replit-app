@@ -1,11 +1,12 @@
 import { sendEmail } from "./email";
 import { db } from "./db";
-import { storage } from "./storage";
-import { emailLogs, subcontractors, subcontractorCertifications } from "@shared/schema";
-import { and, eq, gte, lt } from "drizzle-orm";
+import { subcontractors, subcontractorCertifications } from "@shared/schema";
+import { and, eq } from "drizzle-orm";
 import { currentCompanyId } from "./companyContext";
 import { getCurrentCompany } from "./companies";
 import { ukToday } from "@shared/expiry";
+import { alreadySentToday, withJobLock } from "./complianceReminders";
+import { getReportConfig, resolveReportRecipients } from "./reportSettings";
 
 type ExpiredItem = {
   subcontractor: string;
@@ -27,20 +28,38 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emailsSent: number; itemsFound: number }> {
+const SUBCONTRACTOR_EMAIL_TYPE = "subcontractor_expiry_reminder";
+
+type ReminderResult = { emailsSent: number; itemsFound: number };
+
+export async function checkAndSendSubcontractorExpiryReminders(): Promise<ReminderResult> {
   try {
+    // The lock stops overlapping runs (cron plus the in-process schedule) both passing the duplicate check.
+    const result = await withJobLock(SUBCONTRACTOR_EMAIL_TYPE, sendSubcontractorReminders);
+    if (result === null) console.log("[Subcontractors] Another run is already sending today's reminder — skipping.");
+    return result ?? { emailsSent: 0, itemsFound: 0 };
+  } catch (error) {
+    console.error("[Subcontractors] Error in checkAndSendSubcontractorExpiryReminders:", error);
+    return { emailsSent: 0, itemsFound: 0 };
+  }
+}
+
+async function sendSubcontractorReminders(): Promise<ReminderResult> {
+  {
     console.log("[Subcontractors] Checking for expired subcontractor insurance and certifications...");
 
-    // UK midnight, not server-local, so the cutoff matches the other reminder jobs.
-    const today = new Date(`${ukToday()}T00:00:00Z`);
+    const config = await getReportConfig("subcontractor_expiry");
+    if (!config.enabled) {
+      console.log("[Subcontractors] Alert is switched off in Settings — skipping.");
+      return { emailsSent: 0, itemsFound: 0 };
+    }
 
-    // Deduplication: skip if a subcontractor_expiry_reminder was already sent today
-    const alreadySent = await db
-      .select({ id: emailLogs.id })
-      .from(emailLogs)
-      .where(and(eq(emailLogs.emailType, "subcontractor_expiry_reminder"), eq(emailLogs.companyId, currentCompanyId()), gte(emailLogs.sentAt, today)))
-      .limit(1);
-    if (alreadySent.length > 0) {
+    // UK midnight, not server-local, so the cutoff matches the other reminder jobs.
+    const todayStr = ukToday();
+    const today = new Date(`${todayStr}T00:00:00Z`);
+
+    // Deduplication: skip if today's alert is already queued or sent
+    if (await alreadySentToday(SUBCONTRACTOR_EMAIL_TYPE, todayStr)) {
       console.log("[Subcontractors] Reminder already sent today — skipping.");
       return { emailsSent: 0, itemsFound: 0 };
     }
@@ -50,7 +69,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
       .from(subcontractors)
       .where(and(eq(subcontractors.status, "active"), eq(subcontractors.companyId, currentCompanyId())));
 
-    const expiredCerts = await db
+    const allCerts = await db
       .select({
         subcontractorId: subcontractorCertifications.subcontractorId,
         name: subcontractorCertifications.certificationName,
@@ -59,7 +78,17 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
       })
       .from(subcontractorCertifications)
       .innerJoin(subcontractors, eq(subcontractors.id, subcontractorCertifications.subcontractorId))
-      .where(and(lt(subcontractorCertifications.expiryDate, today), eq(subcontractors.companyId, currentCompanyId())));
+      .where(eq(subcontractors.companyId, currentCompanyId()));
+
+    // A certificate replaced by a later one of the same name is no longer a problem: only each
+    // certificate's latest copy counts, and only when that one has expired.
+    const latestByCert = new Map<string, (typeof allCerts)[number]>();
+    for (const c of allCerts) {
+      const key = `${c.subcontractorId}:${c.name.trim().toLowerCase()}`;
+      const kept = latestByCert.get(key);
+      if (!kept || c.expiryDate > kept.expiryDate) latestByCert.set(key, c);
+    }
+    const expiredCerts = Array.from(latestByCert.values()).filter(c => c.expiryDate < today);
 
     const activeById = new Map(activeSubs.map(s => [s.id, s]));
     const contactOf = (s: { contactPerson: string | null; email: string | null }) =>
@@ -106,17 +135,11 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
 
     items.sort((a, b) => a.subcontractor.localeCompare(b.subcontractor) || a.expiry.getTime() - b.expiry.getTime());
 
-    const [adminUsers, financeUsers, complianceUsers] = await Promise.all([
-      storage.getUsersByRole("admin"),
-      storage.getUsersByRole("finance"),
-      storage.getUsersByRole("compliance"),
-    ]);
-    const userEmails = Array.from(new Set(
-      [...adminUsers, ...financeUsers, ...complianceUsers].map(u => u.email).filter(Boolean) as string[],
-    ));
+    // Recipients come from Settings (default: admin, finance and compliance users).
+    const userEmails = await resolveReportRecipients(config);
 
     if (userEmails.length === 0) {
-      console.log("[Subcontractors] No admin, finance or compliance users found to notify.");
+      console.log("[Subcontractors] No recipients configured in Settings — nothing to send.");
       return { emailsSent: 0, itemsFound: items.length };
     }
 
@@ -171,7 +194,7 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
         subject,
         text: plainText,
         html,
-        emailType: "subcontractor_expiry_reminder",
+        emailType: SUBCONTRACTOR_EMAIL_TYPE,
       });
       if (result.success) {
         successCount++;
@@ -182,8 +205,5 @@ export async function checkAndSendSubcontractorExpiryReminders(): Promise<{ emai
 
     console.log(`[Subcontractors] Reminder sent to ${successCount}/${userEmails.length} users — ${count} expired items.`);
     return { emailsSent: successCount, itemsFound: count };
-  } catch (error) {
-    console.error("[Subcontractors] Error in checkAndSendSubcontractorExpiryReminders:", error);
-    return { emailsSent: 0, itemsFound: 0 };
   }
 }

@@ -1,6 +1,7 @@
 import { storage } from "./storage";
 import { refreshAllVehicleMot } from "./dvsaScheduler";
 import { sendExpiredCardAlerts } from "./complianceReminders";
+import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminders";
 import { listActiveCompanySummaries } from "./companies";
 import { runWithCompany } from "./companyContext";
 import { storedCertStatusFor } from "@shared/expiry";
@@ -59,8 +60,9 @@ async function runDailyRefreshForCompany(code: string): Promise<void> {
   } catch (err) {
     console.error("[DailyRefresh] Training matrix refresh failed:", err);
   }
-  // Never throws; de-duplicated so it is sent at most once a day.
+  // Neither throws; both are de-duplicated so each is sent at most once a day.
   await sendExpiredCardAlerts();
+  await checkAndSendSubcontractorExpiryReminders();
 }
 
 function msUntilNextRun(): number {

@@ -47,7 +47,7 @@ function startOfLondonDay(today: string): Date {
 }
 
 /** True when this company already has today's email of this type queued, being sent, or sent. */
-async function alreadySentToday(emailType: string, today: string): Promise<boolean> {
+export async function alreadySentToday(emailType: string, today: string): Promise<boolean> {
   const since = startOfLondonDay(today);
   const companyId = currentCompanyId();
   const [queued, sent] = await Promise.all([
@@ -75,7 +75,7 @@ async function alreadySentToday(emailType: string, today: string): Promise<boole
  * Returns null when another run holds the lock. The lock is transaction-scoped, so it
  * is released when fn finishes or throws, on the same pooled connection that took it.
  */
-async function withJobLock<T>(job: string, fn: () => Promise<T>): Promise<T | null> {
+export async function withJobLock<T>(job: string, fn: () => Promise<T>): Promise<T | null> {
   const companyId = currentCompanyId();
   return db.transaction(async (tx) => {
     const result = await tx.execute(sql`SELECT pg_try_advisory_xact_lock(hashtext(${job}), ${companyId}) AS locked`);

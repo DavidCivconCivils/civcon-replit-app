@@ -17,13 +17,19 @@ const REPORTS: { key: ReportKey; title: string; description: string }[] = [
     key: "compliance_report",
     title: "Daily compliance report",
     description:
-      "Insurance documents, fleet MOTs and training certifications expiring within 60 days. Sent once a day when something is due.",
+      "Insurance documents, fleet MOT, tax, service and insurance dates, and training certifications expiring within 60 days. Inactive vehicles and employees are left out. Sent once a day when something is due.",
   },
   {
     key: "expired_cards_alert",
     title: "Expired training cards alert",
     description:
-      "Every active operative with an expired card or ticket (training matrix). Sent once a day when there are any.",
+      "Every active operative with an expired card or ticket, or missing a required certification (training matrix). Sent once a day when there are any.",
+  },
+  {
+    key: "subcontractor_expiry",
+    title: "Subcontractor expiry alert",
+    description:
+      "Active subcontractors with expired insurance or certifications. Sent once a day when there are any.",
   },
 ];
 
