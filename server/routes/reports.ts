@@ -58,14 +58,20 @@ export function registerReportsRoutes(app: Express) {
         db.execute(sql`
           SELECT ec.id, ec.expiry_date,
                  e.first_name as employee_first_name, e.last_name as employee_last_name,
-                 ct.name as certification_name
+                 ct.name as certification_name,
+                 COUNT(*) OVER () as total_count
           FROM employee_certifications ec
           JOIN employees e ON ec.employee_id = e.id
           JOIN certification_types ct ON ec.certification_type_id = ct.id
           WHERE e.status = 'active'
             AND e.company_id = ${companyId}
-            AND ec.expiry_date >= ${today}
             AND ec.expiry_date <= ${thirtyDaysStr}
+            AND ec.id = (
+              SELECT ec2.id FROM employee_certifications ec2
+              WHERE ec2.employee_id = ec.employee_id AND ec2.certification_type_id = ec.certification_type_id
+              ORDER BY ec2.expiry_date DESC, ec2.id DESC
+              LIMIT 1
+            )
           ORDER BY ec.expiry_date ASC
           LIMIT 5
         `),
@@ -120,9 +126,11 @@ export function registerReportsRoutes(app: Express) {
           certificationName: c.certification_name || 'Unknown',
           expiryDate: c.expiry_date,
           daysUntilExpiry,
-          status: daysUntilExpiry <= 7 ? 'critical' : daysUntilExpiry <= 14 ? 'warning' : 'upcoming'
+          status: daysUntilExpiry < 0 ? 'expired' : daysUntilExpiry <= 7 ? 'critical' : daysUntilExpiry <= 14 ? 'warning' : 'upcoming'
         };
       });
+      // The list is a 5-row preview of the most urgent; the badge shows the real number needing attention.
+      const expiringCertificationsTotal = Number((expiringCertsResult.rows[0] as any)?.total_count ?? 0);
 
       const requisitionsAwaitingPO = (awaitingPOResult.rows as any[]).map(r => {
         const daysSinceApproval = r.updated_at ? Math.floor((Date.now() - new Date(r.updated_at).getTime()) / (1000 * 60 * 60 * 24)) : 0;
@@ -160,6 +168,7 @@ export function registerReportsRoutes(app: Express) {
         monthlySpend: Number((monthlySpendResult.rows[0] as any).monthly_spend),
         agingRequisitions,
         expiringCertifications,
+        expiringCertificationsTotal,
         requisitionsAwaitingPO,
         worksTypeBreakdown
       };

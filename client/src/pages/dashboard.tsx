@@ -45,7 +45,7 @@ interface ExpiringCertification {
   certificationName: string;
   expiryDate: string;
   daysUntilExpiry: number;
-  status: 'critical' | 'warning' | 'upcoming';
+  status: 'expired' | 'critical' | 'warning' | 'upcoming';
 }
 
 interface RequisitionAwaitingPO {
@@ -69,6 +69,7 @@ interface DashboardStats {
   monthlySpend: number;
   agingRequisitions: AgingRequisition[];
   expiringCertifications: ExpiringCertification[];
+  expiringCertificationsTotal?: number;
   requisitionsAwaitingPO: RequisitionAwaitingPO[];
   worksTypeBreakdown?: {
     normalWorksCount: number;
@@ -129,6 +130,7 @@ export default function Dashboard() {
   };
 
   const getExpiryBadge = (status: string, days: number) => {
+    if (status === 'expired') return <Badge variant="destructive" className="text-xs">{Math.abs(days)}d overdue</Badge>;
     if (status === 'critical') return <Badge variant="destructive" className="text-xs">{days}d left</Badge>;
     if (status === 'warning') return <Badge variant="outline" className="text-xs badge-soft-warning">{days}d left</Badge>;
     return <Badge variant="outline" className="text-xs badge-soft-info">{days}d left</Badge>;
@@ -306,14 +308,14 @@ export default function Dashboard() {
               </div>
               {stats.expiringCertifications.length > 0 && (
                 <Badge variant="outline" className="badge-soft-danger">
-                  {stats.expiringCertifications.length}
+                  {stats.expiringCertificationsTotal ?? stats.expiringCertifications.length}
                 </Badge>
               )}
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-2">
             {stats.expiringCertifications.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No expiring certifications</p>
+              <p className="text-sm text-muted-foreground text-center py-4">No expired or expiring certifications</p>
             ) : (
               <div className="space-y-2">
                 {stats.expiringCertifications.map((cert) => (
@@ -340,7 +342,9 @@ export default function Dashboard() {
                     className="w-full text-muted-foreground hover:text-foreground hover:bg-muted"
                     onClick={() => handleNavigation('/training-matrix')}
                   >
-                    View training matrix
+                    {(stats.expiringCertificationsTotal ?? 0) > stats.expiringCertifications.length
+                      ? `View all ${stats.expiringCertificationsTotal} in the training matrix`
+                      : "View training matrix"}
                   </Button>
                 )}
               </div>
