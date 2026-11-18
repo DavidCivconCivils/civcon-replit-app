@@ -131,6 +131,14 @@ export async function listSuppliersForMatching() {
     .where(and(eq(suppliers.companyId, cid()), ne(suppliers.status, "inactive")));
 }
 
+export async function getSupplierForQb(supplierId: number) {
+  const [row] = await db
+    .select({ id: suppliers.id, name: suppliers.name, email: suppliers.email, qbVendorId: suppliers.qbVendorId })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, cid())));
+  return row ?? null;
+}
+
 export async function setSupplierQbVendor(supplierId: number, vendorId: string | null): Promise<void> {
   await db
     .update(suppliers)

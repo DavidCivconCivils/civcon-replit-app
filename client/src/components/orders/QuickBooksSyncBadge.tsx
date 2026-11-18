@@ -7,10 +7,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import SupplierVendorPicker from "@/components/requisitions/SupplierVendorPicker";
 import { CheckCircle2, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 interface Props {
-  order: { id: number; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null };
+  order: { id: number; supplierId?: number | null; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null };
   /** Preview mode: always show the state and offer Send / Retry */
   detailed?: boolean;
 }
@@ -84,6 +85,9 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
         {detailed && retry}
       </div>
       {detailed && message && <p className="text-xs text-muted-foreground max-w-prose">{message}</p>}
+      {detailed && canPush && order.supplierId && (status === "failed" || status === "skipped") && /not linked to a QuickBooks vendor/i.test(message ?? "") && (
+        <SupplierVendorPicker supplierId={order.supplierId} context="po" disabled={sync.isPending} onLinked={() => sync.mutate()} />
+      )}
     </div>
   );
 }

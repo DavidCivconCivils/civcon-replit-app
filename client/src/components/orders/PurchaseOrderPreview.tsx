@@ -48,7 +48,7 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
       </div>
       
       <div className="no-print mb-4">
-        <QuickBooksSyncBadge order={data} detailed />
+        <QuickBooksSyncBadge order={{ ...data, supplierId: data.supplier?.id ?? data.requisition?.supplierId }} detailed />
       </div>
 
       {/* Financial Controller allocation note — shown prominently so Finance keys it into

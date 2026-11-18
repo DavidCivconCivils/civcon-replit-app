@@ -5,10 +5,10 @@ import { isAuthenticated } from "../auth";
 import { requirePermission, requireAnyPermission } from "../permissions";
 import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError, fetchQuickBooksCustomers } from "../quickbooks";
-import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache } from "../quickbooksLists";
+import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache, createQuickBooksVendor } from "../quickbooksLists";
 import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
-import { listSuppliersForMatching, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer } from "../repositories/quickbooksSync";
+import { listSuppliersForMatching, getSupplierForQb, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer } from "../repositories/quickbooksSync";
 
 // Same error shape as the customers endpoint: 409 when not connected, 502 when QuickBooks failed.
 function sendQuickBooksError(res: Response, error: unknown, what: string) {
@@ -90,6 +90,29 @@ export function registerQuickBooksListRoutes(app: Express) {
     } catch (error) {
       console.error("Error linking supplier to QuickBooks vendor:", error);
       res.status(500).json({ message: "Failed to save the link" });
+    }
+  });
+
+  // The supplier isn't in QuickBooks yet: create it there and link it (reuses an exact-name match).
+  app.post("/api/quickbooks/suppliers/:id/create-vendor", isAuthenticated, requireAnyPermission("quickbooks.manage", "quickbooks.push"), async (req, res) => {
+    const supplierId = Number(req.params.id);
+    if (!Number.isInteger(supplierId) || supplierId <= 0) {
+      return res.status(400).json({ message: "Invalid supplier" });
+    }
+    try {
+      const supplier = await getSupplierForQb(supplierId);
+      if (!supplier) return res.status(404).json({ message: "Supplier not found" });
+      const vendor = await createQuickBooksVendor(supplier);
+      await setSupplierQbVendor(supplierId, vendor.id);
+      invalidateCache("/api/suppliers");
+      res.json({ message: "Supplier created in QuickBooks and linked", vendorId: vendor.id, name: vendor.name });
+    } catch (error) {
+      if (error instanceof QuickBooksNotConnectedError) {
+        return res.status(409).json({ message: "QuickBooks is not connected", connected: false });
+      }
+      const detail = describeQuickBooksError(error);
+      console.error("Error creating QuickBooks vendor:", detail);
+      res.status(502).json({ message: `QuickBooks could not create the supplier${detail.fault ? `: ${detail.fault}` : ""}` });
     }
   });
 

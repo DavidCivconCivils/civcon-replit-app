@@ -1,6 +1,6 @@
 // QuickBooks reference lists (accounts, classes, VAT codes, vendors) for the current
 // company, plus coding suggestions from past transactions.
-import { queryAll, runQuery, qbString } from "./quickbooks";
+import { queryAll, runQuery, qbString, qbRequest } from "./quickbooks";
 import { currentCompanyId } from "./companyContext";
 import { extractQbLines, tallyCoding, type CodingSuggestion, type QbVendorRef } from "./quickbooksCoding";
 import { getSupplierCodingHistory, getSupplierQbVendorId } from "./repositories/quickbooksSync";
@@ -75,6 +75,28 @@ export const fetchVendors = () =>
         email: v.PrimaryEmailAddr?.Address ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name)));
+
+// Creates the supplier as a vendor in QuickBooks and returns it. If a vendor with the
+// same name already exists it is reused, so a duplicate is never created.
+export async function createQuickBooksVendor(supplier: { name: string; email?: string | null }): Promise<QbVendorRef> {
+  clearQuickBooksListCache(); // compare against QuickBooks as it is right now
+  const name = supplier.name.trim();
+  const existing = (await fetchVendors()).find((v) => v.name.trim().toLowerCase() === name.toLowerCase());
+  if (existing) return existing;
+
+  const email = supplier.email?.trim();
+  const data = await qbRequest("POST", "vendor", {
+    body: {
+      DisplayName: name.slice(0, 100),
+      CompanyName: name.slice(0, 50),
+      ...(email && { PrimaryEmailAddr: { Address: email } }),
+    },
+  });
+  const created = data?.Vendor;
+  if (!created?.Id) throw new Error("QuickBooks did not return the new vendor");
+  clearQuickBooksListCache();
+  return { id: String(created.Id), name: created.DisplayName ?? name, email: email || null };
+}
 
 const HISTORY_SIZE = 50;
 
