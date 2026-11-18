@@ -14,9 +14,21 @@ export const TTL = { vehicles: 60_000, history: 10 * 60_000, green: 60 * 60_000 
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function isRamConfigured(): boolean {
+/** Secrets pasted into Replit often carry stray whitespace/newlines, which makes the OAuth server reject them. */
+function ramCreds() {
   const e = process.env;
-  return !!(e.RAM_CLIENT_ID && e.RAM_CLIENT_SECRET && e.RAM_USERNAME && e.RAM_PASSWORD);
+  const clean = (v: string | undefined) => (v ?? "").trim();
+  return {
+    clientId: clean(e.RAM_CLIENT_ID),
+    clientSecret: clean(e.RAM_CLIENT_SECRET),
+    username: clean(e.RAM_USERNAME),
+    password: clean(e.RAM_PASSWORD),
+  };
+}
+
+export function isRamConfigured(): boolean {
+  const c = ramCreds();
+  return !!(c.clientId && c.clientSecret && c.username && c.password);
 }
 
 /** Registrations compare equal regardless of case and spacing. */
@@ -34,20 +46,33 @@ let tokenCache: { token: string; expiresAt: number } | null = null;
 
 export async function getRamToken(forceRefresh = false): Promise<string> {
   if (!forceRefresh && tokenCache && tokenCache.expiresAt > Date.now() + 60_000) return tokenCache.token;
-  const { RAM_CLIENT_ID, RAM_CLIENT_SECRET, RAM_USERNAME, RAM_PASSWORD } = process.env;
-  if (!RAM_CLIENT_ID || !RAM_CLIENT_SECRET || !RAM_USERNAME || !RAM_PASSWORD) throw new Error("RAM Tracking credentials not configured");
+  const { clientId, clientSecret, username, password } = ramCreds();
+  if (!clientId || !clientSecret || !username || !password) throw new Error("RAM Tracking credentials not configured");
   const res = await fetch(AUTH_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: `Basic ${Buffer.from(`${RAM_CLIENT_ID}:${RAM_CLIENT_SECRET}`).toString("base64")}`,
+      Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
     },
-    body: new URLSearchParams({ grant_type: "password", username: RAM_USERNAME, password: RAM_PASSWORD }).toString(),
+    body: new URLSearchParams({ grant_type: "password", username, password }).toString(),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) {
     tokenCache = null;
-    throw new Error(`RAM token request failed (${res.status})`);
+    let detail = "";
+    try {
+      const raw = await res.text();
+      try {
+        const j = JSON.parse(raw);
+        detail = [j?.error, j?.error_description].filter(Boolean).join(" – ");
+      } catch {
+        detail = raw;
+      }
+    } catch {
+      /* ignore body read failures */
+    }
+    detail = detail.replace(/\s+/g, " ").trim().slice(0, 200);
+    throw new Error(`RAM token request failed (${res.status}${detail ? `: ${detail}` : ""})`);
   }
   const data = await res.json();
   if (!data?.access_token) throw new Error("RAM token response had no access_token");
