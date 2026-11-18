@@ -10,7 +10,6 @@ import {
   DialogFooter
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -21,9 +20,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Requisition } from "@shared/schema";
 import { ApprovalStepper } from "@/components/ui/approval-stepper";
 import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers";
-import ItemCodingTable, { type ItemCoding } from "./ItemCodingTable";
-import SupplierVendorPicker from "./SupplierVendorPicker";
-import ProjectCustomerPicker from "./ProjectCustomerPicker";
+import type { ItemCoding } from "./ItemCodingTable";
+import ApprovalStageFields from "./ApprovalStageFields";
+import ApprovalSummaryStrip from "./ApprovalSummaryStrip";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -344,10 +343,10 @@ export default function RequisitionApprovalDialog({
           </DialogFooter>
         </DialogContent>
       ) : (
-        <DialogContent className="sm:max-w-lg max-w-[calc(100vw-2rem)] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="flex max-w-[calc(100vw-1rem)] flex-col gap-0 p-0 sm:max-w-6xl" style={{ overflowY: 'hidden' }}>
           {isLoadingRequisition ? (
             <>
-              <DialogHeader>
+              <DialogHeader className="px-5 pt-5">
                 <DialogTitle>Loading Requisition</DialogTitle>
               </DialogHeader>
               <div className="p-8 text-center">
@@ -357,143 +356,70 @@ export default function RequisitionApprovalDialog({
             </>
           ) : (
             <>
-              <DialogHeader>
-                <DialogTitle>{getDialogTitle()}</DialogTitle>
+              <DialogHeader className="gap-1 px-5 pb-3 pr-16 pt-5">
+                <DialogTitle className="text-lg">{getDialogTitle()}</DialogTitle>
                 <DialogDescription>{getApprovalDescription()}</DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 py-4">
-            {/* Inline approval pipeline so every approver sees where it is + what's next */}
-            {requisition && (
-              <div className="rounded-lg border border-border bg-muted/40 px-3 py-3">
-                <ApprovalStepper status={requisition.status === 'processed' ? 'approved' : requisition.status} />
-              </div>
-            )}
-            {/* Financial Controller: required allocation note for the finance team */}
-            {stage === 'financial_controller' && (
-              <div className="grid gap-2">
-                <Label htmlFor="financialControllerNote">Note for Finance Team (how to allocate)</Label>
-                <Textarea
-                  id="financialControllerNote"
-                  placeholder="e.g. Allocate to Project 1234 — CE works, cost code 5500..."
-                  value={financialControllerNote}
-                  onChange={(e) => setFinancialControllerNote(e.target.value)}
-                  disabled={isLoading}
-                  rows={4}
-                />
-                <p className="text-xs text-muted-foreground">This note is required. It is sent to Finance, who reads it before raising the PO.</p>
-              </div>
-            )}
-            {stage === 'financial_controller' && <ProjectCustomerPicker projectId={requisition?.projectId} disabled={isLoading} />}
-            {stage === 'financial_controller' && requisitionId !== null && (
-              <ItemCodingTable
-                requisitionId={requisitionId}
-                supplierId={requisition?.supplierId ?? null}
-                disabled={isLoading}
-                onChange={setItemCoding}
-              />
-            )}
-            {stage === 'final' && (
-              <div className="grid gap-2">
-                <Label htmlFor="poNumber">Purchase Order Number</Label>
-                <Input
-                  id="poNumber"
-                  placeholder="Enter the PO number"
-                  value={poNumber}
-                  onChange={(e) => setPoNumber(e.target.value)}
-                  disabled={isLoading}
-                  maxLength={50}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span>
-                    {isFetchingSuggestion
-                      ? "Looking up the next number…"
-                      : suggestion?.suggested
-                        ? `Suggested from ${suggestion.source === 'quickbooks' ? 'QuickBooks' : 'the portal'} (next after the latest PO). You can change it.`
-                        : "No previous PO number found to continue from."}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2"
-                    onClick={() => void refreshSuggestion()}
-                    disabled={isLoading || isFetchingSuggestion}
-                  >
-                    Use next number
-                  </Button>
+              {/* Where it is in the approval pipeline and what's next */}
+              {requisition && (
+                <div className="border-b border-border px-5 pb-3">
+                  <ApprovalStepper className="max-w-xl" status={requisition.status === 'processed' ? 'approved' : requisition.status} />
                 </div>
-              </div>
-            )}
-            {stage === 'final' && <ProjectCustomerPicker projectId={requisition?.projectId} disabled={isLoading} />}
-            {stage === 'final' && <SupplierVendorPicker supplierId={requisition?.supplierId} disabled={isLoading} />}
-            {/* Finance/Admin: show the Financial Controller's allocation note read-only */}
-            {requisition?.status === 'financial_controller_approved' && (requisition as any)?.financialControllerNote && (
-              <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-md">
-                <p className="text-sm text-indigo-900">
-                  <strong>Allocation note from Financial Controller{(requisition as any)?.financialControllerApprovedByName ? ` (${(requisition as any).financialControllerApprovedByName})` : ''}:</strong>
-                </p>
-                <p className="text-sm text-indigo-900 mt-1 whitespace-pre-wrap">{(requisition as any).financialControllerNote}</p>
-              </div>
-            )}
-            {/* Show status info for contracts manager */}
-            {stage === 'contracts' && (
-              <div className="p-3 bg-blue-50 rounded-md">
-                <p className="text-sm text-blue-800">
-                  <strong>Contracts Manager Approval:</strong> Approving this requisition will send it to the Financial Controller for review.
-                </p>
-              </div>
-            )}
-            {/* Show current status */}
-            {requisition && (
-              <div className="text-sm text-muted-foreground">
-                <strong>Current Status:</strong> {requisition.status === 'pending' ? 'Pending Contracts Approval' :
-                                                 requisition.status === 'contracts_approved' ? 'Awaiting Financial Controller Review' :
-                                                 requisition.status === 'financial_controller_approved' ? 'Awaiting Finance Approval' :
-                                                 requisition.status === 'processed' ? 'PO Issued' :
-                                                 requisition.status}
-              </div>
-            )}
-          </div>
-          <DialogFooter className="flex justify-between sm:justify-between">
-            <div>
-              {canReject && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={handleShowRejectForm}
+              )}
+              <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
+                {requisition && <ApprovalSummaryStrip requisition={requisition} />}
+                <ApprovalStageFields
+                  stage={stage}
+                  requisition={requisition}
+                  requisitionId={requisitionId}
                   disabled={isLoading}
-                >
-                  Reject
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2 justify-end">
-              <Button 
-                variant="outline" 
-                onClick={handleClose}
-                disabled={isLoading}
-              >
-                Cancel
-              </Button>
-              {stage === 'final' ? (
-                <>
-                  <Button variant="secondary" onClick={() => handleApprove(false)} disabled={isLoading}>
-                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    Raise PO
+                  note={financialControllerNote}
+                  onNoteChange={setFinancialControllerNote}
+                  onCodingChange={setItemCoding}
+                  poNumber={poNumber}
+                  onPoNumberChange={setPoNumber}
+                  suggestion={suggestion}
+                  isFetchingSuggestion={isFetchingSuggestion}
+                  onUseNextNumber={() => void refreshSuggestion()}
+                />
+              </div>
+              <DialogFooter className="flex-col-reverse gap-2 border-t border-border bg-background px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+                <div>
+                  {canReject && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+                      onClick={handleShowRejectForm}
+                      disabled={isLoading}
+                    >
+                      Reject
+                    </Button>
+                  )}
+                </div>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" onClick={handleClose} disabled={isLoading}>
+                    Cancel
                   </Button>
-                  <Button onClick={() => handleApprove(true)} disabled={isLoading}>
-                    {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    Raise &amp; send to supplier
-                  </Button>
-                </>
-              ) : stage && (
-                <Button onClick={() => handleApprove()} disabled={isLoading}>
-                  {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                  {getApprovalButtonText()}
-                </Button>
-              )}
-            </div>
-          </DialogFooter>
+                  {stage === 'final' ? (
+                    <>
+                      <Button variant="secondary" onClick={() => handleApprove(false)} disabled={isLoading}>
+                        {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                        Raise PO
+                      </Button>
+                      <Button onClick={() => handleApprove(true)} disabled={isLoading}>
+                        {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                        Raise &amp; send to supplier
+                      </Button>
+                    </>
+                  ) : stage && (
+                    <Button onClick={() => handleApprove()} disabled={isLoading}>
+                      {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+                      {getApprovalButtonText()}
+                    </Button>
+                  )}
+                </div>
+              </DialogFooter>
             </>
           )}
         </DialogContent>

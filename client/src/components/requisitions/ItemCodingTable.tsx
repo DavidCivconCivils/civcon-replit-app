@@ -1,12 +1,14 @@
 // Financial Controller: choose the QuickBooks expense account, Class and VAT code for each
 // line, so the PO can be sent to QuickBooks complete. Prefilled from what this supplier
 // has been coded to before. Renders nothing when QuickBooks isn't connected.
+// Wide screens show a ledger (one row per line); narrow screens show one card per line.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { formatCurrency } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { RequisitionItem } from "@shared/schema";
 
 export interface ItemCoding {
@@ -30,7 +32,11 @@ interface Props {
 const toOptions = (list: QbOption[] | undefined): ComboboxOption[] =>
   (list ?? []).map((o) => ({ value: o.id, label: o.name }));
 
+// Compact trigger so the pickers fit a table cell.
+const CELL = "h-9 w-full rounded-lg px-3 text-sm";
+
 export default function ItemCodingTable({ requisitionId, supplierId, disabled, onChange }: Props) {
+  const isWide = useMediaQuery("(min-width: 1024px)");
   const { data: status } = useQuery<{ connected: boolean }>({ queryKey: ["/api/quickbooks/status"] });
   const connected = status?.connected === true;
 
@@ -94,17 +100,13 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     return (
       <div className="grid gap-3" data-testid="qb-item-coding-loading" aria-busy="true">
         <div>
-          <Label>QuickBooks coding</Label>
+          <p className="text-sm font-semibold">QuickBooks coding</p>
           <p className="text-xs text-muted-foreground">Loading accounts, classes and VAT codes from QuickBooks…</p>
         </div>
         {items.map((item) => (
-          <div key={item.id} className="rounded-md border border-border p-3 grid gap-2">
+          <div key={item.id} className="rounded-lg border border-border p-3 grid gap-2">
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-9 w-full" />
-            <div className="grid grid-cols-2 gap-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
           </div>
         ))}
       </div>
@@ -122,12 +124,68 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
 
   const showClass = classOptions.length > 0; // a company that doesn't track Classes has none
   const missing = items.filter((i) => !coding[i.id]?.qbAccountId && !coding[i.id]?.qbItemId).length;
+  const grandTotal = items.reduce((sum, i) => sum + Number(i.totalPrice ?? 0), 0);
+
+  const itemPicker = (id: number) => (
+    <div className="grid gap-1.5 min-w-0">
+      <Combobox
+        options={itemOptions}
+        value={coding[id]?.qbItemId ?? ""}
+        onChange={(v) => set(id, { qbItemId: v || null })}
+        placeholder="Product/Service"
+        emptyText="No matching Product/Service"
+        width="w-[320px]"
+        className={CELL}
+        disabled={disabled}
+      />
+      {coding[id]?.qbItemId ? (
+        <p className="text-[11px] text-muted-foreground">Posts to this Product/Service's own account.</p>
+      ) : (
+        <Combobox
+          options={accountOptions}
+          value={coding[id]?.qbAccountId ?? ""}
+          onChange={(v) => set(id, { qbAccountId: v || null })}
+          placeholder={accounts.isLoading ? "Loading accounts..." : "Expense account (if no Product/Service)"}
+          emptyText="No matching account"
+          width="w-[320px]"
+          className={CELL}
+          disabled={disabled || accounts.isLoading}
+        />
+      )}
+    </div>
+  );
+  const classPicker = (id: number) => (
+    <Combobox
+      options={classOptions}
+      value={coding[id]?.qbClassId ?? ""}
+      onChange={(v) => set(id, { qbClassId: v || null })}
+      placeholder="Class"
+      emptyText="No matching class"
+      width="w-[260px]"
+      className={CELL}
+      disabled={disabled}
+    />
+  );
+  const vatPicker = (id: number) => (
+    <Combobox
+      options={taxOptions}
+      value={coding[id]?.qbTaxCodeId ?? ""}
+      onChange={(v) => set(id, { qbTaxCodeId: v || null })}
+      placeholder={taxCodes.isLoading ? "Loading..." : "VAT"}
+      emptyText="No matching VAT code"
+      width="w-[220px]"
+      className={CELL}
+      disabled={disabled || taxCodes.isLoading}
+    />
+  );
+  const quantityText = (item: RequisitionItem) => `${Number(item.quantity)} ${item.unit} @ ${formatCurrency(Number(item.unitPrice))}`;
+  const lineIncomplete = (id: number) => !coding[id]?.qbAccountId && !coding[id]?.qbItemId;
 
   return (
-    <div className="grid gap-3" data-testid="qb-item-coding">
-      <div className="flex items-start justify-between gap-2">
+    <div className="grid gap-3 min-w-0" data-testid="qb-item-coding">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <Label>QuickBooks coding</Label>
+          <p className="text-sm font-semibold">QuickBooks coding</p>
           <p className="text-xs text-muted-foreground">
             Choose the Product/Service{showClass ? ", Class" : ""} and VAT for each line (or an expense account if there is no suitable Product/Service). Suggested from this supplier's earlier orders.
           </p>
@@ -139,65 +197,63 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
         )}
       </div>
 
-      {items.map((item, index) => (
-        <div key={item.id} className="rounded-md border border-border p-3 grid gap-2">
-          <p className="text-sm font-medium">
-            {index + 1}. {item.description}
-            <span className="font-normal text-muted-foreground"> ({Number(item.quantity)} {item.unit} @ £{Number(item.unitPrice).toFixed(2)})</span>
-          </p>
-          <Combobox
-            options={itemOptions}
-            value={coding[item.id]?.qbItemId ?? ""}
-            onChange={(v) => set(item.id, { qbItemId: v || null })}
-            placeholder="Product/Service"
-            emptyText="No matching Product/Service"
-            width="w-[280px]"
-            className="w-full"
-            disabled={disabled}
-          />
-          {coding[item.id]?.qbItemId ? (
-            <p className="text-xs text-muted-foreground">Posts to this Product/Service's own account.</p>
-          ) : (
-            <Combobox
-              options={accountOptions}
-              value={coding[item.id]?.qbAccountId ?? ""}
-              onChange={(v) => set(item.id, { qbAccountId: v || null })}
-              placeholder={accounts.isLoading ? "Loading accounts..." : "Expense account (if no Product/Service)"}
-              emptyText="No matching account"
-              width="w-[280px]"
-              className="w-full"
-              disabled={disabled || accounts.isLoading}
-            />
-          )}
-          <div className={showClass ? "grid grid-cols-2 gap-2" : "grid"}>
-            {showClass && (
-              <Combobox
-                options={classOptions}
-                value={coding[item.id]?.qbClassId ?? ""}
-                onChange={(v) => set(item.id, { qbClassId: v || null })}
-                placeholder="Class"
-                emptyText="No matching class"
-                width="w-[240px]"
-                className="w-full"
-                disabled={disabled}
-              />
-            )}
-            <Combobox
-              options={taxOptions}
-              value={coding[item.id]?.qbTaxCodeId ?? ""}
-              onChange={(v) => set(item.id, { qbTaxCodeId: v || null })}
-              placeholder={taxCodes.isLoading ? "Loading..." : "VAT"}
-              emptyText="No matching VAT code"
-              width="w-[240px]"
-              className="w-full"
-              disabled={disabled || taxCodes.isLoading}
-            />
-          </div>
+      {isWide ? (
+        <div className="overflow-x-auto rounded-lg border border-border">
+          <table className="w-full min-w-[860px] border-collapse text-sm">
+            <thead>
+              <tr className="bg-muted/60 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <th className="w-10 px-3 py-2">#</th>
+                <th className="px-3 py-2">Line</th>
+                <th className="px-3 py-2 text-right">Amount</th>
+                <th className="w-[26%] px-3 py-2">Product/Service</th>
+                {showClass && <th className="w-[16%] px-3 py-2">Class</th>}
+                <th className="w-[12%] px-3 py-2">VAT</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, index) => (
+                <tr key={item.id} className="border-t border-border align-top" data-testid={`qb-coding-row-${item.id}`}>
+                  <td className="px-3 py-3 text-muted-foreground">{index + 1}</td>
+                  <td className="px-3 py-3 min-w-0">
+                    <p className="font-medium break-words">{item.description}</p>
+                    <p className="text-xs text-muted-foreground">{quantityText(item)}</p>
+                    {lineIncomplete(item.id) && <p className="mt-1 text-[11px] font-medium text-warning">Needs a Product/Service or account</p>}
+                  </td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatCurrency(Number(item.totalPrice))}</td>
+                  <td className="px-3 py-2">{itemPicker(item.id)}</td>
+                  {showClass && <td className="px-3 py-2">{classPicker(item.id)}</td>}
+                  <td className="px-3 py-2">{vatPicker(item.id)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-border bg-muted/40">
+                <td colSpan={2} className="px-3 py-2 text-right text-muted-foreground">Total</td>
+                <td className="px-3 py-2 text-right font-bold tabular-nums">{formatCurrency(grandTotal)}</td>
+                <td colSpan={showClass ? 3 : 2} />
+              </tr>
+            </tfoot>
+          </table>
         </div>
-      ))}
+      ) : (
+        items.map((item, index) => (
+          <div key={item.id} className="grid gap-2 rounded-lg border border-border p-3" data-testid={`qb-coding-row-${item.id}`}>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="min-w-0 break-words text-sm font-medium">{index + 1}. {item.description}</p>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(Number(item.totalPrice))}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">{quantityText(item)}</p>
+            {itemPicker(item.id)}
+            <div className={showClass ? "grid grid-cols-2 gap-2" : "grid"}>
+              {showClass && classPicker(item.id)}
+              {vatPicker(item.id)}
+            </div>
+          </div>
+        ))
+      )}
 
       {missing > 0 && (
-        <p className="text-xs text-amber-700">
+        <p className="text-xs text-amber-700 dark:text-amber-400">
           {missing} line{missing === 1 ? " has" : "s have"} no Product/Service or account yet. The PO can't be sent to QuickBooks until every line has one.
         </p>
       )}

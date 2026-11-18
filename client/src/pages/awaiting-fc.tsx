@@ -24,6 +24,23 @@ import { ClipboardCheck, CheckCircle, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
+import { differenceInCalendarDays } from "date-fns";
+
+function HeroStat({ label, value, hint, tone = "neutral", testId }: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "neutral" | "warning";
+  testId: string;
+}) {
+  return (
+    <div className="min-w-[9rem] flex-1 rounded-lg px-3 py-2" data-testid={testId}>
+      <span className="block text-[11px] uppercase tracking-wider text-slate-400">{label}</span>
+      <span className={`block text-2xl font-bold tabular-nums ${tone === "warning" ? "text-orange-300" : "text-white"}`}>{value}</span>
+      {hint && <span className="block text-[11px] text-slate-400">{hint}</span>}
+    </div>
+  );
+}
 
 export default function AwaitingFC() {
   const { user } = useAuth();
@@ -86,6 +103,9 @@ export default function AwaitingFC() {
   useEffect(() => {
     if (data && page > totalPages) setPage(totalPages);
   }, [data, page, totalPages]);
+  const pageValue = requisitions.reduce((sum, r) => sum + parseFloat(r.totalAmount.toString()), 0);
+  const oldest = requisitions.reduce<Requisition | null>((a, r) => (!a || r.requestDate < a.requestDate ? r : a), null);
+  const oldestDays = oldest ? Math.max(0, differenceInCalendarDays(new Date(), new Date(oldest.requestDate))) : null;
   const reviewLabel = (req: Requisition) => (getRequisitionActions(req, user, can).canApprove ? "Review & Approve" : "Review");
 
   const handleReview = (id: number) => {
@@ -118,11 +138,30 @@ export default function AwaitingFC() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        icon={<ClipboardCheck className="h-7 w-7 text-indigo-600" />}
-        title="Awaiting Financial Controller"
-        subtitle="Review each contracts-approved requisition, add an allocation note for the finance team, then approve. It is then sent to Finance to raise the PO."
-      />
+      <div className="relative overflow-hidden rounded-2xl bg-[#161b29] p-5 text-white shadow-sm md:p-7">
+        <div className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-blue-600/50 blur-3xl" />
+        <div className="pointer-events-none absolute -right-5 -top-10 h-44 w-44 rounded-full bg-violet-500/35 blur-3xl" />
+        <div className="relative z-10">
+          <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl">
+            <ClipboardCheck className="h-8 w-8 shrink-0" />
+            Awaiting Financial Controller
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-300">
+            Review each contracts-approved requisition, add an allocation note for the finance team, then approve. It is then sent to Finance to raise the PO.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-x-1 gap-y-2">
+            <HeroStat label="Waiting" value={String(totalCount)} testId="kpi-fc-waiting" />
+            <HeroStat label="Value on this page" value={formatCurrency(pageValue)} testId="kpi-fc-value" />
+            <HeroStat
+              label="Oldest waiting"
+              value={oldestDays === null ? "–" : oldestDays === 0 ? "Today" : `${oldestDays} day${oldestDays === 1 ? "" : "s"}`}
+              hint={oldest?.requisitionNumber}
+              tone={oldestDays !== null && oldestDays >= 3 ? "warning" : "neutral"}
+              testId="kpi-fc-oldest"
+            />
+          </div>
+        </div>
+      </div>
 
       <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden">
         {isLoading ? (
