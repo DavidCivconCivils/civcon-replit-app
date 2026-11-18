@@ -209,6 +209,7 @@ export interface IStorage {
   getVehicle(id: number): Promise<Vehicle | undefined>;
   createVehicle(vehicle: InsertVehicle): Promise<Vehicle>;
   updateVehicle(id: number, vehicle: Partial<InsertVehicle>): Promise<Vehicle | undefined>;
+  updateVehicleTracking(id: number, fields: import("./vehicles").VehicleTrackingFields): Promise<void>;
   deleteVehicle(id: number): Promise<boolean>;
 
   // System Log operations for activity tracking

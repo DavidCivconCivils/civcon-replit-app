@@ -29,6 +29,7 @@ import { registerEmergencyPosRoutes } from "./routes/emergencyPos";
 import { registerNotificationsRoutes } from "./routes/notifications";
 import { registerTrackingRoutes } from "./routes/tracking";
 import { registerFleetRoutes } from "./routes/fleet";
+import { registerRamTrackingRoutes } from "./routes/ramTracking";
 import { registerComplianceRoutes } from "./routes/compliance";
 import { registerLegalRoutes } from "./routes/legal";
 import { registerQuickBooksRoutes } from "./routes/quickbooks";
@@ -76,6 +77,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerNotificationsRoutes(app);
   registerTrackingRoutes(app);
   registerFleetRoutes(app);
+  registerRamTrackingRoutes(app);
   registerComplianceRoutes(app);
   registerSettingsRoutes(app);
   registerIssueRoutes(app);

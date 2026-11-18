@@ -7,6 +7,9 @@ import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { EmergencyPoStorage } from "./emergencyPos";
 
+export type VehicleTrackingFields = Partial<Pick<Vehicle,
+  "ramVehicleId" | "odometerMiles" | "odometerUpdatedAt" | "lastLat" | "lastLng" | "lastAddress" | "lastSeenAt" | "lastEvent" | "trackedDriver">>;
+
 export class VehicleStorage extends EmergencyPoStorage {
   // Vehicle operations for Fleet Management
   async getVehicles(): Promise<Vehicle[]> {
@@ -48,6 +51,16 @@ export class VehicleStorage extends EmergencyPoStorage {
       return updatedVehicle;
     } catch (error) {
       await ErrorLogger.logDatabaseError('updateVehicle', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id, vehicle });
+      throw error;
+    }
+  }
+
+  // Telematics written by the RAM Tracking sync. Kept apart from updateVehicle so the form schema can't touch it.
+  async updateVehicleTracking(id: number, fields: VehicleTrackingFields): Promise<void> {
+    try {
+      await db.update(vehicles).set(fields).where(and(eq(vehicles.id, id), eq(vehicles.companyId, cid())));
+    } catch (error) {
+      await ErrorLogger.logDatabaseError('updateVehicleTracking', error instanceof Error ? error : new Error(String(error)), undefined, undefined, { id });
       throw error;
     }
   }

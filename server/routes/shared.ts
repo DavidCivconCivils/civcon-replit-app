@@ -65,7 +65,12 @@ export const insuranceDocumentRequestSchema = insertInsuranceDocumentSchema.omit
 // Status is a closed list: a typo such as "Active" would silently drop a vehicle from every alert.
 export const VEHICLE_STATUSES = ["active", "inactive", "maintenance"] as const;
 export const vehicleRequestSchema = insertVehicleSchema
-  .omit({ motData: true, motDataFetchedAt: true })
+  .omit({
+    motData: true, motDataFetchedAt: true,
+    // Telematics fields come from the RAM Tracking sync only.
+    ramVehicleId: true, odometerMiles: true, odometerUpdatedAt: true, lastLat: true, lastLng: true,
+    lastAddress: true, lastSeenAt: true, lastEvent: true, trackedDriver: true,
+  })
   .extend({ status: z.enum(VEHICLE_STATUSES).default("active") });
 
 // Catalogue item fields a client may set; the supplier comes from the URL.
