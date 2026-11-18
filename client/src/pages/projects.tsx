@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams, useSearch } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Project } from "@shared/schema";
 import { usePermissions } from "@/hooks/usePermissions";
 import ProjectListItem from "@/components/projects/ProjectListItem";
@@ -37,7 +37,6 @@ function useIsDesktop() {
 export default function Projects() {
   const [, setLocation] = useLocation();
   const search = useSearch();
-  const routeParams = useParams<{ id?: string }>();
   const isDesktop = useIsDesktop();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState("active");
@@ -55,7 +54,7 @@ export default function Projects() {
       setLocation("/projects", { replace: true });
     }
   }, [search, setLocation]);
-  const selectedId = Number(routeParams.id ?? new URLSearchParams(search).get("id")) || null;
+  const selectedId = Number(new URLSearchParams(search).get("id")) || null;
 
   const { data: projects, isLoading } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
 

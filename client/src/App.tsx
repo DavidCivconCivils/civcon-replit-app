@@ -100,12 +100,6 @@ function Router() {
         </MainLayout>
       </Route>
 
-      <Route path="/projects/:id">
-        <MainLayout>
-          <ProtectedRoute component={Projects} requires={["projects.view"]} />
-        </MainLayout>
-      </Route>
-
       <Route path="/suppliers">
         <MainLayout>
           <ProtectedRoute component={Suppliers} requires={["suppliers.view"]} />
