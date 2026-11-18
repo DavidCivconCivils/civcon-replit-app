@@ -7,6 +7,7 @@ import { useState } from "react";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
+import { CertificationStatusBadge } from "./EmployeeCertificationCard";
 import { getCertificationStatus } from "@/lib/utils";
 import {
   AlertDialog,
@@ -125,44 +126,6 @@ export default function CertificationDetailsPanel({
   const expiredCerts = countable.filter(cert => ["Expired", "Revoked", "Suspended"].includes(statusOf(cert)));
   const expiringSoonCerts = countable.filter(cert => statusOf(cert) === "Expiring Soon");
   const validCerts = countable.filter(cert => statusOf(cert) === "Valid");
-
-  const getStatusBadge = (cert: EmployeeCertificationWithEmployee) => {
-    const status = statusOf(cert);
-
-    if (status === "Revoked" || status === "Suspended") {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
-          <XCircle className="w-3 h-3" />
-          {status}
-        </span>
-      );
-    }
-
-    if (status === "Expired") {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">
-          <XCircle className="w-3 h-3" />
-          Expired
-        </span>
-      );
-    }
-
-    if (status === "Expiring Soon") {
-      return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400">
-          <AlertCircle className="w-3 h-3" />
-          Expiring Soon
-        </span>
-      );
-    }
-    
-    return (
-      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-        <CheckCircle className="w-3 h-3" />
-        Valid
-      </span>
-    );
-  };
 
   return (
     <>
@@ -283,7 +246,7 @@ export default function CertificationDetailsPanel({
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        {getStatusBadge(cert)}
+                        <CertificationStatusBadge cert={cert} />
                         {canManage && (
                         <button
                           onClick={() => setCertToDelete(cert)}

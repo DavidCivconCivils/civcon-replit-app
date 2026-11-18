@@ -3,7 +3,7 @@ import { getCertificationStatus, getCertificationStatusConfig } from "@/lib/util
 import { ExpiryDateDisplay } from "./ExpiryDateDisplay";
 import type { EmployeeCertification } from "./trainingTypes";
 
-export function CertificationStatusBadge({ cert }: { cert: EmployeeCertification }) {
+export function CertificationStatusBadge({ cert }: { cert: { status: string; expiryDate: string } }) {
   const status = getCertificationStatus(cert);
   const config = getCertificationStatusConfig(status);
   
