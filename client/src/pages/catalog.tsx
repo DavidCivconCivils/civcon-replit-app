@@ -1,16 +1,12 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link, useLocation } from "wouter";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ResponsiveTable, ResponsiveTableHeader, ResponsiveTableBody, ResponsiveTableRow, ResponsiveTableCell, ResponsiveTableHeaderCell, MobileCardList, MobileCardItem } from "@/components/ui/responsive-table";
+import { CatalogDetail } from "@/components/catalog/CatalogDetail";
+import { CatalogGroupRow } from "@/components/catalog/CatalogGroupRow";
+import { CatalogItem, groupCatalogItems } from "@/components/catalog/catalogGroups";
 import { Search, Package, Loader2 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { useDebounce } from "@/hooks/useDebounce";
-import { SupplierItem, Supplier } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
-
-type CatalogItem = SupplierItem & { supplier: Supplier };
 
 interface CatalogResponse {
   data: CatalogItem[];
@@ -21,52 +17,24 @@ interface CatalogResponse {
   };
 }
 
-function SkeletonRow() {
+function SkeletonGroup() {
   return (
-    <ResponsiveTableRow className="animate-pulse">
-      <ResponsiveTableCell essential>
-        <div className="h-4 bg-muted rounded w-32"></div>
-      </ResponsiveTableCell>
-      <ResponsiveTableCell essential>
-        <div className="h-6 bg-muted rounded w-24"></div>
-      </ResponsiveTableCell>
-      <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-muted rounded w-48"></div>
-      </ResponsiveTableCell>
-      <ResponsiveTableCell hideOnMobile>
-        <div className="h-4 bg-muted rounded w-12"></div>
-      </ResponsiveTableCell>
-      <ResponsiveTableCell essential>
-        <div className="h-4 bg-muted rounded w-16"></div>
-      </ResponsiveTableCell>
-    </ResponsiveTableRow>
-  );
-}
-
-function SkeletonCard() {
-  return (
-    <div className="p-4 border rounded-lg animate-pulse">
-      <div className="space-y-3">
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <div className="h-5 bg-muted rounded w-40"></div>
-            <div className="h-4 bg-muted rounded w-16 mt-2"></div>
-          </div>
-          <div className="h-5 bg-muted rounded w-20"></div>
-        </div>
-        <div className="h-6 bg-muted rounded w-24"></div>
-        <div className="h-4 bg-muted rounded w-full"></div>
+    <div className="animate-pulse space-y-2 px-3 py-3">
+      <div className="h-4 w-48 rounded bg-muted" />
+      <div className="flex gap-2">
+        <div className="h-11 w-28 rounded-lg bg-muted" />
+        <div className="h-11 w-28 rounded-lg bg-muted" />
       </div>
     </div>
   );
 }
 
 export default function Catalog() {
-  const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<{ groupKey: string; itemId: number } | null>(null);
 
   const {
     data,
@@ -126,227 +94,131 @@ export default function Catalog() {
     };
   }, [handleIntersection]);
 
-  // De-duplicate by id: offset paging can repeat a row across pages.
-  const allItems = Array.from(
-    new Map((data?.pages.flatMap(page => page.data) || []).map((item) => [item.id, item])).values()
+  // De-duplicate by id (offset paging can repeat a row across pages), then group by product.
+  const allItems = useMemo<CatalogItem[]>(
+    () => Array.from(new Map((data?.pages.flatMap((page) => page.data) || []).map((item) => [item.id, item])).values()),
+    [data],
   );
+  const groups = useMemo(() => groupCatalogItems(allItems), [allItems]);
   const totalItems = data?.pages[0]?.meta.total || 0;
 
+  // Fall back to the first product's cheapest offer when nothing (or something no longer listed) is selected.
+  const activeGroup = groups.find((g) => g.key === selected?.groupKey) ?? groups[0];
+  const activeItem = activeGroup?.offers.find((o) => o.id === selected?.itemId) ?? activeGroup?.offers[0];
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10">
-            <Package className="h-5 w-5 text-primary" />
+    <div className="space-y-4">
+      {/* Banner with title and search */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-4 text-white sm:p-5">
+        <div className="pointer-events-none absolute -bottom-20 -left-10 h-52 w-52 rounded-full bg-blue-600/50 blur-3xl" />
+        <div className="pointer-events-none absolute -right-5 -top-10 h-40 w-40 rounded-full bg-violet-500/35 blur-3xl" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
+              <Package className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Product Catalog</h1>
+              <p className="text-sm text-slate-300">Browse all products from all suppliers</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">
-              Product Catalog
-            </h1>
-            <p className="text-muted-foreground">
-              Browse all products from all suppliers
-            </p>
+          <div className="relative w-full sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
+            <Input
+              placeholder="Search by product, supplier..."
+              aria-label="Search catalog"
+              className="border-white/20 bg-white/10 pl-10 text-white placeholder:text-slate-300"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-catalog-search"
+            />
           </div>
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative w-full sm:max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input 
-          placeholder="Search by product, supplier..." 
-          aria-label="Search catalog"
-          className="pl-10"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          data-testid="input-catalog-search"
-        />
-      </div>
-
-      {/* Catalog Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>
-              {isLoading ? (
-                <span className="text-muted-foreground">Loading...</span>
-              ) : (
-                <>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section className="glass-panel min-w-0 p-2 sm:p-3">
+          <div className="px-2 py-2 text-sm text-muted-foreground">
+            {isLoading ? (
+              "Loading..."
+            ) : (
+              <>
+                <b className="text-foreground">
                   {allItems.length} of {totalItems} {totalItems === 1 ? "Product" : "Products"}
-                  {debouncedSearchTerm && " (filtered)"}
-                </>
-              )}
-            </span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+                </b>
+                {debouncedSearchTerm && " (filtered)"} · grouped by product
+              </>
+            )}
+          </div>
+
           {isLoading ? (
-            <>
-              {/* Desktop Skeleton */}
-              <div className="hidden sm:block border rounded-md overflow-hidden">
-                <ResponsiveTable>
-                  <ResponsiveTableHeader>
-                    <ResponsiveTableRow>
-                      <ResponsiveTableHeaderCell essential>Product Name</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnMobile>Description</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnMobile>Unit</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell essential>Price</ResponsiveTableHeaderCell>
-                    </ResponsiveTableRow>
-                  </ResponsiveTableHeader>
-                  <ResponsiveTableBody>
-                    {[...Array(5)].map((_, i) => (
-                      <SkeletonRow key={i} />
-                    ))}
-                  </ResponsiveTableBody>
-                </ResponsiveTable>
-              </div>
-              {/* Mobile Skeleton */}
-              <div className="sm:hidden space-y-3">
-                {[...Array(3)].map((_, i) => (
-                  <SkeletonCard key={i} />
-                ))}
-              </div>
-            </>
+            <div className="divide-y divide-border">
+              {[...Array(5)].map((_, i) => <SkeletonGroup key={i} />)}
+            </div>
           ) : isError ? (
-            <div className="text-center p-8">
-              <Package className="h-12 w-12 mx-auto text-red-400 mb-4" />
+            <div className="p-8 text-center">
+              <Package className="mx-auto mb-4 h-12 w-12 text-red-400" />
               <p className="text-red-500">Failed to load catalog items. Please try again.</p>
             </div>
-          ) : allItems.length > 0 ? (
+          ) : groups.length > 0 ? (
             <>
-              {/* Desktop Table */}
-              <div className="hidden sm:block border rounded-md overflow-hidden">
-                <ResponsiveTable>
-                  <ResponsiveTableHeader>
-                    <ResponsiveTableRow>
-                      <ResponsiveTableHeaderCell essential>Product Name</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell essential>Supplier</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnMobile>Description</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell hideOnMobile>Unit</ResponsiveTableHeaderCell>
-                      <ResponsiveTableHeaderCell essential>Price</ResponsiveTableHeaderCell>
-                    </ResponsiveTableRow>
-                  </ResponsiveTableHeader>
-                  <ResponsiveTableBody>
-                    {allItems.map((item) => (
-                      <ResponsiveTableRow 
-                        key={item.id}
-                        className="cursor-pointer hover:bg-muted"
-                        onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
-                        data-testid={`row-catalog-item-${item.id}`}
-                      >
-                        <ResponsiveTableCell essential className="font-medium">
-                          <Link
-                            href={`/supplier-items?supplier=${item.supplierId}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="hover:underline focus-visible:underline"
-                          >
-                            {item.itemName}
-                          </Link>
-                        </ResponsiveTableCell>
-                        <ResponsiveTableCell essential>
-                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-sm font-medium">
-                            {item.supplier.name}
-                          </span>
-                        </ResponsiveTableCell>
-                        <ResponsiveTableCell hideOnMobile className="max-w-xs truncate">{item.description || "—"}</ResponsiveTableCell>
-                        <ResponsiveTableCell hideOnMobile>{item.unit}</ResponsiveTableCell>
-                        <ResponsiveTableCell essential className="font-medium">{formatCurrency(parseFloat(item.unitPrice.toString()))}</ResponsiveTableCell>
-                      </ResponsiveTableRow>
-                    ))}
-                    {isFetchingNextPage && (
-                      <>
-                        {[...Array(3)].map((_, i) => (
-                          <SkeletonRow key={`skeleton-${i}`} />
-                        ))}
-                      </>
-                    )}
-                  </ResponsiveTableBody>
-                </ResponsiveTable>
+              <div className="divide-y divide-border">
+                {groups.map((group) => {
+                  const isSelected = group.key === activeGroup?.key;
+                  return (
+                    <div key={group.key}>
+                      <CatalogGroupRow
+                        group={group}
+                        selected={isSelected}
+                        selectedItemId={activeItem?.id ?? null}
+                        onSelect={(groupKey, itemId) => setSelected({ groupKey, itemId })}
+                      />
+                      {/* Below lg there is no side panel, so the details open under the product. */}
+                      {isSelected && activeItem && (
+                        <div className="mx-3 mb-3 rounded-xl border border-border bg-background/60 p-3 lg:hidden">
+                          <CatalogDetail item={activeItem} />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {isFetchingNextPage && [...Array(2)].map((_, i) => <SkeletonGroup key={`skeleton-${i}`} />)}
               </div>
-
-              {/* Mobile Cards */}
-              <MobileCardList>
-                  {allItems.map((item) => (
-                    <MobileCardItem
-                      key={item.id}
-                      onClick={() => setLocation(`/supplier-items?supplier=${item.supplierId}`)}
-                      data-testid={`card-catalog-item-${item.id}`}
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-foreground" data-testid={`text-product-name-${item.id}`}>
-                              <Link
-                                href={`/supplier-items?supplier=${item.supplierId}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="hover:underline focus-visible:underline"
-                              >
-                                {item.itemName}
-                              </Link>
-                            </h3>
-                            <p className="text-sm text-muted-foreground mt-1">
-                              {item.unit}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-semibold text-foreground" data-testid={`text-price-${item.id}`}>
-                              {formatCurrency(parseFloat(item.unitPrice.toString()))}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex items-center">
-                          <span className="inline-flex items-center px-2 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-                            {item.supplier.name}
-                          </span>
-                        </div>
-
-                        {item.description && (
-                          <p className="text-sm text-muted-foreground line-clamp-2">
-                            {item.description}
-                          </p>
-                        )}
-                      </div>
-                    </MobileCardItem>
-                  ))}
-                  {isFetchingNextPage && (
-                    <>
-                      {[...Array(2)].map((_, i) => (
-                        <SkeletonCard key={`skeleton-mobile-${i}`} />
-                      ))}
-                    </>
-                  )}
-              </MobileCardList>
 
               {/* Infinite scroll trigger */}
               <div ref={loadMoreRef} className="h-4" />
-              
-              {/* Loading more indicator */}
+
               {isFetchingNextPage && (
                 <div className="flex justify-center py-4">
                   <Loader2 className="h-6 w-6 animate-spin text-primary" />
                 </div>
               )}
-              
-              {/* End of list indicator */}
-              {!hasNextPage && allItems.length > 0 && (
-                <div className="text-center py-4 text-sm text-muted-foreground">
+
+              {!hasNextPage && (
+                <div className="py-4 text-center text-sm text-muted-foreground">
                   Showing all {totalItems} products
                 </div>
               )}
             </>
           ) : (
-            <div className="text-center p-8">
-              <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <div className="p-8 text-center">
+              <Package className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
               <p className="text-muted-foreground">
                 {debouncedSearchTerm ? "No products found matching your search." : "No products in catalog yet."}
               </p>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </section>
+
+        {/* Side panel (large screens) */}
+        <aside className="glass-panel sticky top-24 hidden min-w-0 p-4 lg:block">
+          {activeItem ? (
+            <CatalogDetail item={activeItem} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Select a product to see its details.</p>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

@@ -336,7 +336,7 @@ export class SupplierStorage extends SubcontractorStorage {
           .from(supplierItems)
           .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
           .where(searchConditions)
-          .orderBy(suppliers.name, supplierItems.itemName, supplierItems.id)
+          .orderBy(sql`lower(${supplierItems.itemName})`, supplierItems.unit, suppliers.name, supplierItems.id)
           .limit(limitVal)
           .offset(offsetVal)
       : db
@@ -346,7 +346,7 @@ export class SupplierStorage extends SubcontractorStorage {
           })
           .from(supplierItems)
           .innerJoin(suppliers, eq(supplierItems.supplierId, suppliers.id))
-          .orderBy(suppliers.name, supplierItems.itemName, supplierItems.id)
+          .orderBy(sql`lower(${supplierItems.itemName})`, supplierItems.unit, suppliers.name, supplierItems.id)
           .limit(limitVal)
           .offset(offsetVal)
     );
