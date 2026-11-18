@@ -42,6 +42,7 @@ export const requisitions = pgTable("requisitions", {
   index("idx_requisitions_project_id").on(table.projectId),
   index("idx_requisitions_supplier_id").on(table.supplierId),
   index("idx_requisitions_status").on(table.companyId, table.status),
+  index("idx_requisitions_requested_by_id").on(table.requestedById),
 ]);
 
 // Requisition items table
@@ -90,6 +91,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
 }, (table) => [
   index("idx_purchase_orders_company_id").on(table.companyId),
   index("idx_purchase_orders_requisition_id").on(table.requisitionId),
+  index("idx_purchase_orders_company_status").on(table.companyId, table.status),
 ]);
 
 // Valid purchase order statuses
@@ -210,6 +212,7 @@ export const purchaseOrderAuditTrail = pgTable("purchase_order_audit_trail", {
   metadata: jsonb("metadata"), // Additional context like project, supplier info
 }, (table) => [
   index("idx_purchase_order_audit_trail_company_id").on(table.companyId),
+  index("idx_purchase_order_audit_trail_po_id").on(table.purchaseOrderId),
 ]);
 
 export const insertPurchaseOrderAuditTrailSchema = createInsertSchema(purchaseOrderAuditTrail).omit({
@@ -248,6 +251,7 @@ export const emergencyPos = pgTable("emergency_pos", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   index("idx_emergency_pos_company_id").on(table.companyId),
+  index("idx_emergency_pos_company_status").on(table.companyId, table.status),
 ]);
 
 export const insertEmergencyPoSchema = createInsertSchema(emergencyPos).omit({

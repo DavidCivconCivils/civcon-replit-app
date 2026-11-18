@@ -123,7 +123,10 @@ export const emailTracking = pgTable("email_tracking", {
   userAgent: text("user_agent"), // Browser/client info
   ipAddress: varchar("ip_address", { length: 45 }), // IPv4/IPv6 address
   timestamp: timestamp("timestamp").defaultNow().notNull(),
-});
+}, (table) => [
+  index("idx_email_tracking_email_log_id").on(table.emailLogId),
+  index("idx_email_tracking_tracking_token").on(table.trackingToken),
+]);
 
 export const insertEmailTrackingSchema = createInsertSchema(emailTracking).omit({
   id: true,

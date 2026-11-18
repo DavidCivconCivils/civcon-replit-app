@@ -57,7 +57,9 @@ export const projectDeliveryAddresses = pgTable("project_delivery_addresses", {
   sortOrder: integer("sort_order").default(0).notNull(), // For ordering phases (1, 2, 3, etc.)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_project_delivery_addresses_project_id").on(table.projectId),
+]);
 
 // Suppliers table
 export const suppliers = pgTable("suppliers", {

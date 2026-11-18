@@ -37,7 +37,9 @@ export const subcontractorCertifications = pgTable("subcontractor_certifications
   expiryDate: timestamp("expiry_date").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_subcontractor_certifications_subcontractor_id").on(table.subcontractorId),
+]);
 
 // Subcontractors
 export const insertSubcontractorSchema = createInsertSchema(subcontractors).omit({

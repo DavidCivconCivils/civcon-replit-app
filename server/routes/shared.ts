@@ -7,7 +7,6 @@ import { storage } from "../storage";
 import { can } from "../permissions";
 import { z } from "zod";
 import { insertProjectSchema, insertSupplierSchema, insertVehicleSchema, insertInsuranceDocumentSchema, USER_ROLES } from "@shared/schema";
-import * as XLSX from "xlsx";
 import { inTransaction } from "../dbTransaction";
 import { getCurrentCompany } from "../companies";
 
@@ -139,6 +138,8 @@ export function getClientIp(req: Request): string {
 
 // Generate WCS Excel export for purchase orders
 export async function generateWCSExport(purchaseOrderData: any): Promise<Buffer> {
+  // Loaded on first use: the library is large and most requests never export a spreadsheet.
+  const XLSX = await import("xlsx");
   // Extract data from the purchase order object
   const { poNumber, requisition, project, supplier, depot, items, requestedBy } = purchaseOrderData;
   

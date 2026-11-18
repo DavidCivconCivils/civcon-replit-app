@@ -151,6 +151,24 @@ export async function ensureCatchUpSchema(): Promise<void> {
   ]) {
     await db.execute(stmt);
   }
+  // Performance indexes (migration 0015). Only speed things up, so a failure is logged, never fatal.
+  for (const stmt of [
+    sql`CREATE INDEX IF NOT EXISTS "idx_purchase_orders_company_status" ON "purchase_orders" ("company_id", "status")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_purchase_order_audit_trail_po_id" ON "purchase_order_audit_trail" ("purchase_order_id")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_requisitions_requested_by_id" ON "requisitions" ("requested_by_id")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_emergency_pos_company_status" ON "emergency_pos" ("company_id", "status")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_subcontractor_certifications_subcontractor_id" ON "subcontractor_certifications" ("subcontractor_id")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_email_tracking_email_log_id" ON "email_tracking" ("email_log_id")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_email_tracking_tracking_token" ON "email_tracking" ("tracking_token")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_user_companies_company_id" ON "user_companies" ("company_id")`,
+    sql`CREATE INDEX IF NOT EXISTS "idx_project_delivery_addresses_project_id" ON "project_delivery_addresses" ("project_id")`,
+  ]) {
+    try {
+      await db.execute(stmt);
+    } catch (error) {
+      console.error(`[boot] performance index skipped: ${describePgError(error)}`);
+    }
+  }
   // App-wide settings (e.g. force update). Keep in sync with systemSettings in shared/schema.
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS "system_settings" (

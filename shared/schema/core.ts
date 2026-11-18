@@ -77,6 +77,7 @@ export const userCompanies = pgTable("user_companies", {
   createdAt: timestamp("created_at").defaultNow(),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.companyId] }),
+  index("idx_user_companies_company_id").on(table.companyId),
 ]);
 
 // Valid user roles
