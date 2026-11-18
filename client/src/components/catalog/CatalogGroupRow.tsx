@@ -36,8 +36,8 @@ export function CatalogGroupRow({ group, selected, selectedItemId, onSelect }: P
               className={cn(
                 "min-h-[44px] rounded-lg border px-3 py-1.5 text-left text-xs transition-colors",
                 best
-                  ? "border-green-500 bg-green-100 text-green-900 dark:border-green-600 dark:bg-green-950 dark:text-green-200"
-                  : "border-border bg-background/60 hover:bg-muted",
+                  ? "badge-soft-success"
+                  : "border-border bg-background/60 text-foreground hover:bg-muted",
                 active && "ring-2 ring-primary",
               )}
             >

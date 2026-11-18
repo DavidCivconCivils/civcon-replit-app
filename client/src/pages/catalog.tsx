@@ -109,25 +109,23 @@ export default function Catalog() {
   return (
     <div className="space-y-4">
       {/* Banner with title and search */}
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-4 text-white sm:p-5">
-        <div className="pointer-events-none absolute -bottom-20 -left-10 h-52 w-52 rounded-full bg-blue-600/50 blur-3xl" />
-        <div className="pointer-events-none absolute -right-5 -top-10 h-40 w-40 rounded-full bg-violet-500/35 blur-3xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="glass-panel p-4 sm:p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
-              <Package className="h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <Package className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Product Catalog</h1>
-              <p className="text-sm text-slate-300">Browse all products from all suppliers</p>
+              <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Product Catalog</h1>
+              <p className="text-sm text-muted-foreground">Browse all products from all suppliers</p>
             </div>
           </div>
           <div className="relative w-full sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by product, supplier..."
               aria-label="Search catalog"
-              className="border-white/20 bg-white/10 pl-10 text-white placeholder:text-slate-300"
+              className="pl-10"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-catalog-search"
