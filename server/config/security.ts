@@ -15,7 +15,11 @@ export function validateSecurityEnvironment() {
   }
 
   if ((process.env.JWT_SECRET ?? '').length < 32) {
-    console.error('SECURITY WARNING: JWT_SECRET should be at least 32 characters long');
+    const message = 'JWT_SECRET should be at least 32 characters long';
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(message);
+    }
+    console.error('SECURITY WARNING: ' + message);
   }
 
   console.log('✅ All security environment variables validated successfully');
@@ -29,6 +33,7 @@ export function addSecurityHeaders(req: any, res: any, next: any) {
   // The legacy XSS auditor is itself exploitable; CSP below is the real protection.
   res.setHeader('X-XSS-Protection', '0');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   if (isDev) {
     // Development: permissive CSP so Replit's preview panel, bridge scripts,
@@ -47,6 +52,8 @@ export function addSecurityHeaders(req: any, res: any, next: any) {
   } else {
     // Production: strict CSP
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
       [

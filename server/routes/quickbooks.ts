@@ -22,7 +22,7 @@ export function registerQuickBooksRoutes(app: Express) {
       res.redirect(authUri);
     } catch (error) {
       console.error('Error starting QuickBooks OAuth:', error);
-      res.status(500).json({ message: error instanceof Error ? error.message : 'Failed to start QuickBooks connection' });
+      res.status(500).json({ message: 'Failed to start QuickBooks connection' });
     }
   });
 
@@ -120,7 +120,7 @@ export function registerQuickBooksRoutes(app: Express) {
       // refresh tokens in its config/headers and must never reach the logs.
       const detail = describeQuickBooksError(error);
       console.error('Error fetching QuickBooks customers:', detail);
-      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks', detail });
+      res.status(502).json({ message: 'Failed to fetch projects from QuickBooks' });
     }
   });
 
@@ -141,11 +141,16 @@ export function registerQuickBooksRoutes(app: Express) {
 
   // Intuit "Disconnect URL" — the browser is redirected here (no session context
   // guaranteed) when a user disconnects the app from inside QuickBooks itself.
-  // Unauthenticated by design (matches Intuit's requirement); it only clears our
-  // own stored tokens, nothing sensitive is read or exposed.
-  app.get('/api/quickbooks/disconnect-callback', async (_req, res) => {
+  // The session cookie is sameSite=lax, so a link on another site could trigger this
+  // GET for a signed-in user. Tokens are therefore only cleared when the session user
+  // may manage QuickBooks; anyone else is just redirected. If Intuit has revoked the
+  // connection, the status check reports it as expired.
+  app.get('/api/quickbooks/disconnect-callback', async (req: any, res) => {
     try {
-      await storage.clearQuickBooksTokens();
+      if (req.isAuthenticated?.() && (await can(req.user, 'quickbooks.manage'))) {
+        await storage.clearQuickBooksTokens();
+        clearQuickBooksListCache();
+      }
     } catch (error) {
       console.error('Error handling QuickBooks disconnect callback:', error);
     }

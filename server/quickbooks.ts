@@ -125,7 +125,7 @@ export function getAuthUri(state: string) {
 export async function createToken(url: string) {
   try {
     console.log('=== CREATING QUICKBOOKS TOKEN ===');
-    console.log('Creating QuickBooks token from URL:', url);
+    // The callback URL carries the one-time auth code, so it is never logged.
 
     const authResponse = await companyClient().createToken(url);
     const token = authResponse.getToken();
@@ -166,9 +166,8 @@ export async function createToken(url: string) {
     return tokens;
   } catch (error) {
     console.error('=== ERROR CREATING QB TOKEN ===');
-    console.error('Error details:', error);
-    console.error('Error message:', error instanceof Error ? error.message : String(error));
-    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace');
+    // Only the extracted detail: the raw axios error carries bearer and refresh tokens.
+    console.error('Error details:', describeQuickBooksError(error));
     throw error;
   }
 }

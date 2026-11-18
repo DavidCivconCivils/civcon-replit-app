@@ -221,7 +221,7 @@ export function registerSuppliersRoutes(app: Express) {
     }
   });
   // Supplier merge route
-  app.post('/api/suppliers/merge', isAuthenticated, async (req, res) => {
+  app.post('/api/suppliers/merge', isAuthenticated, requirePermission('suppliers.merge', "You don't have permission to merge suppliers"), async (req, res) => {
     try {
       const ids = z.object({
         keepSupplierId: z.coerce.number().int().positive(),

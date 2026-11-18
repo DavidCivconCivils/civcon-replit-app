@@ -18,7 +18,7 @@ function sendQuickBooksError(res: Response, error: unknown, what: string) {
   // Log only the extracted detail: the raw axios error carries the bearer and refresh tokens.
   const detail = describeQuickBooksError(error);
   console.error(`Error fetching QuickBooks ${what}:`, detail);
-  return res.status(502).json({ message: `Failed to fetch ${what} from QuickBooks`, detail });
+  return res.status(502).json({ message: `Failed to fetch ${what} from QuickBooks` });
 }
 
 const linkSchema = z.object({ vendorId: z.string().min(1).max(50).nullable() });

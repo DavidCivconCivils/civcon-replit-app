@@ -4,7 +4,7 @@ import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { z } from "zod";
 import ErrorLogger, { redact } from "../errorLogger";
-import { can } from "../permissions";
+import { can, requirePermission } from "../permissions";
 
 export function registerEmailSystemRoutes(app: Express) {
   app.get('/api/email-logs', isAuthenticated, async (req: any, res) => {
@@ -178,7 +178,7 @@ export function registerEmailSystemRoutes(app: Express) {
     }
   });
   // Get email logs for a specific entity
-  app.get('/api/email-logs/:type/:entityId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/email-logs/:type/:entityId', isAuthenticated, requirePermission('email_logs.view'), async (req: any, res) => {
     try {
       const { type, entityId } = req.params;
       const entityIdNum = parseInt(entityId);
