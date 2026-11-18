@@ -20,13 +20,16 @@ interface EmployeeDetailsPanelProps {
   certifications: EmployeeCertification[];
   isOpen: boolean;
   onClose: () => void;
+  /** Render in the page flow (wide screens) instead of as a slide-over drawer. */
+  inline?: boolean;
 }
 
 export default function EmployeeDetailsPanel({
   employee,
   certifications,
   isOpen,
-  onClose
+  onClose,
+  inline = false
 }: EmployeeDetailsPanelProps) {
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertification | null>(null);
@@ -146,7 +149,8 @@ export default function EmployeeDetailsPanel({
   const { can } = usePermissions();
   const canManage = can("training.manage");
   const canSendReminders = can("training.send_reminders");
-  const panelRef = useDialogA11y(isOpen && !!employee, onClose);
+  const panelRef = useDialogA11y(isOpen && !!employee && !inline, onClose);
+  const titleId = inline ? "employee-details-title-inline" : "employee-details-title";
 
   if (!employee) return null;
 
@@ -171,30 +175,34 @@ export default function EmployeeDetailsPanel({
   return (
     <>
       {/* Overlay */}
-      <div
-        className={`fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-40 ${
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-        onClick={onClose}
-      />
+      {!inline && (
+        <div
+          className={`fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity z-40 ${
+            isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+          onClick={onClose}
+        />
+      )}
 
       {/* Panel */}
       <div
         ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="employee-details-title"
-        aria-hidden={!isOpen}
-        className={`fixed top-0 right-0 h-full w-full md:w-[600px] bg-white dark:bg-muted shadow-2xl transform transition-transform duration-300 ease-out z-50 ${
-          isOpen ? "translate-x-0" : "translate-x-full invisible"
-        }`}
+        role={inline ? undefined : "dialog"}
+        aria-modal={inline ? undefined : true}
+        aria-labelledby={titleId}
+        aria-hidden={inline ? undefined : !isOpen}
+        className={inline
+          ? "glass-panel overflow-hidden"
+          : `fixed top-0 right-0 h-full w-full md:w-[600px] bg-white dark:bg-muted shadow-2xl transform transition-transform duration-300 ease-out z-50 ${
+              isOpen ? "translate-x-0" : "translate-x-full invisible"
+            }`}
       >
-        <div className="flex flex-col h-full">
+        <div className={inline ? "flex flex-col" : "flex flex-col h-full"}>
           {/* Header */}
           <div className="flex items-center justify-between p-6 border-b-2 border-border dark:border-border bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-900 dark:to-gray-800">
             <div className="flex-1">
               <div className="flex items-center gap-3">
-                <h2 id="employee-details-title" className="text-2xl font-bold text-foreground dark:text-white">
+                <h2 id={titleId} className="text-2xl font-bold text-foreground dark:text-white">
                   {employee.firstName} {employee.lastName}
                 </h2>
                 {localStatus === 'inactive' && (
@@ -207,14 +215,16 @@ export default function EmployeeDetailsPanel({
                 {employee.role || 'No Role'} • {employee.employeeNumber}
               </p>
             </div>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="p-2 hover:bg-white/50 dark:hover:bg-muted rounded-lg transition-colors"
-              data-testid="button-close-employee-details"
-            >
-              <X className="w-6 h-6 text-muted-foreground dark:text-muted-foreground" />
-            </button>
+            {!inline && (
+              <button
+                onClick={onClose}
+                aria-label="Close"
+                className="p-2 hover:bg-white/50 dark:hover:bg-muted rounded-lg transition-colors"
+                data-testid="button-close-employee-details"
+              >
+                <X className="w-6 h-6 text-muted-foreground dark:text-muted-foreground" />
+              </button>
+            )}
           </div>
 
           {/* Status Toggle */}
@@ -278,7 +288,7 @@ export default function EmployeeDetailsPanel({
           )}
 
           {/* Certifications List */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className={inline ? "p-5" : "flex-1 overflow-y-auto p-6"}>
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-foreground dark:text-white">
                 Certifications ({employeeCerts.length})

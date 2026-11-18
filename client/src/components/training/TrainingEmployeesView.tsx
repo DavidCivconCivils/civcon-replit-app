@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { getCertificationStatus } from "@/lib/utils";
 import { missingRequiredTypes } from "@shared/expiry";
 import { EmptyState } from "./TrainingDashboardView";
 import type { CertificationType, Employee, EmployeeCertification } from "./trainingTypes";
 
-export function EmployeesView({ employees, certifications, certificationTypes, showInactive, setShowInactive, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick }: {
+export function EmployeesView({ employees, certifications, certificationTypes, showInactive, setShowInactive, searchTerm, setSearchTerm, statusFilter, setStatusFilter, onAddEmployee, onEmployeeClick, selectedId, detail }: {
   employees: Employee[];
   certifications: EmployeeCertification[];
   certificationTypes: CertificationType[];
@@ -16,6 +17,9 @@ export function EmployeesView({ employees, certifications, certificationTypes, s
   setStatusFilter: (filter: string) => void;
   onAddEmployee?: () => void;
   onEmployeeClick: (employee: Employee) => void;
+  selectedId?: number | null;
+  /** Inline employee panel shown beside the table (wide screens only). */
+  detail?: ReactNode;
 }) {
   // Inactive employees are hidden (and left out of every status filter) unless "Show inactive" is on,
   // so the counts here match the dashboard.
@@ -61,32 +65,32 @@ export function EmployeesView({ employees, certifications, certificationTypes, s
     return true;
   });
 
-  return (
-    <div className="space-y-6">
-      <div className="bg-white dark:bg-muted rounded-2xl border border-border dark:border-border shadow-sm p-6">
+  const list = (
+    <div className="space-y-4">
+      <div className="glass-panel p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="sm:col-span-2 lg:col-span-3 relative">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search employee name, role, or ID..."
-              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-muted border-2 border-border dark:border-border rounded-xl text-foreground dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:border-blue-500 focus:outline-none font-medium"
+              placeholder="Search employee name or role..."
+              className="w-full pl-12 pr-4 py-2.5 bg-background/70 border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               data-testid="input-search-employees"
             />
           </div>
           <select
-            className="px-4 py-3.5 border-2 border-border dark:border-border rounded-xl bg-white dark:bg-muted text-foreground dark:text-white focus:border-blue-500 focus:outline-none font-medium"
+            className="px-4 py-2.5 border border-border rounded-xl bg-background/70 text-foreground focus:border-primary focus:outline-none"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             data-testid="select-status-filter"
           >
             <option value="all">All Statuses</option>
-            <option value="compliant">✅ Compliant Only</option>
-            <option value="expiring">⚠️ Expiring Soon</option>
-            <option value="expired">❌ Expired</option>
-            {certificationTypes.some(t => t.isRequired) && <option value="missing">🕳️ Missing Required Training</option>}
+            <option value="compliant">Compliant Only</option>
+            <option value="expiring">Expiring Soon</option>
+            <option value="expired">Expired, Revoked or Suspended</option>
+            {certificationTypes.some(t => t.isRequired) && <option value="missing">Missing Required Training</option>}
           </select>
         </div>
         <div className="flex items-center justify-between mt-4">
@@ -115,7 +119,7 @@ export function EmployeesView({ employees, certifications, certificationTypes, s
         </div>
       </div>
 
-      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm overflow-hidden">
+      <div className="glass-panel overflow-hidden">
         {filteredEmployees.length === 0 ? (
           <EmptyState
             icon="👥"
@@ -143,11 +147,11 @@ export function EmployeesView({ employees, certifications, certificationTypes, s
                   return (
                     <tr
                       key={employee.id}
-                      className={`group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer transition-colors ${isInactive ? "opacity-60" : ""}`}
+                      className={`group border-b border-border/60 hover:bg-primary/10 cursor-pointer transition-colors ${isInactive ? "opacity-60" : ""} ${selectedId === employee.id ? "bg-primary/10" : ""}`}
                       onClick={() => onEmployeeClick(employee)}
                       data-testid={`employee-row-${employee.id}`}
                     >
-                      <td className="sticky left-0 z-10 bg-white dark:bg-muted group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-6 py-4 min-w-[200px]">
+                      <td className={`sticky left-0 z-10 px-6 py-4 min-w-[200px] ${selectedId === employee.id ? "bg-blue-50 dark:bg-slate-800" : "bg-white dark:bg-muted"} group-hover:bg-blue-50 dark:group-hover:bg-slate-800`}>
                         <div>
                           <p className="font-semibold text-foreground dark:text-white">{employee.firstName} {employee.lastName}</p>
                           <p className="text-sm text-muted-foreground dark:text-muted-foreground">{employee.employeeNumber}</p>
@@ -179,6 +183,14 @@ export function EmployeesView({ employees, certifications, certificationTypes, s
           </div>
         )}
       </div>
+    </div>
+  );
+
+  if (!detail) return list;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(380px,440px)] items-start gap-4">
+      {list}
+      <div className="min-w-0">{detail}</div>
     </div>
   );
 }

@@ -59,12 +59,15 @@ type CertificationDetailsPanelProps = {
   certificationType: CertificationType | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Render in the page flow (wide screens) instead of as a slide-over drawer. */
+  inline?: boolean;
 };
 
 export default function CertificationDetailsPanel({
   certificationType,
   isOpen,
-  onClose
+  onClose,
+  inline = false
 }: CertificationDetailsPanelProps) {
   const { toast } = useToast();
   const [certToDelete, setCertToDelete] = useState<EmployeeCertificationWithEmployee | null>(null);
@@ -106,7 +109,8 @@ export default function CertificationDetailsPanel({
   const { user } = useAuth();
   const { can } = usePermissions();
   const canManage = can("training.manage");
-  const panelRef = useDialogA11y(isOpen && !!certificationType, onClose);
+  const panelRef = useDialogA11y(isOpen && !!certificationType && !inline, onClose);
+  const titleId = inline ? "cert-type-details-title-inline" : "cert-type-details-title";
 
   if (!isOpen || !certificationType) return null;
 
@@ -162,22 +166,26 @@ export default function CertificationDetailsPanel({
 
   return (
     <>
-      <div 
-        className="fixed inset-0 bg-black/50 z-40"
-        onClick={onClose}
-      />
-      
+      {!inline && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40"
+          onClick={onClose}
+        />
+      )}
+
       <div
         ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cert-type-details-title"
-        className="fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-muted shadow-2xl z-50 overflow-y-auto"
+        role={inline ? undefined : "dialog"}
+        aria-modal={inline ? undefined : true}
+        aria-labelledby={titleId}
+        className={inline
+          ? "glass-panel overflow-hidden"
+          : "fixed top-0 right-0 h-full w-full md:w-[500px] bg-white dark:bg-muted shadow-2xl z-50 overflow-y-auto"}
       >
-        <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-800 p-6 z-10">
+        <div className={`bg-gradient-to-r from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-800 p-6 ${inline ? "" : "sticky top-0 z-10"}`}>
           <div className="flex justify-between items-start">
             <div className="flex-1 pr-4">
-              <h2 id="cert-type-details-title" className="text-2xl font-bold text-white mb-1 line-clamp-2">
+              <h2 id={titleId} className="text-2xl font-bold text-white mb-1 line-clamp-2">
                 {certificationType.name}
               </h2>
               <div className="flex flex-wrap gap-2 mt-3">
@@ -196,14 +204,16 @@ export default function CertificationDetailsPanel({
               </div>
             </div>
             
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="p-2 hover:bg-white/20 rounded-lg transition-colors flex-shrink-0"
-              data-testid="button-close-cert-details"
-            >
-              <X className="w-6 h-6 text-white" />
-            </button>
+            {!inline && (
+              <button
+                onClick={onClose}
+                aria-label="Close"
+                className="p-2 hover:bg-white/20 rounded-lg transition-colors flex-shrink-0"
+                data-testid="button-close-cert-details"
+              >
+                <X className="w-6 h-6 text-white" />
+              </button>
+            )}
           </div>
         </div>
 

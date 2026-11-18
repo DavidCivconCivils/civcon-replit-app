@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Search, Award } from "lucide-react";
 import {
   Accordion,
@@ -10,13 +10,16 @@ import CertificationActions from "./CertificationTypeActions";
 import { EmptyState } from "./TrainingDashboardView";
 import type { CertificationType, EmployeeCertification } from "./trainingTypes";
 
-export function CertificationsView({ certificationTypes, certifications: allCertifications, showInactive, setShowInactive, onCertTypeClick, onEditCertType }: {
+export function CertificationsView({ certificationTypes, certifications: allCertifications, showInactive, setShowInactive, onCertTypeClick, onEditCertType, selectedTypeId, detail }: {
   certificationTypes: CertificationType[];
   certifications: EmployeeCertification[];
   showInactive: boolean;
   setShowInactive: (show: boolean) => void;
   onCertTypeClick: (certType: CertificationType) => void;
   onEditCertType?: (certType: CertificationType) => void;
+  selectedTypeId?: number | null;
+  /** Inline certification panel shown beside the list (wide screens only). */
+  detail?: ReactNode;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -86,9 +89,9 @@ export function CertificationsView({ certificationTypes, certifications: allCert
 
   const hasResults = filteredSchemeData.length > 0;
 
-  return (
-    <div className="space-y-6">
-      <div className="bg-white dark:bg-muted rounded-2xl border-2 border-border dark:border-border shadow-sm p-6">
+  const list = (
+    <div className="space-y-4">
+      <div className="glass-panel p-4 md:p-6">
         <div className="flex flex-col md:flex-row gap-4 md:items-center md:justify-between mb-6">
           <h2 className="text-2xl font-bold text-foreground dark:text-white">
             Certification Schemes ({filteredSchemeData.length}{searchTerm && filteredSchemeData.length !== schemeData.length ? ` of ${schemeData.length}` : ''})
@@ -123,8 +126,8 @@ export function CertificationsView({ certificationTypes, certifications: allCert
             icon="🏆"
             title="No certifications found"
             description={searchTerm ? "No certifications match your search." : "Start by adding certification types to track employee training and compliance."}
-            actionLabel="Clear Search"
-            onAction={() => setSearchTerm("")}
+            actionLabel={searchTerm ? "Clear Search" : undefined}
+            onAction={searchTerm ? () => setSearchTerm("") : undefined}
           />
         ) : (
           <Accordion type="multiple" className="space-y-4">
@@ -132,7 +135,7 @@ export function CertificationsView({ certificationTypes, certifications: allCert
               <AccordionItem
                 key={schemeGroup.scheme}
                 value={schemeGroup.scheme}
-                className="border-2 border-border dark:border-border rounded-xl overflow-hidden"
+                className="border border-border rounded-xl overflow-hidden bg-background/50"
                 data-testid={`accordion-scheme-${schemeGroup.scheme}`}
               >
                 <AccordionTrigger className="px-6 py-4 hover:bg-muted dark:hover:bg-muted/50 [&[data-state=open]]:bg-blue-50 dark:[&[data-state=open]]:bg-blue-900/20">
@@ -176,11 +179,11 @@ export function CertificationsView({ certificationTypes, certifications: allCert
                           {schemeGroup.certTypes.map((certType) => (
                             <tr
                               key={certType.id}
-                              className="group border-b border-border dark:border-border hover:bg-blue-50 dark:hover:bg-blue-900/20 cursor-pointer"
+                              className={`group border-b border-border hover:bg-primary/10 cursor-pointer ${selectedTypeId === certType.id ? "bg-primary/10" : ""}`}
                               onClick={() => onCertTypeClick(certType)}
                               data-testid={`certification-row-${certType.id}`}
                             >
-                              <td className="sticky left-0 z-10 bg-white dark:bg-muted group-hover:bg-blue-50 dark:group-hover:bg-blue-900/20 px-4 py-3 min-w-[160px]">
+                              <td className={`sticky left-0 z-10 px-4 py-3 min-w-[160px] ${selectedTypeId === certType.id ? "bg-blue-50 dark:bg-slate-800" : "bg-white dark:bg-muted"} group-hover:bg-blue-50 dark:group-hover:bg-slate-800`}>
                                 <p className="font-semibold text-foreground dark:text-white">
                                   {certType.category || '-'}
                                 </p>
@@ -255,6 +258,14 @@ export function CertificationsView({ certificationTypes, certifications: allCert
           </Accordion>
         )}
       </div>
+    </div>
+  );
+
+  if (!detail) return list;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(380px,440px)] items-start gap-4">
+      {list}
+      <div className="min-w-0">{detail}</div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import AddEmployeeModal from "@/components/training/AddEmployeeModal";
@@ -11,14 +11,24 @@ import { PageHeader } from "@/components/training/TrainingMatrixHeader";
 import { DashboardView } from "@/components/training/TrainingDashboardView";
 import { EmployeesView } from "@/components/training/TrainingEmployeesView";
 import { CertificationsView } from "@/components/training/TrainingCertificationsView";
+import { computeTrainingStats } from "@/components/training/trainingStats";
 import type { ActiveView, CertificationType, Employee, EmployeeCertification } from "@/components/training/trainingTypes";
-import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+
+// Wide screens show the selected employee / certification beside the list; narrower ones open a drawer.
+const WIDE_QUERY = "(min-width: 1024px)";
+
+function DetailPlaceholder({ text }: { text: string }) {
+  return (
+    <div className="glass-panel px-6 py-16 text-center text-sm text-muted-foreground">{text}</div>
+  );
+}
 
 export default function TrainingMatrix() {
-  const { user } = useAuth();
   const { can } = usePermissions();
   const canManage = can("training.manage");
+  const isWide = useMediaQuery(WIDE_QUERY);
   const [activeView, setActiveView] = useState<ActiveView>("dashboard");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -27,11 +37,11 @@ export default function TrainingMatrix() {
   const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
   const [isAddCertificationModalOpen, setIsAddCertificationModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
-  const [isEmployeeDetailsOpen, setIsEmployeeDetailsOpen] = useState(false);
-  const [selectedCertType, setSelectedCertType] = useState<CertificationType | null>(null);
-  const [isCertDetailsOpen, setIsCertDetailsOpen] = useState(false);
-  const [isEditCertModalOpen, setIsEditCertModalOpen] = useState(false);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | null>(null);
+  const [isEmployeeDrawerOpen, setIsEmployeeDrawerOpen] = useState(false);
+  const [selectedCertTypeId, setSelectedCertTypeId] = useState<number | null>(null);
+  const [isCertDrawerOpen, setIsCertDrawerOpen] = useState(false);
+  const [editCertTypeId, setEditCertTypeId] = useState<number | null>(null);
 
   const { data: employees = [], isLoading: isLoadingEmployees } = useQuery<Employee[]>({
     queryKey: ["/api/training/employees"],
@@ -46,22 +56,75 @@ export default function TrainingMatrix() {
   });
 
   const isLoading = isLoadingEmployees || isLoadingCerts || isLoadingTypes;
+  const stats = useMemo(
+    () => computeTrainingStats(employees, certifications, certificationTypes),
+    [employees, certifications, certificationTypes],
+  );
+
+  // Looked up from the live lists so a refetch (status switch, edits) shows straight away.
+  const selectedEmployee = employees.find(e => e.id === selectedEmployeeId) ?? null;
+  const selectedCertType = certificationTypes.find(t => t.id === selectedCertTypeId) ?? null;
+  const editCertType = certificationTypes.find(t => t.id === editCertTypeId) ?? null;
+  // On the dashboard the middle pane starts on whoever needs attention first.
+  const detailEmployee = selectedEmployee
+    ?? (activeView === "dashboard" ? employees.find(e => e.id === stats.firstAttentionEmployeeId) ?? null : null);
+
+  const openEmployee = (employee: Employee) => {
+    setSelectedEmployeeId(employee.id);
+    setIsEmployeeDrawerOpen(true);
+  };
+  const closeEmployee = () => {
+    setIsEmployeeDrawerOpen(false);
+    setSelectedEmployeeId(null);
+  };
+
+  const employeeDetail = isWide
+    ? detailEmployee
+      ? (
+        <EmployeeDetailsPanel
+          inline
+          employee={detailEmployee}
+          certifications={certifications}
+          isOpen
+          onClose={closeEmployee}
+        />
+      )
+      : <DetailPlaceholder text="Select an employee to see their certificates." />
+    : undefined;
+
+  const certDetail = isWide
+    ? selectedCertType
+      ? (
+        <CertificationDetailsPanel
+          inline
+          certificationType={selectedCertType}
+          isOpen
+          onClose={() => setSelectedCertTypeId(null)}
+        />
+      )
+      : <DetailPlaceholder text="Select a certification to see who holds it." />
+    : undefined;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-4 md:p-8">
-      <PageHeader 
-        activeView={activeView} 
+      <PageHeader
+        activeView={activeView}
         setActiveView={setActiveView}
         onAddTraining={canManage ? () => setIsAddCertificationModalOpen(true) : undefined}
         onAddEmployee={canManage ? () => setIsAddEmployeeModalOpen(true) : undefined}
         onImport={canManage ? () => setIsImportModalOpen(true) : undefined}
+        onViewEmployees={(filter) => {
+          setActiveView("employees");
+          setStatusFilter(filter);
+        }}
         employees={employees}
         certifications={certifications}
+        stats={stats}
       />
-      
-      <div className="mt-8">
+
+      <div className="mt-6">
         {isLoading ? (
-          <div className="bg-white dark:bg-muted rounded-lg shadow p-6">
+          <div className="glass-panel p-6">
             <div className="hidden md:block">
               <LoadingCardGrid cardCount={6} />
             </div>
@@ -74,21 +137,16 @@ export default function TrainingMatrix() {
             {activeView === "dashboard" && (
               <DashboardView
                 employees={employees}
-                certifications={certifications}
                 certificationTypes={certificationTypes}
+                stats={stats}
+                selectedEmployeeId={detailEmployee?.id ?? null}
+                detail={employeeDetail}
                 onAddTraining={canManage ? () => setIsAddCertificationModalOpen(true) : undefined}
-                onViewEmployees={(filter) => {
-                  setActiveView("employees");
-                  setStatusFilter(filter);
-                }}
-                onEmployeeClick={(employee) => {
-                  setSelectedEmployee(employee);
-                  setIsEmployeeDetailsOpen(true);
-                }}
+                onEmployeeClick={openEmployee}
               />
             )}
             {activeView === "employees" && (
-              <EmployeesView 
+              <EmployeesView
                 employees={employees}
                 certifications={certifications}
                 certificationTypes={certificationTypes}
@@ -99,33 +157,31 @@ export default function TrainingMatrix() {
                 statusFilter={statusFilter}
                 setStatusFilter={setStatusFilter}
                 onAddEmployee={canManage ? () => setIsAddEmployeeModalOpen(true) : undefined}
-                onEmployeeClick={(employee) => {
-                  setSelectedEmployee(employee);
-                  setIsEmployeeDetailsOpen(true);
-                }}
+                onEmployeeClick={openEmployee}
+                selectedId={selectedEmployeeId}
+                detail={employeeDetail}
               />
             )}
             {activeView === "certifications" && (
-              <CertificationsView 
+              <CertificationsView
                 certificationTypes={certificationTypes}
                 certifications={certifications}
                 showInactive={showInactive}
                 setShowInactive={setShowInactive}
                 onCertTypeClick={(certType) => {
-                  setSelectedCertType(certType);
-                  setIsCertDetailsOpen(true);
+                  setSelectedCertTypeId(certType.id);
+                  setIsCertDrawerOpen(true);
                 }}
-                onEditCertType={canManage ? (certType) => {
-                  setSelectedCertType(certType);
-                  setIsEditCertModalOpen(true);
-                } : undefined}
+                onEditCertType={canManage ? (certType) => setEditCertTypeId(certType.id) : undefined}
+                selectedTypeId={selectedCertTypeId}
+                detail={certDetail}
               />
             )}
           </>
         )}
       </div>
 
-      <AddEmployeeModal 
+      <AddEmployeeModal
         isOpen={isAddEmployeeModalOpen}
         onClose={() => setIsAddEmployeeModalOpen(false)}
       />
@@ -140,32 +196,27 @@ export default function TrainingMatrix() {
         onClose={() => setIsImportModalOpen(false)}
       />
 
+      {/* Drawers: only below the wide breakpoint, where there is no room for the inline panels. */}
       <EmployeeDetailsPanel
         employee={selectedEmployee}
         certifications={certifications}
-        isOpen={isEmployeeDetailsOpen}
-        onClose={() => {
-          setIsEmployeeDetailsOpen(false);
-          setSelectedEmployee(null);
-        }}
+        isOpen={isEmployeeDrawerOpen && !isWide}
+        onClose={closeEmployee}
       />
 
       <CertificationDetailsPanel
         certificationType={selectedCertType}
-        isOpen={isCertDetailsOpen}
+        isOpen={isCertDrawerOpen && !isWide}
         onClose={() => {
-          setIsCertDetailsOpen(false);
-          setSelectedCertType(null);
+          setIsCertDrawerOpen(false);
+          setSelectedCertTypeId(null);
         }}
       />
 
       <EditCertificationModal
-        certificationType={selectedCertType}
-        isOpen={isEditCertModalOpen}
-        onClose={() => {
-          setIsEditCertModalOpen(false);
-          setSelectedCertType(null);
-        }}
+        certificationType={editCertType}
+        isOpen={!!editCertType}
+        onClose={() => setEditCertTypeId(null)}
       />
     </div>
   );
