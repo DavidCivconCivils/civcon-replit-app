@@ -31,6 +31,12 @@ const REPORTS: { key: ReportKey; title: string; description: string }[] = [
     description:
       "Active subcontractors with expired insurance or certifications. Sent once a day when there are any.",
   },
+  {
+    key: "driver_behaviour_alert",
+    title: "Driver behaviour alert",
+    description:
+      "Vehicles with speeding events or 30+ minutes idling the previous day, from RAM Tracking. Sent once a day when any vehicle is flagged.",
+  },
 ];
 
 const roleLabel = (role: string) => role.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());

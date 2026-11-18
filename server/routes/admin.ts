@@ -10,7 +10,7 @@ import ErrorLogger from "../errorLogger";
 import { checkAndSendExpiryReminders, sendExpiredCardAlerts } from "../complianceReminders";
 import { getReportSettings, saveReportSettings } from "../reportSettings";
 import { refreshAllVehicleMot } from "../dvsaScheduler";
-import { syncRamVehicles } from "../ramTracking";
+import { registerRamCronRoutes } from "./ramCron";
 import { checkAndSendSubcontractorExpiryReminders } from "../subcontractorReminders";
 import { ensureQuickBooksTokenFresh } from "../quickbooks";
 import { getAllUserCompanyIds, setUserCompanies, listActiveCompanySummaries } from "../companies";
@@ -95,18 +95,7 @@ export function registerAdminRoutes(app: Express) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }
   });
-  // RAM Tracking position and odometer sync (run every ~15 minutes).
-  app.post('/api/internal/cron/ram-sync', async (req, res) => {
-    if (!requireCronSecret(req, res)) return;
-    try {
-      const companies = await forEachCompany(() => syncRamVehicles());
-      const ok = Object.values(companies).every((result: any) => result?.ok !== false);
-      res.status(ok ? 200 : 502).json({ ok, companies });
-    } catch (err) {
-      console.error('[cron] ram sync failed:', err);
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
-    }
-  });
+  registerRamCronRoutes(app, { requireCronSecret, forEachCompany });
   app.post('/api/internal/cron/subcontractor-expiry-reminders', async (req, res) => {
     if (!requireCronSecret(req, res)) return;
     try {
