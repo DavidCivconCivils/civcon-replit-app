@@ -117,7 +117,7 @@ export const appSettings = pgTable("app_settings", {
 export type AppSetting = typeof appSettings.$inferSelect;
 
 // The automated report emails whose recipients can be configured in Settings.
-export const REPORT_KEYS = ["compliance_report", "expired_cards_alert", "subcontractor_expiry", "driver_behaviour_alert"] as const;
+export const REPORT_KEYS = ["compliance_report", "expired_cards_alert", "subcontractor_expiry"] as const;
 export type ReportKey = typeof REPORT_KEYS[number];
 
 export const reportConfigSchema = z.object({
@@ -133,7 +133,6 @@ export const updateReportSettingsSchema = z.object({
   compliance_report: reportConfigSchema,
   expired_cards_alert: reportConfigSchema,
   subcontractor_expiry: reportConfigSchema,
-  driver_behaviour_alert: reportConfigSchema,
 });
 export type ReportSettings = z.infer<typeof updateReportSettingsSchema>;
 
@@ -142,7 +141,6 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   compliance_report: { enabled: true, roles: ["admin", "finance"], extraEmails: [] },
   expired_cards_alert: { enabled: true, roles: ["project_manager", "contracts_manager", "site_manager"], extraEmails: [] },
   subcontractor_expiry: { enabled: true, roles: ["admin", "finance", "compliance"], extraEmails: [] },
-  driver_behaviour_alert: { enabled: true, roles: ["admin"], extraEmails: [] },
 };
 
 // Companies

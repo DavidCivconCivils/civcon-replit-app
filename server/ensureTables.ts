@@ -148,16 +148,6 @@ export async function ensureCatchUpSchema(): Promise<void> {
     // Chapter 8 / beacons flags on vehicles (migration 0013).
     sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "has_chapter8" boolean DEFAULT false NOT NULL`,
     sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "has_beacons" boolean DEFAULT false NOT NULL`,
-    // RAM Tracking telematics on vehicles (migration 0016).
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "ram_vehicle_id" integer`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "odometer_miles" integer`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "odometer_updated_at" timestamp`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "last_lat" double precision`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "last_lng" double precision`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "last_address" text`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "last_seen_at" timestamp`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "last_event" varchar(50)`,
-    sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "tracked_driver" varchar(255)`,
   ]) {
     await db.execute(stmt);
   }

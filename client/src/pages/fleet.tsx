@@ -26,7 +26,6 @@ import { FleetList } from "@/components/fleet/FleetList";
 import { VehicleFormModal } from "@/components/fleet/VehicleFormModal";
 import { VehicleDetailDrawer } from "@/components/fleet/VehicleDetailDrawer";
 import { FleetStatsCards } from "@/components/fleet/FleetStatsCards";
-import { FleetTracking } from "@/components/fleet/FleetTracking";
 
 export default function FleetPage() {
   const { toast } = useToast();
@@ -285,8 +284,6 @@ export default function FleetPage() {
       </div>
 
       <FleetStatsCards stats={stats} />
-
-      <FleetTracking />
 
       <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-3">
         <div className="relative w-full sm:w-auto flex-1 sm:min-w-[16rem] max-w-sm">

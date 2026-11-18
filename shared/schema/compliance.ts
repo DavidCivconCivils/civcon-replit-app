@@ -1,5 +1,5 @@
 // Subcontractors, fleet vehicles and insurance documents.
-import { pgTable, text, varchar, timestamp, jsonb, index, integer, serial, date, unique, boolean, doublePrecision } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, jsonb, index, integer, serial, date, unique, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users, companies } from "./core";
@@ -100,16 +100,6 @@ export const vehicles = pgTable("vehicles", {
   hasBeacons: boolean("has_beacons").default(false).notNull(), // Amber beacons fitted
   motData: jsonb("mot_data"), // Full MOT history from DVSA API
   motDataFetchedAt: timestamp("mot_data_fetched_at"), // When MOT data was last fetched from DVSA
-  // RAM Tracking telematics, written only by the sync (server/ramTracking.ts), never by clients.
-  ramVehicleId: integer("ram_vehicle_id"),
-  odometerMiles: integer("odometer_miles"),
-  odometerUpdatedAt: timestamp("odometer_updated_at"),
-  lastLat: doublePrecision("last_lat"),
-  lastLng: doublePrecision("last_lng"),
-  lastAddress: text("last_address"),
-  lastSeenAt: timestamp("last_seen_at"),
-  lastEvent: varchar("last_event", { length: 50 }),
-  trackedDriver: varchar("tracked_driver", { length: 255 }),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

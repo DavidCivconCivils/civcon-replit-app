@@ -148,7 +148,6 @@ export const PERMISSIONS: PermissionDef[] = [
   // Fleet
   { key: "vehicles.view", module: "Fleet", label: "View fleet", description: "See vehicles, MOT and tax data.", defaults: ALL },
   { key: "vehicles.manage", module: "Fleet", label: "Manage vehicles", description: "Add, edit and delete vehicles.", defaults: MANAGEMENT },
-  { key: "vehicles.tracking", module: "Fleet", label: "View vehicle tracking", description: "See live vehicle locations, journeys and driver behaviour from RAM Tracking.", defaults: MANAGEMENT },
 
   // Training matrix
   { key: "training.view", module: "Training matrix", label: "View training matrix", description: "See employees, certifications and the training dashboard.", defaults: ALL },

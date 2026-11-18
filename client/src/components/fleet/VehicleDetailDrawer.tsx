@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Vehicle } from "@shared/schema";
 import type { VehicleMotData } from "./fleetTypes";
-import { VehicleTrackingPanel } from "./VehicleTrackingPanel";
 
 interface VehicleDetailDrawerProps {
   isOpen: boolean;
@@ -87,7 +86,6 @@ export function VehicleDetailDrawer({ isOpen, onClose, vehicle, motData, isLoadi
         {/* Content */}
         <div className="overflow-y-auto h-[calc(100vh-80px)] px-6 py-4">
           <>
-            <VehicleTrackingPanel vehicle={vehicle} />
             {/* Key Stats Grid - Shows immediately with basic vehicle data */}
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <Card className="p-4">
