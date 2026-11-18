@@ -5,6 +5,7 @@ import { checkAndSendSubcontractorExpiryReminders } from "./subcontractorReminde
 import { listActiveCompanySummaries } from "./companies";
 import { runWithCompany } from "./companyContext";
 import { storedCertStatusFor } from "@shared/expiry";
+import { claimDaily } from "./dailyClaim";
 
 // In-process daily refresh of MOT data and training matrix statuses, plus the
 // daily expired-cards alert (sent at most once a day). This runs
@@ -72,15 +73,33 @@ function msUntilNextRun(): number {
   return next.getTime() - now.getTime();
 }
 
+// Each UTC day's refresh is claimed once across all instances, so a cold start or an extra
+// autoscale instance doesn't repeat the full DVSA refresh. If the claiming instance dies
+// mid-run, the external cron endpoints remain as the backstop.
+async function runDailyRefreshOnce(): Promise<void> {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!(await claimDaily("daily_refresh", today))) {
+      console.log("[DailyRefresh] Already claimed for today by another run; skipping.");
+      return;
+    }
+  } catch (err) {
+    // Can't tell whether it ran: skip rather than risk a duplicate refresh on every boot.
+    console.error("[DailyRefresh] Could not claim today's run; skipping:", err);
+    return;
+  }
+  await runDailyRefresh();
+}
+
 export function startDailyRefresh(): void {
   const schedule = () => {
     setTimeout(async () => {
-      await runDailyRefresh();
+      await runDailyRefreshOnce();
       schedule();
     }, msUntilNextRun());
   };
   schedule();
-  // Catch up on boot so a restart never leaves data a day stale.
-  void runDailyRefresh();
-  console.log("[DailyRefresh] Scheduled daily at 03:00 UTC (also ran on startup).");
+  // Catch up on boot so a restart never leaves data a day stale (once per day in total).
+  void runDailyRefreshOnce();
+  console.log("[DailyRefresh] Scheduled daily at 03:00 UTC (also catches up on startup, once a day).");
 }

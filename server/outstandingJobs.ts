@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
 import { can } from "./permissions";
+import { claimDaily } from "./dailyClaim";
 import { sendEmail } from "./email";
 import { getAppBaseUrl } from "./appUrl";
 import { listActiveCompanySummaries, getCompanyUserIds } from "./companies";
@@ -38,16 +39,7 @@ export function jobsDue(date = new Date()): boolean {
   return !["Sat", "Sun"].includes(now.weekday) && now.minutes >= RUN_AT.hour * 60 + RUN_AT.minute;
 }
 
-/** Claims a job for a day; true for exactly one caller per job and day. */
-async function claim(job: string, day: string): Promise<boolean> {
-  const value = JSON.stringify({ date: day, claimedAt: new Date().toISOString() });
-  const result = await db.execute(sql`
-    INSERT INTO system_settings (key, value, updated_at) VALUES (${job}, ${value}::jsonb, now())
-    ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = now()
-    WHERE system_settings.value->>'date' IS DISTINCT FROM excluded.value->>'date'
-    RETURNING key`);
-  return result.rows.length > 0;
-}
+const claim = claimDaily;
 
 export async function sendDigests(): Promise<number> {
   const appUrl = getAppBaseUrl();

@@ -1,4 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
+import compression from "compression";
 import { registerRoutes } from "./routes";
 // Daily schedulers are now triggered via authenticated cron endpoints
 // (POST /api/internal/cron/compliance-reminders, /api/internal/cron/dvsa-refresh)
@@ -30,6 +31,9 @@ const app = express();
 // SECURITY: Must be set BEFORE any routes to prevent IP spoofing attacks
 // Value of 1 means "trust first proxy only" - revisit if infrastructure changes
 app.set("trust proxy", 1);
+
+// gzip compression for the client bundle and JSON responses.
+app.use(compression());
 
 // Card/ticket imports can carry a few thousand rows, more than the 100kb default.
 app.use('/api/training/import', express.json({ limit: '5mb' }));

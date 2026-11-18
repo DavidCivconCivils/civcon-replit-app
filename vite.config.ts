@@ -56,5 +56,16 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Framework code changes rarely: its own chunk keeps it cached across app deploys.
+        // Heavy lazy libraries (xlsx, recharts) are deliberately left out so they stay on demand.
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler|@radix-ui|@tanstack)\//.test(id)) return "vendor";
+          return undefined;
+        },
+      },
+    },
   },
 });
