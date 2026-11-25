@@ -101,7 +101,8 @@ test("matchVendors never auto-links two suppliers to the same vendor", () => {
 
 // ===== PO payload =====
 const baseInput = (): PoBuildInput => ({
-  po: { poNumber: "PO-0001", issueDate: "2026-11-16", financialControllerNote: "Allocate to groundworks" },
+  po: { poNumber: "PO-0001", issueDate: "2026-11-16" },
+  requisition: { number: "REQ-0001", customFieldId: null },
   items: [
     { description: "Type 1 stone", quantity: "10.000", unit: "tonne", unitPrice: "25.50", totalPrice: "255.00", qbAccountId: "70", qbClassId: "3", qbTaxCodeId: "S" },
     { description: "Delivery", quantity: "1", unit: "each", unitPrice: "40.00", totalPrice: "40.00", qbAccountId: "71", qbClassId: null, qbTaxCodeId: null },
@@ -119,7 +120,7 @@ test("buildQuickBooksPurchaseOrder maps vendor, project and per-line coding", ()
   assert.equal(p.DocNumber, "PO-0001");
   assert.equal(p.TxnDate, "2026-11-16");
   assert.equal(p.GlobalTaxCalculation, "TaxExcluded");
-  assert.equal(p.PrivateNote, "Allocate to groundworks");
+  assert.equal(p.PrivateNote, "REQ-0001");
   assert.equal(p.Memo, undefined); // the internal note is not vendor-facing
   assert.deepEqual(p.ShipAddr, { Line1: "1 High Street", Line2: "Leeds", Line3: "LS1 1AA" });
 

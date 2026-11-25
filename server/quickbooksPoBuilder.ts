@@ -1,7 +1,7 @@
 // Builds the QuickBooks PurchaseOrder payload from a portal PO. Pure: no database or network.
 
 export interface PoBuildInput {
-  po: { poNumber: string; issueDate: string | null; financialControllerNote: string | null };
+  po: { poNumber: string; issueDate: string | null };
   items: {
     description: string;
     quantity: string | number;
@@ -127,8 +127,8 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
         }],
       }),
       ...(Object.keys(shipAddr).length > 0 && { ShipAddr: shipAddr }),
-      // Internal note, deliberately not the vendor-facing Memo.
-      ...(input.po.financialControllerNote && { PrivateNote: input.po.financialControllerNote.slice(0, 4000) }),
+      // QuickBooks shows PrivateNote as the PO's "Memo" box (internal, not vendor-facing).
+      ...(input.requisition?.number && { PrivateNote: input.requisition.number.slice(0, 4000) }),
     },
   };
 }
