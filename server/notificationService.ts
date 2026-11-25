@@ -124,7 +124,7 @@ export class NotificationService {
       userId: user.id,
       type: 'requisition_approval',
       title: `Requisition Ready for Finance / PO`,
-      message: `${financialControllerName} has approved requisition ${requisitionNumber} for £${totalAmount}. Allocation note: ${note}`,
+      message: `${financialControllerName} has approved requisition ${requisitionNumber} for £${totalAmount}.${note ? ` Allocation note: ${note}` : ''}`,
       entityType: 'requisition',
       entityId: requisitionId,
       actionUrl: `/requisitions`,

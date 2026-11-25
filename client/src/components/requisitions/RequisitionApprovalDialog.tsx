@@ -38,7 +38,6 @@ export default function RequisitionApprovalDialog({
   startWithReject = false,
 }: RequisitionApprovalDialogProps) {
   const [poNumber, setPoNumber] = useState("");
-  const [financialControllerNote, setFinancialControllerNote] = useState("");
   const [itemCoding, setItemCoding] = useState<ItemCoding[]>([]);
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionForm, setShowRejectionForm] = useState(false);
@@ -112,7 +111,7 @@ export default function RequisitionApprovalDialog({
       return `As ${roleText}, approve this requisition to send it to the Financial Controller for review.`;
     }
     if (stage === 'financial_controller') {
-      return `As Financial Controller, add a note for the finance team explaining how to allocate this, then approve. It is then sent to Finance to raise the PO.`;
+      return `As Financial Controller, check the QuickBooks coding, then approve. It is then sent to Finance to raise the PO.`;
     }
     if (stage === 'final') {
       return `Enter the PO number to raise the purchase order. Use "Raise & send to supplier" to also email it to the supplier.`;
@@ -128,7 +127,7 @@ export default function RequisitionApprovalDialog({
   };
 
   const approveMutation = useMutation({
-    mutationFn: async ({ requisitionId, financialControllerNote, poNumber, sendToSupplier }: { requisitionId: number, financialControllerNote?: string, poNumber?: string, sendToSupplier?: boolean }) => {
+    mutationFn: async ({ requisitionId, poNumber, sendToSupplier }: { requisitionId: number, poNumber?: string, sendToSupplier?: boolean }) => {
       // Finance raises the PO manually on an FC-approved requisition; this also completes it.
       if (stage === 'final') {
         if (!poNumber?.trim()) {
@@ -147,11 +146,7 @@ export default function RequisitionApprovalDialog({
       if (stage === 'contracts') {
         requestBody.status = 'contracts_approved';
       } else if (stage === 'financial_controller') {
-        if (!financialControllerNote?.trim()) {
-          throw new Error('A note for the finance team is required');
-        }
         requestBody.status = 'financial_controller_approved';
-        requestBody.financialControllerNote = financialControllerNote.trim();
         if (itemCoding.length > 0) requestBody.itemCoding = itemCoding;
       } else {
         throw new Error('You cannot approve this requisition at its current stage');
@@ -250,19 +245,8 @@ export default function RequisitionApprovalDialog({
       return;
     }
 
-    const needsFcNote = stage === 'financial_controller';
-    if (needsFcNote && !financialControllerNote.trim()) {
-      toast({
-        title: "Error",
-        description: "Please enter a note for the finance team before approving",
-        variant: "destructive",
-      });
-      return;
-    }
-
     approveMutation.mutate({
       requisitionId,
-      financialControllerNote: needsFcNote ? financialControllerNote : undefined,
       poNumber: stage === 'final' ? poNumber : undefined,
       sendToSupplier: stage === 'final' ? sendToSupplier === true : undefined,
     });
@@ -290,7 +274,6 @@ export default function RequisitionApprovalDialog({
   const handleClose = () => {
     setPoNumber("");
     queryClient.removeQueries({ queryKey: ['/api/purchase-orders/next-number'] });
-    setFinancialControllerNote("");
     setItemCoding([]);
     setRejectionReason("");
     setShowRejectionForm(false);
@@ -373,8 +356,6 @@ export default function RequisitionApprovalDialog({
                   requisition={requisition}
                   requisitionId={requisitionId}
                   disabled={isLoading}
-                  note={financialControllerNote}
-                  onNoteChange={setFinancialControllerNote}
                   onCodingChange={setItemCoding}
                   poNumber={poNumber}
                   onPoNumberChange={setPoNumber}

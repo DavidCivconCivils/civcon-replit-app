@@ -30,10 +30,6 @@ export function registerRequisitionStatusRoutes(app: Express) {
         return res.status(400).json({ message: "Invalid status value" });
       }
 
-      // Financial Controller approval requires an allocation note for the finance team
-      if (status === 'financial_controller_approved' && !financialControllerNote) {
-        return res.status(400).json({ message: "A note for the finance team is required" });
-      }
       // Optional per-line QuickBooks coding, only meaningful at the FC step.
       const parsedCoding = itemCodingSchema.safeParse(req.body?.itemCoding ?? []);
       if (!parsedCoding.success) {
@@ -104,7 +100,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
       if (status === 'financial_controller_approved') {
         updateData.financialControllerApprovedById = req.user.id;
         updateData.financialControllerApprovedAt = new Date();
-        updateData.financialControllerNote = financialControllerNote;
+        updateData.financialControllerNote = financialControllerNote || null;
         updateData.financialControllerApprovedByName = approverName;
       }
 
@@ -374,7 +370,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
               const financeEmailQueueId = await emailQueueService.queueEmail({
                 to: toAddress,
                 subject: `Requisition ${requisition.requisitionNumber} ready for PO — approved by ${fcName}`,
-                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\nAllocation note from the Financial Controller:\n${note}`,
+                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.${note ? `\n\nAllocation note from the Financial Controller:\n${note}` : ''}`,
                 html: `
                   <h1>Requisition Ready for Finance / PO</h1>
                   <p>Purchase requisition <strong>${htmlEscape(String(requisition.requisitionNumber))}</strong> has been approved by the Financial Controller and is ready for final finance approval and purchase order creation:</p>
@@ -386,10 +382,10 @@ export function registerRequisitionStatusRoutes(app: Express) {
                     <li><strong>Requested By:</strong> ${htmlEscape(String(requester.firstName || ''))} ${htmlEscape(String(requester.lastName || ''))} (${htmlEscape(String(requester.email))})</li>
                     <li><strong>Approved By (Financial Controller):</strong> ${htmlEscape(String(fcName))}</li>
                   </ul>
-                  <div style="background-color:#eef2ff;border-left:4px solid #6366f1;padding:12px 16px;margin:16px 0;border-radius:6px;">
+                  ${note ? `<div style="background-color:#eef2ff;border-left:4px solid #6366f1;padding:12px 16px;margin:16px 0;border-radius:6px;">
                     <p style="margin:0 0 4px 0;"><strong>Allocation note for the Finance Team:</strong></p>
                     <p style="margin:0;white-space:pre-wrap;">${htmlEscape(String(note))}</p>
-                  </div>
+                  </div>` : ''}
                   <p><strong>Next Action:</strong> Finance to give final approval and create the purchase order.</p>
                   <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>
                 `,

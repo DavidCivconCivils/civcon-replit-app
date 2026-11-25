@@ -1,9 +1,8 @@
 // The part of the approval dialog that changes with the stage: the Contracts note, the
-// Financial Controller's allocation note + QuickBooks coding, or the Finance PO number.
+// Financial Controller's QuickBooks coding, or the Finance PO number.
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import type { Requisition } from "@shared/schema";
 import ItemCodingTable, { type ItemCoding } from "./ItemCodingTable";
 import SupplierVendorPicker from "./SupplierVendorPicker";
@@ -21,8 +20,6 @@ interface Props {
   requisition: Requisition | undefined;
   requisitionId: number | null;
   disabled: boolean;
-  note: string;
-  onNoteChange: (value: string) => void;
   onCodingChange: (coding: ItemCoding[]) => void;
   poNumber: string;
   onPoNumberChange: (value: string) => void;
@@ -32,7 +29,7 @@ interface Props {
 }
 
 export default function ApprovalStageFields({
-  stage, requisition, requisitionId, disabled, note, onNoteChange, onCodingChange,
+  stage, requisition, requisitionId, disabled, onCodingChange,
   poNumber, onPoNumberChange, suggestion, isFetchingSuggestion, onUseNextNumber,
 }: Props) {
   // Finance/Admin see the Financial Controller's allocation note read-only.
@@ -58,25 +55,7 @@ export default function ApprovalStageFields({
 
       {stage === "financial_controller" && (
         <>
-          <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div className="grid gap-2">
-              <Label htmlFor="financialControllerNote">
-                Note for Finance Team (how to allocate) <span className="text-destructive">*</span>
-              </Label>
-              <Textarea
-                id="financialControllerNote"
-                placeholder="e.g. Allocate to Project 1234 — CE works, cost code 5500..."
-                value={note}
-                onChange={(e) => onNoteChange(e.target.value)}
-                disabled={disabled}
-                rows={4}
-              />
-              <p className="text-xs text-muted-foreground">Required. It is sent to Finance, who reads it before raising the PO.</p>
-            </div>
-            <div className="content-start">
-              <ProjectCustomerPicker projectId={requisition?.projectId} disabled={disabled} />
-            </div>
-          </div>
+          <ProjectCustomerPicker projectId={requisition?.projectId} disabled={disabled} />
           {requisitionId !== null && (
             <ItemCodingTable
               requisitionId={requisitionId}
