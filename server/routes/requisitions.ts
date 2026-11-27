@@ -10,6 +10,7 @@ import { fromZodError } from "zod-validation-error";
 import { notificationService } from "../notificationService";
 import { inTransaction } from "../dbTransaction";
 import { createCacheMiddleware, invalidateCache } from "../middleware/caching";
+import { deliveryDisplay } from "@shared/delivery";
 import { companyName, companyProcurementEmail, formatDate, loadDeliveryAddressRecord } from "./shared";
 import { can, requirePermission, requireAnyPermission, canViewRequisition } from "../permissions";
 import { hasFullAccess } from "@shared/permissions";
@@ -250,7 +251,8 @@ export function registerRequisitionsRoutes(app: Express) {
                   <li><strong>${htmlEscape(String(requisition.subcontractorId ? 'Subcontractor' : 'Supplier'))}:</strong> ${htmlEscape(supplier.name)}</li>
                   <li><strong>Requested By:</strong> ${htmlEscape(`${requester.firstName || ''} ${requester.lastName || ''}`.trim())} (${htmlEscape(requester.email)})</li>
                   <li><strong>Amount:</strong> £${htmlEscape(requisition.totalAmount)}</li>
-                  <li><strong>Delivery Date:</strong> ${htmlEscape(formatDate(requisition.deliveryDate))}</li>
+                  <li><strong>Delivery Method:</strong> ${htmlEscape(deliveryDisplay(requisition.deliveryMethod).methodLabel)}</li>
+                  <li><strong>${htmlEscape(deliveryDisplay(requisition.deliveryMethod).dateLabel)}:</strong> ${htmlEscape(formatDate(requisition.deliveryDate))}</li>
                 </ul>
                 <p>Please review this requisition for procurement processing.</p>
                 <p>For any questions, please contact ${htmlEscape(await companyName())}.</p>

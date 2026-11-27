@@ -28,6 +28,7 @@ export function DraftRequisitionPreviewDialog({ open, onOpenChange, form, projec
             supplier: suppliers.find(s => s.id === form.getValues("supplierId")),
             requestDate: form.getValues("requestDate"),
             deliveryDate: form.getValues("deliveryDate"),
+            deliveryMethod: form.getValues("deliveryMethod"),
             deliveryAddress: form.getValues("deliveryAddress"),
             deliveryInstructions: form.getValues("deliveryInstructions") ?? "",
             items: form.getValues("items").map((item) => ({

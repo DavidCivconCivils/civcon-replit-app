@@ -5,6 +5,8 @@ import { FileDown, Mail } from "lucide-react";
 import { User } from "@shared/schema";
 import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { CompanyLogo } from "@/components/layout/CompanyLogo";
+import { deliveryDisplay } from "@shared/delivery";
+import { DeliverySummary } from "./DeliverySummary";
 
 interface RequisitionPreviewProps {
   requisition: {
@@ -33,6 +35,7 @@ interface RequisitionPreviewProps {
     supplierDepotId?: number;
     requestDate: string;
     deliveryDate: string;
+    deliveryMethod?: string;
     deliveryAddress: string;
     deliveryInstructions?: string;
     status?: string;
@@ -114,7 +117,7 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
           </div>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Required By:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">{deliveryDisplay(requisition.deliveryMethod).dateLabel}:</p>
           <p className="text-sm sm:text-base font-medium">{formatDate(requisition.deliveryDate)}</p>
         </div>
       </div>
@@ -235,22 +238,12 @@ export default function RequisitionPreview({ requisition, onExportPdf, onPrint, 
       </div>
       
       {/* Delivery Info */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
-        <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
-          <p className="text-sm sm:text-base font-medium">{requisition.deliveryAddress || "N/A"}</p>
-        </div>
-        <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Date:</p>
-          <p className="text-sm sm:text-base font-medium">{formatDate(requisition.deliveryDate)}</p>
-        </div>
-        {requisition.deliveryInstructions && (
-          <div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Delivery Instructions:</p>
-            <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
-          </div>
-        )}
-      </div>
+      <DeliverySummary
+        deliveryMethod={requisition.deliveryMethod}
+        deliveryAddress={requisition.deliveryAddress}
+        deliveryDate={requisition.deliveryDate}
+        deliveryInstructions={requisition.deliveryInstructions}
+      />
       
       {/* Rejection Reason (if rejected) */}
       {requisition.status === "rejected" && requisition.rejectionReason && (

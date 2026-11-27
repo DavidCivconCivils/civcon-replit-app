@@ -14,6 +14,10 @@ import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { getApiErrorMessage } from "./requisitionHelpers";
 import { RequisitionItemsEditor, ItemData } from "./RequisitionItemsEditor";
 import { CompanyLogo } from "@/components/layout/CompanyLogo";
+import { deliveryDisplay } from "@shared/delivery";
+import { buildProjectAddress } from "./requisitionFormSchema";
+import { ProjectAddressPicker } from "./ProjectAddressPicker";
+import { DeliverySummary } from "./DeliverySummary";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -51,6 +55,7 @@ export default function RequisitionViewEditLightweight({
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
+  const [locationId, setLocationId] = useState<number | null>(null);
   const [worksType, setWorksType] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -108,6 +113,7 @@ export default function RequisitionViewEditLightweight({
     setDeliveryDate(dateOnly(requisition.deliveryDate));
     setDeliveryAddress(requisition.deliveryAddress || "");
     setDeliveryInstructions(requisition.deliveryInstructions || "");
+    setLocationId(requisition.projectDeliveryAddressId ?? null);
     setWorksType(requisition.worksType ?? null);
     setItems(rawItems.map((item: RequisitionItem) => ({
       id: item.id,
@@ -117,6 +123,18 @@ export default function RequisitionViewEditLightweight({
       unitPrice: String(item.unitPrice)
     })));
     setIsEditing(true);
+  };
+
+  const display = deliveryDisplay(requisition?.deliveryMethod);
+
+  // A new project starts on its main address; the old project's location no longer applies.
+  const changeProject = (id: number) => {
+    if (id === projectId) return;
+    setProjectId(id);
+    if (locationId) setDeliveryInstructions("");
+    setLocationId(null);
+    const project = projects.find(p => p.id === id);
+    setDeliveryAddress(project ? buildProjectAddress(project) : "");
   };
 
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
@@ -155,6 +173,7 @@ export default function RequisitionViewEditLightweight({
     }
     if (!requestDate || !deliveryDate) return "Request and delivery dates are required.";
     if (deliveryDate < requestDate) return "Delivery date cannot be before the request date.";
+    if (display.hasAddress && !deliveryAddress.trim()) return "Please select a delivery address.";
     return null;
   };
 
@@ -174,7 +193,8 @@ export default function RequisitionViewEditLightweight({
         supplierId,
         requestDate,
         deliveryDate,
-        deliveryAddress,
+        deliveryAddress: display.hasAddress ? deliveryAddress : display.methodLabel,
+        projectDeliveryAddressId: display.hasAddress ? locationId : null,
         deliveryInstructions,
         deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
@@ -254,7 +274,7 @@ export default function RequisitionViewEditLightweight({
             isLoadingProjects ? (
               <LoadingSelectTrigger className="mt-1" />
             ) : (
-              <Select onValueChange={(value) => setProjectId(parseInt(value))} value={projectId?.toString()}>
+              <Select onValueChange={(value) => changeProject(parseInt(value))} value={projectId?.toString()}>
                 <SelectTrigger className="h-9 mt-1">
                   <SelectValue placeholder="Select project" />
                 </SelectTrigger>
@@ -294,7 +314,7 @@ export default function RequisitionViewEditLightweight({
           </div>
         </div>
         <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Required By:</p>
+          <p className="text-xs sm:text-sm text-muted-foreground">{display.dateLabel}:</p>
           {isEditing ? (
             <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} className="h-9 mt-1" />
           ) : (
@@ -357,38 +377,44 @@ export default function RequisitionViewEditLightweight({
       />
 
       {/* Delivery Info */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
-        <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
-          {requisition.deliveryMethod === "issue_po" ? (
-            <p className="text-sm sm:text-base font-medium">Issue of PO, no delivery address</p>
-          ) : isEditing ? (
-            <Textarea 
-              value={deliveryAddress}
-              onChange={(e) => setDeliveryAddress(e.target.value)}
-              placeholder="Enter delivery address"
-              className="mt-1 min-h-[60px]"
-            />
-          ) : (
-            <p className="text-sm sm:text-base font-medium">{requisition.deliveryAddress || "N/A"}</p>
-          )}
-        </div>
-        {(isEditing || requisition.deliveryInstructions) && (
+      {isEditing ? (
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
           <div>
-            <p className="text-xs sm:text-sm text-muted-foreground">Delivery Instructions:</p>
-            {isEditing ? (
-              <Textarea 
-                value={deliveryInstructions}
-                onChange={(e) => setDeliveryInstructions(e.target.value)}
-                placeholder="Enter delivery instructions (optional)"
-                className="mt-1 min-h-[60px]"
+            <p className="text-xs sm:text-sm text-muted-foreground mb-1">{display.hasAddress ? "Delivery Address:" : "Delivery Method:"}</p>
+            {display.hasAddress ? (
+              <ProjectAddressPicker
+                project={sortedProjects.find(p => p.id === projectId)}
+                address={deliveryAddress}
+                locationId={locationId}
+                onSelect={(picked) => {
+                  if (locationId) setDeliveryInstructions("");
+                  if (picked.instructions) setDeliveryInstructions(picked.instructions);
+                  setLocationId(picked.locationId ?? null);
+                  setDeliveryAddress(picked.address);
+                }}
               />
             ) : (
-              <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
+              <p className="text-sm sm:text-base font-medium">{display.methodLabel}</p>
             )}
           </div>
-        )}
-      </div>
+          <div>
+            <p className="text-xs sm:text-sm text-muted-foreground">{display.instructionsLabel}:</p>
+            <Textarea
+              value={deliveryInstructions}
+              onChange={(e) => setDeliveryInstructions(e.target.value)}
+              placeholder="Optional"
+              className="mt-1 min-h-[60px]"
+            />
+          </div>
+        </div>
+      ) : (
+        <DeliverySummary
+          deliveryMethod={requisition.deliveryMethod}
+          deliveryAddress={requisition.deliveryAddress}
+          deliveryDate={requisition.deliveryDate}
+          deliveryInstructions={requisition.deliveryInstructions}
+        />
+      )}
 
       {/* Signature Section */}
       <div className="border-t border-border pt-4">

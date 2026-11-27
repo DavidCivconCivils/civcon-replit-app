@@ -5,6 +5,7 @@ import { WorksTypeBadge } from "@/components/ui/works-type-badge";
 import { FileDown, Mail } from "lucide-react";
 import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } from "@shared/schema";
 import { CompanyLogo } from "@/components/layout/CompanyLogo";
+import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
 import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
 
 interface PurchaseOrderPreviewProps {
@@ -189,25 +190,13 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
         </table>
       </div>
       
-      {/* Delivery Info - Single column on mobile, 2 columns on desktop */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
-        <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
-          <p className="text-sm sm:text-base font-medium">{requisition && requisition.deliveryAddress ? requisition.deliveryAddress : "N/A"}</p>
-        </div>
-        <div>
-          <p className="text-xs sm:text-sm text-muted-foreground">Required By:</p>
-          <p className="text-sm sm:text-base font-medium">
-            {requisition && requisition.deliveryDate ? formatDate(requisition.deliveryDate) : "N/A"}
-          </p>
-        </div>
-        {requisition && requisition.deliveryInstructions && (
-          <div className="sm:col-span-2">
-            <p className="text-xs sm:text-sm text-muted-foreground">Delivery Instructions:</p>
-            <p className="text-sm sm:text-base font-medium">{requisition.deliveryInstructions}</p>
-          </div>
-        )}
-      </div>
+      {/* Delivery Info */}
+      <DeliverySummary
+        deliveryMethod={requisition.deliveryMethod}
+        deliveryAddress={requisition.deliveryAddress}
+        deliveryDate={requisition.deliveryDate}
+        deliveryInstructions={requisition.deliveryInstructions}
+      />
       
       {/* Original Requisition Info */}
       <div className="border-t border-border pt-4 mb-6">

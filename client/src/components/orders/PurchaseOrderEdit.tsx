@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import { purchaseOrderEditSchema, type PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import { PurchaseOrderEditItems } from "./PurchaseOrderEditItems";
+import { deliveryDisplay } from "@shared/delivery";
+import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
 
 interface PurchaseOrderEditProps {
   purchaseOrderId: number;
@@ -394,25 +396,15 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           {requisition && (
             <Card>
               <CardHeader>
-                <CardTitle>Delivery Information</CardTitle>
+                <CardTitle>{deliveryDisplay(requisition.deliveryMethod).sectionTitle}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2">
-                <div>
-                  <Label className="text-sm font-medium">Delivery Date</Label>
-                  <p className="text-sm text-muted-foreground">
-                    {formatDate(requisition.deliveryDate)}
-                  </p>
-                </div>
-                <div>
-                  <Label className="text-sm font-medium">Delivery Address</Label>
-                  <p className="text-sm text-muted-foreground">{requisition.deliveryAddress}</p>
-                </div>
-                {requisition.deliveryInstructions && (
-                  <div>
-                    <Label className="text-sm font-medium">Delivery Instructions</Label>
-                    <p className="text-sm text-muted-foreground">{requisition.deliveryInstructions}</p>
-                  </div>
-                )}
+              <CardContent>
+                <DeliverySummary
+                  deliveryMethod={requisition.deliveryMethod}
+                  deliveryAddress={requisition.deliveryAddress}
+                  deliveryDate={requisition.deliveryDate}
+                  deliveryInstructions={requisition.deliveryInstructions}
+                />
               </CardContent>
             </Card>
           )}

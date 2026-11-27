@@ -18,6 +18,7 @@ import {
   validateBasicInfo,
   validateItems,
 } from "./requisitionFormSchema";
+import { deliveryDisplay } from "@shared/delivery";
 import { useRequisitionFormData } from "./useRequisitionFormData";
 import { useRequisitionFormMutations } from "./useRequisitionFormMutations";
 import { DropdownKey, ItemEditorSharedProps } from "./ItemCatalogDropdown";
@@ -70,7 +71,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
   const watchedDeliveryMethod = form.watch("deliveryMethod");
   const watchedProjectId = form.watch("projectId");
   const watchedSubcontractorId = form.watch("subcontractorId");
-  const watchedProjectDeliveryAddressId = form.watch("projectDeliveryAddressId");
 
   // Dirty-close guard: warn before the tab is closed/refreshed/navigated away
   // from with unsaved changes, to prevent silent loss of a part-filled form.
@@ -93,7 +93,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
     preferredSuppliers,
     supplierDepots,
     sortedSupplierDepots,
-    projectDeliveryAddresses,
     supplierItems,
     setSupplierItems,
     sortedProjects,
@@ -238,28 +237,32 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
         toast({ ...error, variant: "destructive" });
         return;
       }
+      if (form.getValues("deliveryMethod") === "delivered" && !form.getValues("deliveryAddress")?.trim()) {
+        toast({ title: "Validation Error", description: "Please select a delivery address", variant: "destructive" });
+        return;
+      }
       goToNextTab();
     }
   };
 
-  // -1 means "Main Project Address"; a positive id is a phase/location the user picked,
-  // which the project-level prefill must not overwrite.
-  const pickedDeliveryLocation = !!watchedProjectDeliveryAddressId && watchedProjectDeliveryAddressId > 0;
-
-  // Update delivery address based on delivery method and selected project
+  // Reset the address only when the project or delivery method changes, so a picked
+  // or typed address is never overwritten by a background refetch.
+  const prefilledFor = useRef("");
   useEffect(() => {
-    if (watchedDeliveryMethod === "issue_po") {
-      form.setValue("deliveryAddress", "Issue of PO");
-      form.setValue("projectDeliveryAddressId", undefined);
-    } else if (watchedDeliveryMethod === "collected") {
-      form.setValue("deliveryAddress", "Collection");
-    } else if (watchedDeliveryMethod === "delivered" && watchedProjectId && !pickedDeliveryLocation) {
-      const selectedProject = projects.find(project => project.id === watchedProjectId);
-      if (selectedProject) {
-        form.setValue("deliveryAddress", buildProjectAddress(selectedProject) || "");
-      }
-    }
-  }, [watchedProjectId, watchedDeliveryMethod, pickedDeliveryLocation, projects, form]);
+    const key = `${watchedProjectId}|${watchedDeliveryMethod}`;
+    if (prefilledFor.current === key) return;
+    const display = deliveryDisplay(watchedDeliveryMethod);
+    const selectedProject = projects.find(project => project.id === watchedProjectId);
+    if (display.hasAddress && watchedProjectId && !selectedProject) return; // projects still loading
+    prefilledFor.current = key;
+
+    if (form.getValues("projectDeliveryAddressId")) form.setValue("deliveryInstructions", "");
+    form.setValue("projectDeliveryAddressId", undefined);
+    // Collection and Issue of PO have no address; the column is required, so store the method name
+    form.setValue("deliveryAddress", display.hasAddress
+      ? (selectedProject ? buildProjectAddress(selectedProject) : "")
+      : display.methodLabel);
+  }, [watchedProjectId, watchedDeliveryMethod, projects, form]);
 
   // Clear supplier selection if current supplier is not in preferred list when project changes
   useEffect(() => {
@@ -273,19 +276,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
       }
     }
   }, [watchedProjectId, preferredSuppliers, form]);
-
-  // Prefill delivery address when project changes (even if delivery method is not yet set)
-  useEffect(() => {
-    if (watchedProjectId && watchedDeliveryMethod === "delivered" && !pickedDeliveryLocation) {
-      const selectedProject = projects.find(project => project.id === watchedProjectId);
-      if (selectedProject) {
-        const combinedAddress = buildProjectAddress(selectedProject);
-        if (combinedAddress) {
-          form.setValue("deliveryAddress", combinedAddress);
-        }
-      }
-    }
-  }, [watchedProjectId, watchedDeliveryMethod, pickedDeliveryLocation, projects, form]);
 
   const removeItem = (index: number) => {
     remove(index);
@@ -370,7 +360,6 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
               <RequisitionDeliveryFields
                 form={form}
                 projects={projects}
-                projectDeliveryAddresses={projectDeliveryAddresses}
                 watchedProjectId={watchedProjectId}
                 watchedDeliveryMethod={watchedDeliveryMethod}
               />

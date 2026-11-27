@@ -59,19 +59,6 @@ export function useRequisitionFormData({
     enabled: !!watchedSupplierId,
   });
 
-  const { data: projectDeliveryAddresses = [] } = useQuery({
-    queryKey: [`/api/projects/${watchedProjectId}/delivery-addresses`],
-    queryFn: async () => {
-      if (!watchedProjectId) return [];
-      const response = await fetch(`/api/projects/${watchedProjectId}/delivery-addresses`);
-      if (!response.ok) return [];
-      return response.json();
-    },
-    enabled: !!watchedProjectId,
-    staleTime: 5 * 60 * 1000, // 5 minutes - delivery addresses rarely change
-    gcTime: 15 * 60 * 1000, // 15 minutes in memory
-  });
-
   const { data: fetchedSupplierItems = [] } = useQuery({
     queryKey: ['/api/suppliers', watchedSupplierId, 'items'],
     queryFn: async () => {
@@ -129,7 +116,6 @@ export function useRequisitionFormData({
     preferredSuppliers,
     supplierDepots,
     sortedSupplierDepots,
-    projectDeliveryAddresses,
     supplierItems,
     setSupplierItems,
     sortedProjects,

@@ -5,6 +5,7 @@ import type { PurchaseOrder, RequisitionItem, Supplier, Project } from "@shared/
 import { txDb as db } from "../dbTransaction";
 import { eq, and, desc, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { currentCompanyId as cid } from "../companyContext";
+import { deliveryDisplay } from "@shared/delivery";
 
 export interface PoSyncContext {
   po: PurchaseOrder;
@@ -45,7 +46,7 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
     items,
     supplier: supplier ?? null,
     project: project ?? null,
-    deliveryAddress: row.requisition.deliveryMethod === "issue_po" ? null : row.requisition.deliveryAddress ?? null,
+    deliveryAddress: deliveryDisplay(row.requisition.deliveryMethod).hasAddress ? row.requisition.deliveryAddress ?? null : null,
     requisitionNumber: row.requisition.requisitionNumber,
     forSubcontractor: !row.requisition.supplierId && !!row.requisition.subcontractorId,
   };

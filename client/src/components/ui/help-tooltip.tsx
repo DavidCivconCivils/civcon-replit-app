@@ -58,14 +58,14 @@ export const HELP_CONTENT = {
     requisitionFlow: "Requisitions follow this process: Submitted (Pending) → Contracts Manager approval → Financial Controller approval (with a note for Finance) → Finance raises the PO with its number (Processed). Any approver can reject an open requisition.",
     purchaseOrderFlow: "Purchase orders follow: Draft → Issue to Supplier → Confirmed → Delivered → Completed",
     approvalWorkflow: "Only users with Finance or Admin roles can approve requisitions and create purchase orders.",
-    deliveryMethod: "Choose how items will be delivered: to site, to office, collected by your team, or Issue of PO only (no delivery)."
+    deliveryMethod: "Choose how items will be delivered: to site, to office, collected by your team, or Issue of PO."
   },
 
   // Field explanations
   fields: {
     contractNumber: "The unique identifier for the project contract. This helps track expenses against specific jobs.",
     deliveryDate: "When you need the items delivered. Allow enough time for supplier processing and delivery.",
-    deliveryMethod: "How the items will be delivered to you. Choose Issue of PO when only a purchase order is needed, with no delivery.",
+    deliveryMethod: "How the items will be delivered to you. Choose Issue of PO when only a purchase order is needed.",
     poNumber: "A unique purchase order number that suppliers use to reference this order.",
     totalAmount: "The total cost (net amount). This is calculated automatically from all items.",
     supplierContact: "The supplier's contact information for questions about delivery or quality."

@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
 import { User, Project, Supplier, Requisition, PurchaseOrder, ProjectDeliveryAddress } from '@shared/schema';
+import { deliveryDisplay } from '@shared/delivery';
 import { getCurrentCompany } from './companies';
 import { getLogo, fitInBox } from './companyLogo';
 import { maybeCompanyId } from './companyContext';
@@ -214,11 +215,11 @@ export async function generatePDF(
   const supplierEmail = useDepot && poData.depot.email ? poData.depot.email : data.supplier.email;
   if (supplierEmail) supplierLines.push(...linesOf(`Email: ${supplierEmail}`, { gapBefore: 1 }));
 
-  const issueOnly = requisition.deliveryMethod === 'issue_po';
-  const deliveryLines: BoxLine[] = issueOnly
-    ? linesOf('Issue of PO – no delivery required', { bold: true })
-    : [{ text: 'Address:', bold: true }];
-  if (!issueOnly) {
+  // Only "delivered" prints an address and site contact; Collection and Issue of PO never do.
+  const delivery = deliveryDisplay(requisition.deliveryMethod);
+  const deliveryLines: BoxLine[] = [];
+  if (delivery.hasAddress) {
+    deliveryLines.push({ text: 'Address:', bold: true });
     const addressParts = deliveryAddressLines(requisition.deliveryAddress);
     if (addressParts.length === 0) deliveryLines.push({ text: '—' });
     addressParts.forEach(part => deliveryLines.push(...linesOf(part)));
@@ -234,10 +235,11 @@ export async function generatePDF(
       if (siteContactEmail) deliveryLines.push(...linesOf(`Email: ${siteContactEmail}`));
     }
   }
-  deliveryLines.push(...linesOf(`Required By: ${formatDocDate(requisition.deliveryDate)}`, { gapBefore: 2 }));
+  const dateLabel = delivery.hasAddress ? 'Required By' : delivery.dateLabel;
+  deliveryLines.push(...linesOf(`${dateLabel}: ${formatDocDate(requisition.deliveryDate)}`, { gapBefore: 2 }));
   const instructions = (requisition.deliveryInstructions ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (instructions.length > 0) {
-    deliveryLines.push({ text: 'Instructions:', bold: true, gapBefore: 2 });
+    deliveryLines.push({ text: delivery.hasAddress ? 'Instructions:' : `${delivery.instructionsLabel}:`, bold: true, gapBefore: 2 });
     instructions.forEach(line => deliveryLines.push(...linesOf(line)));
   }
 
@@ -274,7 +276,7 @@ export async function generatePDF(
     }
   };
   drawBox(margin, 'Supplier Information', [230, 240, 250], BRAND_BLUE, supplierBox);
-  drawBox(margin + boxWidth + gap, 'Delivery Information', [245, 245, 245], [70, 130, 180], deliveryBox);
+  drawBox(margin + boxWidth + gap, delivery.sectionTitle, [245, 245, 245], [70, 130, 180], deliveryBox);
   currentY += gridBoxHeight + 8;
 
   // Items table: wrapped descriptions, row heights from content, header repeated on each page.
