@@ -9,6 +9,8 @@ import { emailLogs, emailTracking } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { createCacheMiddleware } from "../middleware/caching";
 import { currentCompanyId } from "../companyContext";
+import { qbAttention } from "@shared/quickbooksFlag";
+import { companyUsesQuickBooks } from "../repositories/quickbooksSync";
 import { visiblePurchaseOrders, generateWCSExport, loadDeliveryAddressRecord } from "./shared";
 import { can, requirePermission, requireAnyPermission, canViewPurchaseOrder } from "../permissions";
 
@@ -189,6 +191,7 @@ export function registerPurchaseOrdersRoutes(app: Express) {
       // Construct the complete purchase order object with all related data
       const purchaseOrderWithDetails = {
         ...purchaseOrder,
+        qbAttention: qbAttention(purchaseOrder, await companyUsesQuickBooks()),
         requisition,
         project,
         supplier,

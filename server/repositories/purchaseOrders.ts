@@ -1,5 +1,7 @@
 // Purchase orders and their audit trail.
-import { users, projects, suppliers, supplierDepots, requisitions, purchaseOrders, purchaseOrderAuditTrail, emergencyPos } from "@shared/schema";
+import { users, projects, suppliers, supplierDepots, requisitions, purchaseOrders, purchaseOrderAuditTrail, emergencyPos, subcontractors } from "@shared/schema";
+import { qbAttention } from "@shared/quickbooksFlag";
+import { companyUsesQuickBooks } from "./quickbooksSync";
 import type { Requisition, PurchaseOrder, PurchaseOrderAuditTrail, InsertPurchaseOrder, InsertPurchaseOrderAuditTrail } from "@shared/schema";
 import { txDb as db, inTransaction, advisoryLock } from "../dbTransaction";
 import { eq, and, desc, sql, inArray, ne } from "drizzle-orm";
@@ -23,6 +25,7 @@ export class PurchaseOrderStorage extends RequisitionStorage {
         projectContractNumber: projects.contractNumber,
         supplierId: suppliers.id,
         supplierName: suppliers.name,
+        subcontractorName: subcontractors.name,
         depotId: supplierDepots.id,
         depotName: supplierDepots.name,
         depotEmail: supplierDepots.email,
@@ -30,7 +33,9 @@ export class PurchaseOrderStorage extends RequisitionStorage {
       .from(purchaseOrders)
       .innerJoin(requisitions, eq(purchaseOrders.requisitionId, requisitions.id))
       .innerJoin(projects, eq(requisitions.projectId, projects.id))
-      .innerJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
+      // Left joins: subcontractor POs have no supplier and must still be listed.
+      .leftJoin(suppliers, eq(requisitions.supplierId, suppliers.id))
+      .leftJoin(subcontractors, eq(requisitions.subcontractorId, subcontractors.id))
       .leftJoin(supplierDepots, eq(requisitions.supplierDepotId, supplierDepots.id))
       .where(eq(purchaseOrders.companyId, cid()))
       .orderBy(desc(purchaseOrders.createdAt));
@@ -45,10 +50,13 @@ export class PurchaseOrderStorage extends RequisitionStorage {
       ]));
     }
 
+    const usesQuickBooks = await companyUsesQuickBooks();
+
     return results.map(row => ({
       ...row.po,
+      qbAttention: qbAttention(row.po, usesQuickBooks),
       depot: row.depotId ? { id: row.depotId, name: row.depotName, email: row.depotEmail } : null,
-      supplier: { id: row.supplierId, name: row.supplierName },
+      supplier: { id: row.supplierId, name: row.supplierName ?? row.subcontractorName },
       project: { id: row.projectId, name: row.projectName, contractNumber: row.projectContractNumber },
       requisition: { id: row.requisitionId_r, requisitionNumber: row.requisitionNumber, requestedById: row.requestedById, supplierDepotId: row.supplierDepotId, worksType: row.worksType },
       approvedByName: row.po.approvedById ? approverMap.get(row.po.approvedById) || null : null,

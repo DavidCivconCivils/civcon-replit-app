@@ -7,7 +7,7 @@ import { formatCurrency } from "@/lib/utils";
 import { Eye, Edit, Mail, Square, CheckSquare, Trash2, MoreVertical } from "lucide-react";
 import { EmailDeliveryIndicator } from "./EmailDeliveryIndicator";
 import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
-import { performanceFor, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
+import { performanceFor, qbStripe, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
 
 interface PurchaseOrderTableProps extends PurchaseOrderListProps {
   allSelected: boolean;
@@ -67,7 +67,7 @@ export function PurchaseOrderTable({
             const performance = performanceFor(order);
             const isSelected = selectedOrders.includes(order.id);
             return (
-              <ResponsiveTableRow key={order.id}>
+              <ResponsiveTableRow key={order.id} className={qbStripe(order)?.row}>
                 {isMultiSelectMode && (
                   <ResponsiveTableCell essential>
                     <button

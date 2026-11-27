@@ -9,6 +9,8 @@ import PurchaseOrderDeleteConfirmation from "@/components/orders/PurchaseOrderDe
 import PendingPurchaseOrders from "@/components/orders/PendingPurchaseOrders";
 import ReadyForPoRequisitions from "@/components/orders/ReadyForPoRequisitions";
 import PurchaseOrderFilters, { EMPTY_PO_FILTERS, PurchaseOrderFilterValues } from "@/components/orders/PurchaseOrderFilters";
+import { filterPurchaseOrders } from "@/components/orders/filterPurchaseOrders";
+import { QuickBooksAttentionBanner } from "@/components/orders/QuickBooksAttentionBanner";
 import { exportPurchaseOrderItems } from "@/components/orders/purchaseOrderExport";
 import { PurchaseOrderTable } from "@/components/orders/PurchaseOrderTable";
 import { PurchaseOrderMobileCards } from "@/components/orders/PurchaseOrderMobileCards";
@@ -58,8 +60,12 @@ export default function Orders() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-
   useEffect(() => {
+    // ?qb=attention (from My work) opens the list showing only POs that need QuickBooks.
+    if (new URLSearchParams(search).get('qb') === 'attention') {
+      setFilters((f) => ({ ...f, quickbooks: "attention" }));
+      setActiveTab("orders");
+    }
     const projectId = new URLSearchParams(search).get('projectId');
     if (projectId) {
       setFilters((f) => ({ ...f, project: projectId }));
@@ -114,30 +120,10 @@ export default function Orders() {
 
   const hasActiveFilters = Boolean(debouncedSearchTerm) || Object.values(filters).some((v) => v !== "all");
 
-  const filteredOrders = useMemo(() => {
-    return purchaseOrders.filter(order => {
-      if (debouncedSearchTerm) {
-        const searchLower = debouncedSearchTerm.toLowerCase();
-        const matchesSearch = (
-          order.poNumber.toLowerCase().includes(searchLower) ||
-          (order.requisition?.requisitionNumber || '').toLowerCase().includes(searchLower) ||
-          (order.supplier?.name || '').toLowerCase().includes(searchLower) ||
-          (order.project?.contractNumber || '').toLowerCase().includes(searchLower) ||
-          (order.project?.name || '').toLowerCase().includes(searchLower)
-        );
-        if (!matchesSearch) return false;
-      }
-      if (filters.status !== "all" && order.status !== filters.status) return false;
-      if (filters.supplier !== "all" && order.supplier?.id?.toString() !== filters.supplier) return false;
-      if (filters.project !== "all" && order.project?.id?.toString() !== filters.project) return false;
-      if (filters.approvedBy !== "all" && order.approvedById !== filters.approvedBy) return false;
-      if (filters.worksType !== "all" && order.requisition?.worksType !== filters.worksType) return false;
-      return true;
-    }).sort((a, b) => {
-      // Newest first. Pending POs have no issueDate yet — fall back to createdAt.
-      return new Date(b.issueDate ?? b.createdAt ?? 0).getTime() - new Date(a.issueDate ?? a.createdAt ?? 0).getTime();
-    });
-  }, [purchaseOrders, debouncedSearchTerm, filters]);
+  const filteredOrders = useMemo(
+    () => filterPurchaseOrders(purchaseOrders, debouncedSearchTerm, filters),
+    [purchaseOrders, debouncedSearchTerm, filters],
+  );
 
   useEffect(() => {
     setDisplayedCount(100);
@@ -318,6 +304,15 @@ export default function Orders() {
         </TabsList>
 
         <TabsContent value="orders" className="space-y-3 sm:space-y-4">
+          <QuickBooksAttentionBanner
+            orders={purchaseOrders}
+            isFiltered={filters.quickbooks === "attention"}
+            onToggleFilter={() => {
+              // Show every flagged PO: other filters and the search would hide some.
+              setSearchTerm("");
+              setFilters({ ...EMPTY_PO_FILTERS, quickbooks: filters.quickbooks === "attention" ? "all" : "attention" });
+            }}
+          />
           <PurchaseOrderToolbar
             showFilters={showFilters}
             onToggleFilters={() => setShowFilters(!showFilters)}

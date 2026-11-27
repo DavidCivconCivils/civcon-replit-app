@@ -5,7 +5,7 @@ import { formatCurrency } from "@/lib/utils";
 import { Eye, Edit, Mail, Square, CheckSquare, Trash2, Loader2 } from "lucide-react";
 import { EmailDeliveryIndicator } from "./EmailDeliveryIndicator";
 import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
-import { performanceFor, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
+import { performanceFor, qbStripe, requisitionLabel, issueDateLabel, type PurchaseOrderListProps } from "./purchaseOrderListTypes";
 
 export function PurchaseOrderMobileCards({
   orders,
@@ -31,7 +31,7 @@ export function PurchaseOrderMobileCards({
         const isSelected = selectedOrders.includes(order.id);
         return (
           <MobileCardItem key={order.id} onClick={() => onPreview(order.id)}>
-            <div className="space-y-3">
+            <div className={qbStripe(order) ? `space-y-3 border-l-4 pl-3 ${qbStripe(order)!.card}` : "space-y-3"}>
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-responsive-sm font-medium font-mono">{order.poNumber}</p>

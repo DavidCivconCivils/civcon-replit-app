@@ -1,17 +1,18 @@
-// Shows whether an issued PO reached QuickBooks, with a Retry / Send button for finance.
-// In lists only "sent" and "failed" are worth a badge; older POs that were never sent stay quiet.
+// Shows whether an issued PO reached QuickBooks, with Retry / Send / Mark as entered for finance.
+// In lists, every PO that still needs QuickBooks is badged with the reason; older POs that
+// predate the QuickBooks link stay quiet.
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient, formatApiError } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { QB_ATTENTION_LABEL, type QbAttention } from "@shared/quickbooksFlag";
 import SupplierVendorPicker from "@/components/requisitions/SupplierVendorPicker";
 import { CheckCircle2, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 interface Props {
-  order: { id: number; supplierId?: number | null; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null };
+  order: { id: number; supplierId?: number | null; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null; qbAttention?: QbAttention | null };
   /** Preview mode: always show the state and offer Send / Retry */
   detailed?: boolean;
 }
@@ -39,11 +40,25 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
     },
   });
 
+  const markManual = useMutation({
+    mutationFn: async () => apiRequest("POST", `/api/purchase-orders/${order.id}/quickbooks-manual`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
+      toast({ title: "Marked as entered", description: "This purchase order is no longer flagged." });
+    },
+    onError: (error) => {
+      toast({ title: "Couldn't mark it", description: formatApiError(error), variant: "destructive" });
+    },
+  });
+
+  const attention = order.qbAttention ?? null;
+  const done = status === "sent" || status === "manual";
+
   if (order.status === "cancelled" || order.status === "pending") return null;
-  if (!detailed && status !== "sent" && status !== "failed") return null;
+  if (!detailed && !done && !attention) return null;
 
   const canPush = can("quickbooks.push");
-  const retry = canPush && status !== "sent" && (
+  const retry = canPush && !done && (
     <Button
       type="button"
       size="sm"
@@ -58,9 +73,32 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
     </Button>
   );
 
+  const markEntered = canPush && !done && (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className="h-6 px-2 text-xs"
+      disabled={markManual.isPending || sync.isPending}
+      onClick={(e) => {
+        e.stopPropagation();
+        markManual.mutate();
+      }}
+      data-testid={`button-quickbooks-manual-${order.id}`}
+    >
+      Mark as entered by hand
+    </Button>
+  );
+
   const badge =
     status === "sent" ? (
       <Badge className="badge-soft-success gap-1"><CheckCircle2 className="h-3 w-3" /> In QuickBooks</Badge>
+    ) : status === "manual" ? (
+      <Badge variant="outline" className="gap-1 text-muted-foreground"><CheckCircle2 className="h-3 w-3" /> Entered by hand</Badge>
+    ) : attention ? (
+      <Badge className={`gap-1 ${attention === "rejected" ? "badge-soft-danger" : "badge-soft-warning"}`}>
+        <AlertTriangle className="h-3 w-3" /> QuickBooks: {QB_ATTENTION_LABEL[attention]}
+      </Badge>
     ) : status === "failed" ? (
       <Badge className="badge-soft-danger gap-1"><AlertTriangle className="h-3 w-3" /> QuickBooks failed</Badge>
     ) : status === "skipped" ? (
@@ -69,22 +107,23 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
       <Badge variant="outline" className="gap-1 text-muted-foreground">Not in QuickBooks</Badge>
     );
 
-  const message = status === "failed" || status === "skipped" ? order.qbSyncError : null;
+  const message =
+    status === "failed" || status === "skipped"
+      ? order.qbSyncError ?? (attention === "not_sent" ? "QuickBooks wasn't connected when this was issued." : null)
+      : null;
 
   return (
     <div className="inline-flex flex-col items-start gap-1" onClick={(e) => e.stopPropagation()}>
       <div className="inline-flex items-center gap-2 flex-wrap">
-        {message && !detailed ? (
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild><span>{badge}</span></TooltipTrigger>
-              <TooltipContent className="max-w-xs">{message}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        ) : badge}
+        {badge}
         {detailed && retry}
+        {detailed && markEntered}
       </div>
-      {detailed && message && <p className="text-xs text-muted-foreground max-w-prose">{message}</p>}
+      {message && (
+        <p className={`text-xs text-muted-foreground ${detailed ? "max-w-prose" : "max-w-[220px] line-clamp-2 whitespace-normal"}`} title={message}>
+          {message}
+        </p>
+      )}
       {detailed && canPush && order.supplierId && (status === "failed" || status === "skipped") && /not linked to a QuickBooks vendor/i.test(message ?? "") && (
         <SupplierVendorPicker supplierId={order.supplierId} context="po" disabled={sync.isPending} onLinked={() => sync.mutate()} />
       )}

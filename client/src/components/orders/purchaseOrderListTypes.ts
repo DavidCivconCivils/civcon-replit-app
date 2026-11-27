@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { PurchaseOrder as BasePurchaseOrder, Requisition, Project, Supplier } from "@shared/schema";
 import { formatDate } from "@/lib/utils";
+import type { QbAttention } from "@shared/quickbooksFlag";
 import { calculateOrderPerformance } from "@/lib/orderPerformance";
 
 // Extended type to include server-added fields
 export type PurchaseOrderWithRelations = BasePurchaseOrder & {
   approvedByName?: string | null;
+  /** Set by the server when an issued PO still needs to get into QuickBooks */
+  qbAttention?: QbAttention | null;
   supplier?: Supplier | null;
   project?: Project | null;
   requisition?: Requisition | null;
@@ -28,6 +31,14 @@ export const performanceFor = (order: PurchaseOrderWithRelations) => {
 };
 export const requisitionLabel = (order: PurchaseOrderWithRelations) => order.requisition?.requisitionNumber || `#${order.requisitionId}`;
 export const issueDateLabel = (order: PurchaseOrderWithRelations) => (order.issueDate ? formatDate(order.issueDate) : "Not issued");
+
+/** Edge colour that marks a flagged PO: red for rejected, amber for the rest. */
+export const qbStripe = (order: PurchaseOrderWithRelations) => {
+  if (!order.qbAttention) return null;
+  return order.qbAttention === "rejected"
+    ? { row: "[&>td:first-child]:shadow-[inset_4px_0_0_hsl(var(--destructive))]", card: "border-l-destructive" }
+    : { row: "[&>td:first-child]:shadow-[inset_4px_0_0_hsl(var(--warning))]", card: "border-l-amber-500" };
+};
 
 export interface PurchaseOrderListProps {
   orders: PurchaseOrderWithRelations[];

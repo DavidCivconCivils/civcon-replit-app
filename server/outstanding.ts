@@ -6,6 +6,7 @@ import { db } from "./db";
 import { can } from "./permissions";
 import { getUserCompanySummaries } from "./companies";
 import { maybeCompanyId, runWithCompany } from "./companyContext";
+import { QB_FLAG_FROM } from "@shared/quickbooksFlag";
 import { STAGES, summarise, type OutstandingItem, type OutstandingSummary, type StageKey } from "@shared/outstanding";
 
 type Actor = { id: string; role?: string | null };
@@ -53,6 +54,24 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
       LEFT JOIN projects p ON p.id = r.project_id
       WHERE po.company_id IN (${ids}) AND lower(po.status) = 'pending'`);
   }
+  if (stages.includes("qb_sync")) {
+    // The SQL form of qbAttention() in shared/quickbooksFlag.ts.
+    parts.push(sql`
+      SELECT 'purchase_order' AS kind, po.id, po.company_id, po.po_number AS number, 'po_qb' AS status,
+             p.name AS project_name, r.requested_by_name, po.total_amount::text AS total_amount,
+             COALESCE(po.issued_at, po.created_at) AS since
+      FROM purchase_orders po
+      LEFT JOIN requisitions r ON r.id = po.requisition_id
+      LEFT JOIN projects p ON p.id = r.project_id
+      WHERE po.company_id IN (${ids})
+        AND po.status = 'issued'
+        AND po.qb_po_id IS NULL
+        AND po.qb_sync_status IN ('not_sent', 'failed', 'skipped')
+        AND COALESCE(po.issued_at, po.created_at) >= ${QB_FLAG_FROM}::timestamp
+        AND (EXISTS (SELECT 1 FROM quickbooks_tokens t WHERE t.company_id = po.company_id)
+          OR EXISTS (SELECT 1 FROM purchase_orders s WHERE s.company_id = po.company_id AND s.qb_po_id IS NOT NULL))`);
+  }
+  if (!parts.length) return [];
   const query = sql`${sql.join(parts, sql` UNION ALL `)} ORDER BY since ASC NULLS LAST LIMIT ${limit}`;
   const result = await db.execute(query);
   const stageOf: Record<string, StageKey> = {
@@ -60,6 +79,7 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
     contracts_approved: "fc",
     financial_controller_approved: "raise_po",
     po_pending: "issue_po",
+    po_qb: "qb_sync",
   };
   return (result.rows as any[]).map((row) => ({
     kind: row.kind,

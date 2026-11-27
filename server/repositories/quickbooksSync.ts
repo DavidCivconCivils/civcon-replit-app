@@ -1,6 +1,6 @@
 // Data access for the QuickBooks PO push: what to send, where to record the outcome,
 // the Financial Controller's line coding, and the supplier/project links.
-import { suppliers, projects, requisitions, requisitionItems, purchaseOrders } from "@shared/schema";
+import { suppliers, projects, requisitions, requisitionItems, purchaseOrders, quickbooksTokens } from "@shared/schema";
 import type { PurchaseOrder, RequisitionItem, Supplier, Project } from "@shared/schema";
 import { txDb as db } from "../dbTransaction";
 import { eq, and, desc, inArray, isNotNull, ne, or } from "drizzle-orm";
@@ -52,7 +52,18 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
   };
 }
 
-export type QbSyncStatus = "not_sent" | "sent" | "failed" | "skipped";
+// manual = someone entered it in QuickBooks themselves
+export type QbSyncStatus = "not_sent" | "sent" | "failed" | "skipped" | "manual";
+
+/** True once this company has a QuickBooks connection, or has ever sent a PO to one. */
+export async function companyUsesQuickBooks(): Promise<boolean> {
+  const [token] = await db.select({ id: quickbooksTokens.id }).from(quickbooksTokens)
+    .where(eq(quickbooksTokens.companyId, cid())).limit(1);
+  if (token) return true;
+  const [sent] = await db.select({ id: purchaseOrders.id }).from(purchaseOrders)
+    .where(and(eq(purchaseOrders.companyId, cid()), isNotNull(purchaseOrders.qbPoId))).limit(1);
+  return !!sent;
+}
 
 export async function markPoQuickBooksSync(
   poId: number,

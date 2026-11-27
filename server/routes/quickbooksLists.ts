@@ -7,8 +7,9 @@ import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError, fetchQuickBooksCustomers } from "../quickbooks";
 import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache, createQuickBooksVendor } from "../quickbooksLists";
 import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
-import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
-import { listSuppliersForMatching, getSupplierForQb, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer } from "../repositories/quickbooksSync";
+import { syncPurchaseOrderToQuickBooks, refreshAfterQuickBooksChange } from "../quickbooksPurchaseOrders";
+import { QB_BULK_LIMIT } from "@shared/quickbooksFlag";
+import { listSuppliersForMatching, getSupplierForQb, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer, getPoSyncContext, markPoQuickBooksSync } from "../repositories/quickbooksSync";
 
 // Same error shape as the customers endpoint: 409 when not connected, 502 when QuickBooks failed.
 function sendQuickBooksError(res: Response, error: unknown, what: string) {
@@ -20,6 +21,8 @@ function sendQuickBooksError(res: Response, error: unknown, what: string) {
   console.error(`Error fetching QuickBooks ${what}:`, detail);
   return res.status(502).json({ message: `Failed to fetch ${what} from QuickBooks` });
 }
+
+const bulkSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(QB_BULK_LIMIT) });
 
 const linkSchema = z.object({ vendorId: z.string().min(1).max(50).nullable() });
 
@@ -147,6 +150,38 @@ export function registerQuickBooksListRoutes(app: Express) {
       res.json({ message: "Project link saved" });
     } catch (error) {
       sendQuickBooksError(res, error, "projects");
+    }
+  });
+
+  // Send several flagged POs from the attention banner, one at a time.
+  app.post("/api/purchase-orders/quickbooks-sync-bulk", isAuthenticated, requirePermission("quickbooks.push"), async (req, res) => {
+    const parsed = bulkSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: `Choose between 1 and ${QB_BULK_LIMIT} purchase orders` });
+    const totals = { sent: 0, failed: 0, skipped: 0 };
+    for (const poId of parsed.data.ids) {
+      const { status } = await syncPurchaseOrderToQuickBooks(poId);
+      if (status === "sent" || status === "failed") totals[status] += 1;
+      else totals.skipped += 1;
+    }
+    res.json(totals);
+  });
+
+  // Finance keyed this PO into QuickBooks themselves: clear its flag.
+  app.post("/api/purchase-orders/:id/quickbooks-manual", isAuthenticated, requirePermission("quickbooks.push"), async (req, res) => {
+    const poId = Number(req.params.id);
+    if (!Number.isInteger(poId) || poId <= 0) return res.status(400).json({ message: "Invalid purchase order" });
+    try {
+      const ctx = await getPoSyncContext(poId);
+      if (!ctx) return res.status(404).json({ message: "Purchase order not found" });
+      if (ctx.po.status !== "issued" || ctx.po.qbPoId) {
+        return res.status(409).json({ message: "Only an issued purchase order that isn't in QuickBooks can be marked" });
+      }
+      await markPoQuickBooksSync(poId, { status: "manual" });
+      refreshAfterQuickBooksChange();
+      res.json({ message: "Marked as entered in QuickBooks" });
+    } catch (error) {
+      console.error("Error marking purchase order as entered in QuickBooks:", error);
+      res.status(500).json({ message: "Failed to mark the purchase order" });
     }
   });
 

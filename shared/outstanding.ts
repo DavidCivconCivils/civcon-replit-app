@@ -2,7 +2,7 @@
 // long counts as "waiting too long". Shared by the server (counts, emails, reminders) and
 // the client (switcher badges, dashboard panel, sidebar, My work).
 
-export type StageKey = "contracts" | "fc" | "raise_po" | "issue_po";
+export type StageKey = "contracts" | "fc" | "raise_po" | "issue_po" | "qb_sync";
 
 export type StageDef = {
   key: StageKey;
@@ -19,6 +19,7 @@ export const STAGES: StageDef[] = [
   { key: "fc", label: "Awaiting financial controller approval", short: "FC approval", permission: "requisitions.approve_financial", href: "/awaiting-fc" },
   { key: "raise_po", label: "Approved, waiting for a PO", short: "Raise PO", permission: "requisitions.raise_po", href: "/orders?tab=ready-for-po" },
   { key: "issue_po", label: "Pending PO, waiting to be issued", short: "Issue PO", permission: "purchase_orders.issue", href: "/orders?tab=pending-po" },
+  { key: "qb_sync", label: "Issued, not in QuickBooks", short: "QuickBooks", permission: "quickbooks.push", href: "/orders?qb=attention" },
 ];
 
 export const STAGE_BY_KEY = new Map(STAGES.map((s) => [s.key, s]));

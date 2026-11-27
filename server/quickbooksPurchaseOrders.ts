@@ -3,6 +3,8 @@
 // can see it and retry.
 import { createHash } from "crypto";
 import { storage } from "./storage";
+import { invalidateCache } from "./middleware/caching";
+import { invalidateOutstanding } from "./outstanding";
 import { qbRequest, runQuery, qbString, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField } from "./quickbooksPoBuilder";
 import { pickAdoptablePo } from "./quickbooksCoding";
@@ -12,6 +14,13 @@ export interface QbSyncResult {
   status: QbSyncStatus;
   qbPoId?: string;
   error?: string;
+}
+
+/** Drops cached PO lists and counts so flags update at once, including after background sends. */
+export function refreshAfterQuickBooksChange(): void {
+  invalidateCache("/api/purchase-orders");
+  invalidateOutstanding();
+  (global as any).broadcast?.({ type: "purchase_order_updated" });
 }
 
 // Stops a double-click (or the create and issue hooks) sending the same PO twice at once.
@@ -30,6 +39,8 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
     const ctx = await getPoSyncContext(poId);
     if (!ctx) return { status: "failed", error: "Purchase order not found" };
     if (ctx.po.qbPoId) return { status: "sent", qbPoId: ctx.po.qbPoId };
+    // Someone already entered it in QuickBooks; sending it too would duplicate it.
+    if (ctx.po.qbSyncStatus === "manual") return { status: "manual" };
     // Only issued POs go to QuickBooks: not pending ones, and not cancelled ones.
     if (ctx.po.status !== "issued") {
       return { status: "failed", error: `Only issued purchase orders can be sent to QuickBooks (this one is ${ctx.po.status}).` };
@@ -112,5 +123,6 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
     return { status: "failed", error: text };
   } finally {
     inFlight.delete(poId);
+    refreshAfterQuickBooksChange();
   }
 }

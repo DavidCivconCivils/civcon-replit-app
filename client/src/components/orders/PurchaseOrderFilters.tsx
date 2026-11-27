@@ -8,6 +8,7 @@ export interface PurchaseOrderFilterValues {
   project: string;
   approvedBy: string;
   worksType: string;
+  quickbooks: string;
 }
 
 export const EMPTY_PO_FILTERS: PurchaseOrderFilterValues = {
@@ -16,6 +17,7 @@ export const EMPTY_PO_FILTERS: PurchaseOrderFilterValues = {
   project: "all",
   approvedBy: "all",
   worksType: "all",
+  quickbooks: "all",
 };
 
 interface PurchaseOrderFiltersProps {
@@ -59,7 +61,7 @@ export default function PurchaseOrderFilters({ values, onChange, onClear, suppli
   const set = (key: keyof PurchaseOrderFilterValues) => (value: string) => onChange({ ...values, [key]: value });
   return (
     <div className="border-t pt-4 mt-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <FilterSelect id="po-filter-status" label="Status" value={values.status} onValueChange={set("status")}>
           <SelectItem value="all">All Statuses</SelectItem>
           <SelectItem value="pending">Pending</SelectItem>
@@ -98,6 +100,12 @@ export default function PurchaseOrderFilters({ values, onChange, onClear, suppli
           <SelectItem value="all">All Works Types</SelectItem>
           <SelectItem value="normal_works">Normal Works</SelectItem>
           <SelectItem value="ce">CE</SelectItem>
+        </FilterSelect>
+
+        <FilterSelect id="po-filter-quickbooks" label="QuickBooks" value={values.quickbooks} onValueChange={set("quickbooks")}>
+          <SelectItem value="all">Any</SelectItem>
+          <SelectItem value="attention">Needs attention</SelectItem>
+          <SelectItem value="in">In QuickBooks</SelectItem>
         </FilterSelect>
 
         <div className="flex items-end">
