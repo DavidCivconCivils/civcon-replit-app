@@ -15,6 +15,8 @@ import type { Supplier } from "@shared/schema";
 
 interface Props {
   supplierId: number | null | undefined;
+  /** QuickBooks supplier already chosen for this order only, while editing it */
+  orderVendorId?: string | null;
   disabled?: boolean;
   /** Called after the supplier has been linked (or created) in QuickBooks */
   onLinked?: () => void;
@@ -22,7 +24,7 @@ interface Props {
   context?: "approval" | "po";
 }
 
-export default function SupplierVendorPicker({ supplierId, disabled, onLinked, context = "approval" }: Props) {
+export default function SupplierVendorPicker({ supplierId, orderVendorId, disabled, onLinked, context = "approval" }: Props) {
   const { toast } = useToast();
   const [justLinked, setJustLinked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,11 +39,19 @@ export default function SupplierVendorPicker({ supplierId, disabled, onLinked, c
   const vendorsQ = useQuery<{ id: string; name: string }[]>({
     queryKey: ["/api/quickbooks/vendors"],
     queryFn: () => qbApi("GET", "/api/quickbooks/vendors"),
-    enabled: connected && unlinked,
+    enabled: connected && unlinked && !orderVendorId,
     retry: false,
   });
 
   if (!connected || !supplier) return null;
+
+  if (unlinked && orderVendorId) {
+    return (
+      <p className="flex items-center gap-1 text-xs text-green-700" data-testid="qb-supplier-this-order">
+        <CheckCircle2 className="h-3 w-3" /> A QuickBooks supplier is chosen for this order only.
+      </p>
+    );
+  }
 
   if (!unlinked) {
     return (

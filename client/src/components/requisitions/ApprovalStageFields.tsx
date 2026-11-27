@@ -94,7 +94,7 @@ export default function ApprovalStageFields({
           </div>
           <div className="grid content-start gap-3">
             <ProjectCustomerPicker projectId={requisition?.projectId} disabled={disabled} />
-            <SupplierVendorPicker supplierId={requisition?.supplierId} disabled={disabled} />
+            <SupplierVendorPicker supplierId={requisition?.supplierId} orderVendorId={requisition?.qbVendorId} disabled={disabled} />
           </div>
         </div>
       )}

@@ -5,15 +5,24 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Plus, Trash2 } from "lucide-react";
 import type { PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
+import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
+import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
+import type { LineCoding } from "@/lib/qbLineCoding";
 
 interface PurchaseOrderEditItemsProps {
   form: UseFormReturn<PurchaseOrderEditFormValues>;
   fields: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["fields"];
   append: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["append"];
   remove: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["remove"];
+  qb: QbOrderCoding;
 }
 
-export function PurchaseOrderEditItems({ form, fields, append, remove }: PurchaseOrderEditItemsProps) {
+export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: PurchaseOrderEditItemsProps) {
+  const setCoding = (index: number, patch: LineCoding) => {
+    (Object.keys(patch) as (keyof LineCoding)[]).forEach((key) =>
+      form.setValue(`items.${index}.${key}`, patch[key], { shouldDirty: true }));
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -117,6 +126,17 @@ export function PurchaseOrderEditItems({ form, fields, append, remove }: Purchas
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
+                {qb.enabled && (
+                  <div className="col-span-full">
+                    <QbLineCodingFields
+                      lineKey={field.id}
+                      lineNumber={index + 1}
+                      value={form.watch(`items.${index}`) ?? {}}
+                      qb={qb}
+                      onChange={(patch) => setCoding(index, patch)}
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>

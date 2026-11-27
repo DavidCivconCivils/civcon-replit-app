@@ -138,6 +138,8 @@ export async function ensureCatchUpSchema(): Promise<void> {
     sql`ALTER TABLE "requisition_items" ADD COLUMN IF NOT EXISTS "qb_class_id" varchar(50)`,
     sql`ALTER TABLE "requisition_items" ADD COLUMN IF NOT EXISTS "qb_tax_code_id" varchar(50)`,
     sql`ALTER TABLE "requisition_items" ADD COLUMN IF NOT EXISTS "qb_item_id" varchar(50)`,
+    // QuickBooks vendor chosen for one order only (migration 0016).
+    sql`ALTER TABLE "requisitions" ADD COLUMN IF NOT EXISTS "qb_vendor_id" varchar(50)`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_po_id" varchar(50)`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_sync_status" varchar(20) DEFAULT 'not_sent' NOT NULL`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_sync_error" text`,

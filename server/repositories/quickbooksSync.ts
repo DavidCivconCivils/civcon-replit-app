@@ -6,6 +6,7 @@ import { txDb as db } from "../dbTransaction";
 import { eq, and, desc, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { currentCompanyId as cid } from "../companyContext";
 import { deliveryDisplay } from "@shared/delivery";
+import { effectiveQbVendorId, type QbVendorChoice } from "../quickbooksCoding";
 
 export interface PoSyncContext {
   po: PurchaseOrder;
@@ -44,7 +45,7 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
   return {
     po: row.po,
     items,
-    supplier: supplier ?? null,
+    supplier: supplier ? { ...supplier, qbVendorId: effectiveQbVendorId(row.requisition.qbVendorId, supplier.qbVendorId) } : null,
     project: project ?? null,
     deliveryAddress: deliveryDisplay(row.requisition.deliveryMethod).hasAddress ? row.requisition.deliveryAddress ?? null : null,
     requisitionNumber: row.requisition.requisitionNumber,
@@ -156,6 +157,16 @@ export async function setSupplierQbVendor(supplierId: number, vendorId: string |
     .update(suppliers)
     .set({ qbVendorId: vendorId })
     .where(and(eq(suppliers.id, supplierId), eq(suppliers.companyId, cid())));
+}
+
+// Applies the QuickBooks supplier chosen while editing a requisition or PO.
+export async function applyQbVendorChoice(requisitionId: number, supplierId: number | null, choice: QbVendorChoice): Promise<void> {
+  if (choice === undefined || !supplierId) return;
+  if (choice?.linkSupplier) await setSupplierQbVendor(supplierId, choice.vendorId);
+  await db
+    .update(requisitions)
+    .set({ qbVendorId: choice && !choice.linkSupplier ? choice.vendorId : null })
+    .where(and(eq(requisitions.id, requisitionId), eq(requisitions.companyId, cid())));
 }
 
 export async function getProjectForQb(projectId: number) {

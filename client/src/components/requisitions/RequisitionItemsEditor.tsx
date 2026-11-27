@@ -2,10 +2,11 @@ import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Trash2 } from "lucide-react";
+import type { LineCoding } from "@/lib/qbLineCoding";
 
 // Numbers are kept as the raw input text while editing so clearing a field
 // doesn't snap it to 0.
-export interface ItemData {
+export interface ItemData extends LineCoding {
   id?: number;
   tempId?: number;
   description: string;

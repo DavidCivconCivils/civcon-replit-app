@@ -34,6 +34,7 @@ export const requisitions = pgTable("requisitions", {
   financialControllerNote: text("financial_controller_note"), // Allocation note for the finance team
   rejectionReason: text("rejection_reason"),
   worksType: varchar("works_type", { length: 20 }), // 'normal_works' | 'ce' — internal classification only, never shown on PDFs
+  qbVendorId: varchar("qb_vendor_id", { length: 50 }), // QuickBooks vendor chosen for this order only; wins over the supplier's link
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -152,6 +153,7 @@ const requisitionServerFields = {
   requestedById: true,
   requestedByName: true,
   totalAmount: true,
+  qbVendorId: true, // set only through the qbVendor choice on the edit routes
 } as const;
 
 // What a client may send when creating or editing a requisition.

@@ -99,6 +99,32 @@ export function carryOverCoding<N extends CodableItem>(previous: CodableItem[], 
   return result;
 }
 
+// The edit screens send all four coding fields on every line. That is the whole truth,
+// so coding cleared there stays cleared. Any other save keeps the coding the lines had.
+export function codingForReplacement<N extends CodableItem>(previous: CodableItem[], next: N[]): N[] {
+  const complete = next.every((i) =>
+    [i.qbItemId, i.qbAccountId, i.qbClassId, i.qbTaxCodeId].every((v) => v !== undefined));
+  return complete ? next : carryOverCoding(previous, next);
+}
+
+/** Removes coding keys, so a user without QuickBooks rights can't set them and existing coding is carried over. */
+export function withoutCoding<N extends ItemCodingFields>(item: N): N {
+  const { qbItemId, qbAccountId, qbClassId, qbTaxCodeId, ...rest } = item;
+  return rest as N;
+}
+
+// The vendor picked on an edit screen. linkSupplier saves it on the supplier for every
+// future order; otherwise it is used for this order only. null removes a one-off choice.
+export const qbVendorChoiceSchema = z.object({
+  vendorId: z.string().trim().min(1).max(50),
+  linkSupplier: z.boolean(),
+}).nullable().optional();
+export type QbVendorChoice = z.infer<typeof qbVendorChoiceSchema>;
+
+/** The QuickBooks vendor an order is sent to: its own one-off choice, else the supplier's link. */
+export const effectiveQbVendorId = (orderVendorId: string | null | undefined, supplierVendorId: string | null | undefined) =>
+  orderVendorId || supplierVendorId || null;
+
 // Of the QuickBooks POs found under a PO number, the one that is really this PO: same
 // number AND same vendor. The number alone isn't enough (QuickBooks shortens long numbers,
 // and another supplier's PO may share one).

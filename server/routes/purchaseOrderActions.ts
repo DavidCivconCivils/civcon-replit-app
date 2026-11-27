@@ -11,8 +11,13 @@ import { invalidateCache } from "../middleware/caching";
 import { ukDateString, getClientIp } from "./shared";
 import { sendNewPurchaseOrderEmails } from "./purchaseOrderNewEmails";
 import { can } from "../permissions";
+import { qbVendorChoiceSchema, withoutCoding } from "../quickbooksCoding";
+import { applyQbVendorChoice } from "../repositories/quickbooksSync";
+import { canCodeForQuickBooks } from "../quickbooksEditAccess";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
 import { suggestNextPoNumber, poNumberUsedInQuickBooks } from "../quickbooksPoNumber";
+
+const qbCodeId = z.string().trim().min(1).max(50).nullable().optional();
 
 export function registerPurchaseOrderActionsRoutes(app: Express) {
   // The next PO number in this company's sequence, from QuickBooks and the portal.
@@ -279,7 +284,12 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           quantity: z.coerce.number().positive(),
           unit: z.string().trim().min(1),
           unitPrice: z.coerce.number().min(0),
+          qbItemId: qbCodeId,
+          qbAccountId: qbCodeId,
+          qbClassId: qbCodeId,
+          qbTaxCodeId: qbCodeId,
         })).min(1).optional(),
+        qbVendor: qbVendorChoiceSchema,
       });
 
       const validatedData = updateSchema.parse(req.body);
@@ -296,13 +306,11 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
         return res.status(400).json({ message: "Issue a pending purchase order with the Issue PO action." });
       }
 
-      const items = validatedData.items?.map(item => ({
-        description: item.description,
-        quantity: item.quantity,
-        unit: item.unit,
-        unitPrice: item.unitPrice,
-        totalPrice: Math.round(item.quantity * item.unitPrice * 100) / 100,
-      }));
+      const canCode = await canCodeForQuickBooks(req.user);
+      const items = validatedData.items?.map(item => {
+        const line = { ...item, totalPrice: Math.round(item.quantity * item.unitPrice * 100) / 100 };
+        return canCode ? line : withoutCoding(line);
+      });
       const totalAmount = items ? sumItemTotals(items) : undefined;
 
       const updatedOrder = await inTransaction(async () => {
@@ -318,6 +326,10 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           await storage.updateRequisition(purchaseOrder.requisitionId, requisitionUpdate);
         }
         if (items) await storage.replaceRequisitionItems(purchaseOrder.requisitionId, items);
+        if (canCode && validatedData.qbVendor !== undefined) {
+          const requisition = await storage.getRequisition(purchaseOrder.requisitionId);
+          await applyQbVendorChoice(purchaseOrder.requisitionId, requisition?.supplierId ?? null, validatedData.qbVendor);
+        }
 
         // Only applies if nobody changed the PO's status in the meantime.
         const updated = await storage.transitionPurchaseOrderStatus(id, purchaseOrder.status, {
@@ -352,6 +364,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/purchase-orders');
       invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
+      if (validatedData.qbVendor?.linkSupplier) invalidateCache('/api/suppliers');
       res.json(updatedOrder);
     } catch (error) {
       if (error instanceof ZodError) {

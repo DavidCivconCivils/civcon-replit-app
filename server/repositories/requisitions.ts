@@ -7,7 +7,7 @@ import ErrorLogger from "../errorLogger";
 import { currentCompanyId as cid, withoutCompany } from "../companyContext";
 import { companyRequisitionIds, NotInCompanyError, likePattern, numberPrefix } from "./common";
 import { ProjectStorage } from "./projects";
-import { carryOverCoding } from "../quickbooksCoding";
+import { codingForReplacement } from "../quickbooksCoding";
 import { itemsFingerprint } from "@shared/requisitionFingerprint";
 
 export class RequisitionStorage extends ProjectStorage {
@@ -258,7 +258,12 @@ export class RequisitionStorage extends ProjectStorage {
     await this.assertRequisitionReferences(requisitionData, current);
     const [updatedRequisition] = await db
       .update(requisitions)
-      .set({ ...withoutCompany(requisitionData), updatedAt: new Date() })
+      .set({
+        ...withoutCompany(requisitionData),
+        // A one-off QuickBooks vendor was chosen for the old supplier.
+        ...(requisitionData.supplierId !== undefined && requisitionData.supplierId !== current.supplierId && { qbVendorId: null }),
+        updatedAt: new Date(),
+      })
       .where(and(eq(requisitions.id, id), eq(requisitions.companyId, cid())))
       .returning();
     return updatedRequisition;
@@ -284,7 +289,7 @@ export class RequisitionStorage extends ProjectStorage {
     await inTransaction(async () => {
       // Items are deleted and re-inserted (new ids), so the Financial Controller's QuickBooks
       // coding is carried over to the matching new lines.
-      const carried = carryOverCoding(await this.getRequisitionItems(requisitionId), items);
+      const carried = codingForReplacement(await this.getRequisitionItems(requisitionId), items);
 
       await this.deleteRequisitionItems(requisitionId);
       if (carried.length > 0) await this.createRequisitionItems(requisitionId, carried);

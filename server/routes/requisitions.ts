@@ -14,6 +14,9 @@ import { deliveryDisplay } from "@shared/delivery";
 import { companyName, companyProcurementEmail, formatDate, loadDeliveryAddressRecord } from "./shared";
 import { can, requirePermission, requireAnyPermission, canViewRequisition } from "../permissions";
 import { hasFullAccess } from "@shared/permissions";
+import { qbVendorChoiceSchema, withoutCoding } from "../quickbooksCoding";
+import { applyQbVendorChoice } from "../repositories/quickbooksSync";
+import { canCodeForQuickBooks } from "../quickbooksEditAccess";
 
 export function registerRequisitionsRoutes(app: Express) {
   // Requisition routes
@@ -311,7 +314,10 @@ export function registerRequisitionsRoutes(app: Express) {
       }
 
       // Workflow fields (status, approvals, requester) can't be edited here.
-      const { items, ...requisitionData } = requisitionRequestSchema.parse(req.body);
+      const { items: submittedItems, ...requisitionData } = requisitionRequestSchema.parse(req.body);
+      const qbVendor = qbVendorChoiceSchema.parse(req.body.qbVendor);
+      const canCode = await canCodeForQuickBooks(req.user);
+      const items = canCode ? submittedItems : submittedItems.map(withoutCoding);
 
       const existingRequisition = await storage.getRequisition(id);
       if (!existingRequisition) {
@@ -328,6 +334,7 @@ export function registerRequisitionsRoutes(app: Express) {
       const updatedRequisition = await inTransaction(async () => {
         const updated = await storage.updateRequisition(id, { ...requisitionData, totalAmount });
         await storage.replaceRequisitionItems(id, items);
+        if (canCode && updated) await applyQbVendorChoice(id, updated.supplierId, qbVendor);
         // Keep a pending PO's amount in step with the requisition it was raised from.
         if (existingPo && existingPo.status === 'pending') {
           await storage.updatePurchaseOrder(existingPo.id, { totalAmount });
@@ -342,6 +349,7 @@ export function registerRequisitionsRoutes(app: Express) {
       invalidateCache('/api/requisitions');
       invalidateCache('/api/purchase-orders');
       invalidateCache('/api/dashboard');
+      if (qbVendor?.linkSupplier) invalidateCache('/api/suppliers');
       res.json(updatedRequisition);
     } catch (error) {
       if (error instanceof ZodError) {

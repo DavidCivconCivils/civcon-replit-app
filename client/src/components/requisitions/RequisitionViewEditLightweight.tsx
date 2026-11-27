@@ -18,6 +18,11 @@ import { deliveryDisplay } from "@shared/delivery";
 import { buildProjectAddress } from "./requisitionFormSchema";
 import { ProjectAddressPicker } from "./ProjectAddressPicker";
 import { DeliverySummary } from "./DeliverySummary";
+import { RequisitionQbItemCards, requisitionLineKey } from "./RequisitionQbItemCards";
+import QbEditLayout from "@/components/quickbooks/QbEditLayout";
+import QbOrderLinks from "@/components/quickbooks/QbOrderLinks";
+import { useQbOrderCoding } from "@/hooks/useQbOrderCoding";
+import { attentionItems, codingPayload, initialSupplierChoice, supplierChoicePayload, type LineCoding, type SupplierChoice } from "@/lib/qbLineCoding";
 
 interface RequisitionViewEditLightweightProps {
   requisitionId: number;
@@ -57,6 +62,7 @@ export default function RequisitionViewEditLightweight({
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [locationId, setLocationId] = useState<number | null>(null);
   const [worksType, setWorksType] = useState<string | null>(null);
+  const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>(initialSupplierChoice(null));
   const { toast } = useToast();
 
   const { data: requisition, isLoading } = useQuery({
@@ -120,8 +126,13 @@ export default function RequisitionViewEditLightweight({
       description: item.description,
       quantity: String(item.quantity),
       unit: item.unit,
-      unitPrice: String(item.unitPrice)
+      unitPrice: String(item.unitPrice),
+      qbItemId: item.qbItemId,
+      qbAccountId: item.qbAccountId,
+      qbClassId: item.qbClassId,
+      qbTaxCodeId: item.qbTaxCodeId,
     })));
+    setSupplierChoice(initialSupplierChoice(requisition.qbVendorId));
     setIsEditing(true);
   };
 
@@ -136,6 +147,19 @@ export default function RequisitionViewEditLightweight({
     const project = projects.find(p => p.id === id);
     setDeliveryAddress(project ? buildProjectAddress(project) : "");
   };
+
+  const qb = useQbOrderCoding({ supplierId, projectId, active: isEditing && !!supplierId });
+  // A one-off QuickBooks supplier belongs to the supplier it was chosen for
+  const savedQbVendorId: string | null = supplierId === requisition?.supplierId ? requisition?.qbVendorId ?? null : null;
+
+  const changeSupplier = (id: number) => {
+    setSupplierId(id);
+    setSupplierChoice(initialSupplierChoice(id === requisition?.supplierId ? requisition?.qbVendorId : null));
+  };
+
+  const patchItem = useCallback((index: number, patch: LineCoding) => {
+    setItems(prev => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  }, []);
 
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
     setItems(prev => {
@@ -199,17 +223,24 @@ export default function RequisitionViewEditLightweight({
         deliveryMethod: requisition?.deliveryMethod || "delivered",
         totalAmount: total.toFixed(2),
         worksType,
-        items: items.map(({ tempId, ...item }) => ({
+        // Without QuickBooks on screen no coding is sent, so the saved coding is kept
+        items: items.map(({ tempId, qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId, ...item }) => ({
           ...item,
           quantity: toNumber(item.quantity),
           unitPrice: toNumber(item.unitPrice).toString(),
           totalPrice: (toNumber(item.quantity) * toNumber(item.unitPrice)).toFixed(2),
+          ...(qb.enabled && codingPayload({ qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId })),
         })),
+        ...(qb.enabled && qb.supplier && {
+          qbVendor: supplierChoicePayload(supplierChoice, savedQbVendorId, !!qb.supplier.qbVendorId),
+        }),
       });
     },
     onSuccess: () => {
       toast({ title: "Success", description: "Requisition updated successfully" });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/requisitions/${requisitionId}/items`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/suppliers'] });
       setIsEditing(false);
     },
     onError: (error: Error) => {
@@ -228,6 +259,15 @@ export default function RequisitionViewEditLightweight({
   if (!requisition) {
     return <div className="text-center p-8 text-muted-foreground">Requisition not found.</div>;
   }
+
+  const toFix = qb.enabled
+    ? attentionItems({
+        supplierNeedsVendor: !!qb.supplier && !qb.supplier.qbVendorId && !supplierChoice.vendorId,
+        projectNeedsLink: qb.projectNeedsLink,
+        hasClasses: qb.options.classes.length > 0,
+        lines: items.map((item, i) => ({ ...item, key: requisitionLineKey(item, i) })),
+      })
+    : null;
 
   return (
     <div className="print-container">
@@ -266,6 +306,7 @@ export default function RequisitionViewEditLightweight({
         </div>
       </div>
 
+      <QbEditLayout items={toFix} loading={qb.loading} listsFailed={qb.failed}>
       {/* Project & Date Info Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
         <div>
@@ -330,7 +371,7 @@ export default function RequisitionViewEditLightweight({
           isLoadingSuppliers ? (
             <LoadingSelectTrigger />
           ) : (
-            <Select onValueChange={(value) => setSupplierId(parseInt(value))} value={supplierId?.toString()}>
+            <Select onValueChange={(value) => changeSupplier(parseInt(value))} value={supplierId?.toString()}>
               <SelectTrigger className="h-9">
                 <SelectValue placeholder="Select supplier" />
               </SelectTrigger>
@@ -365,16 +406,32 @@ export default function RequisitionViewEditLightweight({
         )}
       </div>
 
-      <RequisitionItemsEditor
-        isEditing={isEditing}
-        items={items}
-        rawItems={rawItems}
-        total={total}
-        savedTotalAmount={requisition.totalAmount}
-        addItem={addItem}
-        updateItem={updateItem}
-        deleteItem={deleteItem}
-      />
+      {qb.enabled && (
+        <QbOrderLinks qb={qb} projectId={projectId} choice={supplierChoice} onChoice={setSupplierChoice} orderWord="requisition" />
+      )}
+
+      {qb.enabled ? (
+        <RequisitionQbItemCards
+          items={items}
+          total={total}
+          qb={qb}
+          addItem={addItem}
+          updateItem={updateItem}
+          patchItem={patchItem}
+          deleteItem={deleteItem}
+        />
+      ) : (
+        <RequisitionItemsEditor
+          isEditing={isEditing}
+          items={items}
+          rawItems={rawItems}
+          total={total}
+          savedTotalAmount={requisition.totalAmount}
+          addItem={addItem}
+          updateItem={updateItem}
+          deleteItem={deleteItem}
+        />
+      )}
 
       {/* Delivery Info */}
       {isEditing ? (
@@ -428,6 +485,7 @@ export default function RequisitionViewEditLightweight({
         </p>
         <p className="text-xs text-muted-foreground">{formatDate(requisition.requestDate)}</p>
       </div>
+      </QbEditLayout>
     </div>
   );
 }

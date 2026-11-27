@@ -22,6 +22,10 @@ import { purchaseOrderEditSchema, type PurchaseOrderEditFormValues } from "./pur
 import { PurchaseOrderEditItems } from "./PurchaseOrderEditItems";
 import { deliveryDisplay } from "@shared/delivery";
 import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
+import QbEditLayout from "@/components/quickbooks/QbEditLayout";
+import QbOrderLinks from "@/components/quickbooks/QbOrderLinks";
+import { useQbOrderCoding } from "@/hooks/useQbOrderCoding";
+import { attentionItems, codingPayload, initialSupplierChoice, supplierChoicePayload, type SupplierChoice } from "@/lib/qbLineCoding";
 
 interface PurchaseOrderEditProps {
   purchaseOrderId: number;
@@ -32,6 +36,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const { toast } = useToast();
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
   const [projectSearchTerm, setProjectSearchTerm] = useState("");
+  const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>(initialSupplierChoice(null));
 
   // Fetch purchase order details
   const { data: orderData, isLoading } = useQuery({
@@ -67,11 +72,19 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     name: "items"
   });
 
+  const qb = useQbOrderCoding({
+    supplierId: orderData?.requisition?.supplierId,
+    projectId: form.watch("projectId"),
+    // Subcontractor orders aren't sent to QuickBooks, and cancelled POs can't be edited
+    active: !!orderData?.requisition?.supplierId && orderData?.status !== "cancelled",
+  });
+
   // Populate the form once per order so background refetches don't overwrite edits
   const initialisedForId = useRef<number | null>(null);
   useEffect(() => {
     if (orderData && initialisedForId.current !== purchaseOrderId) {
       initialisedForId.current = purchaseOrderId;
+      setSupplierChoice(initialSupplierChoice(orderData.requisition?.qbVendorId));
       // Get items from the purchase order response
       const items = orderData.items || [];
       
@@ -89,6 +102,10 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           quantity: parseFloat(item.quantity?.toString() || "0"),
           unit: item.unit || "",
           unitPrice: parseFloat(item.unitPrice?.toString() || "0"),
+          qbItemId: item.qbItemId ?? null,
+          qbAccountId: item.qbAccountId ?? null,
+          qbClassId: item.qbClassId ?? null,
+          qbTaxCodeId: item.qbTaxCodeId ?? null,
         })),
       });
     }
@@ -108,11 +125,16 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         ...(data.issueDate ? { issueDate: data.issueDate } : {}),
         status: data.status,
         totalAmount: totalAmount.toFixed(2),
-        items: data.items.map(item => ({
+        // Without QuickBooks on screen no coding is sent, so the saved coding is kept
+        items: data.items.map(({ qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId, ...item }) => ({
           ...item,
           unitPrice: item.unitPrice.toString(),
           totalPrice: (item.quantity * item.unitPrice).toFixed(2),
+          ...(qb.enabled && codingPayload({ qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId })),
         })),
+        ...(qb.enabled && qb.supplier && {
+          qbVendor: supplierChoicePayload(supplierChoice, orderData?.requisition?.qbVendorId, !!qb.supplier.qbVendorId),
+        }),
       };
       
       return apiRequest('PUT', `/api/purchase-orders/${purchaseOrderId}`, updateData);
@@ -124,6 +146,9 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders', purchaseOrderId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/requisitions/${orderData?.requisition?.id}/items`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/suppliers'] });
       onClose();
     },
     onError: (error: Error) => {
@@ -160,6 +185,15 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const requisition = orderData?.requisition;
   // Issuing goes through POST /issue, so 'issued' is only selectable when already issued.
   const isAlreadyIssued = orderData?.status === "issued";
+  const watchedItems = form.watch("items") ?? [];
+  const toFix = qb.enabled
+    ? attentionItems({
+        supplierNeedsVendor: !!qb.supplier && !qb.supplier.qbVendorId && !supplierChoice.vendorId,
+        projectNeedsLink: qb.projectNeedsLink,
+        hasClasses: qb.options.classes.length > 0,
+        lines: fields.map((field, i) => ({ ...watchedItems[i], key: field.id })),
+      })
+    : null;
 
   return (
     <Form {...form}>
@@ -179,7 +213,11 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
 
         <Separator />
 
+        <QbEditLayout items={toFix} loading={qb.loading} listsFailed={qb.failed} alreadyInQuickBooks={!!orderData.qbPoId}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {qb.enabled && (
+            <QbOrderLinks qb={qb} projectId={form.watch("projectId")} choice={supplierChoice} onChoice={setSupplierChoice} orderWord="purchase order" />
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Purchase Order Details */}
             <Card>
@@ -390,7 +428,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           </div>
 
           {/* Editable Items */}
-          <PurchaseOrderEditItems form={form} fields={fields} append={append} remove={remove} />
+          <PurchaseOrderEditItems form={form} fields={fields} append={append} remove={remove} qb={qb} />
 
           {/* Delivery Information */}
           {requisition && (
@@ -428,6 +466,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
             </Button>
           </div>
         </form>
+        </QbEditLayout>
       </div>
     </Form>
   );

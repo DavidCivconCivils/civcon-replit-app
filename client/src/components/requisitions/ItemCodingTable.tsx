@@ -64,7 +64,8 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     seeded.current = true;
     const s = suggestion.data;
     setCoding(Object.fromEntries(items.map((i) => [i.id, {
-      qbItemId: i.qbItemId ?? s?.itemId ?? null,
+      // A line already coded to a Category isn't switched to a suggested Product/Service
+      qbItemId: i.qbItemId ?? (i.qbAccountId ? null : s?.itemId ?? null),
       qbAccountId: i.qbAccountId ?? s?.accountId ?? null,
       qbClassId: i.qbClassId ?? s?.classId ?? null,
       qbTaxCodeId: i.qbTaxCodeId ?? s?.taxCodeId ?? null,
