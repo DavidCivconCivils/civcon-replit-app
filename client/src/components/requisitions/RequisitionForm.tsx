@@ -248,7 +248,10 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Update delivery address based on delivery method and selected project
   useEffect(() => {
-    if (watchedDeliveryMethod === "collected") {
+    if (watchedDeliveryMethod === "issue_po") {
+      form.setValue("deliveryAddress", "Issue of PO");
+      form.setValue("projectDeliveryAddressId", undefined);
+    } else if (watchedDeliveryMethod === "collected") {
       form.setValue("deliveryAddress", "Collection");
     } else if (watchedDeliveryMethod === "delivered" && watchedProjectId && !pickedDeliveryLocation) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
@@ -273,7 +276,7 @@ export default function RequisitionForm({ onSuccess }: RequisitionFormProps) {
 
   // Prefill delivery address when project changes (even if delivery method is not yet set)
   useEffect(() => {
-    if (watchedProjectId && watchedDeliveryMethod !== "collected" && !pickedDeliveryLocation) {
+    if (watchedProjectId && watchedDeliveryMethod === "delivered" && !pickedDeliveryLocation) {
       const selectedProject = projects.find(project => project.id === watchedProjectId);
       if (selectedProject) {
         const combinedAddress = buildProjectAddress(selectedProject);

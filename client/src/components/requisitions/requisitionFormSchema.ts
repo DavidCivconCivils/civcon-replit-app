@@ -8,7 +8,7 @@ const requisitionItemSchema = requisitionItemBaseSchema.extend({
 
 export const formSchema = insertRequisitionSchema.extend({
   items: z.array(requisitionItemSchema).min(1, "At least one item is required"),
-  deliveryMethod: z.enum(["collected", "delivered"]).default("delivered"),
+  deliveryMethod: z.enum(["collected", "delivered", "issue_po"]).default("delivered"),
   supplierDepotId: z.number().optional(),
   projectDeliveryAddressId: z.number().optional(),
   subcontractorId: z.number().optional(),

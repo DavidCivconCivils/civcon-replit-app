@@ -49,6 +49,7 @@ export function RequisitionDeliveryFields({
                 <SelectContent>
                   <SelectItem value="delivered">Delivered</SelectItem>
                   <SelectItem value="collected">Collected</SelectItem>
+                  <SelectItem value="issue_po">Issue of PO</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />
@@ -62,7 +63,7 @@ export function RequisitionDeliveryFields({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                {watchedDeliveryMethod === "collected" ? "Collection Date" : "Delivery Date"} 
+                {watchedDeliveryMethod === "issue_po" ? "Required By" : watchedDeliveryMethod === "collected" ? "Collection Date" : "Delivery Date"} 
                 <span className="text-red-500">*</span>
               </FormLabel>
               <FormControl>
@@ -171,27 +172,29 @@ export function RequisitionDeliveryFields({
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-        <FormField
-          control={form.control}
-          name="deliveryAddress"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                {watchedDeliveryMethod === "collected" ? "Collection Address" : "Delivery Address"} 
-                <span className="text-red-500">*</span>
-              </FormLabel>
-              <FormControl>
-                <Input 
-                  {...field} 
-                  readOnly={watchedDeliveryMethod === "collected"}
-                  className={watchedDeliveryMethod === "collected" ? "bg-muted" : ""}
-                  placeholder={watchedDeliveryMethod === "delivered" ? "Project address will be prefilled, but you can edit it" : "Collection address"}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {watchedDeliveryMethod !== "issue_po" && (
+          <FormField
+            control={form.control}
+            name="deliveryAddress"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {watchedDeliveryMethod === "collected" ? "Collection Address" : "Delivery Address"} 
+                  <span className="text-red-500">*</span>
+                </FormLabel>
+                <FormControl>
+                  <Input 
+                    {...field} 
+                    readOnly={watchedDeliveryMethod === "collected"}
+                    className={watchedDeliveryMethod === "collected" ? "bg-muted" : ""}
+                    placeholder={watchedDeliveryMethod === "delivered" ? "Project address will be prefilled, but you can edit it" : "Collection address"}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
 
         <div className="md:col-span-2">
           <FormField
@@ -200,7 +203,7 @@ export function RequisitionDeliveryFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel>
-                  {watchedDeliveryMethod === "collected" ? "Collection Instructions" : "Delivery Instructions"}
+                  {watchedDeliveryMethod === "issue_po" ? "Notes" : watchedDeliveryMethod === "collected" ? "Collection Instructions" : "Delivery Instructions"}
                 </FormLabel>
                 <FormControl>
                   <Textarea rows={3} {...field} value={field.value ?? ""} />

@@ -45,7 +45,7 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
     items,
     supplier: supplier ?? null,
     project: project ?? null,
-    deliveryAddress: row.requisition.deliveryAddress ?? null,
+    deliveryAddress: row.requisition.deliveryMethod === "issue_po" ? null : row.requisition.deliveryAddress ?? null,
     requisitionNumber: row.requisition.requisitionNumber,
     forSubcontractor: !row.requisition.supplierId && !!row.requisition.subcontractorId,
   };

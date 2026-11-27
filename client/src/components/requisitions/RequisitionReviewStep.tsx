@@ -54,8 +54,12 @@ export function RequisitionReviewStep({
               <p className="text-sm">{form.getValues("deliveryDate")}</p>
             </div>
             <div>
-              <h5 className="text-sm font-medium mb-1">Delivery Address</h5>
-              <p className="text-sm">{form.getValues("deliveryAddress")}</p>
+              <h5 className="text-sm font-medium mb-1">
+                {form.getValues("deliveryMethod") === "issue_po" ? "Delivery Method" : "Delivery Address"}
+              </h5>
+              <p className="text-sm">
+                {form.getValues("deliveryMethod") === "issue_po" ? "Issue of PO (no delivery)" : form.getValues("deliveryAddress")}
+              </p>
             </div>
             <div>
               <h5 className="text-sm font-medium mb-1">Requester</h5>

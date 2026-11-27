@@ -214,20 +214,25 @@ export async function generatePDF(
   const supplierEmail = useDepot && poData.depot.email ? poData.depot.email : data.supplier.email;
   if (supplierEmail) supplierLines.push(...linesOf(`Email: ${supplierEmail}`, { gapBefore: 1 }));
 
-  const deliveryLines: BoxLine[] = [{ text: 'Address:', bold: true }];
-  const addressParts = deliveryAddressLines(requisition.deliveryAddress);
-  if (addressParts.length === 0) deliveryLines.push({ text: '—' });
-  addressParts.forEach(part => deliveryLines.push(...linesOf(part)));
-  // The chosen delivery location's site contact wins over the project's (only locations have an email).
-  const deliveryLocation = data.deliveryAddressRecord;
-  const siteContactName = deliveryLocation?.siteContactName || data.project.siteContactName || '';
-  const siteContactPhone = deliveryLocation?.siteContactPhone || data.project.siteContactPhone || '';
-  const siteContactEmail = deliveryLocation?.siteContactEmail || '';
-  if (siteContactName) {
-    deliveryLines.push({ text: 'Site Contact:', bold: true, gapBefore: 2 });
-    deliveryLines.push(...linesOf(siteContactName));
-    if (siteContactPhone) deliveryLines.push(...linesOf(`Phone: ${siteContactPhone}`));
-    if (siteContactEmail) deliveryLines.push(...linesOf(`Email: ${siteContactEmail}`));
+  const issueOnly = requisition.deliveryMethod === 'issue_po';
+  const deliveryLines: BoxLine[] = issueOnly
+    ? linesOf('Issue of PO – no delivery required', { bold: true })
+    : [{ text: 'Address:', bold: true }];
+  if (!issueOnly) {
+    const addressParts = deliveryAddressLines(requisition.deliveryAddress);
+    if (addressParts.length === 0) deliveryLines.push({ text: '—' });
+    addressParts.forEach(part => deliveryLines.push(...linesOf(part)));
+    // The chosen delivery location's site contact wins over the project's (only locations have an email).
+    const deliveryLocation = data.deliveryAddressRecord;
+    const siteContactName = deliveryLocation?.siteContactName || data.project.siteContactName || '';
+    const siteContactPhone = deliveryLocation?.siteContactPhone || data.project.siteContactPhone || '';
+    const siteContactEmail = deliveryLocation?.siteContactEmail || '';
+    if (siteContactName) {
+      deliveryLines.push({ text: 'Site Contact:', bold: true, gapBefore: 2 });
+      deliveryLines.push(...linesOf(siteContactName));
+      if (siteContactPhone) deliveryLines.push(...linesOf(`Phone: ${siteContactPhone}`));
+      if (siteContactEmail) deliveryLines.push(...linesOf(`Email: ${siteContactEmail}`));
+    }
   }
   deliveryLines.push(...linesOf(`Required By: ${formatDocDate(requisition.deliveryDate)}`, { gapBefore: 2 }));
   const instructions = (requisition.deliveryInstructions ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);

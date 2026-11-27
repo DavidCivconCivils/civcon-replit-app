@@ -360,7 +360,9 @@ export default function RequisitionViewEditLightweight({
       <div className="grid grid-cols-1 gap-3 sm:gap-4 mb-6">
         <div>
           <p className="text-xs sm:text-sm text-muted-foreground">Delivery Address:</p>
-          {isEditing ? (
+          {requisition.deliveryMethod === "issue_po" ? (
+            <p className="text-sm sm:text-base font-medium">Issue of PO, no delivery address</p>
+          ) : isEditing ? (
             <Textarea 
               value={deliveryAddress}
               onChange={(e) => setDeliveryAddress(e.target.value)}
