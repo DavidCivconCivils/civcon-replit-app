@@ -18,15 +18,15 @@ export function useOutstanding() {
   const companies = query.data?.companies ?? [];
   const here = companies.find((c) => c.companyId === activeCompanyId);
   const elsewhere = companies.filter((c) => c.companyId !== activeCompanyId);
-  const countHere = (stage: StageKey) => here?.stages[stage]?.count ?? 0;
-  const countElsewhere = (stage: StageKey) => elsewhere.reduce((n, c) => n + (c.stages[stage]?.count ?? 0), 0);
+  const countHere = (stage: StageKey) => Math.max(0, here?.stages[stage]?.count ?? 0);
+  const countElsewhere = (stage: StageKey) => Math.max(0, elsewhere.reduce((n, c) => n + (c.stages[stage]?.count ?? 0), 0));
   return {
     ...query,
     stages: query.data?.stages ?? [],
     companies,
     here,
     elsewhere,
-    totalElsewhere: elsewhere.reduce((n, c) => n + c.total, 0),
+    totalElsewhere: Math.max(0, elsewhere.reduce((n, c) => n + c.total, 0)),
     countHere,
     countElsewhere,
   };

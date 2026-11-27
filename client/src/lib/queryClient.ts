@@ -68,6 +68,11 @@ export async function apiRequest(
   }
 
   await throwIfResNotOk(res);
+
+  // A requisition or PO changed, so the "waiting for you" counts are out of date.
+  if (method.toUpperCase() !== "GET" && /^\/api\/(requisitions|purchase-orders)([/?]|$)/.test(url)) {
+    void queryClient.invalidateQueries({ queryKey: ["/api/outstanding"] });
+  }
   return res;
 }
 

@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { can } from "./permissions";
 import { getUserCompanySummaries } from "./companies";
+import { maybeCompanyId, runWithCompany } from "./companyContext";
 import { STAGES, summarise, type OutstandingItem, type OutstandingSummary, type StageKey } from "@shared/outstanding";
 
 type Actor = { id: string; role?: string | null };
@@ -83,12 +84,16 @@ export async function outstandingForUser(user: Actor): Promise<OutstandingSummar
 // The header badge and sidebar ask often; a short per-user cache keeps that cheap.
 const cache = new Map<string, { at: number; value: Awaited<ReturnType<typeof outstandingForUser>> }>();
 const CACHE_MS = 20_000;
+// Bumped on every invalidation, so counts read before a change are never cached after it.
+let generation = 0;
 
 async function cachedForUser(user: Actor) {
   const key = `${user.id}:${user.role ?? ""}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const startedAt = generation;
   const value = await outstandingForUser(user);
+  if (startedAt !== generation) return value;
   cache.set(key, { at: Date.now(), value });
   if (cache.size > 500) cache.delete(cache.keys().next().value as string);
   return value;
@@ -96,10 +101,33 @@ async function cachedForUser(user: Actor) {
 
 /** Forget cached counts (call after a requisition or PO changes stage). */
 export function invalidateOutstanding(): void {
+  generation += 1;
   cache.clear();
 }
 
+/** After any successful change to a requisition or PO: drop cached counts and tell open screens. */
+export function refreshOutstandingOnChange(req: any, res: any, next: () => void): void {
+  if (req.method !== "GET" && /^\/api\/(requisitions|purchase-orders)(\/|$)/i.test(req.path)) {
+    // Read now: the request's company context isn't guaranteed when "finish" fires.
+    const companyId = maybeCompanyId();
+    res.on("finish", () => {
+      if (res.statusCode < 200 || res.statusCode >= 300) return;
+      invalidateOutstanding();
+      const broadcast = (global as any).broadcast;
+      if (!broadcast || companyId === undefined) return;
+      runWithCompany(companyId, () => {
+        broadcast({ type: "requisition_updated" });
+        broadcast({ type: "purchase_order_updated" });
+      });
+    });
+  }
+  next();
+}
+
 export function registerOutstandingRoutes(app: Express, isAuthenticated: any) {
+  // Registered before the requisition and PO routes, so it sees all of their changes.
+  app.use(refreshOutstandingOnChange);
+
   // Counts per company and stage, for the switcher, dashboard and sidebar.
   app.get("/api/outstanding", isAuthenticated, async (req: any, res) => {
     try {
