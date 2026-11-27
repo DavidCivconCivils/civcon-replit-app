@@ -24,6 +24,7 @@ interface QuickBooksStatus {
   environment?: string;
   expiresAt?: string;
   expired?: boolean;
+  needsReconnect?: boolean;
   updatedAt?: string;
 }
 
@@ -140,10 +141,13 @@ export default function Settings() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 QuickBooks
-                {status?.connected && !status?.expired && (
+                {status?.connected && status?.needsReconnect && (
+                  <Badge className="badge-soft-danger gap-1"><AlertTriangle className="h-3 w-3" /> Reconnect required</Badge>
+                )}
+                {status?.connected && !status?.needsReconnect && !status?.expired && (
                   <Badge className="badge-soft-success gap-1"><CheckCircle2 className="h-3 w-3" /> Connected</Badge>
                 )}
-                {status?.connected && status?.expired && (
+                {status?.connected && !status?.needsReconnect && status?.expired && (
                   <Badge className="badge-soft-warning gap-1"><AlertTriangle className="h-3 w-3" /> Token expired</Badge>
                 )}
                 {!isLoading && !status?.connected && (
@@ -190,6 +194,12 @@ export default function Settings() {
           ) : (
             <p className="text-sm text-muted-foreground">
               No QuickBooks company is linked yet. Connect one to send purchase orders to it automatically.
+            </p>
+          )}
+
+          {status?.connected && status?.needsReconnect && (
+            <p className="text-sm text-destructive" role="alert">
+              QuickBooks rejected the saved authorisation, so nothing can be sent to it. An administrator needs to reconnect QuickBooks.
             </p>
           )}
 

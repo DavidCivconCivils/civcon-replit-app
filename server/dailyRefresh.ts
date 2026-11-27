@@ -6,6 +6,7 @@ import { listActiveCompanySummaries } from "./companies";
 import { runWithCompany } from "./companyContext";
 import { storedCertStatusFor } from "@shared/expiry";
 import { claimDaily } from "./dailyClaim";
+import { ensureQuickBooksTokenFresh, describeQuickBooksError } from "./quickbooks";
 
 // In-process daily refresh of MOT data and training matrix statuses, plus the
 // daily expired-cards alert (sent at most once a day). This runs
@@ -60,6 +61,12 @@ async function runDailyRefreshForCompany(code: string): Promise<void> {
     await refreshTrainingMatrixStatuses();
   } catch (err) {
     console.error("[DailyRefresh] Training matrix refresh failed:", err);
+  }
+  // Backstop for the external cron, so the QuickBooks refresh token keeps being renewed.
+  try {
+    await ensureQuickBooksTokenFresh();
+  } catch (err) {
+    console.error("[DailyRefresh] QuickBooks refresh failed:", describeQuickBooksError(err));
   }
   // Neither throws; both are de-duplicated so each is sent at most once a day.
   await sendExpiredCardAlerts();

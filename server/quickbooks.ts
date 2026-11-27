@@ -197,7 +197,8 @@ export async function refreshToken() {
 
     return token;
   } catch (error) {
-    console.error('Error refreshing QB token:', error);
+    // Never log the raw error: its authResponse carries the stored tokens.
+    console.error('Error refreshing QB token:', describeQuickBooksError(error));
     throw error;
   }
 }
@@ -338,6 +339,14 @@ export function describeQuickBooksError(error: any): {
     hint,
     message: error instanceof Error ? error.message : String(error),
   };
+}
+
+// `invalid_grant` means Intuit no longer accepts the stored refresh token (revoked,
+// disconnected in QuickBooks, or expired), so only an admin reconnecting can fix it.
+// Other failures (network, 5xx, bad app keys) are not cured by reconnecting.
+export function isQuickBooksReauthError(error: unknown): boolean {
+  const { fault, message } = describeQuickBooksError(error);
+  return /invalid_grant/i.test(`${fault ?? ''} ${message}`);
 }
 
 export interface QuickBooksCustomer {

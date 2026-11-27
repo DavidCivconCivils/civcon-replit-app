@@ -3,7 +3,7 @@ import { type Express } from "express";
 import { storage } from "../storage";
 import { isAuthenticated } from "../auth";
 import { can, requirePermission } from "../permissions";
-import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError } from "../quickbooks";
+import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToken, ensureQuickBooksTokenFresh, createOAuthState as createQuickBooksOAuthState, verifyOAuthState as verifyQuickBooksOAuthState, fetchQuickBooksCustomers, QuickBooksNotConnectedError, describeQuickBooksError, isQuickBooksReauthError } from "../quickbooks";
 import { clearQuickBooksListCache } from "../quickbooksLists";
 import { getUserCompanySummaries } from "../companies";
 import { currentCompanyId, runWithCompany } from "../companyContext";
@@ -76,10 +76,12 @@ export function registerQuickBooksRoutes(app: Express) {
       // Opportunistic self-heal: if the token is due for refresh and the
       // scheduled cron happened to be missed, refresh it right here so the
       // page never shows a stale/expired connection to admin or finance.
+      let needsReconnect = false;
       try {
         await ensureQuickBooksTokenFresh();
       } catch (refreshErr) {
-        console.error('QuickBooks opportunistic refresh failed (will still report current status):', refreshErr);
+        needsReconnect = isQuickBooksReauthError(refreshErr);
+        console.error('QuickBooks opportunistic refresh failed (will still report current status):', describeQuickBooksError(refreshErr));
       }
 
       const tokens = await storage.getQuickBooksTokens();
@@ -93,6 +95,7 @@ export function registerQuickBooksRoutes(app: Express) {
         expiresAt: tokens.expiresAt,
         expired: tokens.expiresAt ? new Date(tokens.expiresAt) < new Date() : true,
         updatedAt: tokens.updatedAt,
+        needsReconnect,
       });
     } catch (error) {
       console.error('Error fetching QuickBooks status:', error);
