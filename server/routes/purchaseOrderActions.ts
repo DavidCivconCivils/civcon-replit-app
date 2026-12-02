@@ -387,6 +387,14 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/dashboard');
       if (validatedData.qbVendor?.linkSupplier || supplierChanged) invalidateCache('/api/suppliers');
       res.json(updatedOrder);
+
+      // An issued PO that isn't in QuickBooks yet is sent again with the fixes, in the
+      // background, so a stale "rejected" flag clears itself (the list refreshes over the socket).
+      if (canCode && updatedOrder.status === 'issued' && !updatedOrder.qbPoId && updatedOrder.qbSyncStatus !== 'manual') {
+        void syncPurchaseOrderToQuickBooks(updatedOrder.id).catch((bgErr) => {
+          console.error(`Background QuickBooks send failed for PO ${updatedOrder.id}:`, bgErr);
+        });
+      }
     } catch (error) {
       if (error instanceof ZodError) {
         return res.status(400).json({ message: fromZodError(error).message });
