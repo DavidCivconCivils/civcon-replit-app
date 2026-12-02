@@ -56,6 +56,7 @@ export default function ApprovalStageFields({
       {stage === "financial_controller" && (
         <>
           <ProjectCustomerPicker projectId={requisition?.projectId} disabled={disabled} />
+          <SupplierVendorPicker supplierId={requisition?.supplierId} orderVendorId={requisition?.qbVendorId} disabled={disabled} />
           {requisitionId !== null && (
             <ItemCodingTable
               requisitionId={requisitionId}

@@ -14,6 +14,7 @@ import { companyName, companyProcurementEmail, loadDeliveryAddressRecord } from 
 import { logStatusChange } from "./requisitionStatusLog";
 import { saveItemCoding } from "../repositories/quickbooksSync";
 import { itemCodingSchema } from "../quickbooksCoding";
+import { qbBlockResponse } from "../quickbooksReadiness";
 
 export function registerRequisitionStatusRoutes(app: Express) {
   app.put('/api/requisitions/:id/status', isAuthenticated, async (req: any, res: Response) => {
@@ -85,6 +86,12 @@ export function registerRequisitionStatusRoutes(app: Express) {
           return res.status(409).json({ message: movedOn });
         }
         return res.status(403).json({ message: "You don't have permission to update this requisition to that status" });
+      }
+
+      // QuickBooks would reject this order, so don't let it through the FC step.
+      if (status === 'financial_controller_approved') {
+        const notReady = await qbBlockResponse(requisition, itemCoding.map((c) => ({ itemId: c.itemId, qbItemId: c.qbItemId, qbAccountId: c.qbAccountId })));
+        if (notReady) return res.status(400).json(notReady);
       }
 
       const approverName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;

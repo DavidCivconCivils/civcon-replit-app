@@ -23,6 +23,8 @@ import { getApiErrorMessage, getRequisitionActions } from "./requisitionHelpers"
 import type { ItemCoding } from "./ItemCodingTable";
 import ApprovalStageFields from "./ApprovalStageFields";
 import ApprovalSummaryStrip from "./ApprovalSummaryStrip";
+import QbReadinessNotice from "./QbReadinessNotice";
+import { useQbReadiness } from "@/hooks/useQbReadiness";
 
 interface RequisitionApprovalDialogProps {
   requisitionId: number | null;
@@ -69,6 +71,11 @@ export default function RequisitionApprovalDialog({
   const actions = requisition ? getRequisitionActions(requisition, user, can) : null;
   const stage = actions?.approvalStage ?? null;
   const canReject = actions?.canReject ?? false;
+
+  // QuickBooks would reject the order unless supplier, project and lines are linked/coded.
+  const qb = useQbReadiness(requisition, itemCoding, isOpen && (stage === 'financial_controller' || stage === 'final'));
+  const blockedByQb = !qb.ready;
+  const canFixLinks = can("quickbooks.push") || can("quickbooks.manage");
 
   // Suggests the next PO number in the company's sequence (from QuickBooks and the portal).
   const {
@@ -236,6 +243,8 @@ export default function RequisitionApprovalDialog({
   const handleApprove = (sendToSupplier?: boolean) => {
     if (!requisitionId) return;
 
+    if (blockedByQb) return;
+
     if (stage === 'final' && !poNumber.trim()) {
       toast({
         title: "Error",
@@ -363,6 +372,9 @@ export default function RequisitionApprovalDialog({
                   isFetchingSuggestion={isFetchingSuggestion}
                   onUseNextNumber={() => void refreshSuggestion()}
                 />
+                {(stage === 'financial_controller' || stage === 'final') && (
+                  <QbReadinessNotice readiness={qb.readiness} canFixLinks={canFixLinks} />
+                )}
               </div>
               <DialogFooter className="flex-col-reverse gap-2 border-t border-border bg-background px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
                 <div>
@@ -384,17 +396,17 @@ export default function RequisitionApprovalDialog({
                   </Button>
                   {stage === 'final' ? (
                     <>
-                      <Button variant="secondary" onClick={() => handleApprove(false)} disabled={isLoading}>
+                      <Button variant="secondary" onClick={() => handleApprove(false)} disabled={isLoading || blockedByQb}>
                         {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                         Raise PO
                       </Button>
-                      <Button onClick={() => handleApprove(true)} disabled={isLoading}>
+                      <Button onClick={() => handleApprove(true)} disabled={isLoading || blockedByQb}>
                         {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                         Raise &amp; send to supplier
                       </Button>
                     </>
                   ) : stage && (
-                    <Button onClick={() => handleApprove()} disabled={isLoading}>
+                    <Button onClick={() => handleApprove()} disabled={isLoading || blockedByQb}>
                       {approveMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                       {getApprovalButtonText()}
                     </Button>

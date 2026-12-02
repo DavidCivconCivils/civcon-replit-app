@@ -15,6 +15,7 @@ import { qbVendorChoiceSchema, withoutCoding } from "../quickbooksCoding";
 import { applyQbVendorChoice } from "../repositories/quickbooksSync";
 import { canCodeForQuickBooks } from "../quickbooksEditAccess";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
+import { qbBlockResponse } from "../quickbooksReadiness";
 import { suggestNextPoNumber, poNumberUsedInQuickBooks } from "../quickbooksPoNumber";
 
 const qbCodeId = z.string().trim().min(1).max(50).nullable().optional();
@@ -87,6 +88,9 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           });
         }
       }
+
+      const notReady = await qbBlockResponse(requisition, [], "raised as a purchase order");
+      if (notReady) return res.status(400).json(notReady);
 
       // Someone may have keyed this number straight into QuickBooks.
       if (await poNumberUsedInQuickBooks(body.poNumber)) {
@@ -201,6 +205,9 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           });
         }
       }
+
+      const notReady = await qbBlockResponse(requisition, [], "issued");
+      if (notReady) return res.status(400).json(notReady);
 
       const issuerName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
       const now = new Date();

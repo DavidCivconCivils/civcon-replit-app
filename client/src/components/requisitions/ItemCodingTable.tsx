@@ -88,7 +88,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
   if (accounts.isError) {
     return (
       <p className="text-xs text-muted-foreground">
-        Couldn't load QuickBooks codes. You can still approve; Finance will code this order in QuickBooks.
+        Couldn't load QuickBooks codes. Close this and try again in a moment.
       </p>
     );
   }
