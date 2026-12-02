@@ -36,13 +36,18 @@ test("supplier choice: ticked links, unticked is this order only, removing clear
   assert.deepEqual(initialSupplierChoice(null), { vendorId: null, linkSupplier: true });
   assert.deepEqual(supplierChoicePayload({ vendorId: "9", linkSupplier: true }, null, false), { vendorId: "9", linkSupplier: true });
   assert.deepEqual(supplierChoicePayload({ vendorId: "9", linkSupplier: false }, null, false), { vendorId: "9", linkSupplier: false });
-  assert.equal(supplierChoicePayload(initialSupplierChoice("9"), "9", false), undefined);
-  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: false }, "9", false), null);
-  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: true }, null, false), undefined);
-  assert.equal(supplierChoicePayload({ vendorId: "9", linkSupplier: true }, null, true), undefined);
-  // linked later: keeping the one-off sends nothing, dropping it clears it
-  assert.equal(supplierChoicePayload(initialSupplierChoice("9"), "9", true), undefined);
-  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: false }, "9", true), null);
+  assert.equal(supplierChoicePayload(initialSupplierChoice("9"), "9", null), undefined);
+  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: false }, "9", null), null);
+  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: true }, null, null), undefined);
+  // linked to "4": nothing to send unless a one-off choice is dropped
+  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: true }, null, "4"), undefined);
+  assert.equal(supplierChoicePayload({ vendorId: "4", linkSupplier: true }, null, "4"), undefined);
+  assert.equal(supplierChoicePayload({ vendorId: null, linkSupplier: false }, "9", "4"), null);
+  // linked later: keeping the one-off sends nothing
+  assert.equal(supplierChoicePayload(initialSupplierChoice("9"), "9", "4"), undefined);
+  // re-linking a linked supplier to a different QuickBooks supplier
+  assert.deepEqual(supplierChoicePayload({ vendorId: "9", linkSupplier: true }, null, "4"), { vendorId: "9", linkSupplier: true });
+  assert.deepEqual(supplierChoicePayload({ vendorId: "9", linkSupplier: false }, null, "4"), { vendorId: "9", linkSupplier: false });
 });
 
 test("the checklist separates what QuickBooks needs from what is recommended", () => {
@@ -55,4 +60,5 @@ test("the checklist separates what QuickBooks needs from what is recommended", (
     ["Line 2 needs a Category", true],
     ["Line 2 has no VAT code", false],
   ]);
+  assert.equal(attentionItems({ noSupplier: true, supplierNeedsVendor: false, projectNeedsLink: false, hasClasses: false, lines: [] })[0].label, "Choose a supplier");
 });

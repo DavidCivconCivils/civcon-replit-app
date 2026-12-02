@@ -13,13 +13,14 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Save, X, ChevronDown, Check } from "lucide-react";
-import type { Project, Supplier } from "@shared/schema";
+import type { Project } from "@shared/schema";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import { purchaseOrderEditSchema, type PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import { PurchaseOrderEditItems } from "./PurchaseOrderEditItems";
+import PurchaseOrderSupplierCard from "./PurchaseOrderSupplierCard";
 import { deliveryDisplay } from "@shared/delivery";
 import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
 import QbEditLayout from "@/components/quickbooks/QbEditLayout";
@@ -37,6 +38,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
   const [projectSearchTerm, setProjectSearchTerm] = useState("");
   const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>(initialSupplierChoice(null));
+  const [supplierId, setSupplierId] = useState<number | null>(null);
 
   // Fetch purchase order details
   const { data: orderData, isLoading } = useQuery({
@@ -50,10 +52,6 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
   // Fetch reference data
   const { data: projects = [] } = useQuery<Project[]>({
     queryKey: ['/api/projects'],
-  });
-
-  const { data: suppliers = [] } = useQuery<Supplier[]>({
-    queryKey: ['/api/suppliers'],
   });
 
   const form = useForm<PurchaseOrderEditFormValues>({
@@ -72,18 +70,27 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     name: "items"
   });
 
+  const savedSupplierId: number | null = orderData?.requisition?.supplierId ?? null;
   const qb = useQbOrderCoding({
-    supplierId: orderData?.requisition?.supplierId,
+    supplierId,
     projectId: form.watch("projectId"),
     // Subcontractor orders aren't sent to QuickBooks, and cancelled POs can't be edited
-    active: !!orderData?.requisition?.supplierId && orderData?.status !== "cancelled",
+    active: !!orderData && !orderData.requisition?.subcontractorId && orderData.status !== "cancelled",
   });
+  // A one-off QuickBooks supplier belongs to the supplier it was chosen for
+  const savedQbVendorId: string | null = supplierId === savedSupplierId ? orderData?.requisition?.qbVendorId ?? null : null;
+
+  const changeSupplier = (id: number) => {
+    setSupplierId(id);
+    setSupplierChoice(initialSupplierChoice(id === savedSupplierId ? orderData?.requisition?.qbVendorId : null));
+  };
 
   // Populate the form once per order so background refetches don't overwrite edits
   const initialisedForId = useRef<number | null>(null);
   useEffect(() => {
     if (orderData && initialisedForId.current !== purchaseOrderId) {
       initialisedForId.current = purchaseOrderId;
+      setSupplierId(orderData.requisition?.supplierId ?? null);
       setSupplierChoice(initialSupplierChoice(orderData.requisition?.qbVendorId));
       // Get items from the purchase order response
       const items = orderData.items || [];
@@ -121,6 +128,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       
       const updateData = {
         projectId: data.projectId,
+        ...(supplierId && supplierId !== savedSupplierId ? { supplierId } : {}),
         poNumber: data.poNumber,
         ...(data.issueDate ? { issueDate: data.issueDate } : {}),
         status: data.status,
@@ -133,7 +141,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           ...(qb.enabled && codingPayload({ qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId })),
         })),
         ...(qb.enabled && qb.supplier && {
-          qbVendor: supplierChoicePayload(supplierChoice, orderData?.requisition?.qbVendorId, !!qb.supplier.qbVendorId),
+          qbVendor: supplierChoicePayload(supplierChoice, savedQbVendorId, qb.supplier.qbVendorId),
         }),
       };
       
@@ -182,12 +190,14 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
 
   const project = orderData?.project;
   const supplier = orderData?.supplier;
+  const isCancelled = orderData?.status === "cancelled";
   const requisition = orderData?.requisition;
   // Issuing goes through POST /issue, so 'issued' is only selectable when already issued.
   const isAlreadyIssued = orderData?.status === "issued";
   const watchedItems = form.watch("items") ?? [];
   const toFix = qb.enabled
     ? attentionItems({
+        noSupplier: !supplierId,
         supplierNeedsVendor: !!qb.supplier && !qb.supplier.qbVendorId && !supplierChoice.vendorId,
         projectNeedsLink: qb.projectNeedsLink,
         hasClasses: qb.options.classes.length > 0,
@@ -399,30 +409,15 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
               </Card>
 
               {/* Supplier Information */}
-              {supplier && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Supplier Information</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <div>
-                      <Label className="text-sm font-medium">Supplier Name</Label>
-                      <p className="text-sm text-muted-foreground">{supplier.name}</p>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium">Contact Person</Label>
-                      <p className="text-sm text-muted-foreground">{supplier.contactPerson}</p>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium">Email</Label>
-                      <p className="text-sm text-muted-foreground">{supplier.email}</p>
-                    </div>
-                    <div>
-                      <Label className="text-sm font-medium">Phone</Label>
-                      <p className="text-sm text-muted-foreground">{supplier.phone}</p>
-                    </div>
-                  </CardContent>
-                </Card>
+              {(supplier || !requisition?.subcontractorId) && (
+                <PurchaseOrderSupplierCard
+                  supplierId={supplierId}
+                  onChange={changeSupplier}
+                  missing={!supplierId}
+                  locked={isCancelled}
+                  disabled={updatePurchaseOrderMutation.isPending}
+                  fallbackName={supplier?.name}
+                />
               )}
             </div>
           </div>

@@ -232,7 +232,7 @@ export default function RequisitionViewEditLightweight({
           ...(qb.enabled && codingPayload({ qbType, qbItemId, qbAccountId, qbClassId, qbTaxCodeId })),
         })),
         ...(qb.enabled && qb.supplier && {
-          qbVendor: supplierChoicePayload(supplierChoice, savedQbVendorId, !!qb.supplier.qbVendorId),
+          qbVendor: supplierChoicePayload(supplierChoice, savedQbVendorId, qb.supplier.qbVendorId),
         }),
       });
     },

@@ -39,14 +39,19 @@ export interface SupplierChoice {
 export const initialSupplierChoice = (orderVendorId: string | null | undefined): SupplierChoice =>
   ({ vendorId: orderVendorId ?? null, linkSupplier: !orderVendorId });
 
-/** What to send as `qbVendor`: undefined leaves things alone, null removes a one-off choice. */
+/**
+ * What to send as `qbVendor`: undefined leaves things alone, null removes a one-off choice.
+ * `supplierVendorId` is the QuickBooks supplier the portal supplier is linked to, if any.
+ */
 export function supplierChoicePayload(
   choice: SupplierChoice,
   savedOrderVendorId: string | null | undefined,
-  supplierIsLinked: boolean,
+  supplierVendorId: string | null | undefined,
 ): { vendorId: string; linkSupplier: boolean } | null | undefined {
-  // A linked supplier only needs a save when a one-off choice is being dropped
-  if (supplierIsLinked) return savedOrderVendorId && !choice.vendorId ? null : undefined;
+  // A linked supplier needs a save only to re-link it, or to drop a one-off choice
+  if (supplierVendorId && (!choice.vendorId || choice.vendorId === supplierVendorId)) {
+    return savedOrderVendorId ? null : undefined;
+  }
   if (choice.vendorId) {
     const unchanged = !choice.linkSupplier && choice.vendorId === savedOrderVendorId;
     return unchanged ? undefined : { vendorId: choice.vendorId, linkSupplier: choice.linkSupplier };
@@ -67,6 +72,8 @@ export interface AttentionItem {
 }
 
 interface AttentionInput {
+  /** The order has no supplier at all */
+  noSupplier?: boolean;
   supplierNeedsVendor: boolean;
   projectNeedsLink: boolean;
   /** A company that doesn't track Classes has none to choose */
@@ -74,8 +81,9 @@ interface AttentionInput {
   lines: (LineCoding & { key: string })[];
 }
 
-export function attentionItems({ supplierNeedsVendor, projectNeedsLink, hasClasses, lines }: AttentionInput): AttentionItem[] {
+export function attentionItems({ noSupplier, supplierNeedsVendor, projectNeedsLink, hasClasses, lines }: AttentionInput): AttentionItem[] {
   const items: AttentionItem[] = [];
+  if (noSupplier) items.push({ label: "Choose a supplier", targetId: SUPPLIER_FIELD_ID, required: true });
   if (supplierNeedsVendor) items.push({ label: "Choose the QuickBooks supplier", targetId: SUPPLIER_FIELD_ID, required: true });
   if (projectNeedsLink) items.push({ label: "Link the project to QuickBooks", targetId: PROJECT_FIELD_ID, required: true });
   lines.forEach((line, index) => {

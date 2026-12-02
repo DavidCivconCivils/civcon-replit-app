@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Plus, Trash2 } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import type { PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
@@ -18,6 +19,7 @@ interface PurchaseOrderEditItemsProps {
 }
 
 export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: PurchaseOrderEditItemsProps) {
+  const watched = form.watch("items") ?? [];
   const setCoding = (index: number, patch: LineCoding) => {
     (Object.keys(patch) as (keyof LineCoding)[]).forEach((key) =>
       form.setValue(`items.${index}.${key}`, patch[key], { shouldDirty: true }));
@@ -49,8 +51,21 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
         ) : (
           <div className="space-y-4">
             {fields.map((field, index) => (
-              <div key={field.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 p-4 border rounded-lg">
-                <div className="sm:col-span-2 md:col-span-2">
+              <div key={field.id} className={qb.enabled ? "grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-border bg-card p-3" : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 p-4 border rounded-lg"}>
+                {qb.enabled && (
+                  <div className="col-span-full flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">Line {index + 1}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold tabular-nums">
+                        {formatCurrency((Number(watched[index]?.quantity) || 0) * (Number(watched[index]?.unitPrice) || 0))}
+                      </span>
+                      <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => remove(index)} aria-label={`Remove item ${index + 1}`}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className={qb.enabled ? "col-span-full" : "sm:col-span-2 md:col-span-2"}>
                   <FormField
                     control={form.control}
                     name={`items.${index}.description`}
@@ -114,7 +129,7 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
                   />
                 </div>
                       
-                <div className="flex items-end sm:col-span-2 md:col-span-1">
+                <div className={qb.enabled ? "hidden" : "flex items-end sm:col-span-2 md:col-span-1"}>
                   <Button
                     type="button"
                     variant="outline"

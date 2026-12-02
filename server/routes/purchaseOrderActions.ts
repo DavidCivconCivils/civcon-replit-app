@@ -277,6 +277,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       // through POST /issue so the requisition and audit trail stay consistent.
       const updateSchema = z.object({
         projectId: z.coerce.number().int().positive().optional(),
+        supplierId: z.coerce.number().int().positive().optional(),
         orderNumber: z.string().trim().max(50).nullable().optional(),
         status: z.enum(["pending", "issued", "confirmed", "delivered", "completed", "cancelled", "on_hold"]).optional(),
         items: z.array(z.object({
@@ -306,6 +307,12 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
         return res.status(400).json({ message: "Issue a pending purchase order with the Issue PO action." });
       }
 
+      const currentRequisition = await storage.getRequisition(purchaseOrder.requisitionId);
+      const supplierChanged = !!validatedData.supplierId && validatedData.supplierId !== currentRequisition?.supplierId;
+      if (supplierChanged && currentRequisition?.subcontractorId) {
+        return res.status(400).json({ message: "Subcontractor orders don't have a supplier to change." });
+      }
+
       const canCode = await canCodeForQuickBooks(req.user);
       const items = validatedData.items?.map(item => {
         const line = { ...item, totalPrice: Math.round(item.quantity * item.unitPrice * 100) / 100 };
@@ -319,6 +326,11 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           requisitionUpdate.projectId = validatedData.projectId;
           // The old delivery address belongs to the old project.
           requisitionUpdate.projectDeliveryAddressId = null;
+        }
+        if (supplierChanged) {
+          // The old depot belongs to the old supplier; updateRequisition also drops the one-off QuickBooks supplier.
+          requisitionUpdate.supplierId = validatedData.supplierId;
+          requisitionUpdate.supplierDepotId = null;
         }
         if (totalAmount) requisitionUpdate.totalAmount = totalAmount;
         if (validatedData.status === 'cancelled') requisitionUpdate.status = 'cancelled';
@@ -348,6 +360,8 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
             previousTotal: purchaseOrder.totalAmount,
             newTotal: updated.totalAmount,
             projectChanged: !!validatedData.projectId,
+            supplierChanged,
+            ...(supplierChanged && { previousSupplierId: currentRequisition?.supplierId ?? null, newSupplierId: validatedData.supplierId }),
             itemsReplaced: !!items,
           },
           performedBy: req.user.id,
@@ -364,7 +378,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/purchase-orders');
       invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
-      if (validatedData.qbVendor?.linkSupplier) invalidateCache('/api/suppliers');
+      if (validatedData.qbVendor?.linkSupplier || supplierChanged) invalidateCache('/api/suppliers');
       res.json(updatedOrder);
     } catch (error) {
       if (error instanceof ZodError) {
