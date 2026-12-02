@@ -87,6 +87,9 @@ export const purchaseOrders = pgTable("purchase_orders", {
   qbSyncStatus: varchar("qb_sync_status", { length: 20 }).notNull().default("not_sent"),
   qbSyncError: text("qb_sync_error"),
   qbSyncedAt: timestamp("qb_synced_at"),
+  // Set after a catch-up check: mismatch | possible_duplicate. Cleared by Finance.
+  qbReview: varchar("qb_review", { length: 30 }),
+  qbReviewNote: text("qb_review_note"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [

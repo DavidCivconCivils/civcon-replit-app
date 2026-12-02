@@ -12,7 +12,7 @@ import SupplierVendorPicker from "@/components/requisitions/SupplierVendorPicker
 import { CheckCircle2, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 interface Props {
-  order: { id: number; supplierId?: number | null; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null; qbAttention?: QbAttention | null };
+  order: { id: number; supplierId?: number | null; status?: string | null; qbSyncStatus?: string | null; qbSyncError?: string | null; qbReviewNote?: string | null; qbAttention?: QbAttention | null };
   /** Preview mode: always show the state and offer Send / Retry */
   detailed?: boolean;
 }
@@ -51,14 +51,23 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
     },
   });
 
+  const dismiss = useMutation({
+    mutationFn: async () => apiRequest("POST", `/api/purchase-orders/${order.id}/quickbooks-review/dismiss`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] }),
+    onError: (error) => toast({ title: "Couldn't clear the warning", description: formatApiError(error), variant: "destructive" }),
+  });
+
   const attention = order.qbAttention ?? null;
+  const waiting = attention === "waiting_connection";
+  const review = attention === "mismatch" || attention === "possible_duplicate";
   const done = status === "sent" || status === "manual";
 
   if (order.status === "cancelled" || order.status === "pending") return null;
   if (!detailed && !done && !attention) return null;
 
   const canPush = can("quickbooks.push");
-  const retry = canPush && !done && (
+  // Nothing can be sent until QuickBooks is connected again.
+  const retry = canPush && !done && !waiting && !review && (
     <Button
       type="button"
       size="sm"
@@ -73,7 +82,7 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
     </Button>
   );
 
-  const markEntered = canPush && !done && (
+  const markEntered = canPush && !done && !review && (
     <Button
       type="button"
       size="sm"
@@ -91,7 +100,9 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
   );
 
   const badge =
-    status === "sent" ? (
+    review ? (
+      <Badge className="badge-soft-warning gap-1"><AlertTriangle className="h-3 w-3" /> QuickBooks: {QB_ATTENTION_LABEL[attention!]}</Badge>
+    ) : status === "sent" ? (
       <Badge className="badge-soft-success gap-1"><CheckCircle2 className="h-3 w-3" /> In QuickBooks</Badge>
     ) : status === "manual" ? (
       <Badge variant="outline" className="gap-1 text-muted-foreground"><CheckCircle2 className="h-3 w-3" /> Entered by hand</Badge>
@@ -107,8 +118,11 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
       <Badge variant="outline" className="gap-1 text-muted-foreground">Not in QuickBooks</Badge>
     );
 
-  const message =
-    status === "failed" || status === "skipped"
+  const message = review
+    ? order.qbReviewNote ?? null
+    : waiting
+    ? "QuickBooks isn't connected. This will be checked and sent once it is."
+    : status === "failed" || status === "skipped"
       ? order.qbSyncError ?? (attention === "not_sent" ? "QuickBooks wasn't connected when this was issued." : null)
       : null;
 
@@ -118,6 +132,11 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
         {badge}
         {detailed && retry}
         {detailed && markEntered}
+        {review && canPush && (
+          <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" disabled={dismiss.isPending} onClick={() => dismiss.mutate()} data-testid={`button-quickbooks-dismiss-${order.id}`}>
+            Dismiss
+          </Button>
+        )}
       </div>
       {message && (
         <p className={`text-xs text-muted-foreground ${detailed ? "max-w-prose" : "max-w-[220px] line-clamp-2 whitespace-normal"}`} title={message}>

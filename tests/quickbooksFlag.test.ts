@@ -17,10 +17,23 @@ test("clears once the PO is in QuickBooks", () => {
   assert.equal(qbAttention({ ...issued, qbPoId: "145" }, true), null);
 });
 
-test("ignores unissued POs, older POs and companies without QuickBooks", () => {
+test("ignores unissued POs and older POs", () => {
   assert.equal(qbAttention({ ...issued, status: "pending" }, true), null);
   assert.equal(qbAttention({ ...issued, status: "cancelled" }, true), null);
   assert.equal(qbAttention({ ...issued, issuedAt: "2026-11-01T10:00:00Z" }, true), null);
   assert.equal(qbAttention({ ...issued, issuedAt: null, createdAt: "2026-11-20T10:00:00Z" }, true), "not_sent");
-  assert.equal(qbAttention(issued, false), null);
+  assert.equal(qbAttention(issued, false), "waiting_connection");
+});
+
+test("unsent POs wait while QuickBooks isn't connected, sent ones don't", () => {
+  assert.equal(qbAttention({ ...issued, qbSyncStatus: "skipped" }, false), "waiting_connection");
+  assert.equal(qbAttention({ ...issued, qbSyncStatus: "sent", qbPoId: "9" }, false), null);
+  assert.equal(qbAttention({ ...issued, qbSyncStatus: "manual" }, false), null);
+});
+
+test("a check's warnings flag even a linked PO", () => {
+  const linked = { ...issued, qbSyncStatus: "sent", qbPoId: "9" };
+  assert.equal(qbAttention({ ...linked, qbReview: "mismatch" }, true), "mismatch");
+  assert.equal(qbAttention({ ...linked, qbReview: "possible_duplicate" }, true), "possible_duplicate");
+  assert.equal(qbAttention({ ...linked, qbReview: null }, true), null);
 });

@@ -9,6 +9,7 @@ import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVen
 import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
 import { syncPurchaseOrderToQuickBooks, refreshAfterQuickBooksChange } from "../quickbooksPurchaseOrders";
 import { QB_BULK_LIMIT } from "@shared/quickbooksFlag";
+import { setPoReview } from "../repositories/quickbooksCatchUp";
 import { listSuppliersForMatching, getSupplierForQb, setSupplierQbVendor, getProjectForQb, setProjectQbCustomer, getPoSyncContext, markPoQuickBooksSync } from "../repositories/quickbooksSync";
 
 // Same error shape as the customers endpoint: 409 when not connected, 502 when QuickBooks failed.
@@ -181,6 +182,22 @@ export function registerQuickBooksListRoutes(app: Express) {
       else totals.skipped += 1;
     }
     res.json(totals);
+  });
+
+  // Finance has looked at a "doesn't match" / "possible duplicate" warning: clear it.
+  app.post("/api/purchase-orders/:id/quickbooks-review/dismiss", isAuthenticated, requirePermission("quickbooks.push"), async (req, res) => {
+    const poId = Number(req.params.id);
+    if (!Number.isInteger(poId) || poId <= 0) return res.status(400).json({ message: "Invalid purchase order" });
+    try {
+      const ctx = await getPoSyncContext(poId);
+      if (!ctx) return res.status(404).json({ message: "Purchase order not found" });
+      await setPoReview(poId, null);
+      refreshAfterQuickBooksChange();
+      res.json({ message: "Warning cleared" });
+    } catch (error) {
+      console.error("Error clearing QuickBooks warning:", error);
+      res.status(500).json({ message: "Failed to clear the warning" });
+    }
   });
 
   // Finance keyed this PO into QuickBooks themselves: clear its flag.

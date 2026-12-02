@@ -7,6 +7,8 @@ import { getAuthUri as getQuickBooksAuthUri, createToken as createQuickBooksToke
 import { clearQuickBooksListCache } from "../quickbooksLists";
 import { getUserCompanySummaries } from "../companies";
 import { currentCompanyId, runWithCompany } from "../companyContext";
+import { afterQuickBooksConnected, runQuickBooksCatchUp, isCatchUpRunning } from "../quickbooksCatchUp";
+import { getCompanyQbState } from "../repositories/quickbooksCatchUp";
 
 export function registerQuickBooksRoutes(app: Express) {
   // ===== QuickBooks OAuth =====
@@ -59,6 +61,8 @@ export function registerQuickBooksRoutes(app: Express) {
       const fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
       await runWithCompany(verified.companyId, () => createQuickBooksToken(fullUrl));
       clearQuickBooksListCache(verified.companyId); // a different QuickBooks file may now be linked
+      // Look for POs that were entered by hand while disconnected, and send the rest (background).
+      afterQuickBooksConnected(verified.companyId).catch((e) => console.error('QuickBooks catch-up could not start:', e));
       // Send the admin back into the app with a success flag
       res.redirect('/settings?quickbooks=connected');
     } catch (error) {
@@ -101,6 +105,28 @@ export function registerQuickBooksRoutes(app: Express) {
       console.error('Error fetching QuickBooks status:', error);
       res.status(500).json({ message: 'Failed to fetch QuickBooks status' });
     }
+  });
+
+  // The last "check QuickBooks" result, and whether one is running now.
+  app.get('/api/quickbooks/catch-up', isAuthenticated, requirePermission('quickbooks.view'), async (_req, res) => {
+    try {
+      const { lastCheck } = await getCompanyQbState();
+      res.json({ running: isCatchUpRunning(currentCompanyId()), last: lastCheck, connected: !!(await storage.getQuickBooksTokens()) });
+    } catch (error) {
+      console.error('Error reading QuickBooks check status:', error);
+      res.status(500).json({ message: 'Failed to read the QuickBooks check' });
+    }
+  });
+
+  // Check which unsent POs are already in QuickBooks, link them and send the rest (background).
+  app.post('/api/quickbooks/catch-up', isAuthenticated, requirePermission('quickbooks.push'), async (_req, res) => {
+    if (!(await storage.getQuickBooksTokens())) {
+      return res.status(409).json({ message: "QuickBooks is not connected", connected: false });
+    }
+    if (!isCatchUpRunning(currentCompanyId())) {
+      void runQuickBooksCatchUp();
+    }
+    res.status(202).json({ running: true });
   });
 
   // QuickBooks projects/customers, for picking a project's QB Project Ref.

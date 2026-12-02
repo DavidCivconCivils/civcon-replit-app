@@ -56,14 +56,11 @@ export async function getPoSyncContext(poId: number): Promise<PoSyncContext | nu
 // manual = someone entered it in QuickBooks themselves
 export type QbSyncStatus = "not_sent" | "sent" | "failed" | "skipped" | "manual";
 
-/** True once this company has a QuickBooks connection, or has ever sent a PO to one. */
-export async function companyUsesQuickBooks(): Promise<boolean> {
+/** Whether this company has a QuickBooks connection right now. */
+export async function isQuickBooksConnected(): Promise<boolean> {
   const [token] = await db.select({ id: quickbooksTokens.id }).from(quickbooksTokens)
     .where(eq(quickbooksTokens.companyId, cid())).limit(1);
-  if (token) return true;
-  const [sent] = await db.select({ id: purchaseOrders.id }).from(purchaseOrders)
-    .where(and(eq(purchaseOrders.companyId, cid()), isNotNull(purchaseOrders.qbPoId))).limit(1);
-  return !!sent;
+  return !!token;
 }
 
 export async function markPoQuickBooksSync(

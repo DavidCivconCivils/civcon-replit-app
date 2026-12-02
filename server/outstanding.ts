@@ -65,11 +65,9 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
       LEFT JOIN projects p ON p.id = r.project_id
       WHERE po.company_id IN (${ids})
         AND po.status = 'issued'
-        AND po.qb_po_id IS NULL
-        AND po.qb_sync_status IN ('not_sent', 'failed', 'skipped')
         AND COALESCE(po.issued_at, po.created_at) >= ${QB_FLAG_FROM}::timestamp
-        AND (EXISTS (SELECT 1 FROM quickbooks_tokens t WHERE t.company_id = po.company_id)
-          OR EXISTS (SELECT 1 FROM purchase_orders s WHERE s.company_id = po.company_id AND s.qb_po_id IS NOT NULL))`);
+        AND (po.qb_review IN ('mismatch', 'possible_duplicate')
+          OR (po.qb_po_id IS NULL AND po.qb_sync_status IN ('not_sent', 'failed', 'skipped')))`);
   }
   if (!parts.length) return [];
   const query = sql`${sql.join(parts, sql` UNION ALL `)} ORDER BY since ASC NULLS LAST LIMIT ${limit}`;

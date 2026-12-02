@@ -1,7 +1,7 @@
 // Purchase orders and their audit trail.
 import { users, projects, suppliers, supplierDepots, requisitions, purchaseOrders, purchaseOrderAuditTrail, emergencyPos, subcontractors } from "@shared/schema";
 import { qbAttention } from "@shared/quickbooksFlag";
-import { companyUsesQuickBooks } from "./quickbooksSync";
+import { isQuickBooksConnected } from "./quickbooksSync";
 import type { Requisition, PurchaseOrder, PurchaseOrderAuditTrail, InsertPurchaseOrder, InsertPurchaseOrderAuditTrail } from "@shared/schema";
 import { txDb as db, inTransaction, advisoryLock } from "../dbTransaction";
 import { eq, and, desc, sql, inArray, ne } from "drizzle-orm";
@@ -50,11 +50,11 @@ export class PurchaseOrderStorage extends RequisitionStorage {
       ]));
     }
 
-    const usesQuickBooks = await companyUsesQuickBooks();
+    const qbConnected = await isQuickBooksConnected();
 
     return results.map(row => ({
       ...row.po,
-      qbAttention: qbAttention(row.po, usesQuickBooks),
+      qbAttention: qbAttention(row.po, qbConnected),
       depot: row.depotId ? { id: row.depotId, name: row.depotName, email: row.depotEmail } : null,
       supplier: { id: row.supplierId, name: row.supplierName ?? row.subcontractorName },
       project: { id: row.projectId, name: row.projectName, contractNumber: row.projectContractNumber },

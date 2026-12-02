@@ -145,6 +145,12 @@ export async function ensureCatchUpSchema(): Promise<void> {
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_sync_error" text`,
     sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_synced_at" timestamp`,
     // Employee and driver links to login accounts (migration 0012).
+    // QuickBooks catch-up after a reconnect (migration 0018).
+    sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "qb_realm_id" varchar(50)`,
+    sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "qb_last_check" jsonb`,
+    sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_review" varchar(30)`,
+    sql`ALTER TABLE "purchase_orders" ADD COLUMN IF NOT EXISTS "qb_review_note" text`,
+    sql`UPDATE "companies" c SET "qb_realm_id" = t."realm_id" FROM "quickbooks_tokens" t WHERE t."company_id" = c."id" AND c."qb_realm_id" IS NULL`,
     sql`ALTER TABLE "employees" ADD COLUMN IF NOT EXISTS "user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
     sql`ALTER TABLE "vehicles" ADD COLUMN IF NOT EXISTS "driver_user_id" varchar REFERENCES "users"("id") ON DELETE SET NULL`,
     // Chapter 8 / beacons flags on vehicles (migration 0013).

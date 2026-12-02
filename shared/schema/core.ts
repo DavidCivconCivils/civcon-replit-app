@@ -54,6 +54,10 @@ export const companies = pgTable("companies", {
   termsUrl: varchar("terms_url", { length: 500 }), // PO terms & conditions link
   logoFile: varchar("logo_file", { length: 255 }), // File name under /public; null = text header
   isActive: boolean("is_active").default(true).notNull(),
+  // The QuickBooks file last connected (kept after a disconnect), so a reconnect to a different
+  // file is noticed, and the outcome of the last "check QuickBooks" run. Both set by the server.
+  qbRealmId: varchar("qb_realm_id", { length: 50 }),
+  qbLastCheck: jsonb("qb_last_check"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedByName: varchar("updated_by_name", { length: 255 }),
