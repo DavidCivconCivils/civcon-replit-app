@@ -30,6 +30,15 @@ export function codingPayload(line: LineCoding) {
   };
 }
 
+/** The first line's coding as a patch for the other lines ("Copy line 1 to all"). */
+export const copyableCoding = (line: LineCoding): LineCoding => ({
+  qbType: purchaseTypeOf(line),
+  qbItemId: line.qbItemId ?? null,
+  qbAccountId: line.qbAccountId ?? null,
+  qbClassId: line.qbClassId ?? null,
+  qbTaxCodeId: line.qbTaxCodeId ?? null,
+});
+
 export interface SupplierChoice {
   vendorId: string | null;
   linkSupplier: boolean;

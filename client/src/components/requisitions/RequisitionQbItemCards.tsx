@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Plus, Trash2 } from "lucide-react";
 import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
-import type { LineCoding } from "@/lib/qbLineCoding";
+import { copyableCoding, type LineCoding } from "@/lib/qbLineCoding";
 import type { ItemData } from "./RequisitionItemsEditor";
 
 interface Props {
@@ -32,10 +32,20 @@ export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, 
     <div className="mb-6 grid gap-3">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium sm:text-base">Items</h4>
-        <Button type="button" onClick={addItem} variant="outline" size="sm" className="h-8">
-          <Plus className="mr-1 h-4 w-4" />
-          Add Item
-        </Button>
+        <div className="flex items-center gap-2">
+          {items.length > 1 && (
+            <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => {
+              const patch = copyableCoding(items[0]);
+              items.slice(1).forEach((_, i) => patchItem(i + 1, patch));
+            }}>
+              Copy line 1 to all
+            </Button>
+          )}
+          <Button type="button" onClick={addItem} variant="outline" size="sm" className="h-8">
+            <Plus className="mr-1 h-4 w-4" />
+            Add Item
+          </Button>
+        </div>
       </div>
 
       {items.map((item, index) => (

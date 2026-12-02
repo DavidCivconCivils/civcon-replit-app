@@ -8,7 +8,7 @@ import { formatCurrency } from "@/lib/utils";
 import type { PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
-import type { LineCoding } from "@/lib/qbLineCoding";
+import { copyableCoding, type LineCoding } from "@/lib/qbLineCoding";
 
 interface PurchaseOrderEditItemsProps {
   form: UseFormReturn<PurchaseOrderEditFormValues>;
@@ -20,6 +20,10 @@ interface PurchaseOrderEditItemsProps {
 
 export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: PurchaseOrderEditItemsProps) {
   const watched = form.watch("items") ?? [];
+  const copyFirstToAll = () => {
+    const patch = copyableCoding(watched[0] ?? {});
+    for (let i = 1; i < fields.length; i++) setCoding(i, patch);
+  };
   const setCoding = (index: number, patch: LineCoding) => {
     (Object.keys(patch) as (keyof LineCoding)[]).forEach((key) =>
       form.setValue(`items.${index}.${key}`, patch[key], { shouldDirty: true }));
@@ -30,6 +34,12 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
       <CardHeader>
         <CardTitle className="flex justify-between items-center">
           Edit Items
+          <div className="flex items-center gap-2">
+          {qb.enabled && fields.length > 1 && (
+            <Button type="button" variant="outline" size="sm" onClick={copyFirstToAll}>
+              Copy line 1 to all
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -41,6 +51,7 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
             <Plus className="h-4 w-4 mr-1" />
             Add Item
           </Button>
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent>
