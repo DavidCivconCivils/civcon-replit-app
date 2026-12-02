@@ -61,6 +61,7 @@ export default function ApprovalStageFields({
             <ItemCodingTable
               requisitionId={requisitionId}
               supplierId={requisition?.supplierId ?? null}
+              projectId={requisition?.projectId ?? null}
               disabled={disabled}
               onChange={onCodingChange}
             />

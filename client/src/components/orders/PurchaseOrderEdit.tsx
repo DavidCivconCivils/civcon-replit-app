@@ -26,6 +26,7 @@ import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
 import QbEditLayout from "@/components/quickbooks/QbEditLayout";
 import QbOrderLinks from "@/components/quickbooks/QbOrderLinks";
 import { useQbOrderCoding } from "@/hooks/useQbOrderCoding";
+import { useQbLineSuggestions } from "@/hooks/useQbLineSuggestions";
 import { attentionItems, codingPayload, initialSupplierChoice, supplierChoicePayload, type SupplierChoice } from "@/lib/qbLineCoding";
 
 interface PurchaseOrderEditProps {
@@ -76,6 +77,24 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
     projectId: form.watch("projectId"),
     // Subcontractor orders aren't sent to QuickBooks, and cancelled POs can't be edited
     active: !!orderData && !orderData.requisition?.subcontractorId && orderData.status !== "cancelled",
+  });
+  // Blank Product/Service, Class and VAT fill in from what was used before
+  const suggestions = useQbLineSuggestions({
+    enabled: qb.enabled && !qb.loading,
+    supplierId,
+    projectId: form.watch("projectId"),
+    lineCount: fields.length,
+    getLines: () => (form.getValues("items") ?? []).map((item, i) => ({
+      key: fields[i]?.id ?? String(i),
+      description: item.description ?? "",
+      coding: item,
+    })),
+    patchLine: (key, patch) => {
+      const index = fields.findIndex((f) => f.id === key);
+      if (index < 0) return;
+      (Object.keys(patch) as (keyof typeof patch)[]).forEach((k) =>
+        form.setValue(`items.${index}.${k}`, patch[k] as never, { shouldDirty: true }));
+    },
   });
   // A one-off QuickBooks supplier belongs to the supplier it was chosen for
   const savedQbVendorId: string | null = supplierId === savedSupplierId ? orderData?.requisition?.qbVendorId ?? null : null;
@@ -423,7 +442,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
           </div>
 
           {/* Editable Items */}
-          <PurchaseOrderEditItems form={form} fields={fields} append={append} remove={remove} qb={qb} />
+          <PurchaseOrderEditItems form={form} fields={fields} append={append} remove={remove} qb={qb} suggestions={suggestions} />
 
           {/* Delivery Information */}
           {requisition && (

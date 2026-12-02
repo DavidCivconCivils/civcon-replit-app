@@ -7,6 +7,7 @@ import { Plus, Trash2 } from "lucide-react";
 import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
 import { copyableCoding, type LineCoding } from "@/lib/qbLineCoding";
+import type { useQbLineSuggestions } from "@/hooks/useQbLineSuggestions";
 import type { ItemData } from "./RequisitionItemsEditor";
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   updateItem: (index: number, field: keyof ItemData, value: string) => void;
   patchItem: (index: number, patch: LineCoding) => void;
   deleteItem: (index: number) => void;
+  suggestions: ReturnType<typeof useQbLineSuggestions>;
 }
 
 export const requisitionLineKey = (item: ItemData, index: number) => String(item.id ?? item.tempId ?? index);
@@ -27,7 +29,7 @@ const NUMBER_FIELDS = [
   { field: "unitPrice", label: "Unit price", type: "number", step: "0.01", min: "0" },
 ] as const;
 
-export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, patchItem, deleteItem }: Props) {
+export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, patchItem, deleteItem, suggestions }: Props) {
   return (
     <div className="mb-6 grid gap-3">
       <div className="flex items-center justify-between">
@@ -36,7 +38,10 @@ export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, 
           {items.length > 1 && (
             <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => {
               const patch = copyableCoding(items[0]);
-              items.slice(1).forEach((_, i) => patchItem(i + 1, patch));
+              items.slice(1).forEach((item, i) => {
+                patchItem(i + 1, patch);
+                suggestions.noteEdit(requisitionLineKey(item, i + 1), patch);
+              });
             }}>
               Copy line 1 to all
             </Button>
@@ -64,6 +69,7 @@ export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, 
           <Input
             value={item.description}
             onChange={(e) => updateItem(index, "description", e.target.value)}
+            onBlur={() => void suggestions.suggest([requisitionLineKey(item, index)])}
             placeholder="Item description"
             aria-label={`Item ${index + 1} description`}
           />
@@ -87,7 +93,11 @@ export function RequisitionQbItemCards({ items, total, qb, addItem, updateItem, 
             lineNumber={index + 1}
             value={item}
             qb={qb}
-            onChange={(patch) => patchItem(index, patch)}
+            suggested={suggestions.marks[requisitionLineKey(item, index)]}
+            onChange={(patch) => {
+              patchItem(index, patch);
+              suggestions.noteEdit(requisitionLineKey(item, index), patch);
+            }}
           />
         </div>
       ))}

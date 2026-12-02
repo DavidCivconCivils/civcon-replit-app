@@ -7,6 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { qbApi } from "@/lib/quickbooksApi";
+import { applySuggestion, withoutSuggestedMarks, type LineSuggestionResult, type SuggestedFields } from "@/lib/qbLineCoding";
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { RequisitionItem } from "@shared/schema";
@@ -20,11 +22,12 @@ export interface ItemCoding {
 }
 
 interface QbOption { id: string; name: string }
-interface Suggestion { itemId?: string | null; accountId: string | null; classId: string | null; taxCodeId: string | null }
+type LineSuggestion = LineSuggestionResult & { key: string };
 
 interface Props {
   requisitionId: number;
   supplierId: number | null;
+  projectId: number | null;
   disabled?: boolean;
   onChange: (coding: ItemCoding[]) => void;
 }
@@ -35,7 +38,7 @@ const toOptions = (list: QbOption[] | undefined): ComboboxOption[] =>
 // Compact trigger so the pickers fit a table cell.
 const CELL = "h-9 w-full rounded-lg px-3 text-sm";
 
-export default function ItemCodingTable({ requisitionId, supplierId, disabled, onChange }: Props) {
+export default function ItemCodingTable({ requisitionId, supplierId, projectId, disabled, onChange }: Props) {
   const isWide = useMediaQuery("(min-width: 1024px)");
   const { data: status } = useQuery<{ connected: boolean }>({ queryKey: ["/api/quickbooks/status"] });
   const connected = status?.connected === true;
@@ -48,28 +51,39 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
   const qbItems = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/items"], enabled: connected });
   const classes = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/classes"], enabled: connected });
   const taxCodes = useQuery<QbOption[]>({ queryKey: ["/api/quickbooks/tax-codes"], enabled: connected });
-  const suggestion = useQuery<Suggestion>({
-    queryKey: [`/api/quickbooks/suggestions?supplierId=${supplierId}`],
-    enabled: connected && !!supplierId,
+  // Per line: what the same wording was coded to before, and the project's Class
+  const suggestion = useQuery<LineSuggestion[]>({
+    queryKey: ["/api/quickbooks/suggestions/lines", requisitionId, supplierId, projectId, items?.map((i) => `${i.id}:${i.description}`).join("|")],
+    queryFn: () => qbApi("POST", "/api/quickbooks/suggestions/lines", {
+      supplierId,
+      projectId,
+      lines: (items ?? []).map((i) => ({ key: String(i.id), description: i.description })),
+    }),
+    enabled: connected && !!items?.length,
   });
 
   const [coding, setCoding] = useState<Record<number, Omit<ItemCoding, "itemId">>>({});
+  const [suggested, setSuggested] = useState<Record<number, SuggestedFields>>({});
   const seeded = useRef(false);
 
   // Seed once, when the lines and the suggestion are both known (or the suggestion can't come):
   // anything already saved on a line wins over the suggestion.
-  const suggestionSettled = !supplierId || suggestion.isSuccess || suggestion.isError;
+  const suggestionSettled = !items?.length || suggestion.isSuccess || suggestion.isError;
   useEffect(() => {
     if (seeded.current || !items || !suggestionSettled) return;
     seeded.current = true;
-    const s = suggestion.data;
-    setCoding(Object.fromEntries(items.map((i) => [i.id, {
-      // A line already coded to a Category isn't switched to a suggested Product/Service
-      qbItemId: i.qbItemId ?? (i.qbAccountId ? null : s?.itemId ?? null),
-      qbAccountId: i.qbAccountId ?? s?.accountId ?? null,
-      qbClassId: i.qbClassId ?? s?.classId ?? null,
-      qbTaxCodeId: i.qbTaxCodeId ?? s?.taxCodeId ?? null,
-    }])));
+    const byKey = new Map((suggestion.data ?? []).map((s) => [s.key, s]));
+    const marks: Record<number, SuggestedFields> = {};
+    setCoding(Object.fromEntries(items.map((i) => {
+      const saved = { qbItemId: i.qbItemId ?? null, qbAccountId: i.qbAccountId ?? null, qbClassId: i.qbClassId ?? null, qbTaxCodeId: i.qbTaxCodeId ?? null };
+      const s = byKey.get(String(i.id));
+      // Only blank fields are filled; a line already coded to a Category isn't switched to a Product/Service
+      const { patch, fields } = s ? applySuggestion(saved, s) : { patch: {}, fields: {} };
+      if (Object.keys(fields).length) marks[i.id] = fields;
+      const { qbType: _type, ...coded } = patch;
+      return [i.id, { ...saved, ...coded }];
+    })));
+    setSuggested(marks);
   }, [items, suggestionSettled, suggestion.data]);
 
   useEffect(() => {
@@ -114,14 +128,21 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
     );
   }
 
-  const set = (itemId: number, patch: Partial<Omit<ItemCoding, "itemId">>) =>
+  const set = (itemId: number, patch: Partial<Omit<ItemCoding, "itemId">>) => {
+    setSuggested((prev) => (prev[itemId] ? { ...prev, [itemId]: withoutSuggestedMarks(prev[itemId], patch)! } : prev));
     setCoding((prev) => ({ ...prev, [itemId]: { ...prev[itemId], ...patch } as Omit<ItemCoding, "itemId"> }));
+  };
 
   const applyFirstToAll = () => {
     const first = coding[items[0].id];
     if (!first) return;
     setCoding(Object.fromEntries(items.map((i) => [i.id, { ...first }])));
+    setSuggested({});
   };
+
+  const tag = (id: number, field: keyof SuggestedFields) => suggested[id]?.[field] && (
+    <p className="text-[11px] font-semibold text-primary" data-testid={`qb-suggested-${field}-${id}`}>Suggested</p>
+  );
 
   const showClass = classOptions.length > 0; // a company that doesn't track Classes has none
   const missing = items.filter((i) => !coding[i.id]?.qbAccountId && !coding[i.id]?.qbItemId).length;
@@ -153,9 +174,11 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
           disabled={disabled || accounts.isLoading}
         />
       )}
+      {tag(id, "code")}
     </div>
   );
   const classPicker = (id: number) => (
+    <div className="grid gap-1 min-w-0">
     <Combobox
       options={classOptions}
       value={coding[id]?.qbClassId ?? ""}
@@ -166,8 +189,11 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
       className={CELL}
       disabled={disabled}
     />
+    {tag(id, "class")}
+    </div>
   );
   const vatPicker = (id: number) => (
+    <div className="grid gap-1 min-w-0">
     <Combobox
       options={taxOptions}
       value={coding[id]?.qbTaxCodeId ?? ""}
@@ -178,6 +204,8 @@ export default function ItemCodingTable({ requisitionId, supplierId, disabled, o
       className={CELL}
       disabled={disabled || taxCodes.isLoading}
     />
+    {tag(id, "vat")}
+    </div>
   );
   const quantityText = (item: RequisitionItem) => `${Number(item.quantity)} ${item.unit} @ ${formatCurrency(Number(item.unitPrice))}`;
   const lineIncomplete = (id: number) => !coding[id]?.qbAccountId && !coding[id]?.qbItemId;

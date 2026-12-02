@@ -5,7 +5,7 @@ import { isAuthenticated } from "../auth";
 import { requirePermission, requireAnyPermission } from "../permissions";
 import { invalidateCache } from "../middleware/caching";
 import { QuickBooksNotConnectedError, describeQuickBooksError, fetchQuickBooksCustomers } from "../quickbooks";
-import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, clearQuickBooksListCache, createQuickBooksVendor } from "../quickbooksLists";
+import { fetchClasses, fetchItems, fetchExpenseAccounts, fetchTaxCodes, fetchVendors, suggestCoding, suggestLineCoding, clearQuickBooksListCache, createQuickBooksVendor } from "../quickbooksLists";
 import { matchVendors, suggestQbCustomers } from "../quickbooksCoding";
 import { syncPurchaseOrderToQuickBooks, refreshAfterQuickBooksChange } from "../quickbooksPurchaseOrders";
 import { QB_BULK_LIMIT } from "@shared/quickbooksFlag";
@@ -23,6 +23,12 @@ function sendQuickBooksError(res: Response, error: unknown, what: string) {
 }
 
 const bulkSchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(QB_BULK_LIMIT) });
+
+const lineSuggestionSchema = z.object({
+  supplierId: z.number().int().positive().nullable(),
+  projectId: z.number().int().positive().nullable(),
+  lines: z.array(z.object({ key: z.string().min(1).max(100), description: z.string().max(1000) })).min(1).max(500),
+});
 
 const linkSchema = z.object({ vendorId: z.string().min(1).max(50).nullable() });
 
@@ -52,6 +58,17 @@ export function registerQuickBooksListRoutes(app: Express) {
     }
     try {
       res.json(await suggestCoding(supplierId));
+    } catch (error) {
+      sendQuickBooksError(res, error, "suggestions");
+    }
+  });
+
+  // Per-line Product/Service, Class and VAT, from what the same wording and project were coded to before.
+  app.post("/api/quickbooks/suggestions/lines", isAuthenticated, requirePermission("quickbooks.view"), async (req, res) => {
+    const parsed = lineSuggestionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid request" });
+    try {
+      res.json(await suggestLineCoding(parsed.data.supplierId, parsed.data.projectId, parsed.data.lines));
     } catch (error) {
       sendQuickBooksError(res, error, "suggestions");
     }

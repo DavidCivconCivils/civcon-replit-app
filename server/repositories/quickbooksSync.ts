@@ -128,6 +128,29 @@ export async function getSupplierCodingHistory(supplierId: number, limit = 200) 
     .limit(limit);
 }
 
+// Every coded line the company has recorded, newest first: the pool that per-line
+// suggestions (same wording, same supplier, same project) are drawn from.
+export async function getCodingHistory(limit = 1000) {
+  return db
+    .select({
+      description: requisitionItems.description,
+      supplierId: requisitions.supplierId,
+      projectId: requisitions.projectId,
+      itemId: requisitionItems.qbItemId,
+      accountId: requisitionItems.qbAccountId,
+      classId: requisitionItems.qbClassId,
+      taxCodeId: requisitionItems.qbTaxCodeId,
+    })
+    .from(requisitionItems)
+    .innerJoin(requisitions, eq(requisitions.id, requisitionItems.requisitionId))
+    .where(and(
+      eq(requisitions.companyId, cid()),
+      or(isNotNull(requisitionItems.qbAccountId), isNotNull(requisitionItems.qbItemId)),
+    ))
+    .orderBy(desc(requisitionItems.id))
+    .limit(limit);
+}
+
 export async function getSupplierQbVendorId(supplierId: number): Promise<string | null> {
   const [row] = await db
     .select({ qbVendorId: suppliers.qbVendorId })
@@ -171,7 +194,7 @@ export async function applyQbVendorChoice(requisitionId: number, supplierId: num
 
 export async function getProjectForQb(projectId: number) {
   const [row] = await db
-    .select({ id: projects.id, name: projects.name, qbprojref: projects.qbprojref, qbCustomerId: projects.qbCustomerId })
+    .select({ id: projects.id, name: projects.name, contractNumber: projects.contractNumber, qbprojref: projects.qbprojref, qbCustomerId: projects.qbCustomerId })
     .from(projects)
     .where(and(eq(projects.id, projectId), eq(projects.companyId, cid())));
   return row ?? null;

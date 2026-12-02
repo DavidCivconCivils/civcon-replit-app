@@ -2,8 +2,9 @@
 // company, plus coding suggestions from past transactions.
 import { queryAll, runQuery, qbString, qbRequest } from "./quickbooks";
 import { currentCompanyId } from "./companyContext";
-import { extractQbLines, tallyCoding, type CodingSuggestion, type QbVendorRef } from "./quickbooksCoding";
-import { getSupplierCodingHistory, getSupplierQbVendorId } from "./repositories/quickbooksSync";
+import { extractQbLines, tallyCoding, type CodedLine, type CodingSuggestion, type QbVendorRef } from "./quickbooksCoding";
+import { suggestLines, type LineSuggestion } from "./quickbooksSuggest";
+import { getCodingHistory, getProjectForQb, getSupplierCodingHistory, getSupplierQbVendorId } from "./repositories/quickbooksSync";
 
 export interface QbOption {
   id: string;
@@ -102,9 +103,8 @@ const HISTORY_SIZE = 50;
 
 // Coding the supplier has used before. The portal's own history wins; QuickBooks history
 // fills the gaps (and covers suppliers the portal has never coded for).
-export async function suggestCoding(supplierId: number): Promise<CodingSuggestion> {
-  const portal = await getSupplierCodingHistory(supplierId);
-
+// Lines from the supplier's recent QuickBooks bills, purchases and POs, newest first.
+async function fetchVendorQbLines(supplierId: number) {
   const vendorId = await getSupplierQbVendorId(supplierId);
   const txns: any[] = [];
   if (vendorId) {
@@ -125,6 +125,34 @@ export async function suggestCoding(supplierId: number): Promise<CodingSuggestio
       }
     }
   }
+  return extractQbLines(txns);
+}
 
-  return tallyCoding(portal, extractQbLines(txns));
+// Coding the supplier has used before. The portal's own history wins; QuickBooks history
+// fills the gaps (and covers suppliers the portal has never coded for).
+export async function suggestCoding(supplierId: number): Promise<CodingSuggestion> {
+  const portal = await getSupplierCodingHistory(supplierId);
+  return tallyCoding(portal, await fetchVendorQbLines(supplierId));
+}
+
+// Per-line suggestions for an order: each line from what the same wording was coded to
+// before, and Class from the project. QuickBooks history is only fetched when the
+// portal's own history leaves something blank.
+export async function suggestLineCoding(
+  supplierId: number | null,
+  projectId: number | null,
+  lines: { key: string; description: string }[],
+): Promise<LineSuggestion[]> {
+  const [history, project] = await Promise.all([
+    getCodingHistory(),
+    projectId ? getProjectForQb(projectId) : Promise.resolve(null),
+  ]);
+  let classes: QbOption[] = [];
+  try { classes = await fetchClasses(); } catch { /* prefix rule is optional */ }
+
+  const run = (qbLines: CodedLine[]) => suggestLines({ lines, history, qbLines, supplierId, project, classes });
+  const local = run([]);
+  const incomplete = local.some((s) => !(s.itemId || s.accountId) || !s.taxCodeId);
+  if (!supplierId || !incomplete) return local;
+  return run(await fetchVendorQbLines(supplierId));
 }

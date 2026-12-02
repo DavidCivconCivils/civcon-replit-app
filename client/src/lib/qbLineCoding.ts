@@ -39,6 +39,49 @@ export const copyableCoding = (line: LineCoding): LineCoding => ({
   qbTaxCodeId: line.qbTaxCodeId ?? null,
 });
 
+/** Which of a line's coding fields were filled in from a suggestion and not yet touched. */
+export interface SuggestedFields { code?: boolean; class?: boolean; vat?: boolean }
+
+export interface LineSuggestionResult {
+  itemId: string | null;
+  accountId: string | null;
+  classId: string | null;
+  taxCodeId: string | null;
+}
+
+/**
+ * Fills only the blank fields of a line from a suggestion; coding already on the line is never
+ * touched. Returns the patch to apply and which fields it filled (to mark them "Suggested").
+ */
+export function applySuggestion(line: LineCoding, s: LineSuggestionResult): { patch: LineCoding; fields: SuggestedFields } {
+  const patch: LineCoding = {};
+  const fields: SuggestedFields = {};
+  if (!line.qbItemId && !line.qbAccountId) {
+    // A line the user has switched to one type only takes a suggestion of that type
+    const type = line.qbType;
+    if (s.itemId && (!type || type === "product")) {
+      Object.assign(patch, { qbType: "product", qbItemId: s.itemId, qbAccountId: null });
+      fields.code = true;
+    } else if (s.accountId && (!type || type === "category")) {
+      Object.assign(patch, { qbType: "category", qbAccountId: s.accountId, qbItemId: null });
+      fields.code = true;
+    }
+  }
+  if (!line.qbClassId && s.classId) { patch.qbClassId = s.classId; fields.class = true; }
+  if (!line.qbTaxCodeId && s.taxCodeId) { patch.qbTaxCodeId = s.taxCodeId; fields.vat = true; }
+  return { patch, fields };
+}
+
+/** Drops the "Suggested" mark from every field a user edit touched. */
+export function withoutSuggestedMarks(marks: SuggestedFields | undefined, edit: LineCoding): SuggestedFields | undefined {
+  if (!marks) return marks;
+  const next = { ...marks };
+  if ("qbItemId" in edit || "qbAccountId" in edit || "qbType" in edit) delete next.code;
+  if ("qbClassId" in edit) delete next.class;
+  if ("qbTaxCodeId" in edit) delete next.vat;
+  return next;
+}
+
 export interface SupplierChoice {
   vendorId: string | null;
   linkSupplier: boolean;

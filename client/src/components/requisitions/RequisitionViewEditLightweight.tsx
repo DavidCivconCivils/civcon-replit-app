@@ -22,6 +22,7 @@ import { RequisitionQbItemCards, requisitionLineKey } from "./RequisitionQbItemC
 import QbEditLayout from "@/components/quickbooks/QbEditLayout";
 import QbOrderLinks from "@/components/quickbooks/QbOrderLinks";
 import { useQbOrderCoding } from "@/hooks/useQbOrderCoding";
+import { useQbLineSuggestions } from "@/hooks/useQbLineSuggestions";
 import { attentionItems, codingPayload, initialSupplierChoice, supplierChoicePayload, type LineCoding, type SupplierChoice } from "@/lib/qbLineCoding";
 
 interface RequisitionViewEditLightweightProps {
@@ -160,6 +161,19 @@ export default function RequisitionViewEditLightweight({
   const patchItem = useCallback((index: number, patch: LineCoding) => {
     setItems(prev => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }, []);
+
+  // Blank Product/Service, Class and VAT fill in from what was used before
+  const suggestions = useQbLineSuggestions({
+    enabled: qb.enabled && !qb.loading,
+    supplierId,
+    projectId,
+    lineCount: items.length,
+    getLines: () => items.map((item, i) => ({ key: requisitionLineKey(item, i), description: item.description, coding: item })),
+    patchLine: (key, patch) => {
+      const index = items.findIndex((item, i) => requisitionLineKey(item, i) === key);
+      if (index >= 0) patchItem(index, patch);
+    },
+  });
 
   const updateItem = useCallback((index: number, field: keyof ItemData, value: any) => {
     setItems(prev => {
@@ -419,6 +433,7 @@ export default function RequisitionViewEditLightweight({
           updateItem={updateItem}
           patchItem={patchItem}
           deleteItem={deleteItem}
+          suggestions={suggestions}
         />
       ) : (
         <RequisitionItemsEditor

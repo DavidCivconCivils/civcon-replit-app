@@ -2,7 +2,7 @@
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { cn } from "@/lib/utils";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
-import { codeFieldId, purchaseTypeOf, switchPurchaseType, type LineCoding, type PurchaseType } from "@/lib/qbLineCoding";
+import { codeFieldId, purchaseTypeOf, switchPurchaseType, type LineCoding, type PurchaseType, type SuggestedFields } from "@/lib/qbLineCoding";
 
 interface Props {
   /** Unique per line; the checklist jumps to these fields */
@@ -11,6 +11,8 @@ interface Props {
   value: LineCoding;
   qb: QbOrderCoding;
   disabled?: boolean;
+  /** Fields filled in from a suggestion and not yet changed */
+  suggested?: SuggestedFields;
   onChange: (patch: LineCoding) => void;
 }
 
@@ -20,7 +22,7 @@ const TYPES: { value: PurchaseType; label: string }[] = [
   { value: "category", label: "Category" },
 ];
 
-export default function QbLineCodingFields({ lineKey, lineNumber, value, qb, disabled, onChange }: Props) {
+export default function QbLineCodingFields({ lineKey, lineNumber, value, qb, disabled, suggested, onChange }: Props) {
   const type = purchaseTypeOf(value);
   const product = type === "product";
   const codeLabel = product ? "Product/Service" : "Category";
@@ -33,9 +35,13 @@ export default function QbLineCodingFields({ lineKey, lineNumber, value, qb, dis
     selected: string | null | undefined,
     pick: (id: string | null) => void,
     highlight: boolean,
+    isSuggested = false,
   ) => (
     <div id={codeFieldId(lineKey, field)} className="grid content-start gap-1 min-w-0 rounded-lg">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">
+        {label}
+        {isSuggested && <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary" data-testid={`qb-suggested-${field}`}>Suggested</span>}
+      </span>
       <Combobox
         options={selected ? [{ value: NONE, label: "None (clear)" }, ...options] : options}
         value={selected ?? ""}
@@ -69,9 +75,9 @@ export default function QbLineCodingFields({ lineKey, lineNumber, value, qb, dis
         </div>
       </div>
       {picker("code", codeLabel, product ? qb.options.items : qb.options.accounts, code,
-        (id) => onChange(product ? { qbType: type, qbItemId: id } : { qbType: type, qbAccountId: id }), !code && !qb.loading)}
-      {qb.options.classes.length > 0 && picker("class", "Class", qb.options.classes, value.qbClassId, (id) => onChange({ qbClassId: id }), false)}
-      {picker("vat", "VAT", qb.options.taxCodes, value.qbTaxCodeId, (id) => onChange({ qbTaxCodeId: id }), false)}
+        (id) => onChange(product ? { qbType: type, qbItemId: id } : { qbType: type, qbAccountId: id }), !code && !qb.loading, !!suggested?.code && !!code)}
+      {qb.options.classes.length > 0 && picker("class", "Class", qb.options.classes, value.qbClassId, (id) => onChange({ qbClassId: id }), false, !!suggested?.class && !!value.qbClassId)}
+      {picker("vat", "VAT", qb.options.taxCodes, value.qbTaxCodeId, (id) => onChange({ qbTaxCodeId: id }), false, !!suggested?.vat && !!value.qbTaxCodeId)}
     </div>
   );
 }

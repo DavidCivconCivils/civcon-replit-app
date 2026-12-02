@@ -9,6 +9,7 @@ import type { PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import QbLineCodingFields from "@/components/quickbooks/QbLineCodingFields";
 import type { QbOrderCoding } from "@/hooks/useQbOrderCoding";
 import { copyableCoding, type LineCoding } from "@/lib/qbLineCoding";
+import type { useQbLineSuggestions } from "@/hooks/useQbLineSuggestions";
 
 interface PurchaseOrderEditItemsProps {
   form: UseFormReturn<PurchaseOrderEditFormValues>;
@@ -16,13 +17,17 @@ interface PurchaseOrderEditItemsProps {
   append: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["append"];
   remove: UseFieldArrayReturn<PurchaseOrderEditFormValues, "items">["remove"];
   qb: QbOrderCoding;
+  suggestions: ReturnType<typeof useQbLineSuggestions>;
 }
 
-export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: PurchaseOrderEditItemsProps) {
+export function PurchaseOrderEditItems({ form, fields, append, remove, qb, suggestions }: PurchaseOrderEditItemsProps) {
   const watched = form.watch("items") ?? [];
   const copyFirstToAll = () => {
     const patch = copyableCoding(watched[0] ?? {});
-    for (let i = 1; i < fields.length; i++) setCoding(i, patch);
+    for (let i = 1; i < fields.length; i++) {
+      setCoding(i, patch);
+      suggestions.noteEdit(fields[i].id, patch);
+    }
   };
   const setCoding = (index: number, patch: LineCoding) => {
     (Object.keys(patch) as (keyof LineCoding)[]).forEach((key) =>
@@ -84,7 +89,14 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
                       <FormItem>
                         <FormLabel>Description</FormLabel>
                         <FormControl>
-                          <Input {...field} placeholder="Item description" />
+                          <Input
+                            {...field}
+                            placeholder="Item description"
+                            onBlur={() => {
+                              field.onBlur();
+                              if (qb.enabled) void suggestions.suggest([fields[index].id]);
+                            }}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -159,7 +171,11 @@ export function PurchaseOrderEditItems({ form, fields, append, remove, qb }: Pur
                       lineNumber={index + 1}
                       value={form.watch(`items.${index}`) ?? {}}
                       qb={qb}
-                      onChange={(patch) => setCoding(index, patch)}
+                      suggested={suggestions.marks[field.id]}
+                      onChange={(patch) => {
+                        setCoding(index, patch);
+                        suggestions.noteEdit(field.id, patch);
+                      }}
                     />
                   </div>
                 )}
