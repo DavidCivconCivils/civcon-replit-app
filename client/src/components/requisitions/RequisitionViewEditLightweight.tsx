@@ -279,6 +279,7 @@ export default function RequisitionViewEditLightweight({
         supplierNeedsVendor: !!qb.supplier && !qb.supplier.qbVendorId && !supplierChoice.vendorId,
         projectNeedsLink: qb.projectNeedsLink,
         hasClasses: qb.options.classes.length > 0,
+        lists: qb.activeLists,
         lines: items.map((item, i) => ({ ...item, key: requisitionLineKey(item, i) })),
       })
     : null;

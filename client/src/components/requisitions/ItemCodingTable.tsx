@@ -12,6 +12,8 @@ import { applySuggestion, withoutSuggestedMarks, type LineSuggestionResult, type
 import { formatCurrency } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { RequisitionItem } from "@shared/schema";
+import { activeOnly, lineProblems } from "@shared/qbReadiness";
+import { useQbActiveLists } from "@/hooks/useQbActiveLists";
 
 export interface ItemCoding {
   itemId: number;
@@ -62,6 +64,8 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
     enabled: connected && !!items?.length,
   });
 
+  const { lists, settled: listsSettled } = useQbActiveLists(connected);
+
   const [coding, setCoding] = useState<Record<number, Omit<ItemCoding, "itemId">>>({});
   const [suggested, setSuggested] = useState<Record<number, SuggestedFields>>({});
   const seeded = useRef(false);
@@ -70,12 +74,13 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
   // anything already saved on a line wins over the suggestion.
   const suggestionSettled = !items?.length || suggestion.isSuccess || suggestion.isError;
   useEffect(() => {
-    if (seeded.current || !items || !suggestionSettled) return;
+    if (seeded.current || !items || !suggestionSettled || !listsSettled) return;
     seeded.current = true;
     const byKey = new Map((suggestion.data ?? []).map((s) => [s.key, s]));
     const marks: Record<number, SuggestedFields> = {};
     setCoding(Object.fromEntries(items.map((i) => {
-      const saved = { qbItemId: i.qbItemId ?? null, qbAccountId: i.qbAccountId ?? null, qbClassId: i.qbClassId ?? null, qbTaxCodeId: i.qbTaxCodeId ?? null };
+      // A saved code that is no longer active would show as a blank picker, so treat it as blank
+      const saved = activeOnly({ qbItemId: i.qbItemId ?? null, qbAccountId: i.qbAccountId ?? null, qbClassId: i.qbClassId ?? null, qbTaxCodeId: i.qbTaxCodeId ?? null }, lists);
       const s = byKey.get(String(i.id));
       // Only blank fields are filled; a line already coded to a Category isn't switched to a Product/Service
       const { patch, fields } = s ? applySuggestion(saved, s) : { patch: {}, fields: {} };
@@ -84,7 +89,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
       return [i.id, { ...saved, ...coded }];
     })));
     setSuggested(marks);
-  }, [items, suggestionSettled, suggestion.data]);
+  }, [items, suggestionSettled, suggestion.data, listsSettled, lists]);
 
   useEffect(() => {
     onChange(connected ? Object.entries(coding).map(([id, c]) => ({ itemId: Number(id), ...c })) : []);
@@ -145,7 +150,8 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
   );
 
   const showClass = classOptions.length > 0; // a company that doesn't track Classes has none
-  const missing = items.filter((i) => !coding[i.id]?.qbAccountId && !coding[i.id]?.qbItemId).length;
+  const problemsOf = (id: number) => lineProblems(coding[id] ?? {}, lists);
+  const missing = items.filter((i) => problemsOf(i.id).length > 0).length;
   const grandTotal = items.reduce((sum, i) => sum + Number(i.totalPrice ?? 0), 0);
 
   const itemPicker = (id: number) => (
@@ -208,7 +214,9 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
     </div>
   );
   const quantityText = (item: RequisitionItem) => `${Number(item.quantity)} ${item.unit} @ ${formatCurrency(Number(item.unitPrice))}`;
-  const lineIncomplete = (id: number) => !coding[id]?.qbAccountId && !coding[id]?.qbItemId;
+  const lineWarning = (id: number) => problemsOf(id).length > 0 && (
+    <p className="mt-1 text-[11px] font-medium text-warning">This line {problemsOf(id).join(", ")}</p>
+  );
 
   return (
     <div className="grid gap-3 min-w-0" data-testid="qb-item-coding">
@@ -246,7 +254,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
                   <td className="px-3 py-3 min-w-0">
                     <p className="font-medium break-words">{item.description}</p>
                     <p className="text-xs text-muted-foreground">{quantityText(item)}</p>
-                    {lineIncomplete(item.id) && <p className="mt-1 text-[11px] font-medium text-warning">Needs a Product/Service or account</p>}
+                    {lineWarning(item.id)}
                   </td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatCurrency(Number(item.totalPrice))}</td>
                   <td className="px-3 py-2">{itemPicker(item.id)}</td>
@@ -272,6 +280,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
               <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(Number(item.totalPrice))}</span>
             </div>
             <p className="text-xs text-muted-foreground">{quantityText(item)}</p>
+            {lineWarning(item.id)}
             {itemPicker(item.id)}
             <div className={showClass ? "grid grid-cols-2 gap-2" : "grid"}>
               {showClass && classPicker(item.id)}
@@ -283,7 +292,7 @@ export default function ItemCodingTable({ requisitionId, supplierId, projectId, 
 
       {missing > 0 && (
         <p className="text-xs text-amber-700 dark:text-amber-400">
-          {missing} line{missing === 1 ? " has" : "s have"} no Product/Service or account yet. The PO can't be sent to QuickBooks until every line has one.
+          {missing} line{missing === 1 ? " is" : "s are"} not fully coded yet. The order can't go ahead until every line has a Product/Service (or account){showClass ? ", a Class" : ""} and VAT.
         </p>
       )}
     </div>

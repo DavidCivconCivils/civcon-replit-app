@@ -1,5 +1,5 @@
 // The part of the approval dialog that changes with the stage: the Contracts note, the
-// Financial Controller's QuickBooks coding, or the Finance PO number.
+// Financial Controller's QuickBooks coding, or the Finance PO number and that same coding.
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -70,6 +70,7 @@ export default function ApprovalStageFields({
       )}
 
       {stage === "final" && (
+        <>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="grid content-start gap-2">
             <Label htmlFor="poNumber">Purchase Order Number</Label>
@@ -99,6 +100,17 @@ export default function ApprovalStageFields({
             <SupplierVendorPicker supplierId={requisition?.supplierId} orderVendorId={requisition?.qbVendorId} disabled={disabled} />
           </div>
         </div>
+        {/* Finance sees the Financial Controller's coding and can correct it before raising the PO */}
+        {requisitionId !== null && (
+          <ItemCodingTable
+            requisitionId={requisitionId}
+            supplierId={requisition?.supplierId ?? null}
+            projectId={requisition?.projectId ?? null}
+            disabled={disabled}
+            onChange={onCodingChange}
+          />
+        )}
+        </>
       )}
     </>
   );

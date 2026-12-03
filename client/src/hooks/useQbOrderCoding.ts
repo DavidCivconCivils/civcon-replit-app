@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { ComboboxOption } from "@/components/ui/combobox";
 import type { Project, Supplier } from "@shared/schema";
+import { useQbActiveLists } from "@/hooks/useQbActiveLists";
 
 interface QbOption { id: string; name: string }
 
@@ -30,6 +31,8 @@ export function useQbOrderCoding({ supplierId, projectId, active }: {
   const { data: suppliers } = useQuery<Supplier[]>({ queryKey: ["/api/suppliers"], enabled });
   const { data: project } = useQuery<Project>({ queryKey: [`/api/projects/${projectId}`], enabled: enabled && !!projectId });
 
+  const { lists: activeLists } = useQbActiveLists(enabled);
+
   const supplier = suppliers?.find((s) => s.id === supplierId);
   const options = useMemo(() => ({
     items: toOptions(items.data),
@@ -42,6 +45,7 @@ export function useQbOrderCoding({ supplierId, projectId, active }: {
   return {
     enabled,
     options,
+    activeLists,
     loading: lists.some((q) => q.isLoading),
     failed: lists.some((q) => q.isError),
     supplier,

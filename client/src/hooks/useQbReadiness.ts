@@ -4,6 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Project, Requisition, RequisitionItem, Supplier } from "@shared/schema";
 import { qbReadiness, type QbReadiness } from "@shared/qbReadiness";
+import { useQbActiveLists } from "@/hooks/useQbActiveLists";
 import type { ItemCoding } from "@/components/requisitions/ItemCodingTable";
 
 const NOTHING: QbReadiness = { blocking: [], warnings: [] };
@@ -17,8 +18,10 @@ export function useQbReadiness(requisition: Requisition | undefined, itemCoding:
   const { data: project } = useQuery<Project>({ queryKey: [`/api/projects/${requisition?.projectId}`], enabled: connected && !!requisition?.projectId });
   const { data: items } = useQuery<RequisitionItem[]>({ queryKey: [`/api/requisitions/${requisitionId}/items`], enabled: connected && !!requisitionId });
 
+  const { lists, settled } = useQbActiveLists(connected);
+
   // Still loading: don't claim it's ready, don't show a list yet
-  const loading = connected && (!project || !items || (!!requisition?.supplierId && !suppliers));
+  const loading = connected && (!project || !items || (!!requisition?.supplierId && !suppliers) || !settled);
   if (!connected || !requisition) return { connected, loading: false, readiness: NOTHING, ready: true };
   if (loading) return { connected, loading: true, readiness: NOTHING, ready: false };
 
@@ -30,6 +33,7 @@ export function useQbReadiness(requisition: Requisition | undefined, itemCoding:
     projectName: project?.name ?? null,
     projectQbCustomerId: project?.qbCustomerId ?? null,
     lines: (items ?? []).map((i) => submitted.get(i.id) ?? i),
+    lists,
   });
   return { connected, loading: false, readiness, ready: readiness.blocking.length === 0 };
 }

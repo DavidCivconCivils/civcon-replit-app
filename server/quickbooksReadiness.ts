@@ -3,17 +3,14 @@
 // the company is connected to QuickBooks.
 import { suppliers, projects, requisitions, requisitionItems, quickbooksTokens } from "@shared/schema";
 import type { Requisition } from "@shared/schema";
-import { qbReadiness, type QbReadiness } from "@shared/qbReadiness";
+import { qbReadiness, type QbLine, type QbReadiness } from "@shared/qbReadiness";
+import { fetchActiveLists } from "./quickbooksLists";
 import { txDb as db } from "./dbTransaction";
 import { eq, and } from "drizzle-orm";
 import { currentCompanyId as cid } from "./companyContext";
 import { effectiveQbVendorId } from "./quickbooksCoding";
 
-export interface CodingOverride {
-  itemId: number;
-  qbItemId?: string | null;
-  qbAccountId?: string | null;
-}
+export type CodingOverride = QbLine & { itemId: number };
 
 async function isConnected(): Promise<boolean> {
   const [token] = await db.select({ id: quickbooksTokens.id }).from(quickbooksTokens)
@@ -28,7 +25,8 @@ async function isConnected(): Promise<boolean> {
 export async function requisitionQbReadiness(requisition: Requisition, coding: CodingOverride[] = []): Promise<QbReadiness | null> {
   if (!(await isConnected())) return null;
 
-  const [items, supplierRows, projectRows] = await Promise.all([
+  const [lists, items, supplierRows, projectRows] = await Promise.all([
+    fetchActiveLists(),
     db.select().from(requisitionItems).where(eq(requisitionItems.requisitionId, requisition.id)).orderBy(requisitionItems.id),
     requisition.supplierId
       ? db.select().from(suppliers).where(and(eq(suppliers.id, requisition.supplierId), eq(suppliers.companyId, cid())))
@@ -44,10 +42,8 @@ export async function requisitionQbReadiness(requisition: Requisition, coding: C
     vendorId: effectiveQbVendorId(requisition.qbVendorId, supplier?.qbVendorId),
     projectName: project?.name ?? null,
     projectQbCustomerId: project?.qbCustomerId ?? null,
-    lines: items.map((item) => {
-      const c = submitted.get(item.id);
-      return c ? { qbItemId: c.qbItemId ?? null, qbAccountId: c.qbAccountId ?? null } : item;
-    }),
+    lines: items.map((item) => submitted.get(item.id) ?? item),
+    lists,
   });
 }
 

@@ -11,8 +11,8 @@ import { invalidateCache } from "../middleware/caching";
 import { ukDateString, getClientIp } from "./shared";
 import { sendNewPurchaseOrderEmails } from "./purchaseOrderNewEmails";
 import { can } from "../permissions";
-import { qbVendorChoiceSchema, withoutCoding } from "../quickbooksCoding";
-import { applyQbVendorChoice } from "../repositories/quickbooksSync";
+import { qbVendorChoiceSchema, withoutCoding, itemCodingSchema } from "../quickbooksCoding";
+import { applyQbVendorChoice, saveItemCoding } from "../repositories/quickbooksSync";
 import { canCodeForQuickBooks } from "../quickbooksEditAccess";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
 import { qbBlockResponse } from "../quickbooksReadiness";
@@ -52,7 +52,10 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
         issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Issue date must be a date").optional(),
         orderNumber: z.string().trim().max(50).optional(),
         sendToSupplier: z.boolean().optional(),
+        // Finance's corrections to the Financial Controller's QuickBooks coding.
+        itemCoding: itemCodingSchema.optional(),
       }).parse(req.body);
+      const itemCoding = body.itemCoding ?? [];
       // Defaults to sending, to preserve older callers.
       const sendToSupplier = body.sendToSupplier !== false;
 
@@ -89,7 +92,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
         }
       }
 
-      const notReady = await qbBlockResponse(requisition, [], "raised as a purchase order");
+      const notReady = await qbBlockResponse(requisition, itemCoding, "raised as a purchase order");
       if (notReady) return res.status(400).json(notReady);
 
       // Someone may have keyed this number straight into QuickBooks.
@@ -107,6 +110,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       let purchaseOrder;
       try {
         purchaseOrder = await inTransaction(async () => {
+          await saveItemCoding(requisition.id, itemCoding);
           const created = await storage.createPurchaseOrder({
             requisitionId: requisition.id,
             poNumber: body.poNumber,

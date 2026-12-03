@@ -1,5 +1,6 @@
 // QuickBooks reference lists (accounts, classes, VAT codes, vendors) for the current
 // company, plus coding suggestions from past transactions.
+import { activeOnly, type QbActiveLists } from "@shared/qbReadiness";
 import { queryAll, runQuery, qbString, qbRequest } from "./quickbooks";
 import { currentCompanyId } from "./companyContext";
 import { extractQbLines, tallyCoding, type CodedLine, type CodingSuggestion, type QbVendorRef } from "./quickbooksCoding";
@@ -66,6 +67,15 @@ export const fetchTaxCodes = () =>
       .map((t) => ({ id: String(t.Id), name: t.Name }))
       .sort(byName);
   });
+
+/** The active ids in each coding list. A list QuickBooks won't give us right now is left out. */
+export async function fetchActiveLists(): Promise<QbActiveLists> {
+  const ids = (load: () => Promise<QbOption[]>) =>
+    load().then((list) => new Set(list.map((o) => o.id))).catch(() => undefined);
+  const [items, accounts, classes, taxCodes] = await Promise.all(
+    [fetchItems, fetchExpenseAccounts, fetchClasses, fetchTaxCodes].map(ids));
+  return { items, accounts, classes, taxCodes };
+}
 
 export const fetchVendors = () =>
   cached("vendors", async (): Promise<QbVendorRef[]> =>
@@ -150,7 +160,15 @@ export async function suggestLineCoding(
   let classes: QbOption[] = [];
   try { classes = await fetchClasses(); } catch { /* prefix rule is optional */ }
 
-  const run = (qbLines: CodedLine[]) => suggestLines({ lines, history, qbLines, supplierId, project, classes });
+  // Never suggest a code that has since been made inactive; older history can then fill the gap.
+  const active = await fetchActiveLists();
+  const live = <T extends CodedLine>(l: T): T => {
+    const c = activeOnly({ qbItemId: l.itemId, qbAccountId: l.accountId, qbClassId: l.classId, qbTaxCodeId: l.taxCodeId }, active);
+    return { ...l, itemId: c.qbItemId, accountId: c.qbAccountId, classId: c.qbClassId, taxCodeId: c.qbTaxCodeId };
+  };
+  const liveHistory = history.map(live);
+  const run = (qbLines: CodedLine[]) =>
+    suggestLines({ lines, history: liveHistory, qbLines: qbLines.map(live), supplierId, project, classes });
   const local = run([]);
   const incomplete = local.some((s) => !(s.itemId || s.accountId) || !s.taxCodeId);
   if (!supplierId || !incomplete) return local;

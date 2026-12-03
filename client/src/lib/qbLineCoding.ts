@@ -1,6 +1,8 @@
 // QuickBooks coding on the PO and requisition edit screens: what is still missing, and
 // what gets saved. Pure, so it can be tested without a browser.
 
+import { activeOnly, type QbActiveLists } from "../../../shared/qbReadiness";
+
 export type PurchaseType = "product" | "category";
 
 export interface LineCoding {
@@ -130,22 +132,26 @@ interface AttentionInput {
   projectNeedsLink: boolean;
   /** A company that doesn't track Classes has none to choose */
   hasClasses: boolean;
+  /** What is active in QuickBooks; codes outside these count as missing */
+  lists?: QbActiveLists;
   lines: (LineCoding & { key: string })[];
 }
 
-export function attentionItems({ noSupplier, supplierNeedsVendor, projectNeedsLink, hasClasses, lines }: AttentionInput): AttentionItem[] {
+export function attentionItems({ noSupplier, supplierNeedsVendor, projectNeedsLink, hasClasses, lists = {}, lines }: AttentionInput): AttentionItem[] {
   const items: AttentionItem[] = [];
   if (noSupplier) items.push({ label: "Choose a supplier", targetId: SUPPLIER_FIELD_ID, required: true });
   if (supplierNeedsVendor) items.push({ label: "Choose the QuickBooks supplier", targetId: SUPPLIER_FIELD_ID, required: true });
   if (projectNeedsLink) items.push({ label: "Link the project to QuickBooks", targetId: PROJECT_FIELD_ID, required: true });
-  lines.forEach((line, index) => {
+  lines.forEach((saved, index) => {
+    const type = purchaseTypeOf(saved);
+    const line = activeOnly(saved, lists);
     const name = `Line ${index + 1}`;
-    const type = purchaseTypeOf(line);
     if (!(type === "product" ? line.qbItemId : line.qbAccountId)) {
       items.push({ label: `${name} needs a ${type === "product" ? "Product/Service" : "Category"}`, targetId: codeFieldId(line.key, "code"), required: true });
     }
-    if (hasClasses && !line.qbClassId) items.push({ label: `${name} has no Class`, targetId: codeFieldId(line.key, "class"), required: false });
-    if (!line.qbTaxCodeId) items.push({ label: `${name} has no VAT code`, targetId: codeFieldId(line.key, "vat"), required: false });
+    if (hasClasses && !line.qbClassId) items.push({ label: `${name} has no Class`, targetId: codeFieldId(line.key, "class"), required: true });
+    // A company with no VAT codes at all has none to choose
+    if (!line.qbTaxCodeId && lists.taxCodes?.size !== 0) items.push({ label: `${name} has no VAT code`, targetId: codeFieldId(line.key, "vat"), required: true });
   });
   return items;
 }

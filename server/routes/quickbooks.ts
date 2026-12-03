@@ -73,7 +73,11 @@ export function registerQuickBooksRoutes(app: Express) {
 
   // Connection status — does a valid token exist?
   app.get('/api/quickbooks/status', isAuthenticated, async (req: any, res) => {
-    if (!(await can(req.user, 'quickbooks.view'))) {
+    // Approvers and PO raisers need this too: it decides whether their dialog shows the coding.
+    const allowed = (await can(req.user, 'quickbooks.view'))
+      || (await can(req.user, 'requisitions.approve_financial'))
+      || (await can(req.user, 'requisitions.raise_po'));
+    if (!allowed) {
       return res.status(403).json({ message: "Access denied" });
     }
     try {

@@ -6,6 +6,7 @@ import { storage } from "./storage";
 import { invalidateCache } from "./middleware/caching";
 import { invalidateOutstanding } from "./outstanding";
 import { qbRequest, runQuery, qbString, fetchQuickBooksCustomers, describeQuickBooksError, QuickBooksNotConnectedError } from "./quickbooks";
+import { fetchTaxCodes } from "./quickbooksLists";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField } from "./quickbooksPoBuilder";
 import { pickAdoptablePo } from "./quickbooksCoding";
 import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
@@ -78,7 +79,11 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
       console.error("Could not read QuickBooks PO custom fields:", error instanceof Error ? error.message : error);
     }
 
+    // If the VAT codes can't be read, leave it to QuickBooks to judge.
+    const taxCodes = await fetchTaxCodes().catch(() => []);
+
     const { payload, missing } = buildQuickBooksPurchaseOrder({
+      requireVat: taxCodes.length > 0,
       requisition: { number: ctx.requisitionNumber, customFieldId },
       po: ctx.po,
       items: ctx.items,

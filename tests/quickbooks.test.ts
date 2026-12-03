@@ -315,3 +315,9 @@ test("buildQuickBooksPurchaseOrder adds the requisition custom field only when o
   const without = buildQuickBooksPurchaseOrder({ ...baseInput(), requisition: { number: "REQ-0001", customFieldId: null } });
   assert.equal(without.payload && "CustomField" in without.payload, false);
 });
+
+test("buildQuickBooksPurchaseOrder holds back a line with no VAT code when the company has VAT", () => {
+  const { payload, missing } = buildQuickBooksPurchaseOrder({ ...baseInput(), requireVat: true });
+  assert.equal(payload, null);
+  assert.deepEqual(missing, ["1 line has no VAT code"]);
+});

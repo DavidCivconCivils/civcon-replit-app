@@ -220,6 +220,7 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
         supplierNeedsVendor: !!qb.supplier && !qb.supplier.qbVendorId && !supplierChoice.vendorId,
         projectNeedsLink: qb.projectNeedsLink,
         hasClasses: qb.options.classes.length > 0,
+        lists: qb.activeLists,
         lines: fields.map((field, i) => ({ ...watchedItems[i], key: field.id })),
       })
     : null;

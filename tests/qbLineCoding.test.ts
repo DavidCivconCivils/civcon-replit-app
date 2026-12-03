@@ -58,7 +58,7 @@ test("the checklist separates what QuickBooks needs from what is recommended", (
   assert.deepEqual(items.map((i) => [i.label, i.required]), [
     ["Choose the QuickBooks supplier", true],
     ["Line 2 needs a Category", true],
-    ["Line 2 has no VAT code", false],
+    ["Line 2 has no VAT code", true],
   ]);
   assert.equal(attentionItems({ noSupplier: true, supplierNeedsVendor: false, projectNeedsLink: false, hasClasses: false, lines: [] })[0].label, "Choose a supplier");
 });

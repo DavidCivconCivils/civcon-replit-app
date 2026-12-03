@@ -144,6 +144,7 @@ export default function RequisitionApprovalDialog({
           requisitionId,
           poNumber: poNumber.trim(),
           sendToSupplier: sendToSupplier === true,
+          ...(itemCoding.length > 0 && { itemCoding }),
         });
         return { purchaseOrder: await response.json(), raisedPo: true, sentToSupplier: sendToSupplier === true };
       }
@@ -172,6 +173,8 @@ export default function RequisitionApprovalDialog({
         queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });
         queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
         queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders/email-status'] });
+        // The coding may have been corrected here, so reload the lines next time
+        queryClient.invalidateQueries({ queryKey: [`/api/requisitions/${requisitionId}/items`] });
         handleClose();
         return;
       }

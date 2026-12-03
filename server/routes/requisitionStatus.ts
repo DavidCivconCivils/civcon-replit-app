@@ -90,7 +90,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
 
       // QuickBooks would reject this order, so don't let it through the FC step.
       if (status === 'financial_controller_approved') {
-        const notReady = await qbBlockResponse(requisition, itemCoding.map((c) => ({ itemId: c.itemId, qbItemId: c.qbItemId, qbAccountId: c.qbAccountId })));
+        const notReady = await qbBlockResponse(requisition, itemCoding);
         if (notReady) return res.status(400).json(notReady);
       }
 

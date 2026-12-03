@@ -31,6 +31,9 @@ const lineSuggestionSchema = z.object({
   lines: z.array(z.object({ key: z.string().min(1).max(100), description: z.string().max(1000) })).min(1).max(500),
 });
 
+// Whoever codes an order at an approval step needs the lists, with or without "View QuickBooks status".
+const canReadCodingLists = requireAnyPermission("quickbooks.view", "requisitions.approve_financial", "requisitions.raise_po");
+
 const linkSchema = z.object({ vendorId: z.string().min(1).max(50).nullable() });
 
 export function registerQuickBooksListRoutes(app: Express) {
@@ -42,7 +45,7 @@ export function registerQuickBooksListRoutes(app: Express) {
     ["vendors", "vendors", fetchVendors],
   ];
   for (const [path, label, load] of lists) {
-    app.get(`/api/quickbooks/${path}`, isAuthenticated, requirePermission("quickbooks.view"), async (_req, res) => {
+    app.get(`/api/quickbooks/${path}`, isAuthenticated, path === "vendors" ? requirePermission("quickbooks.view") : canReadCodingLists, async (_req, res) => {
       try {
         res.json(await load());
       } catch (error) {
@@ -65,7 +68,7 @@ export function registerQuickBooksListRoutes(app: Express) {
   });
 
   // Per-line Product/Service, Class and VAT, from what the same wording and project were coded to before.
-  app.post("/api/quickbooks/suggestions/lines", isAuthenticated, requirePermission("quickbooks.view"), async (req, res) => {
+  app.post("/api/quickbooks/suggestions/lines", isAuthenticated, canReadCodingLists, async (req, res) => {
     const parsed = lineSuggestionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid request" });
     try {

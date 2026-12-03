@@ -16,6 +16,8 @@ export interface PoBuildInput {
   supplier: { name: string; qbVendorId: string | null } | null;
   project: { name: string; qbCustomerId: string | null } | null;
   deliveryAddress: string | null;
+  /** The company has VAT codes, so every line needs one */
+  requireVat?: boolean;
   /** Portal requisition number, and the QuickBooks PO custom field to put it in (if the company has one) */
   requisition?: { number: string; customFieldId: string | null };
 }
@@ -75,6 +77,10 @@ export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult
   const uncoded = input.items.filter((i) => !i.qbItemId && !i.qbAccountId).length;
   if (uncoded > 0) {
     missing.push(`${uncoded} line${uncoded === 1 ? " has" : "s have"} no Product/Service or expense account`);
+  }
+  const noVat = input.requireVat ? input.items.filter((i) => !i.qbTaxCodeId).length : 0;
+  if (noVat > 0) {
+    missing.push(`${noVat} line${noVat === 1 ? " has" : "s have"} no VAT code`);
   }
   if (input.items.length === 0) {
     missing.push("The PO has no lines");
