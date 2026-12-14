@@ -1,19 +1,29 @@
 // Developer-only: requisition to PO turnaround times across every company.
 import { type Express } from "express";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
 import { isAuthenticated } from "../auth";
 import { isDeveloper } from "@shared/permissions";
-import { TURNAROUND_PERIODS, summariseTurnaround, type TurnaroundPeriod, type TurnaroundRow } from "@shared/turnaround";
+import { TURNAROUND_PERIODS, summariseTurnaround, type Person, type TurnaroundPeriod, type TurnaroundRow } from "@shared/turnaround";
 
 const querySchema = z.object({ period: z.enum(TURNAROUND_PERIODS).default("90") });
+
+// The user's current name, or the one stored on the record if the account is gone.
+const personName = (alias: string, stored: SQL) =>
+  sql`COALESCE(NULLIF(trim(concat_ws(' ', ${sql.identifier(alias)}.first_name, ${sql.identifier(alias)}.last_name)), ''), ${stored})`;
+
+const person = (id: unknown, name: unknown): Person | null =>
+  id || name ? { id: id ? String(id) : null, name: name ? String(name) : "Unknown" } : null;
 
 async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundRow[]> {
   // The PO is "raised" when it is issued; a pending or cancelled one doesn't count.
   const result = await db.execute(sql`
-    SELECT c.name AS company_name, r.requested_by_id AS requester_id,
-           COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), r.requested_by_name, 'Unknown') AS requester_name,
+    SELECT c.name AS company_name,
+           r.requested_by_id AS requester_id, ${personName("u", sql`r.requested_by_name`)} AS requester_name,
+           r.contracts_approved_by_id AS cm_id, ${personName("cm", sql`r.contracts_approved_by_name`)} AS cm_name,
+           r.financial_controller_approved_by_id AS fc_id, ${personName("fc", sql`r.financial_controller_approved_by_name`)} AS fc_name,
+           po.issued_by_id AS po_id, ${personName("pu", sql`po.issued_by_name`)} AS po_name,
            (r.delivery_date - r.created_at::date) AS lead_days,
            EXTRACT(EPOCH FROM (r.contracts_approved_at - r.created_at)) / 3600 AS cm_hours,
            EXTRACT(EPOCH FROM (r.financial_controller_approved_at - r.contracts_approved_at)) / 3600 AS fc_hours,
@@ -21,11 +31,16 @@ async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundR
     FROM requisitions r
     JOIN companies c ON c.id = r.company_id
     LEFT JOIN users u ON u.id = r.requested_by_id
+    LEFT JOIN users cm ON cm.id = r.contracts_approved_by_id
+    LEFT JOIN users fc ON fc.id = r.financial_controller_approved_by_id
     LEFT JOIN LATERAL (
-      SELECT MIN(COALESCE(p.issued_at, p.created_at)) AS raised_at
+      SELECT COALESCE(p.issued_at, p.created_at) AS raised_at, p.issued_by_id, p.issued_by_name
       FROM purchase_orders p
       WHERE p.requisition_id = r.id AND lower(p.status) NOT IN ('pending', 'cancelled')
+      ORDER BY raised_at
+      LIMIT 1
     ) po ON true
+    LEFT JOIN users pu ON pu.id = po.issued_by_id
     WHERE lower(r.status) <> 'cancelled'
     ${period === "all" ? sql`` : sql`AND r.created_at >= now() - make_interval(days => ${Number(period)})`}`);
 
@@ -33,8 +48,10 @@ async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundR
   const wait = (value: unknown) => (value === null || Number(value) < 0 ? null : Number(value));
   return (result.rows as any[]).map((row) => ({
     companyName: String(row.company_name),
-    requesterId: row.requester_id ?? null,
-    requesterName: String(row.requester_name),
+    requester: person(row.requester_id, row.requester_name) ?? { id: null, name: "Unknown" },
+    contractsManager: person(row.cm_id, row.cm_name),
+    financialController: person(row.fc_id, row.fc_name),
+    poRaiser: person(row.po_id, row.po_name),
     leadDays: row.lead_days === null ? null : Number(row.lead_days),
     cmHours: wait(row.cm_hours),
     fcHours: wait(row.fc_hours),

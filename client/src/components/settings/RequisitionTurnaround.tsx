@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Timer } from "lucide-react";
 import {
   TURNAROUND_STAGES, type StageStats, type TurnaroundGroup, type TurnaroundPeriod,
-  type TurnaroundStage, type TurnaroundSummary,
+  type PersonStats, type TurnaroundStage, type TurnaroundSummary,
 } from "@shared/turnaround";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -71,6 +71,48 @@ function GroupTable({ title, heading, groups }: { title: string; heading: string
   );
 }
 
+const TEAM: Record<TurnaroundStage, { title: string; heading: string }> = {
+  leadDays: { title: "Ordering: notice given before delivery", heading: "Raised by" },
+  cmHours: { title: "Contracts managers: time to approve", heading: "Approved by" },
+  fcHours: { title: "Financial controllers: time to approve after CM", heading: "Approved by" },
+  poHours: { title: "Finance team: time to raise the PO after FC", heading: "PO raised by" },
+};
+
+function PersonTable({ stage, people }: { stage: TurnaroundStage; people: PersonStats[] }) {
+  const { title, heading } = TEAM[stage];
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {!people.length ? (
+        <p className="text-sm text-muted-foreground">Nothing completed in this period.</p>
+      ) : (
+        <div className="max-h-72 overflow-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 text-left font-medium">{heading}</th>
+                <th className="py-2 pl-3 text-right font-medium">Median</th>
+                <th className="py-2 pl-3 text-right font-medium">Average</th>
+                <th className="py-2 pl-3 text-right font-medium">Reqs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {people.map((p) => (
+                <tr key={p.key} className="border-b last:border-0">
+                  <td className="py-2">{p.name}</td>
+                  <td className="py-2 pl-3 text-right font-medium whitespace-nowrap">{format(stage, p.median)}</td>
+                  <td className="py-2 pl-3 text-right whitespace-nowrap">{format(stage, p.avg)}</td>
+                  <td className="py-2 pl-3 text-right">{p.count}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RequisitionTurnaround() {
   const [period, setPeriod] = useState<TurnaroundPeriod>("90");
   const { data, isLoading, isError, refetch } = useQuery<TurnaroundSummary>({
@@ -85,8 +127,8 @@ export default function RequisitionTurnaround() {
           <Timer className="h-5 w-5" /> Requisition turnaround
         </CardTitle>
         <CardDescription>
-          All companies, developers only. Figures are the median, with the average and number of requisitions
-          underneath. Times are calendar time, including evenings and weekends.
+          Team performance across all companies, developers only. Each step is measured against the person
+          who did it. Times are calendar time, including evenings and weekends.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -129,8 +171,10 @@ export default function RequisitionTurnaround() {
                 );
               })}
             </div>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {TURNAROUND_STAGES.map((stage) => <PersonTable key={stage} stage={stage} people={data.team[stage]} />)}
+            </div>
             <GroupTable title="By company" heading="Company" groups={data.companies} />
-            <GroupTable title="By requester (shortest notice first)" heading="Requester" groups={data.requesters} />
           </>
         )}
       </CardContent>
