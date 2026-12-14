@@ -148,7 +148,7 @@ export default function Sidebar({ isOpen }: SidebarProps) {
                   {can("requisitions.approve_financial") && (
                     <NavLink href="/awaiting-fc" icon={<ClipboardCheck className="icon-responsive-sm" />} text="Awaiting FC" active={isActive("/awaiting-fc")} count={outstanding.countHere("fc")} elsewhere={outstanding.countElsewhere("fc")} />
                   )}
-                  {canAny("purchase_orders.view", "purchase_orders.email") && (
+                  {canAny("purchase_orders.view", "purchase_orders.email", "emergency.create", "emergency.view_all") && (
                     <NavLink href="/orders" icon={<ShoppingCart className="icon-responsive-sm" />} text="Purchase Orders" active={isActive("/orders")} count={outstanding.countHere("raise_po") + outstanding.countHere("issue_po") + outstanding.countHere("qb_sync")} elsewhere={outstanding.countElsewhere("raise_po") + outstanding.countElsewhere("issue_po") + outstanding.countElsewhere("qb_sync")} />
                   )}
                   {can("emergency.create") && (

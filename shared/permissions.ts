@@ -142,7 +142,7 @@ export const PERMISSIONS: PermissionDef[] = [
 
   // Emergency breakdown
   { key: "emergency.create", module: "Emergency breakdown", label: "Raise emergency POs", description: "Use the emergency breakdown form (within the weekly allowance).", defaults: ALL },
-  { key: "emergency.view_all", module: "Emergency breakdown", label: "View all emergency POs", description: "See emergency POs awaiting reconciliation and everyone's weekly usage.", defaults: ["admin", "finance"] },
+  { key: "emergency.view_all", module: "Emergency breakdown", label: "View all emergency POs", description: "See everyone's emergency POs and weekly usage.", defaults: FINANCE_SIDE },
   { key: "emergency.reconcile", module: "Emergency breakdown", label: "Reconcile emergency POs", description: "Match emergency POs against QuickBooks.", defaults: ["admin", "finance"] },
 
   // Fleet

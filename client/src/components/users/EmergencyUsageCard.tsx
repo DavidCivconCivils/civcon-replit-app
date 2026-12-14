@@ -5,6 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LoadingTableRows } from "@/components/ui/loading-skeletons";
 import { getRoleDisplay } from "@/components/users/UserRoleBadge";
+import { formatEmergencyLimit, isUnlimitedEmergencyLimit } from "@shared/emergencyPo";
+
+// Developers have no limit, so what remains of it is unlimited too.
+const remainingText = (usage: { emergencyLimit: number; remaining: number }) =>
+  isUnlimitedEmergencyLimit(usage.emergencyLimit) ? "Unlimited" : usage.remaining;
 
 interface EmergencyUsage {
   userId: string;
@@ -70,10 +75,10 @@ export default function EmergencyUsageCard() {
                         {usage.usedThisWeek}
                       </TableCell>
                       <TableCell className="text-center">
-                        {usage.emergencyLimit}
+                        {formatEmergencyLimit(usage.emergencyLimit)}
                       </TableCell>
                       <TableCell className="text-center">
-                        {usage.remaining}
+                        {remainingText(usage)}
                       </TableCell>
                       <TableCell className="text-center">
                         {usage.remaining === 0 ? (
@@ -131,11 +136,11 @@ export default function EmergencyUsageCard() {
                       <p className="text-xs text-foreground">Used</p>
                     </div>
                     <div className="bg-muted dark:bg-muted rounded-lg p-2">
-                      <p className="text-2xl font-bold">{usage.emergencyLimit}</p>
+                      <p className="text-2xl font-bold">{formatEmergencyLimit(usage.emergencyLimit)}</p>
                       <p className="text-xs text-foreground">Limit</p>
                     </div>
                     <div className="bg-muted dark:bg-muted rounded-lg p-2">
-                      <p className="text-2xl font-bold">{usage.remaining}</p>
+                      <p className="text-2xl font-bold">{remainingText(usage)}</p>
                       <p className="text-xs text-foreground">Remaining</p>
                     </div>
                   </div>

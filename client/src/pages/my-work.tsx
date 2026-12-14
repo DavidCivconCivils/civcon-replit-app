@@ -11,11 +11,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCompanies } from "@/hooks/useCompanies";
 import { useOpenInCompany, useOutstandingItems } from "@/hooks/useOutstanding";
 import { AgeBadge } from "@/components/outstanding/AgeBadge";
+import { NeededByBadge } from "@/components/outstanding/NeededByBadge";
 import { formatCurrency } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 /**
- * Everything waiting for the signed-in user across all their companies, oldest first.
+ * Everything waiting for the signed-in user across all their companies, soonest needed first.
  * Opening an item switches to its company (if needed) and opens its list there.
  */
 export default function MyWorkPage() {
@@ -51,7 +52,7 @@ export default function MyWorkPage() {
             </Button>
           ) : undefined
         }
-        subtitle={`Everything waiting for you in ${companies.length > 1 ? "all your companies" : "your company"}, oldest first. Amber after ${AMBER_DAYS} days, red after ${RED_DAYS}.`}
+        subtitle={`Everything waiting for you in ${companies.length > 1 ? "all your companies" : "your company"}, soonest needed first. Waiting turns amber after ${AMBER_DAYS} days, red after ${RED_DAYS}.`}
       />
 
       {isLoading ? (
@@ -126,9 +127,10 @@ export default function MyWorkPage() {
                               {item.requestedByName ? ` · ${item.requestedByName}` : ""}
                             </p>
                           </div>
-                          <div className="flex items-center gap-3 sm:justify-end">
+                          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
                             {item.totalAmount && <span className="text-sm tabular-nums">{formatCurrency(Number(item.totalAmount))}</span>}
-                            <AgeBadge since={item.since} />
+                            <NeededByBadge deliveryDate={item.deliveryDate} />
+                            <AgeBadge since={item.since} prefix="Waiting" />
                           </div>
                         </button>
                       </li>

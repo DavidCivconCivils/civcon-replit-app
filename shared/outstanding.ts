@@ -60,6 +60,8 @@ export type OutstandingItem = {
   projectName: string | null;
   requestedByName: string | null;
   totalAmount: string | null;
+  /** When it is needed by (YYYY-MM-DD); null once ordered (QuickBooks stage). */
+  deliveryDate: string | null;
   /** When it reached this stage (ISO). */
   since: string | null;
 };

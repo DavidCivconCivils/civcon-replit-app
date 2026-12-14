@@ -14,6 +14,8 @@ export function makeUserFormSchema(isEditing: boolean) {
       required_error: "Please select a role",
     }),
     isActive: z.boolean(),
+    emergencyLimit: z.number({ required_error: "Enter a number from 0 to 100", invalid_type_error: "Enter a number from 0 to 100" })
+      .int("Enter a whole number").min(0, "Enter a number from 0 to 100").max(100, "Enter a number from 0 to 100"),
     password: z.string().optional(),
     confirmPassword: z.string().optional(),
     // Companies this user can sign in to and work in

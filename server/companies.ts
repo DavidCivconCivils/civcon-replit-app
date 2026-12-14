@@ -15,7 +15,7 @@ import {
   type UpdateCompany,
 } from "@shared/schema";
 import { maybeCompanyId, runWithCompany } from "./companyContext";
-import { can } from "./permissions";
+import { can, activeUsersWithPermission } from "./permissions";
 import { isDeveloper } from "@shared/permissions";
 
 declare module "express-session" {
@@ -76,8 +76,20 @@ export async function createCompany(data: InsertCompany, creatorId: string): Pro
     // New companies prefix their REQ/PO numbers so they never collide with another company's.
     numberPrefix: `${data.code}-`,
   }).returning();
-  await db.insert(userCompanies).values({ userId: creatorId, companyId: company.id }).onConflictDoNothing();
+  // Accounts staff are linked straight away: without a link they never see the company's orders.
+  const staff = await activeUsersWithPermission(await listUserRoles(), COMPANY_STAFF_PERMISSIONS);
+  const userIds = Array.from(new Set([creatorId, ...staff.map(u => u.id)]));
+  await db.insert(userCompanies)
+    .values(userIds.map(userId => ({ userId, companyId: company.id })))
+    .onConflictDoNothing();
   return company;
+}
+
+// Whoever holds one of these needs access to every company's orders.
+export const COMPANY_STAFF_PERMISSIONS = ["purchase_orders.create", "requisitions.approve_financial"];
+
+async function listUserRoles() {
+  return db.select({ id: users.id, role: users.role, isActive: users.isActive }).from(users);
 }
 
 export async function updateCompany(id: number, data: UpdateCompany, updatedByName?: string): Promise<Company | undefined> {
@@ -258,10 +270,14 @@ export function registerCompanyRoutes(app: Express, isAuthenticated: any) {
   app.get("/api/admin/companies", isAuthenticated, async (req: any, res) => {
     if (!(await requireAdmin(req, res))) return;
     try {
-      const [list, memberships] = await Promise.all([listCompanies(), getAllUserCompanyIds()]);
+      const [list, memberships, userRoles] = await Promise.all([listCompanies(), getAllUserCompanyIds(), listUserRoles()]);
+      // Admins hold every permission and are linked to what they create, so they would hide a company
+      // with no accounts user.
+      const raisers = await activeUsersWithPermission(userRoles.filter(u => u.role !== "admin"), ["purchase_orders.create"]);
+      const covered = new Set(raisers.flatMap(u => memberships.get(u.id) ?? []));
       const counts = new Map<number, number>();
       memberships.forEach(ids => ids.forEach(id => counts.set(id, (counts.get(id) ?? 0) + 1)));
-      res.json(list.map(c => ({ ...c, memberCount: counts.get(c.id) ?? 0 })));
+      res.json(list.map(c => ({ ...c, memberCount: counts.get(c.id) ?? 0, hasPoRaiser: covered.has(c.id) })));
     } catch (error) {
       console.error("Error listing companies:", error);
       res.status(500).json({ message: "Failed to load companies" });

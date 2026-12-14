@@ -117,6 +117,22 @@ export async function ensureTables(): Promise<void> {
   }
 }
 
+const EMERGENCY_LIMIT_MIGRATION_LOCK = 8_019_001;
+
+// Applies migrations/0019_emergency_po_limit.sql once. Its marker row in system_settings
+// (created by ensureCatchUpSchema, which must run first) records that it has run.
+// A failure is logged and retried on the next boot: the app works on the old default.
+export async function ensureEmergencyLimitDefault(): Promise<void> {
+  try {
+    const applied = await db.execute(sql`SELECT 1 FROM system_settings WHERE key = 'migration:0019_emergency_po_limit'`);
+    if (applied.rows.length > 0) return;
+    await applyMigrationFile("0019_emergency_po_limit.sql", EMERGENCY_LIMIT_MIGRATION_LOCK);
+    console.log("[boot] emergency PO weekly limit default applied");
+  } catch (error) {
+    console.error(`[boot] 0019_emergency_po_limit.sql could not be applied; continuing without it: ${describePgError(error)}`);
+  }
+}
+
 // Arbitrary constant so only one instance applies the catch-up migrations at a time.
 const CATCH_UP_MIGRATION_LOCK = 8_010_001;
 

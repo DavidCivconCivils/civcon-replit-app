@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import type { Project, Supplier, SupplierDepot } from "@shared/schema";
+import { EMERGENCY_PO_MAX_VALUE, emergencyOrderContact, isUnlimitedEmergencyLimit } from "@shared/emergencyPo";
 
 interface EmergencyBreakdownWizardProps {
   isOpen: boolean;
@@ -28,7 +29,6 @@ interface QuotaInfo {
   canCreate: boolean;
 }
 
-const EMERGENCY_PO_MAX_COST = 25000;
 const LAST_PROJECT_KEY = "emergencyPo.lastProjectId";
 const LAST_SUPPLIER_KEY = "emergencyPo.lastSupplierId";
 
@@ -123,10 +123,16 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
       writeStored(LAST_SUPPLIER_KEY, String(variables.supplierId));
       queryClient.invalidateQueries({ queryKey: ['/api/emergency-pos'] });
       queryClient.invalidateQueries({ queryKey: ['/api/emergency-pos/quota'] });
-      toast({
-        title: "Emergency PO Created",
-        description: `${data.epoNumber} has been generated and sent to the supplier.`,
-      });
+      toast(data.emailTo
+        ? {
+            title: "Emergency PO Created",
+            description: `${data.epoNumber}: emailing ${data.emailTo}. You'll get a notification if it fails.`,
+          }
+        : {
+            title: `${data.epoNumber} created - phone the supplier`,
+            description: `The supplier has no email address, so nothing was sent. Phone them${data.supplierPhone ? ` on ${data.supplierPhone}` : ""} and quote the PO number.`,
+            variant: "destructive",
+          });
       resetForm();
     },
     onError: (error: any, _variables, sendingToast) => {
@@ -143,9 +149,8 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
   // Filter active projects
   const activeProjects = projects.filter(p => p.status === 'active');
 
-  // Filter suppliers to only show those with "Plant Maintenance" category
-  const plantMaintenanceSuppliers = [...suppliers]
-    .filter(s => s.status === 'active' && s.categories?.includes('Plant Maintenance'))
+  const activeSuppliers = [...suppliers]
+    .filter(s => s.status === 'active')
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // Pre-fill the project and supplier used last time (or the only option) so the common case needs no selecting.
@@ -157,11 +162,11 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
       if (match) setProjectId(match.id.toString());
       else if (activeProjects.length === 1) setProjectId(activeProjects[0].id.toString());
     }
-    if (!supplierId && plantMaintenanceSuppliers.length > 0) {
+    if (!supplierId && activeSuppliers.length > 0) {
       const last = readStored(LAST_SUPPLIER_KEY);
-      const match = plantMaintenanceSuppliers.find((sp) => sp.id.toString() === last);
+      const match = activeSuppliers.find((sp) => sp.id.toString() === last);
       if (match) setSupplierId(match.id.toString());
-      else if (plantMaintenanceSuppliers.length === 1) setSupplierId(plantMaintenanceSuppliers[0].id.toString());
+      else if (activeSuppliers.length === 1) setSupplierId(activeSuppliers[0].id.toString());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, projects, suppliers]);
@@ -182,7 +187,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
   };
 
   const costValue = parseFloat(estimatedCost);
-  const costTooHigh = !isNaN(costValue) && costValue > EMERGENCY_PO_MAX_COST;
+  const costTooHigh = !isNaN(costValue) && costValue > EMERGENCY_PO_MAX_VALUE;
   const canSubmit =
     !!projectId &&
     !!supplierId &&
@@ -193,7 +198,10 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
     !costTooHigh &&
     confirmationChecked;
 
-  const selectedSupplier = plantMaintenanceSuppliers.find(s => s.id.toString() === supplierId);
+  const selectedSupplier = activeSuppliers.find(s => s.id.toString() === supplierId);
+  const contact = selectedSupplier
+    ? emergencyOrderContact(selectedSupplier, supplierDepots.find(d => d.id.toString() === supplierDepotId))
+    : null;
 
   const handleSubmit = () => {
     if (!canSubmit) {
@@ -257,7 +265,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
             Emergency Breakdown PO
           </DialogTitle>
           <DialogDescription>
-            Bypass approval for urgent plant repairs. The supplier is emailed the moment you submit.
+            Bypass approval for urgent plant repairs. The order is emailed to the supplier when you submit.
           </DialogDescription>
         </DialogHeader>
 
@@ -265,7 +273,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
           <div className="flex items-center justify-between bg-muted rounded-lg p-3">
             <span className="text-sm text-muted-foreground">Weekly Allowance</span>
             <Badge variant={quota.remaining <= 1 ? "destructive" : "outline"}>
-              {quota.remaining} of {quota.limit} remaining
+              {isUnlimitedEmergencyLimit(quota.limit) ? "Unlimited" : `${quota.remaining} of ${quota.limit} remaining`}
             </Badge>
           </div>
         )}
@@ -307,18 +315,18 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
 
           <div className="space-y-2">
             <Label htmlFor="supplier">Supplier *</Label>
-            {plantMaintenanceSuppliers.length === 0 ? (
+            {activeSuppliers.length === 0 ? (
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800">
-                <p className="font-medium mb-1">No Plant Maintenance suppliers found</p>
-                <p>Add the "Plant Maintenance" category to a supplier in the Suppliers page to use them for Emergency Breakdown POs.</p>
+                <p className="font-medium mb-1">No active suppliers found</p>
+                <p>Add or reactivate a supplier on the Suppliers page to raise an Emergency PO.</p>
               </div>
             ) : (
               <Select value={supplierId} onValueChange={(val) => { setSupplierId(val); setSupplierDepotId(""); }}>
                 <SelectTrigger id="supplier" className="h-12">
-                  <SelectValue placeholder="Select Plant Maintenance supplier" />
+                  <SelectValue placeholder="Select supplier" />
                 </SelectTrigger>
                 <SelectContent>
-                  {plantMaintenanceSuppliers.map((supplier) => (
+                  {activeSuppliers.map((supplier) => (
                     <SelectItem key={supplier.id} value={supplier.id.toString()}>
                       {supplier.name}
                     </SelectItem>
@@ -393,7 +401,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
             </div>
             {costTooHigh && (
               <p className="text-xs text-red-600">
-                Emergency POs are capped at £{EMERGENCY_PO_MAX_COST.toLocaleString()}. Please contact HQ for authorisation.
+                Emergency POs are capped at £{EMERGENCY_PO_MAX_VALUE.toLocaleString()}. Please contact HQ for authorisation.
               </p>
             )}
           </div>
@@ -413,7 +421,9 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {selectedSupplier?.email ? `A PDF order is emailed to ${selectedSupplier.email}. ` : ""}
+            {contact && (contact.email
+              ? `The order is emailed to ${contact.email}. `
+              : `No email address for this supplier: phone them${contact.phone ? ` on ${contact.phone}` : ""} after submitting. `)}
             Finance is notified to raise it in QuickBooks.
           </p>
 
@@ -430,7 +440,7 @@ export default function EmergencyBreakdownWizard({ isOpen, onClose, onReopen }: 
             ) : (
               <>
                 <Zap className="h-4 w-4 mr-2" />
-                GENERATE PO & EMAIL SUPPLIER
+                {contact && !contact.email ? "GENERATE PO" : "GENERATE PO & EMAIL SUPPLIER"}
               </>
             )}
           </Button>

@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useSearch } from "wouter";
+import { useOrdersTab } from "@/components/orders/useOrdersTab";
+import EmergencyPurchaseOrders from "@/components/orders/EmergencyPurchaseOrders";
+import { ProcurementOverview } from "@/components/orders/ProcurementOverview";
 import { Project, Supplier } from "@shared/schema";
 import PurchaseOrderPreview from "@/components/orders/PurchaseOrderPreview";
 import PurchaseOrderEdit from "@/components/orders/PurchaseOrderEdit";
@@ -39,12 +42,8 @@ export default function Orders() {
   const canSendEmails = can('purchase_orders.email');
   const canDeletePurchaseOrders = can('purchase_orders.delete');
   const canTagWorksType = can('requisitions.tag_works_type');
-  // ?tab= picks the tab (links from "Waiting for you" and My work); otherwise the usual default.
-  const [activeTab, setActiveTab] = useState(() => {
-    const tab = new URLSearchParams(search).get("tab");
-    if (tab === "orders" || tab === "ready-for-po" || tab === "pending-po") return tab;
-    return canCreatePurchaseOrders ? "ready-for-po" : "orders";
-  });
+  const canSeeEmergencyPos = can('emergency.create') || can('emergency.view_all');
+  const [activeTab, setActiveTab] = useOrdersTab(search, canCreatePurchaseOrders);
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState<PurchaseOrderFilterValues>(EMPTY_PO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
@@ -72,7 +71,7 @@ export default function Orders() {
       setActiveTab("orders");
       setShowFilters(true);
     }
-  }, [search]);
+  }, [search, setActiveTab]);
 
   const { data: purchaseOrders = [], isLoading } = useQuery<PurchaseOrder[]>({
     queryKey: ['/api/purchase-orders'],
@@ -158,7 +157,8 @@ export default function Orders() {
   const showPendingTab = canIssuePurchaseOrders && pendingPurchaseOrders.length > 0;
   // Tabs this user can't see fall back to the orders list.
   const currentTab =
-    (activeTab === "ready-for-po" && canCreatePurchaseOrders) || (activeTab === "pending-po" && showPendingTab)
+    (activeTab === "ready-for-po" && canCreatePurchaseOrders) || (activeTab === "pending-po" && showPendingTab) ||
+    (activeTab === "emergency" && canSeeEmergencyPos)
       ? activeTab
       : "orders";
 
@@ -275,17 +275,7 @@ export default function Orders() {
         )}
       </div>
 
-      <div className="surface-soft-info border border-primary/25 rounded-lg p-3 sm:p-4">
-        <div className="flex items-start gap-2">
-          <div className="flex-shrink-0">
-            <HelpTooltip content={HELP_CONTENT.processes.approvalWorkflow} side="right" />
-          </div>
-          <div>
-            <h3 className="text-xs sm:text-sm font-medium text-primary mb-1">Procurement Process Overview</h3>
-            <p className="text-xs sm:text-sm text-foreground/80">{HELP_CONTENT.processes.requisitionFlow}</p>
-          </div>
-        </div>
-      </div>
+      <ProcurementOverview />
 
       <Tabs value={currentTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-4 w-full sm:w-auto grid grid-cols-1 sm:grid-cols-auto sm:flex h-auto sm:h-10 gap-1 sm:gap-0">
@@ -300,6 +290,9 @@ export default function Orders() {
                 {pendingPurchaseOrders.length}
               </span>
             </TabsTrigger>
+          )}
+          {canSeeEmergencyPos && (
+            <TabsTrigger value="emergency" className="text-xs sm:text-sm py-2 sm:py-1.5">Emergency</TabsTrigger>
           )}
         </TabsList>
 
@@ -446,6 +439,12 @@ export default function Orders() {
         {showPendingTab && (
           <TabsContent value="pending-po" className="space-y-4">
             <PendingPurchaseOrders orders={pendingPurchaseOrders} isLoading={isLoading} onView={handlePreview} />
+          </TabsContent>
+        )}
+
+        {canSeeEmergencyPos && (
+          <TabsContent value="emergency" className="space-y-4">
+            <EmergencyPurchaseOrders projects={projects} suppliers={suppliers} />
           </TabsContent>
         )}
       </Tabs>

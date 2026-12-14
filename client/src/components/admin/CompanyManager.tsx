@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Building2, Pencil, Plus, Search, Users } from "lucide-react";
+import { AlertTriangle, Building2, Pencil, Plus, Search, Users } from "lucide-react";
 import type { Company, InsertCompany, User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CompanyLogoField } from "./CompanyLogoField";
@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type AdminCompany = Company & { memberCount: number };
+type AdminCompany = Company & { memberCount: number; hasPoRaiser: boolean };
 type AdminUser = Omit<User, "password"> & { companyIds: number[] };
 
 const COMPANIES_KEY = ["/api/admin/companies"];
@@ -83,6 +83,12 @@ export default function CompanyManager() {
                 {company.memberCount} user{company.memberCount === 1 ? "" : "s"} with access
                 {company.procurementEmail ? ` · ${company.procurementEmail}` : ""}
               </p>
+              {company.isActive && !company.hasPoRaiser && (
+                <p className="mt-1 flex items-start gap-1.5 text-xs text-destructive" data-testid={`warning-no-po-raiser-${company.id}`}>
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  No finance user has access to this company, so its approved requisitions may be missed.
+                </p>
+              )}
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" onClick={() => setMembersOf(company)}>

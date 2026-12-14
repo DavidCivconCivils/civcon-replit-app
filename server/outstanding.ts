@@ -24,8 +24,11 @@ const REQUISITION_STATUS: Partial<Record<StageKey, string>> = {
   raise_po: "financial_controller_approved",
 };
 
-/** Outstanding items at the given stages in the given companies, oldest first. */
-export async function listOutstandingItems(companyIds: number[], stages: StageKey[], limit = 1000): Promise<OutstandingItem[]> {
+/**
+ * Outstanding items at the given stages in the given companies: longest waiting first, or
+ * with "needed_by", soonest needed first and then longest waiting (compareByNeededBy).
+ */
+export async function listOutstandingItems(companyIds: number[], stages: StageKey[], order: "oldest" | "needed_by" = "oldest", limit = 1000): Promise<OutstandingItem[]> {
   if (!companyIds.length || !stages.length) return [];
   const ids = sql.join(companyIds.map((id) => sql`${id}`), sql`, `);
   const statuses = stages.map((s) => REQUISITION_STATUS[s]).filter((s): s is string => !!s);
@@ -34,6 +37,7 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
     parts.push(sql`
       SELECT 'requisition' AS kind, r.id, r.company_id, r.requisition_number AS number, lower(r.status) AS status,
              p.name AS project_name, r.requested_by_name, r.total_amount::text AS total_amount,
+             r.delivery_date::text AS delivery_date,
              CASE lower(r.status)
                WHEN 'pending' THEN r.created_at
                WHEN 'contracts_approved' THEN COALESCE(r.contracts_approved_at, r.updated_at, r.created_at)
@@ -48,6 +52,7 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
     parts.push(sql`
       SELECT 'purchase_order' AS kind, po.id, po.company_id, po.po_number AS number, 'po_pending' AS status,
              p.name AS project_name, r.requested_by_name, po.total_amount::text AS total_amount,
+             r.delivery_date::text AS delivery_date,
              po.created_at AS since
       FROM purchase_orders po
       LEFT JOIN requisitions r ON r.id = po.requisition_id
@@ -59,6 +64,7 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
     parts.push(sql`
       SELECT 'purchase_order' AS kind, po.id, po.company_id, po.po_number AS number, 'po_qb' AS status,
              p.name AS project_name, r.requested_by_name, po.total_amount::text AS total_amount,
+             NULL::text AS delivery_date, -- already ordered
              COALESCE(po.issued_at, po.created_at) AS since
       FROM purchase_orders po
       LEFT JOIN requisitions r ON r.id = po.requisition_id
@@ -70,7 +76,8 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
           OR (po.qb_po_id IS NULL AND po.qb_sync_status IN ('not_sent', 'failed', 'skipped')))`);
   }
   if (!parts.length) return [];
-  const query = sql`${sql.join(parts, sql` UNION ALL `)} ORDER BY since ASC NULLS LAST LIMIT ${limit}`;
+  const orderBy = order === "needed_by" ? sql`delivery_date ASC NULLS LAST, since ASC NULLS LAST` : sql`since ASC NULLS LAST`;
+  const query = sql`${sql.join(parts, sql` UNION ALL `)} ORDER BY ${orderBy} LIMIT ${limit}`;
   const result = await db.execute(query);
   const stageOf: Record<string, StageKey> = {
     pending: "contracts",
@@ -88,14 +95,15 @@ export async function listOutstandingItems(companyIds: number[], stages: StageKe
     projectName: row.project_name ?? null,
     requestedByName: row.requested_by_name ?? null,
     totalAmount: row.total_amount ?? null,
+    deliveryDate: row.delivery_date ?? null,
     since: row.since ? new Date(row.since).toISOString() : null,
   }));
 }
 
-/** Everything waiting for this user, by company, with the items (oldest first). */
+/** Everything waiting for this user, by company, with the items (soonest needed first). */
 export async function outstandingForUser(user: Actor): Promise<OutstandingSummary & { items: OutstandingItem[] }> {
   const [companies, stages] = await Promise.all([getUserCompanySummaries(user.id, user.role ?? null), stagesFor(user)]);
-  const items = await listOutstandingItems(companies.map((c) => c.id), stages);
+  const items = await listOutstandingItems(companies.map((c) => c.id), stages, "needed_by");
   return { ...summarise(companies, stages, items), items };
 }
 

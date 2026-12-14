@@ -27,7 +27,7 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: varchar("role", { length: 50 }).default("requester").notNull(),
-  emergencyLimit: integer("emergency_limit").default(3).notNull(),
+  emergencyLimit: integer("emergency_limit").default(10).notNull(),
   lastLoginAt: timestamp("last_login_at"),
   lastSeenAt: timestamp("last_seen_at"),
   isActive: boolean("is_active").default(true).notNull(),

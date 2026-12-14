@@ -154,6 +154,30 @@ export function UserFormDialog({ open, onOpenChange, form, isEditing, allCompani
 
           <FormField
             control={form.control}
+            name="emergencyLimit"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Emergency POs per week</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    inputMode="numeric"
+                    {...field}
+                    value={field.value ?? ""}
+                    onChange={e => field.onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+                    data-testid="input-user-emergency-limit"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
             name="companyIds"
             render={({ field }) => (
               <FormItem>

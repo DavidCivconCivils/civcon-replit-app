@@ -93,9 +93,6 @@ export const supplierRequestSchema = insertSupplierSchema.omit({ createdBy: true
 // Project fields a client may set; ownership comes from the session.
 export const projectRequestSchema = insertProjectSchema.omit({ userId: true });
 
-// Emergency POs a user may raise per week when no personal limit is set.
-export const DEFAULT_EMERGENCY_LIMIT = 3;
-
 // Optional list of company ids sent with a user create/update form.
 export const userCompanyIdsSchema = z.array(z.number().int().positive()).max(100).optional();
 

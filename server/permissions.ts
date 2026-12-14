@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { PERMISSIONS, resolveRolePermissions, isKnownPermission } from "@shared/permissions";
+import { PERMISSIONS, resolveRolePermissions, isKnownPermission, isDeveloper } from "@shared/permissions";
 import { storage } from "./storage";
 
 // Overrides rarely change, so they are cached. A save invalidates this instance immediately;
@@ -76,6 +76,21 @@ export async function canAny(user: { role?: string | null } | null | undefined, 
     if (await can(user, key)) return true;
   }
   return false;
+}
+
+/**
+ * The active users holding at least one of the permissions. Developers are left out: they
+ * bypass every check but aren't the staff who do the work, so are never picked for it.
+ */
+export async function activeUsersWithPermission<T extends { role: string; isActive: boolean }>(
+  candidates: T[],
+  keys: string[],
+): Promise<T[]> {
+  const holders: T[] = [];
+  for (const user of candidates) {
+    if (user.isActive && !isDeveloper(user.role) && (await canAny(user, keys))) holders.push(user);
+  }
+  return holders;
 }
 
 /** Express middleware: 403 unless the signed-in user holds the permission. */

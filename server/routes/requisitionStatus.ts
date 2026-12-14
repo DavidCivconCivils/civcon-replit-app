@@ -3,6 +3,8 @@ import { type Express, type Response } from "express";
 import { escapeHtml as htmlEscape } from "../htmlEscape";
 import { storage } from "../storage";
 import { vendorForRequisition, requesterForRequisition } from "../pdfData";
+import { formatDocDate } from "../pdfFormat";
+import { deliveryDisplay } from "@shared/delivery";
 import { canCancelRequisition, isOpenRequisitionStatus, requisitionAlreadyMovedOn } from "@shared/permissions";
 import { can } from "../permissions";
 import { isAuthenticated } from "../auth";
@@ -327,8 +329,8 @@ export function registerRequisitionStatusRoutes(app: Express) {
             const { notificationService } = await import('../notificationService');
             const fcName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Financial Controller';
 
-            // In-app notify finance/admin that the requisition is ready for final approval + PO, including the note
-            await notificationService.notifyFinancialControllerApproval(
+            // In-app notify the PO raisers that the requisition is ready, including the note
+            const raisers = await notificationService.notifyFinancialControllerApproval(
               requisition.id,
               requisition.requisitionNumber,
               fcName,
@@ -365,19 +367,15 @@ export function registerRequisitionStatusRoutes(app: Express) {
                 user: requester
               });
 
-              // Build the finance team recipient list (finance + admin users)
-              const allUsers = await storage.getCompanyUsers();
-              const financeRecipients = allUsers
-                .filter(u => (u.role === 'finance' || u.role === 'admin') && u.isActive !== false && u.email)
-                .map(u => u.email);
-              const toAddress = financeRecipients.length > 0
-                ? financeRecipients.join(', ')
+              const toAddress = raisers.length > 0
+                ? raisers.map(u => u.email).join(', ')
                 : (await companyProcurementEmail());
+              const neededBy = `${deliveryDisplay(requisition.deliveryMethod).dateLabel}: ${formatDocDate(requisition.deliveryDate)}`;
 
               const financeEmailQueueId = await emailQueueService.queueEmail({
                 to: toAddress,
                 subject: `Requisition ${requisition.requisitionNumber} ready for PO — approved by ${fcName}`,
-                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.${note ? `\n\nAllocation note from the Financial Controller:\n${note}` : ''}`,
+                text: `Purchase requisition ${requisition.requisitionNumber} has been approved by the Financial Controller (${fcName}) and is ready for final finance approval and purchase order creation.\n\n${neededBy}${note ? `\n\nAllocation note from the Financial Controller:\n${note}` : ''}`,
                 html: `
                   <h1>Requisition Ready for Finance / PO</h1>
                   <p>Purchase requisition <strong>${htmlEscape(String(requisition.requisitionNumber))}</strong> has been approved by the Financial Controller and is ready for final finance approval and purchase order creation:</p>
@@ -386,6 +384,7 @@ export function registerRequisitionStatusRoutes(app: Express) {
                     <li><strong>Project:</strong> ${htmlEscape(String(project.name))} (${htmlEscape(String(project.contractNumber || 'No contract number'))})</li>
                     <li><strong>Supplier:</strong> ${htmlEscape(String(supplier.name))}</li>
                     <li><strong>Total Amount:</strong> £${htmlEscape(String(requisition.totalAmount))}</li>
+                    <li><strong>${htmlEscape(neededBy)}</strong></li>
                     <li><strong>Requested By:</strong> ${htmlEscape(String(requester.firstName || ''))} ${htmlEscape(String(requester.lastName || ''))} (${htmlEscape(String(requester.email))})</li>
                     <li><strong>Approved By (Financial Controller):</strong> ${htmlEscape(String(fcName))}</li>
                   </ul>

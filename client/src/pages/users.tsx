@@ -4,6 +4,7 @@ import { User, type Company } from "@shared/schema";
 import { queryClient, apiRequest, formatApiError } from "@/lib/queryClient";
 import { USER_ROLES } from "@shared/schema";
 import { hasFullAccess } from "@shared/permissions";
+import { DEFAULT_EMERGENCY_LIMIT } from "@shared/emergencyPo";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -73,6 +74,7 @@ export default function UsersPage() {
       lastName: "",
       role: "requester",
       isActive: true,
+      emergencyLimit: DEFAULT_EMERGENCY_LIMIT,
       password: "",
       confirmPassword: "",
       companyIds: activeCompanyId ? [activeCompanyId] : [],
@@ -186,6 +188,7 @@ export default function UsersPage() {
       lastName: user.lastName || "",
       role: (USER_ROLES as readonly string[]).includes(user.role) ? user.role as UserFormValues["role"] : "requester",
       isActive: user.isActive ?? true,
+      emergencyLimit: user.emergencyLimit,
       password: "",
       confirmPassword: "",
       companyIds: (user as User & { companyIds?: number[] }).companyIds ?? [],
@@ -203,6 +206,7 @@ export default function UsersPage() {
       lastName: "",
       role: "requester",
       isActive: true,
+      emergencyLimit: DEFAULT_EMERGENCY_LIMIT,
       password: "",
       confirmPassword: "",
       companyIds: activeCompanyId ? [activeCompanyId] : [],

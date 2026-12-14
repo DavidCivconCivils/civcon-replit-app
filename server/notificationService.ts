@@ -3,6 +3,7 @@ import type { InsertNotification, User } from "@shared/schema";
 import { sendEmail } from "./email";
 import { escapeHtml } from "./htmlEscape";
 import { getAppBaseUrl } from "./appUrl";
+import { activeUsersWithPermission } from "./permissions";
 
 /** Active users with an email address, in any of `roles`. */
 export function activeUsersInRoles(users: User[], roles: string[]): User[] {
@@ -13,6 +14,18 @@ export function activeUsersInRoles(users: User[], roles: string[]): User[] {
 export function approvalRecipients(users: User[], primaryRoles: string[], fallbackRoles: string[] = ['finance', 'admin']): User[] {
   const primary = activeUsersInRoles(users, primaryRoles);
   return primary.length > 0 ? primary : activeUsersInRoles(users, fallbackRoles);
+}
+
+/**
+ * Who raises POs for the active company: its users holding purchase_orders.create.
+ * If it has none, every admin is told instead so the requisition isn't lost.
+ */
+export async function poRaisers(): Promise<User[]> {
+  const linked = await activeUsersWithPermission(await storage.getCompanyUsers(), ['purchase_orders.create']);
+  const raisers = linked.filter(u => !!u.email?.trim());
+  if (raisers.length > 0) return raisers;
+  console.warn('[notifications] No user with access to this company can raise purchase orders; telling the admins instead. Check Settings > Companies.');
+  return activeUsersInRoles(await storage.getUsers(), ['admin']);
 }
 
 export class NotificationService {
@@ -114,26 +127,27 @@ export class NotificationService {
   }
 
   /**
-   * Create notification for financial controller approval - notifies finance/admin
-   * that the requisition is ready for final approval + PO, including the allocation note.
+   * Create notification for financial controller approval - notifies whoever raises POs
+   * that the requisition is ready, including the allocation note. Returns those users.
    */
   async notifyFinancialControllerApproval(requisitionId: number, requisitionNumber: string, financialControllerName: string, totalAmount: string, note: string) {
-    const financeAdminUsers = activeUsersInRoles(await storage.getCompanyUsers(), ['finance', 'admin']);
+    const raisers = await poRaisers();
 
-    const notifications: InsertNotification[] = financeAdminUsers.map(user => ({
+    const notifications: InsertNotification[] = raisers.map(user => ({
       userId: user.id,
       type: 'requisition_approval',
       title: `Requisition Ready for Finance / PO`,
       message: `${financialControllerName} has approved requisition ${requisitionNumber} for £${totalAmount}.${note ? ` Allocation note: ${note}` : ''}`,
       entityType: 'requisition',
       entityId: requisitionId,
-      actionUrl: `/requisitions`,
+      actionUrl: `/orders?tab=ready-for-po`,
       priority: 'high'
     }));
 
     for (const notification of notifications) {
       await storage.createNotification(notification);
     }
+    return raisers;
   }
 
   /**

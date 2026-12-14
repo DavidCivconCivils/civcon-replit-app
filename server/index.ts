@@ -8,7 +8,7 @@ import { registerRoutes } from "./routes";
 // so they stay current even if the external cron isn't firing.
 import { startDailyRefresh } from "./dailyRefresh";
 import { startOutstandingJobs } from "./outstandingJobs";
-import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema, describePgError } from "./ensureTables";
+import { ensureTables, ensureCompaniesSchema, ensureCatchUpSchema, ensureEmergencyLimitDefault, describePgError } from "./ensureTables";
 import { setupVite, serveStatic, log } from "./vite";
 import { validateSecurityEnvironment, addSecurityHeaders } from './config/security';
 
@@ -120,6 +120,7 @@ app.use((req, res, next) => {
   try {
     await ensureCompaniesSchema();
     await ensureCatchUpSchema();
+    await ensureEmergencyLimitDefault();
   } catch (error) {
     // Root cause first, on one line: the full error below starts with the whole query text.
     console.error(`CRITICAL: schema migration failed — the app can't start without it. Cause: ${describePgError(error)}`);

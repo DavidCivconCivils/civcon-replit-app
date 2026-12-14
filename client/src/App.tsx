@@ -138,7 +138,7 @@ function Router() {
 
       <Route path="/orders">
         <MainLayout>
-          <ProtectedRoute component={Orders} requires={["purchase_orders.view", "purchase_orders.email"]} />
+          <ProtectedRoute component={Orders} requires={["purchase_orders.view", "purchase_orders.email", "emergency.create", "emergency.view_all"]} />
         </MainLayout>
       </Route>
 

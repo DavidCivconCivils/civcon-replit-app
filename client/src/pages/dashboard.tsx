@@ -61,6 +61,7 @@ interface DashboardStats {
   monthlySpend: number;
   agingRequisitions: AgingRequisition[];
   requisitionsAwaitingPO: RequisitionAwaitingPO[];
+  requisitionsAwaitingPOTotal?: number;
   worksTypeBreakdown?: {
     normalWorksCount: number;
     ceCount: number;
@@ -295,7 +296,7 @@ export default function Dashboard() {
               </div>
               {requisitionsAwaitingPO.length > 0 && (
                 <Badge variant="outline" className="badge-soft-info">
-                  {requisitionsAwaitingPO.length}
+                  {stats.requisitionsAwaitingPOTotal ?? requisitionsAwaitingPO.length}
                 </Badge>
               )}
             </div>

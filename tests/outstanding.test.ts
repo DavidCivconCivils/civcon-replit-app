@@ -10,7 +10,7 @@ const NOW = Date.parse("2026-11-04T09:00:00Z");
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 const item = (over: Partial<OutstandingItem>): OutstandingItem => ({
   kind: "requisition", id: 1, companyId: 1, stage: "contracts", number: "REQ-1",
-  projectName: "Leeds", requestedByName: "Rita", totalAmount: "120.50", since: daysAgo(0), ...over,
+  projectName: "Leeds", requestedByName: "Rita", totalAmount: "120.50", deliveryDate: null, since: daysAgo(0), ...over,
 });
 
 test("ages turn amber at 2 days and red at 5", () => {
@@ -72,6 +72,8 @@ test("morning jobs run on weekdays from 07:30 UK time, in winter and summer", as
   assert.equal(jobsDue(new Date("2026-07-01T06:30:00Z")), true, "Wed 07:30 BST");
   assert.equal(jobsDue(new Date("2026-07-01T06:29:00Z")), false, "Wed 07:29 BST");
   assert.equal(jobsDue(new Date("2026-11-07T10:00:00Z")), false, "Saturday");
+  assert.equal(jobsDue(new Date("2027-01-06T07:45:00Z")), true, "the 07:45 UTC cron in January");
+  assert.equal(jobsDue(new Date("2026-07-01T07:45:00Z")), true, "the 07:45 UTC cron in July");
   assert.equal(londonNow(new Date("2026-11-02T23:30:00Z")).date, "2026-11-02");
   assert.equal(londonNow(new Date("2026-07-01T23:30:00Z")).date, "2026-07-02", "BST rolls the date over at 23:00 UTC");
 });

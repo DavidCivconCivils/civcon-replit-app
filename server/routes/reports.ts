@@ -79,7 +79,8 @@ export function registerReportsRoutes(app: Express) {
         db.execute(sql`
           SELECT r.id, r.requisition_number, r.total_amount,
                  COALESCE(r.financial_controller_approved_at, r.updated_at) as updated_at,
-                 p.name as project_name, COALESCE(s.name, sc.name) as supplier_name
+                 p.name as project_name, COALESCE(s.name, sc.name) as supplier_name,
+                 COUNT(*) OVER () as total_count
           FROM requisitions r
           LEFT JOIN projects p ON r.project_id = p.id
           LEFT JOIN suppliers s ON r.supplier_id = s.id
@@ -145,6 +146,9 @@ export function registerReportsRoutes(app: Express) {
         };
       }).sort((a: any, b: any) => b.daysSinceApproval - a.daysSinceApproval);
 
+      // The list shows the 5 longest waiting; the badge shows how many there are.
+      const requisitionsAwaitingPOTotal = Number((awaitingPOResult.rows[0] as any)?.total_count ?? 0);
+
       const worksTypeRow = worksTypeResult.rows[0] as any;
       const normalWorksCount = Number(worksTypeRow?.normal_works_count || 0);
       const ceCount = Number(worksTypeRow?.ce_count || 0);
@@ -170,6 +174,7 @@ export function registerReportsRoutes(app: Express) {
         expiringCertifications,
         expiringCertificationsTotal,
         requisitionsAwaitingPO,
+        requisitionsAwaitingPOTotal,
         worksTypeBreakdown
       };
 
