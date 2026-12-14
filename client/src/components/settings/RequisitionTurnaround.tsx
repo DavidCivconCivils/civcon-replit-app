@@ -5,6 +5,7 @@ import {
   TURNAROUND_STAGES, rateStage, type PersonStats, type TurnaroundPeriod,
   type TurnaroundStage, type TurnaroundSummary,
 } from "@shared/turnaround";
+import { useCompanies } from "@/hooks/useCompanies";
 import { Button } from "@/components/ui/button";
 import { CardHead, Meter, Pill, SectionHeading, Tile, cardGrid, pillButton } from "./cards";
 
@@ -52,17 +53,46 @@ function PersonCard({ stage, person }: { stage: TurnaroundStage; person: PersonS
 
 export default function RequisitionTurnaround() {
   const [period, setPeriod] = useState<TurnaroundPeriod>("90");
+  const { companies, activeCompanyId } = useCompanies();
+  // Nothing picked means the company you're signed in to.
+  const [picked, setPicked] = useState<number | "all" | null>(null);
+  const showing = picked ?? activeCompanyId;
+  // The signed-in company is listed first.
+  const companyOptions = [...companies].sort((a, b) => Number(b.id === activeCompanyId) - Number(a.id === activeCompanyId));
+  const showingName = showing === "all" ? "all companies" : companies.find((c) => c.id === showing)?.name ?? "your company";
+
   const { data, isLoading, isError, refetch } = useQuery<TurnaroundSummary>({
-    queryKey: [`/api/dev/requisition-turnaround?period=${period}`],
+    queryKey: [`/api/dev/requisition-turnaround?period=${period}&company=${picked ?? "current"}`],
     staleTime: 0,
   });
 
   return (
     <section className="space-y-4" data-testid="section-team-speed">
       <SectionHeading title="How is everyone doing?">
-        One card for each person, across all companies. A fuller bar is better. Waiting times include evenings and weekends.
+        Showing {showingName}. One card for each person, and a fuller bar is better. Waiting times include evenings and weekends.
       </SectionHeading>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Company">
+        {companyOptions.map((c) => (
+          <Button
+            key={c.id}
+            className={`${pillButton} h-auto max-w-full whitespace-normal`}
+            variant={showing === c.id ? "default" : "outline"}
+            aria-pressed={showing === c.id}
+            onClick={() => setPicked(c.id)}
+          >
+            {c.name}{c.id === activeCompanyId ? " (signed in)" : ""}
+          </Button>
+        ))}
+        <Button
+          className={pillButton}
+          variant={showing === "all" ? "default" : "outline"}
+          aria-pressed={showing === "all"}
+          onClick={() => setPicked("all")}
+        >
+          All companies
+        </Button>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Time period">
         {PERIODS.map((p) => (
           <Button
             key={p.value}

@@ -1,4 +1,4 @@
-// Developer-only: requisition to PO turnaround times across every company.
+// Developer-only: requisition to PO turnaround times, for one company or all of them.
 import { type Express } from "express";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -7,7 +7,11 @@ import { isAuthenticated } from "../auth";
 import { isDeveloper } from "@shared/permissions";
 import { TURNAROUND_PERIODS, summariseTurnaround, type Person, type TurnaroundPeriod, type TurnaroundRow } from "@shared/turnaround";
 
-const querySchema = z.object({ period: z.enum(TURNAROUND_PERIODS).default("90") });
+const querySchema = z.object({
+  period: z.enum(TURNAROUND_PERIODS).default("90"),
+  // "current" is the company the user is signed in to.
+  company: z.union([z.enum(["current", "all"]), z.coerce.number().int().positive()]).default("current"),
+});
 
 // The user's current name, or the one stored on the record if the account is gone.
 const personName = (alias: string, stored: SQL) =>
@@ -16,7 +20,7 @@ const personName = (alias: string, stored: SQL) =>
 const person = (id: unknown, name: unknown): Person | null =>
   id || name ? { id: id ? String(id) : null, name: name ? String(name) : "Unknown" } : null;
 
-async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundRow[]> {
+async function listTurnaroundRows(period: TurnaroundPeriod, companyId: number | null): Promise<TurnaroundRow[]> {
   // The PO is "raised" when it is issued; a pending or cancelled one doesn't count.
   const result = await db.execute(sql`
     SELECT r.requested_by_id AS requester_id, ${personName("u", sql`r.requested_by_name`)} AS requester_name,
@@ -40,6 +44,7 @@ async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundR
     ) po ON true
     LEFT JOIN users pu ON pu.id = po.issued_by_id
     WHERE lower(r.status) <> 'cancelled'
+    ${companyId === null ? sql`` : sql`AND r.company_id = ${companyId}`}
     ${period === "all" ? sql`` : sql`AND r.created_at >= now() - make_interval(days => ${Number(period)})`}`);
 
   // A negative gap means the record was back-dated or corrected, so it isn't a real wait.
@@ -61,9 +66,11 @@ export function registerTurnaroundRoutes(app: Express) {
     // A role check, not a permission: this reads companies the user may not be linked to.
     if (!isDeveloper(req.user.role)) return res.status(403).json({ message: "Access denied" });
     const query = querySchema.safeParse(req.query);
-    if (!query.success) return res.status(400).json({ message: "Invalid period" });
+    if (!query.success) return res.status(400).json({ message: "Invalid period or company" });
     try {
-      res.json(summariseTurnaround(await listTurnaroundRows(query.data.period)));
+      const { period, company } = query.data;
+      const companyId = company === "all" ? null : company === "current" ? Number(req.companyId) : company;
+      res.json(summariseTurnaround(await listTurnaroundRows(period, companyId)));
     } catch (error) {
       console.error("Error loading requisition turnaround:", error);
       res.status(500).json({ message: "Failed to load turnaround times" });
