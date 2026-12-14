@@ -21,6 +21,7 @@ import { registerSuppliersRoutes } from "./routes/suppliers";
 import { registerSubcontractorsRoutes } from "./routes/subcontractors";
 import { registerRequisitionsRoutes } from "./routes/requisitions";
 import { registerReadyForPoRoutes } from "./routes/readyForPo";
+import { registerTurnaroundRoutes } from "./routes/turnaround";
 import { registerPurchaseOrdersRoutes } from "./routes/purchaseOrders";
 import { registerChangelogsRoutes } from "./routes/changelogs";
 import { registerTrainingRoutes } from "./routes/training";
@@ -68,6 +69,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerSuppliersRoutes(app);
   registerSubcontractorsRoutes(app);
   registerReadyForPoRoutes(app);
+  registerTurnaroundRoutes(app);
   registerRequisitionsRoutes(app);
   registerPurchaseOrdersRoutes(app);
   registerChangelogsRoutes(app);

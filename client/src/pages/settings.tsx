@@ -5,6 +5,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import RolesPermissions from "@/components/settings/RolesPermissions";
+import RequisitionTurnaround from "@/components/settings/RequisitionTurnaround";
+import { isDeveloper } from "@shared/permissions";
 import ReportEmails from "@/components/settings/ReportEmails";
 import QuickBooksSupplierLinks from "@/components/settings/QuickBooksSupplierLinks";
 import CompanyManager from "@/components/admin/CompanyManager";
@@ -338,6 +340,8 @@ export default function Settings() {
       {canManageReports && <ReportEmails />}
 
       {canManagePermissions && <RolesPermissions />}
+
+      {isDeveloper(user?.role) && <RequisitionTurnaround />}
     </div>
   );
 }
