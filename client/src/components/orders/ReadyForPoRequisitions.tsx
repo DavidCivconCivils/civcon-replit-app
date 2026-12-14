@@ -11,6 +11,8 @@ import RequisitionApprovalDialog from "@/components/requisitions/RequisitionAppr
 import { AgeBadge } from "@/components/outstanding/AgeBadge";
 import { NeededByBadge } from "@/components/outstanding/NeededByBadge";
 import { useCompanies } from "@/hooks/useCompanies";
+import { useAuth } from "@/hooks/useAuth";
+import { readScope, rememberScope, type ReadyForPoScope } from "./readyForPoScope";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { CheckCircle } from "lucide-react";
@@ -30,11 +32,12 @@ function raiseFromUrl(): number | null {
 // Requisitions the Financial Controller has approved, waiting for Finance to raise the PO.
 export default function ReadyForPoRequisitions(_props: ReadyForPoRequisitionsProps) {
   const [raisingId, setRaisingId] = useState<number | null>(raiseFromUrl);
-  const [chosenScope, setScope] = useState<"all" | "current" | null>(null);
+  const [chosenScope, setScope] = useState<ReadyForPoScope | null>(null);
+  const { user } = useAuth();
   const [page, setPage] = useState(1);
   const { companies, activeCompanyId, openInCompany, isSwitching, isLoading: isLoadingCompanies } = useCompanies();
   const { toast } = useToast();
-  const scope = chosenScope ?? (companies.length > 1 ? "all" : "current");
+  const scope = companies.length > 1 ? chosenScope ?? readScope(user?.id) : "current";
   const showCompany = scope === "all" && companies.length > 1;
 
   // Once used, so a refresh doesn't reopen the dialog.
@@ -86,7 +89,7 @@ export default function ReadyForPoRequisitions(_props: ReadyForPoRequisitionsPro
           </p>
         </div>
         {companies.length > 1 && (
-          <Select value={scope} onValueChange={(value) => { setScope(value as "all" | "current"); setPage(1); }}>
+          <Select value={scope} onValueChange={(value) => { setScope(value as ReadyForPoScope); rememberScope(user?.id, value as ReadyForPoScope); setPage(1); }}>
             <SelectTrigger className="h-10 sm:w-56" aria-label="Companies shown"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All my companies</SelectItem>

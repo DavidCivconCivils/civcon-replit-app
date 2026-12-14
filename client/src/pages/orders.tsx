@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Plus } from "lucide-react";
 import { LoadingTableRows, LoadingCardGrid } from "@/components/ui/loading-skeletons";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useCompanies } from "@/hooks/useCompanies";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { HelpTooltip, HELP_CONTENT } from "@/components/ui/help-tooltip";
@@ -36,6 +37,7 @@ export default function Orders() {
   const { toast } = useToast();
   const search = useSearch();
   const { can } = usePermissions();
+  const { activeCompany } = useCompanies();
   const canCreatePurchaseOrders = can('purchase_orders.create');
   const canIssuePurchaseOrders = can('purchase_orders.issue');
   const canEditPurchaseOrders = can('purchase_orders.edit');
@@ -116,7 +118,6 @@ export default function Orders() {
     refetchInterval: 2 * 60 * 1000,
     refetchIntervalInBackground: false,
   });
-
   const hasActiveFilters = Boolean(debouncedSearchTerm) || Object.values(filters).some((v) => v !== "all");
 
   const filteredOrders = useMemo(
@@ -257,7 +258,7 @@ export default function Orders() {
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2 sm:gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Purchase Orders</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">Purchase Orders{activeCompany ? ` — ${activeCompany.name}` : ""}</h1>
           <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-normal">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>

@@ -67,6 +67,17 @@ export function resetActiveCompany(): void {
   knownActiveCompanyId = null;
 }
 
+// The selected company belongs to the session, so it changes in every open tab at once.
+// One channel both sends and listens: a channel never receives its own messages.
+const companyChannel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("civcon:activeCompany");
+if (companyChannel) companyChannel.onmessage = (event) => reportActiveCompany(Number(event.data));
+
+/** Call after this tab switches company, so other tabs don't keep showing the old one. */
+export function announceCompanySwitch(companyId: number): void {
+  knownActiveCompanyId = companyId;
+  companyChannel?.postMessage(companyId);
+}
+
 export type RegisterResult = { pendingApproval?: boolean; message?: string; id?: string };
 
 type RegisterData = {

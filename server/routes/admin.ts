@@ -145,11 +145,9 @@ export function registerAdminRoutes(app: Express) {
   // Session heartbeat endpoint - extends session and returns timeout config
   app.post('/api/session/heartbeat', isAuthenticated, async (req: any, res) => {
     try {
-      // Touch the session to extend it (express-session will update the expire time)
-      if (req.session) {
-        req.session.lastActivity = Date.now();
-        req.session.touch();
-      }
+      // Touch the session to extend it. Don't write to it: that saves the whole session,
+      // and a heartbeat overlapping a company switch would put the old company back.
+      req.session?.touch();
 
       // Update lastSeenAt so online presence is tracked (60s online window)
       await storage.updateUser(req.user.id, { lastSeenAt: new Date() });

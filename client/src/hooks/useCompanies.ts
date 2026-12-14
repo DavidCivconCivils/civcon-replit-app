@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Company, CompanySummary } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { rememberLastCompany, reportActiveCompany } from "@/providers/AuthProvider";
+import { announceCompanySwitch, rememberLastCompany, reportActiveCompany } from "@/providers/AuthProvider";
 
 export type MyCompanies = {
   companies: CompanySummary[];
@@ -35,6 +35,7 @@ export function useCompanies() {
       // Only paths inside the app (e.g. /awaiting-fc), never another site.
       const path = typeof target === "number" || !target.path.startsWith("/") || target.path.startsWith("//") ? "/dashboard" : target.path;
       rememberLastCompany(user?.email, companyId);
+      announceCompanySwitch(companyId);
       // Every cached list belongs to the old company: drop it all and reload,
       // which also reconnects the live-update socket for the new company.
       queryClient.clear();
