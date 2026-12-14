@@ -19,8 +19,7 @@ const person = (id: unknown, name: unknown): Person | null =>
 async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundRow[]> {
   // The PO is "raised" when it is issued; a pending or cancelled one doesn't count.
   const result = await db.execute(sql`
-    SELECT c.name AS company_name,
-           r.requested_by_id AS requester_id, ${personName("u", sql`r.requested_by_name`)} AS requester_name,
+    SELECT r.requested_by_id AS requester_id, ${personName("u", sql`r.requested_by_name`)} AS requester_name,
            r.contracts_approved_by_id AS cm_id, ${personName("cm", sql`r.contracts_approved_by_name`)} AS cm_name,
            r.financial_controller_approved_by_id AS fc_id, ${personName("fc", sql`r.financial_controller_approved_by_name`)} AS fc_name,
            po.issued_by_id AS po_id, ${personName("pu", sql`po.issued_by_name`)} AS po_name,
@@ -29,7 +28,6 @@ async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundR
            EXTRACT(EPOCH FROM (r.financial_controller_approved_at - r.contracts_approved_at)) / 3600 AS fc_hours,
            EXTRACT(EPOCH FROM (po.raised_at - r.financial_controller_approved_at)) / 3600 AS po_hours
     FROM requisitions r
-    JOIN companies c ON c.id = r.company_id
     LEFT JOIN users u ON u.id = r.requested_by_id
     LEFT JOIN users cm ON cm.id = r.contracts_approved_by_id
     LEFT JOIN users fc ON fc.id = r.financial_controller_approved_by_id
@@ -47,7 +45,6 @@ async function listTurnaroundRows(period: TurnaroundPeriod): Promise<TurnaroundR
   // A negative gap means the record was back-dated or corrected, so it isn't a real wait.
   const wait = (value: unknown) => (value === null || Number(value) < 0 ? null : Number(value));
   return (result.rows as any[]).map((row) => ({
-    companyName: String(row.company_name),
     requester: person(row.requester_id, row.requester_name) ?? { id: null, name: "Unknown" },
     contractsManager: person(row.cm_id, row.cm_name),
     financialController: person(row.fc_id, row.fc_name),

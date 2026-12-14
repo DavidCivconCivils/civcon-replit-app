@@ -1,115 +1,67 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Timer } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
-  TURNAROUND_STAGES, type StageStats, type TurnaroundGroup, type TurnaroundPeriod,
-  type PersonStats, type TurnaroundStage, type TurnaroundSummary,
+  TURNAROUND_STAGES, rateStage, type PersonStats, type Rating, type TurnaroundPeriod,
+  type TurnaroundStage, type TurnaroundSummary,
 } from "@shared/turnaround";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 const PERIODS: { value: TurnaroundPeriod; label: string }[] = [
-  { value: "30", label: "30 days" },
-  { value: "90", label: "90 days" },
-  { value: "365", label: "12 months" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 3 months" },
+  { value: "365", label: "Last year" },
   { value: "all", label: "All time" },
 ];
 
-const STAGE_LABELS: Record<TurnaroundStage, string> = {
-  leadDays: "Notice before delivery",
-  cmHours: "Raised → CM approval",
-  fcHours: "CM → FC approval",
-  poHours: "FC → PO raised",
+const STAGES: Record<TurnaroundStage, { role: string; before: string; after: string }> = {
+  leadDays: { role: "Ordering", before: "Usually orders", after: "before it is needed" },
+  cmHours: { role: "Manager approval", before: "Usually approves in", after: "" },
+  fcHours: { role: "Controller approval", before: "Usually approves in", after: "" },
+  poHours: { role: "Raising purchase orders", before: "Usually raises the PO in", after: "" },
 };
 
-const number = (v: number) => (Math.round(v * 10) / 10).toLocaleString("en-GB");
-
-function format(stage: TurnaroundStage, value: number | null): string {
-  if (value === null) return "—";
-  if (stage === "leadDays") return `${number(value)} days`;
-  if (value < 1) return `${Math.round(value * 60)} mins`;
-  if (value < 48) return `${number(value)} hrs`;
-  return `${number(value / 24)} days`;
-}
-
-function Cell({ stage, stats }: { stage: TurnaroundStage; stats: StageStats }) {
-  return (
-    <td className="py-2 pl-3 text-right whitespace-nowrap align-top">
-      <div className="font-medium text-foreground">{format(stage, stats.median)}</div>
-      {stats.count > 0 && (
-        <div className="text-xs text-muted-foreground">avg {format(stage, stats.avg)} · {stats.count}</div>
-      )}
-    </td>
-  );
-}
-
-function GroupTable({ title, heading, groups }: { title: string; heading: string; groups: TurnaroundGroup[] }) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <div className="max-h-96 overflow-auto">
-        <table className="w-full text-sm">
-          <thead className="text-xs text-muted-foreground">
-            <tr className="border-b">
-              <th className="py-2 text-left font-medium">{heading}</th>
-              {TURNAROUND_STAGES.map((stage) => (
-                <th key={stage} className="py-2 pl-3 text-right font-medium">{STAGE_LABELS[stage]}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {groups.map((g) => (
-              <tr key={g.key} className="border-b last:border-0">
-                <td className="py-2 align-top">{g.name}</td>
-                {TURNAROUND_STAGES.map((stage) => <Cell key={stage} stage={stage} stats={g.stages[stage]} />)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-const TEAM: Record<TurnaroundStage, { title: string; heading: string }> = {
-  leadDays: { title: "Ordering: notice given before delivery", heading: "Raised by" },
-  cmHours: { title: "Contracts managers: time to approve", heading: "Approved by" },
-  fcHours: { title: "Financial controllers: time to approve after CM", heading: "Approved by" },
-  poHours: { title: "Finance team: time to raise the PO after FC", heading: "PO raised by" },
+const TONES: Record<Rating["tone"], { soft: string; bar: string }> = {
+  good: { soft: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300", bar: "bg-green-500" },
+  ok: { soft: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300", bar: "bg-amber-500" },
+  slow: { soft: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300", bar: "bg-red-500" },
 };
 
-function PersonTable({ stage, people }: { stage: TurnaroundStage; people: PersonStats[] }) {
-  const { title, heading } = TEAM[stage];
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function duration(stage: TurnaroundStage, value: number): string {
+  if (stage === "leadDays") return plural(Math.round(value), "day");
+  if (value < 1) return plural(Math.max(1, Math.round(value * 60)), "minute");
+  if (value < 24) return plural(Math.round(value), "hour");
+  return plural(Math.round((value / 24) * 10) / 10, "day");
+}
+
+function PersonCard({ stage, person }: { stage: TurnaroundStage; person: PersonStats }) {
+  const { role, before, after } = STAGES[stage];
+  const value = person.median ?? 0;
+  const { tone, word, fill } = rateStage(stage, value);
   return (
-    <div className="space-y-2 rounded-md border p-3">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      {!people.length ? (
-        <p className="text-sm text-muted-foreground">Nothing completed in this period.</p>
-      ) : (
-        <div className="max-h-72 overflow-auto">
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th className="py-2 text-left font-medium">{heading}</th>
-                <th className="py-2 pl-3 text-right font-medium">Median</th>
-                <th className="py-2 pl-3 text-right font-medium">Average</th>
-                <th className="py-2 pl-3 text-right font-medium">Reqs</th>
-              </tr>
-            </thead>
-            <tbody>
-              {people.map((p) => (
-                <tr key={p.key} className="border-b last:border-0">
-                  <td className="py-2">{p.name}</td>
-                  <td className="py-2 pl-3 text-right font-medium whitespace-nowrap">{format(stage, p.median)}</td>
-                  <td className="py-2 pl-3 text-right whitespace-nowrap">{format(stage, p.avg)}</td>
-                  <td className="py-2 pl-3 text-right">{p.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <article className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-5">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl font-extrabold ${TONES[tone].soft}`}>
+          {person.name.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h3 className="break-words text-lg font-extrabold leading-tight text-foreground">{person.name}</h3>
+          <p className="text-sm text-muted-foreground">{role}</p>
         </div>
-      )}
-    </div>
+      </div>
+      <p className="text-base leading-snug text-foreground">
+        {before} <strong className="font-extrabold">{duration(stage, value)}</strong> {after}
+      </p>
+      <div aria-hidden="true" className="h-3.5 overflow-hidden rounded-full bg-muted">
+        <div className={`h-full rounded-full ${TONES[tone].bar}`} style={{ width: `${fill}%` }} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${TONES[tone].soft}`}>{word}</span>
+        <span className="text-xs text-muted-foreground">{plural(person.count, "order")}</span>
+      </div>
+    </article>
   );
 }
 
@@ -121,63 +73,45 @@ export default function RequisitionTurnaround() {
   });
 
   return (
-    <Card data-testid="card-requisition-turnaround">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Timer className="h-5 w-5" /> Requisition turnaround
-        </CardTitle>
-        <CardDescription>
-          Team performance across all companies, developers only. Each step is measured against the person
-          who did it. Times are calendar time, including evenings and weekends.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="flex flex-wrap gap-2">
-          {PERIODS.map((p) => (
-            <Button
-              key={p.value}
-              size="sm"
-              variant={period === p.value ? "default" : "outline"}
-              aria-pressed={period === p.value}
-              onClick={() => setPeriod(p.value)}
-            >
-              {p.label}
-            </Button>
-          ))}
-        </div>
+    <section className="space-y-4" data-testid="section-team-speed">
+      <div>
+        <h2 className="text-xl font-extrabold text-foreground">How is everyone doing?</h2>
+        <p className="text-sm text-muted-foreground">
+          One card for each person, across all companies. A fuller bar is better. Waiting times include evenings and weekends.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {PERIODS.map((p) => (
+          <Button
+            key={p.value}
+            className="min-h-[44px] rounded-full"
+            variant={period === p.value ? "default" : "outline"}
+            aria-pressed={period === p.value}
+            onClick={() => setPeriod(p.value)}
+          >
+            {p.label}
+          </Button>
+        ))}
+      </div>
 
-        {isError ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
-            <span className="text-destructive">Could not load turnaround times.</span>
-            <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
-          </div>
-        ) : isLoading || !data ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-          </div>
-        ) : !data.overall.total ? (
-          <p className="text-sm text-muted-foreground">No requisitions were raised in this period.</p>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              {TURNAROUND_STAGES.map((stage) => {
-                const s = data.overall.stages[stage];
-                return (
-                  <div key={stage} className="rounded-md border p-3">
-                    <div className="text-xs text-muted-foreground">{STAGE_LABELS[stage]}</div>
-                    <div className="text-xl font-bold text-foreground">{format(stage, s.median)}</div>
-                    <div className="text-xs text-muted-foreground">avg {format(stage, s.avg)} · {s.count} reqs</div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {TURNAROUND_STAGES.map((stage) => <PersonTable key={stage} stage={stage} people={data.team[stage]} />)}
-            </div>
-            <GroupTable title="By company" heading="Company" groups={data.companies} />
-          </>
-        )}
-      </CardContent>
-    </Card>
+      {isError ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm" role="alert">
+          <span className="text-destructive">Could not load team speed.</span>
+          <Button size="sm" variant="outline" onClick={() => refetch()}>Try again</Button>
+        </div>
+      ) : isLoading || !data ? (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+        </div>
+      ) : !data.total ? (
+        <p className="text-sm text-muted-foreground">Nobody ordered anything in this time.</p>
+      ) : (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+          {TURNAROUND_STAGES.flatMap((stage) =>
+            data.team[stage].map((person) => <PersonCard key={`${stage}-${person.key}`} stage={stage} person={person} />),
+          )}
+        </div>
+      )}
+    </section>
   );
 }

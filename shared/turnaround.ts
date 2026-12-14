@@ -10,7 +10,6 @@ export type Person = { id: string | null; name: string };
 
 /** One requisition. A stage is null until both of its ends have happened. */
 export type TurnaroundRow = {
-  companyName: string;
   requester: Person;
   /** Who did each step; null if it hasn't happened or nobody was recorded. */
   contractsManager: Person | null;
@@ -19,19 +18,32 @@ export type TurnaroundRow = {
 } & Record<TurnaroundStage, number | null>;
 
 export type StageStats = { count: number; avg: number | null; median: number | null };
-export type TurnaroundGroup = {
-  key: string;
-  name: string;
-  total: number;
-  stages: Record<TurnaroundStage, StageStats>;
-};
 /** One person's times for the step they carry out. */
 export type PersonStats = { key: string; name: string } & StageStats;
 export type TurnaroundSummary = {
-  overall: TurnaroundGroup;
-  companies: TurnaroundGroup[];
+  total: number;
   team: Record<TurnaroundStage, PersonStats[]>;
 };
+
+export type Rating = { tone: "good" | "ok" | "slow"; word: string; fill: number };
+
+/**
+ * How a person's usual time is judged. Ordering: days of notice, more is better.
+ * Other steps: hours waited, under half a day is quick and over a day is slow.
+ */
+export function rateStage(stage: TurnaroundStage, value: number): Rating {
+  const fill = (percent: number) => Math.round(Math.min(100, Math.max(8, percent)));
+  if (stage === "leadDays") {
+    const [tone, word] = value >= 5 ? ["good", "Great planning"] as const
+      : value >= 2 ? ["ok", "Cutting it fine"] as const
+      : ["slow", "Last minute"] as const;
+    return { tone, word, fill: fill(value * 10) };
+  }
+  const [tone, word] = value < 12 ? ["good", "Quick"] as const
+    : value <= 24 ? ["ok", "OK"] as const
+    : ["slow", "Slow"] as const;
+  return { tone, word, fill: fill(100 - (value / 48) * 100) };
+}
 
 // Which person on a requisition each stage is credited to.
 const STAGE_ACTOR: Record<TurnaroundStage, (r: TurnaroundRow) => Person | null> = {
@@ -53,26 +65,6 @@ function stats(values: number[]): StageStats {
   };
 }
 
-function group(key: string, name: string, rows: TurnaroundRow[]): TurnaroundGroup {
-  const stages = Object.fromEntries(
-    TURNAROUND_STAGES.map((stage) => [
-      stage,
-      stats(rows.map((r) => r[stage]).filter((v): v is number => v !== null)),
-    ]),
-  ) as Record<TurnaroundStage, StageStats>;
-  return { key, name, total: rows.length, stages };
-}
-
-function groupBy(rows: TurnaroundRow[], id: (r: TurnaroundRow) => string, name: (r: TurnaroundRow) => string) {
-  const buckets = new Map<string, TurnaroundRow[]>();
-  for (const row of rows) {
-    const bucket = buckets.get(id(row));
-    if (bucket) bucket.push(row);
-    else buckets.set(id(row), [row]);
-  }
-  return Array.from(buckets, ([key, list]) => group(key, name(list[0]), list));
-}
-
 function byPerson(rows: TurnaroundRow[], stage: TurnaroundStage): PersonStats[] {
   const buckets = new Map<string, { name: string; values: number[] }>();
   for (const row of rows) {
@@ -92,9 +84,7 @@ function byPerson(rows: TurnaroundRow[], stage: TurnaroundStage): PersonStats[] 
 
 export function summariseTurnaround(rows: TurnaroundRow[]): TurnaroundSummary {
   return {
-    overall: group("all", "All companies", rows),
-    companies: groupBy(rows, (r) => r.companyName, (r) => r.companyName)
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    total: rows.length,
     team: Object.fromEntries(
       TURNAROUND_STAGES.map((stage) => [stage, byPerson(rows, stage)]),
     ) as Record<TurnaroundStage, PersonStats[]>,

@@ -7,6 +7,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import RolesPermissions from "@/components/settings/RolesPermissions";
 import RequisitionTurnaround from "@/components/settings/RequisitionTurnaround";
 import { isDeveloper } from "@shared/permissions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ReportEmails from "@/components/settings/ReportEmails";
 import QuickBooksSupplierLinks from "@/components/settings/QuickBooksSupplierLinks";
 import CompanyManager from "@/components/admin/CompanyManager";
@@ -129,6 +130,21 @@ export default function Settings() {
     window.location.href = "/api/quickbooks/connect";
   };
 
+  // Only the tabs this person can use. Coming back from QuickBooks opens its tab.
+  const tabs = [
+    { value: "company", label: "Company", show: canEditCompany || canManageCompanies },
+    { value: "quickbooks", label: "QuickBooks", show: canViewQuickBooks },
+    { value: "access", label: "People & access", show: canManagePermissions },
+    { value: "emails", label: "Email reports", show: canManageReports },
+    { value: "speed", label: "Team speed", show: isDeveloper(user?.role) },
+  ].filter((t) => t.show);
+  const [chosenTab, setChosenTab] = useState(() =>
+    new URLSearchParams(window.location.search).has("quickbooks") ? "quickbooks" : "",
+  );
+  const activeTab = tabs.some((t) => t.value === chosenTab) ? chosenTab : tabs[0]?.value ?? "";
+  // Kept mounted when hidden, so switching tabs doesn't throw away unsaved edits.
+  const keep = { forceMount: true as const, className: "space-y-6 data-[state=inactive]:hidden" };
+
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-6">
       <div>
@@ -136,6 +152,16 @@ export default function Settings() {
         <p className="text-sm text-muted-foreground mt-1">Manage integrations and application configuration.</p>
       </div>
 
+      <Tabs value={activeTab} onValueChange={setChosenTab} className="space-y-4">
+      <TabsList className="flex h-auto w-full flex-wrap gap-1 rounded-2xl p-1.5">
+        {tabs.map((t) => (
+          <TabsTrigger key={t.value} value={t.value} className="min-h-[44px] flex-[1_1_8rem] rounded-xl font-bold" data-testid={`tab-settings-${t.value}`}>
+            {t.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+
+      <TabsContent value="quickbooks" {...keep}>
       {canViewQuickBooks && (
       <Card>
         <CardHeader>
@@ -234,7 +260,9 @@ export default function Settings() {
         </CardContent>
       </Card>
       )}
+      </TabsContent>
 
+      <TabsContent value="company" {...keep}>
       {canEditCompany && (
         <Card>
           <CardHeader>
@@ -336,12 +364,21 @@ export default function Settings() {
       )}
 
       {canManageCompanies && <CompanyManager />}
+      </TabsContent>
 
+      <TabsContent value="emails" {...keep}>
       {canManageReports && <ReportEmails />}
+      </TabsContent>
 
+      <TabsContent value="access" {...keep}>
       {canManagePermissions && <RolesPermissions />}
+      </TabsContent>
 
-      {isDeveloper(user?.role) && <RequisitionTurnaround />}
+      {/* Not kept mounted: the figures are only fetched when the tab is opened. */}
+      <TabsContent value="speed">
+        {isDeveloper(user?.role) && <RequisitionTurnaround />}
+      </TabsContent>
+      </Tabs>
     </div>
   );
 }
