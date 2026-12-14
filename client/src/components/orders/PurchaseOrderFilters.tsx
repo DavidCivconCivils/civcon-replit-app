@@ -82,7 +82,7 @@ export default function PurchaseOrderFilters({ values, onChange, onClear, suppli
           <SelectItem value="all">All Projects</SelectItem>
           {projects.map((project) => (
             <SelectItem key={project.id} value={project.id.toString()}>
-              {project.name}
+              {project.contractNumber ? `${project.contractNumber} - ${project.name}` : project.name}
             </SelectItem>
           ))}
         </FilterSelect>

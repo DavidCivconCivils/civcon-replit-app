@@ -184,7 +184,7 @@ export default function Orders() {
   }, [loadMore, isLoadingMore, displayedCount, filteredOrders.length]);
 
   const sortedSuppliers = useMemo(() => [...suppliers].sort(byName), [suppliers]);
-  const sortedProjects = useMemo(() => [...projects].sort(byName), [projects]);
+  const sortedProjects = useMemo(() => [...projects].sort((a, b) => a.contractNumber.localeCompare(b.contractNumber, undefined, { numeric: true })), [projects]);
   const sortedApprovers = useMemo(() => {
     const approverMap = new Map<string, string>();
     purchaseOrders.forEach(order => {
