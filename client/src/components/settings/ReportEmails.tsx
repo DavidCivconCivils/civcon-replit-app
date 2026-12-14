@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Mail, X, Loader2 } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { USER_ROLES, type ReportConfig, type ReportKey, type ReportSettings } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
+import { CardHead, Pill, SectionHeading, Tile, cardGrid, pillButton } from "./cards";
 
 const REPORTS: { key: ReportKey; title: string; description: string }[] = [
   {
@@ -49,6 +48,7 @@ function ReportCard({
 }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
+  const [choosing, setChoosing] = useState(false);
 
   const toggleRole = (role: (typeof USER_ROLES)[number], checked: boolean) =>
     onChange({ ...config, roles: checked ? [...config.roles, role] : config.roles.filter(r => r !== role) });
@@ -62,92 +62,89 @@ function ReportCard({
     setError("");
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle className="text-base">{title}</CardTitle>
-            <CardDescription className="mt-1">{description}</CardDescription>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Label htmlFor={`enabled-${title}`} className="text-sm">
-              {config.enabled ? "On" : "Off"}
-            </Label>
-            <Switch
-              id={`enabled-${title}`}
-              checked={config.enabled}
-              onCheckedChange={enabled => onChange({ ...config, enabled })}
-            />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div>
-          <Label className="text-sm font-medium">Send to users with these roles</Label>
-          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {USER_ROLES.map(role => (
-              <label key={role} className="flex items-center gap-2 text-sm cursor-pointer">
-                <Checkbox
-                  checked={config.roles.includes(role)}
-                  onCheckedChange={checked => toggleRole(role, checked === true)}
-                />
-                {roleLabel(role)}
-              </label>
-            ))}
-          </div>
-        </div>
+  const recipients = [...config.roles.map(roleLabel), ...config.extraEmails];
+  const id = `enabled-${title.replace(/\W+/g, "-").toLowerCase()}`;
 
-        <div>
-          <Label className="text-sm font-medium">Additional email addresses</Label>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            For people without a user account, or a shared mailbox.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <Input
-              type="email"
-              value={draft}
-              placeholder="name@company.com"
-              onChange={e => {
-                setDraft(e.target.value);
-                setError("");
-              }}
-              onKeyDown={e => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addEmail();
-                }
-              }}
-            />
-            <Button type="button" variant="outline" onClick={addEmail}>
-              Add
-            </Button>
-          </div>
-          {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
-          {config.extraEmails.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {config.extraEmails.map(email => (
-                <Badge key={email} variant="secondary" className="gap-1 pr-1">
-                  {email}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${email}`}
-                    className="rounded-sm p-0.5 hover:bg-muted-foreground/20"
-                    onClick={() => onChange({ ...config, extraEmails: config.extraEmails.filter(e => e !== email) })}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </Badge>
+  return (
+    <Tile>
+      <CardHead mark={title.charAt(0)} tone={config.enabled ? "good" : "ok"} title={title} subtitle={config.enabled ? "On" : "Off"} />
+      <p className="text-sm text-foreground">{description}</p>
+      <div className="flex min-h-[44px] items-center gap-3">
+        <Switch id={id} checked={config.enabled} onCheckedChange={enabled => onChange({ ...config, enabled })} />
+        <Label htmlFor={id} className="font-bold">Send this email</Label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {recipients.length
+          ? recipients.map(name => <Pill key={name} tone="good">{name}</Pill>)
+          : <Pill tone={config.enabled ? "slow" : "ok"}>Nobody chosen</Pill>}
+      </div>
+      {config.enabled && !recipients.length && (
+        <p className="text-sm text-amber-600">This email will not be sent to anyone.</p>
+      )}
+      <div>
+        <Button type="button" variant="outline" className={pillButton} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
+          {choosing ? "Done choosing" : "Choose people"}
+        </Button>
+      </div>
+
+      {choosing && (
+        <div className="space-y-4 border-t pt-3">
+          <fieldset>
+            <legend className="text-sm font-bold">Everyone with these roles</legend>
+            <div className="mt-2 space-y-2">
+              {USER_ROLES.map(role => (
+                <label key={role} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox checked={config.roles.includes(role)} onCheckedChange={checked => toggleRole(role, checked === true)} />
+                  {roleLabel(role)}
+                </label>
               ))}
             </div>
-          )}
-        </div>
+          </fieldset>
 
-        {config.enabled && config.roles.length === 0 && config.extraEmails.length === 0 && (
-          <p className="text-sm text-amber-600">No recipients selected — this report will not be sent to anyone.</p>
-        )}
-      </CardContent>
-    </Card>
+          <div>
+            <Label htmlFor={`${id}-email`} className="text-sm font-bold">Other email addresses</Label>
+            <p className="text-xs text-muted-foreground">For people without a user account, or a shared mailbox.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Input
+                id={`${id}-email`}
+                type="email"
+                className="h-11 min-w-0 flex-[1_1_10rem] rounded-xl"
+                value={draft}
+                placeholder="name@company.com"
+                onChange={e => {
+                  setDraft(e.target.value);
+                  setError("");
+                }}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addEmail();
+                  }
+                }}
+              />
+              <Button type="button" variant="outline" className={pillButton} onClick={addEmail}>Add</Button>
+            </div>
+            {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
+            <ul className="mt-2 space-y-1">
+              {config.extraEmails.map(email => (
+                <li key={email} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="min-w-0 break-all">{email}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${email}`}
+                    onClick={() => onChange({ ...config, extraEmails: config.extraEmails.filter(e => e !== email) })}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </Tile>
   );
 }
 
@@ -174,32 +171,31 @@ export default function ReportEmails() {
 
   return (
     <section className="space-y-4" data-testid="section-report-emails">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-            <Mail className="h-5 w-5" /> Report emails
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Choose who receives the automated daily report emails.</p>
-        </div>
-        <Button onClick={() => settings && save.mutate(settings)} disabled={!dirty || save.isPending} data-testid="button-save-report-emails">
-          {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Save changes
-        </Button>
-      </div>
+      <SectionHeading title="Who gets the daily emails?">
+        One card for each email. They are only sent when there is something to say.
+      </SectionHeading>
       {isError ? (
         <p className="text-sm text-destructive">Could not load report settings. Refresh the page to try again.</p>
       ) : isLoading || !settings ? (
         <p className="text-sm text-muted-foreground">Loading...</p>
       ) : (
-        REPORTS.map(r => (
-          <ReportCard
-            key={r.key}
-            title={r.title}
-            description={r.description}
-            config={settings[r.key]}
-            onChange={next => setSettings({ ...settings, [r.key]: next })}
-          />
-        ))
+        <>
+          <div className={`${cardGrid} items-start`}>
+            {REPORTS.map(r => (
+              <ReportCard
+                key={r.key}
+                title={r.title}
+                description={r.description}
+                config={settings[r.key]}
+                onChange={next => setSettings({ ...settings, [r.key]: next })}
+              />
+            ))}
+          </div>
+          <Button className={pillButton} onClick={() => save.mutate(settings)} disabled={!dirty || save.isPending} data-testid="button-save-report-emails">
+            {save.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save changes
+          </Button>
+        </>
       )}
     </section>
   );

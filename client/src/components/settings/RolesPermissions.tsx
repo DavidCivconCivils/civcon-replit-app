@@ -1,14 +1,13 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Loader2, Lock, RotateCcw, Search, ShieldCheck, Users } from "lucide-react";
+import { Loader2, Lock, RotateCcw, Search } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { hasFullAccess } from "@shared/permissions";
 import { useToast } from "@/hooks/use-toast";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardHead, Meter, Pill, SectionHeading, TONES, Tile, cardGrid, pillButton } from "./cards";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,6 +51,13 @@ export default function RolesPermissions() {
   // Unsaved edits, keyed by role|permission. Only cells that differ from the saved value are kept.
   const [pending, setPending] = useState<Map<string, boolean>>(new Map());
   const [resetRole, setResetRole] = useState<RoleInfo | null>(null);
+  const [editingRole, setEditingRole] = useState("");
+  const editorRef = useRef<HTMLDivElement>(null);
+
+  const edit = (role: string) => {
+    setEditingRole(role);
+    requestAnimationFrame(() => editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   const { data, isLoading, isError } = useQuery<PermissionsResponse>({
     queryKey: ["/api/permissions"],
@@ -138,180 +144,145 @@ export default function RolesPermissions() {
 
   if (isLoading) {
     return (
-      <Card>
-        <CardContent className="py-10 flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading roles and permissions…
-        </CardContent>
-      </Card>
+      <p className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading roles and permissions…
+      </p>
     );
   }
 
   if (isError || !data) {
-    return (
-      <Card>
-        <CardContent className="py-10 text-sm text-destructive">Could not load roles and permissions.</CardContent>
-      </Card>
-    );
+    return <p className="py-10 text-sm text-destructive">Could not load roles and permissions.</p>;
   }
 
   const totalPermissions = data.permissions.length;
+  const editing = editableRoles.find((r) => r.role === editingRole) ?? editableRoles[0];
+  const unsavedFor = (role: string) => Array.from(pending.keys()).some((k) => k.startsWith(`${role}|`));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5" /> Roles &amp; permissions
-        </CardTitle>
-        <CardDescription>
-          Choose what each role can see and do. Administrators always have every permission. Items marked with a lock are
-          security-critical and stay Administrator only.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Role overview */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3" data-testid="roles-overview">
-          {data.roles.map((role) => (
-            <div key={role.role} className="rounded-lg border border-border p-4 flex flex-col gap-2" data-testid={`role-card-${role.role}`}>
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-semibold text-foreground">{role.label}</h3>
-                {role.customised && <Badge variant="outline">Customised</Badge>}
-              </div>
-              <p className="text-sm text-muted-foreground flex-1">{role.description}</p>
-              <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <Users className="h-4 w-4" /> {role.userCount} {role.userCount === 1 ? "user" : "users"}
-                </span>
-                <span className="font-medium text-foreground tabular-nums">
-                  {hasFullAccess(role.role) ? totalPermissions : grantedCountFor(role.role)} / {totalPermissions}
-                </span>
-              </div>
-              {!hasFullAccess(role.role) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start -ml-2"
-                  onClick={() => setResetRole(role)}
-                  data-testid={`button-reset-${role.role}`}
-                >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reset to defaults
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
+    <section className="space-y-4">
+      <SectionHeading title="Who can do what?">
+        One card for each job. A fuller bar means they can do more. Administrators and developers can always do everything.
+      </SectionHeading>
 
-        {/* Matrix */}
-        <div className="space-y-3">
+      <div className={cardGrid} data-testid="roles-overview">
+        {data.roles.map((role) => {
+          const locked = hasFullAccess(role.role);
+          const granted = locked ? totalPermissions : grantedCountFor(role.role);
+          return (
+            <Tile key={role.role} className={role.role === editing?.role ? "border-2 border-primary" : ""} data-testid={`role-card-${role.role}`}>
+              <CardHead
+                mark={role.label.charAt(0)}
+                tone="good"
+                title={role.label}
+                subtitle={`${role.userCount} ${role.userCount === 1 ? "person" : "people"}`}
+              />
+              <p className="flex-1 text-sm text-foreground">{role.description}</p>
+              <Meter percent={totalPermissions ? (granted / totalPermissions) * 100 : 0} tone="good" />
+              <p className="text-xs text-muted-foreground">Can do {granted} of {totalPermissions} things</p>
+              {unsavedFor(role.role) ? <Pill tone="ok">Not saved yet</Pill> : role.customised && <Pill tone="ok">Changed from standard</Pill>}
+              {locked ? (
+                <Pill tone="good">Locked on</Pill>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" className={pillButton} onClick={() => edit(role.role)} data-testid={`button-change-${role.role}`}>
+                    Change
+                  </Button>
+                  <Button variant="ghost" className={pillButton} onClick={() => setResetRole(role)} data-testid={`button-reset-${role.role}`}>
+                    <RotateCcw className="mr-1.5 h-4 w-4" /> Reset
+                  </Button>
+                </div>
+              )}
+            </Tile>
+          );
+        })}
+      </div>
+
+      {editing && (
+        <div ref={editorRef} className="scroll-mt-4 space-y-4 rounded-2xl border bg-card p-5">
+          <SectionHeading title={`Changing: ${editing.label}`}>
+            Tick what this job is allowed to do, then save. A lock means only Administrators can have it.
+          </SectionHeading>
           <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search permissions…"
-              className="pl-9"
+              className="h-11 rounded-full pl-9"
               aria-label="Search permissions"
               data-testid="input-search-permissions"
             />
           </div>
 
-          <div className="rounded-lg border border-border overflow-auto max-h-[70vh]">
-            <table className="w-full text-sm min-w-[760px]">
-              <thead className="sticky top-0 z-20 bg-muted">
-                <tr>
-                  <th className="sticky left-0 z-30 bg-muted text-left px-4 py-3 font-semibold min-w-[260px]">Permission</th>
-                  {data.roles.map((role) => (
-                    <th key={role.role} className="px-3 py-3 font-semibold text-center whitespace-nowrap min-w-[110px]">
-                      {role.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.modules.map((module) => {
-                  const perms = visiblePermissions.filter((p) => p.module === module);
-                  if (perms.length === 0) return null;
-                  return (
-                    <Fragment key={module}>
-                      <tr className="bg-muted/60">
-                        <td className="sticky left-0 z-10 bg-muted/60 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {module}
-                        </td>
-                        {data.roles.map((role) => {
-                          if (hasFullAccess(role.role)) return <td key={role.role} />;
-                          const editable = perms.filter((p) => !p.adminOnly);
-                          const on = editable.filter((p) => valueOf(role.role, p.key)).length;
-                          return (
-                            <td key={role.role} className="px-3 py-2 text-center">
-                              {editable.length > 0 && (
-                                <Checkbox
-                                  checked={on === editable.length ? true : on === 0 ? false : "indeterminate"}
-                                  onCheckedChange={() => toggleModule(role.role, perms)}
-                                  aria-label={`Toggle all ${module} permissions for ${role.label}`}
-                                />
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                      {perms.map((perm) => (
-                        <tr key={perm.key} className="border-t border-border hover:bg-muted/30" data-testid={`perm-row-${perm.key}`}>
-                          <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
-                            <div className="flex items-center gap-1.5 font-medium text-foreground">
-                              {perm.label}
-                              {perm.adminOnly && <Lock className="h-3 w-3 text-muted-foreground" aria-label="Administrator only" />}
-                            </div>
-                            <div className="text-xs text-muted-foreground max-w-[420px]">{perm.description}</div>
-                          </td>
-                          {data.roles.map((role) => {
-                            const isAdminRole = hasFullAccess(role.role);
-                            const locked = isAdminRole || perm.adminOnly;
-                            const checked = isAdminRole ? true : valueOf(role.role, perm.key);
-                            const changed = pending.has(cellKey(role.role, perm.key));
-                            return (
-                              <td key={role.role} className={`px-3 py-2.5 text-center ${changed ? "bg-primary/10" : ""}`}>
-                                <Checkbox
-                                  checked={checked}
-                                  disabled={locked}
-                                  onCheckedChange={(v) => setValue(role.role, perm.key, v === true)}
-                                  aria-label={`${perm.label} for ${role.label}`}
-                                  data-testid={`perm-${role.role}-${perm.key}`}
-                                />
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </Fragment>
-                  );
-                })}
-                {visiblePermissions.length === 0 && (
-                  <tr>
-                    <td colSpan={data.roles.length + 1} className="px-4 py-8 text-center text-muted-foreground">
-                      No permissions match "{search}".
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {data.modules.map((module) => {
+            const perms = visiblePermissions.filter((p) => p.module === module);
+            if (perms.length === 0) return null;
+            const editable = perms.filter((p) => !p.adminOnly);
+            const on = editable.filter((p) => valueOf(editing.role, p.key)).length;
+            return (
+              <div key={module} className="space-y-2">
+                <div className="flex items-center gap-3">
+                  {editable.length > 0 && (
+                    <Checkbox
+                      checked={on === editable.length ? true : on === 0 ? false : "indeterminate"}
+                      onCheckedChange={() => toggleModule(editing.role, perms)}
+                      aria-label={`Toggle all ${module} permissions for ${editing.label}`}
+                    />
+                  )}
+                  <h3 className="font-extrabold text-foreground">{module}</h3>
+                </div>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  {perms.map((perm) => {
+                    const checked = valueOf(editing.role, perm.key);
+                    const changed = pending.has(cellKey(editing.role, perm.key));
+                    return (
+                      <label
+                        key={perm.key}
+                        className={`flex min-w-0 items-start gap-3 rounded-2xl p-3 ${checked ? TONES.good.soft : "bg-muted text-foreground"} ${changed ? "ring-2 ring-primary" : ""} ${perm.adminOnly ? "" : "cursor-pointer"}`}
+                        data-testid={`perm-row-${perm.key}`}
+                      >
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={checked}
+                          disabled={perm.adminOnly}
+                          onCheckedChange={(v) => setValue(editing.role, perm.key, v === true)}
+                          data-testid={`perm-${editing.role}-${perm.key}`}
+                        />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm font-bold">
+                            {perm.label}
+                            {perm.adminOnly && <Lock className="h-3 w-3" aria-label="Administrator only" />}
+                          </span>
+                          <span className="block text-xs">{perm.description}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {visiblePermissions.length === 0 && (
+            <p className="py-6 text-center text-sm text-muted-foreground">No permissions match "{search}".</p>
+          )}
         </div>
+      )}
 
-        {/* Save bar */}
-        <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-3 border-t border-border bg-card/95 backdrop-blur flex flex-wrap items-center justify-between gap-3 rounded-b-lg">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {pending.size === 0 ? "No unsaved changes." : `${pending.size} unsaved ${pending.size === 1 ? "change" : "changes"}.`}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled={pending.size === 0 || saveMutation.isPending} onClick={() => setPending(new Map())} data-testid="button-discard-permissions">
-              Discard
-            </Button>
-            <Button disabled={pending.size === 0 || saveMutation.isPending} onClick={() => saveMutation.mutate()} data-testid="button-save-permissions">
-              {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Save changes
-            </Button>
-          </div>
+      {/* Save bar */}
+      <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/95 px-5 py-3 shadow-md backdrop-blur">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {pending.size === 0 ? "No unsaved changes." : `${pending.size} unsaved ${pending.size === 1 ? "change" : "changes"}.`}
+        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" className={pillButton} disabled={pending.size === 0 || saveMutation.isPending} onClick={() => setPending(new Map())} data-testid="button-discard-permissions">
+            Discard
+          </Button>
+          <Button className={pillButton} disabled={pending.size === 0 || saveMutation.isPending} onClick={() => saveMutation.mutate()} data-testid="button-save-permissions">
+            {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save changes
+          </Button>
         </div>
-      </CardContent>
+      </div>
 
       <AlertDialog open={!!resetRole} onOpenChange={(open) => !open && setResetRole(null)}>
         <AlertDialogContent>
@@ -330,6 +301,6 @@ export default function RolesPermissions() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </section>
   );
 }

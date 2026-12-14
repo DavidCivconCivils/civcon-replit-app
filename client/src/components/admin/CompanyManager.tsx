@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Building2, Pencil, Plus, Search, Users } from "lucide-react";
+import { Pencil, Plus, Search, Users } from "lucide-react";
 import type { Company, InsertCompany, User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { CompanyLogoField } from "./CompanyLogoField";
+import { CardHead, Pill, SectionHeading, Tile, cardGrid, pillButton } from "@/components/settings/cards";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -50,63 +50,53 @@ export default function CompanyManager() {
   const [membersOf, setMembersOf] = useState<AdminCompany | null>(null);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between space-y-0">
-        <div>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Building2 className="h-4 w-4" /> Companies
-          </CardTitle>
-          <CardDescription className="mt-1">
-            Each company keeps its own projects, suppliers, requisitions and orders. Users are shared — choose who can access each company.
-          </CardDescription>
-        </div>
-        <Button onClick={() => setEditing("new")} className="w-full sm:w-auto min-h-[44px]" data-testid="button-add-company">
-          <Plus className="h-4 w-4 mr-1" /> Add company
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {isLoading ? (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        ) : companies.map(company => (
-          <div
-            key={company.id}
-            className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
-            data-testid={`row-company-${company.id}`}
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium truncate">{company.name}</span>
-                <Badge variant="outline">{company.code}</Badge>
-                {!company.isActive && <Badge variant="secondary">Inactive</Badge>}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">
-                {company.memberCount} user{company.memberCount === 1 ? "" : "s"} with access
-                {company.procurementEmail ? ` · ${company.procurementEmail}` : ""}
-              </p>
-              {company.isActive && !company.hasPoRaiser && (
-                <p className="mt-1 flex items-start gap-1.5 text-xs text-destructive" data-testid={`warning-no-po-raiser-${company.id}`}>
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  No finance user has access to this company, so its approved requisitions may be missed.
+    <section className="space-y-4">
+      <SectionHeading title="Your companies">
+        Each company keeps its own projects, suppliers, requisitions and orders. Users are shared, so choose who can get into each one.
+      </SectionHeading>
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading...</p>
+      ) : (
+        <div className={cardGrid}>
+          {companies.map(company => {
+            const noFinance = company.isActive && !company.hasPoRaiser;
+            return (
+              <Tile key={company.id} data-testid={`row-company-${company.id}`}>
+                <CardHead mark={company.name.charAt(0).toUpperCase()} tone={noFinance ? "slow" : "good"} title={company.name} subtitle={company.code} />
+                <p className="text-base text-foreground">
+                  {company.memberCount} {company.memberCount === 1 ? "person" : "people"} can get in
                 </p>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" onClick={() => setMembersOf(company)}>
-                <Users className="h-4 w-4 mr-1" /> Access
-              </Button>
-              <Button variant="outline" className="flex-1 sm:flex-none min-h-[44px]" onClick={() => setEditing(company)}>
-                <Pencil className="h-4 w-4 mr-1" /> Edit
-              </Button>
-            </div>
-          </div>
-        ))}
-      </CardContent>
+                {company.procurementEmail && <p className="break-words text-xs text-muted-foreground">{company.procurementEmail}</p>}
+                {!company.isActive ? <Pill tone="ok">Inactive</Pill> : noFinance ? <Pill tone="slow">No finance person</Pill> : <Pill tone="good">All set</Pill>}
+                {noFinance && (
+                  <p className="text-xs text-destructive" data-testid={`warning-no-po-raiser-${company.id}`}>
+                    No finance user has access to this company, so its approved requisitions may be missed.
+                  </p>
+                )}
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button variant="outline" className={pillButton} onClick={() => setMembersOf(company)}>
+                    <Users className="mr-1 h-4 w-4" /> Who can get in
+                  </Button>
+                  <Button variant="outline" className={pillButton} onClick={() => setEditing(company)}>
+                    <Pencil className="mr-1 h-4 w-4" /> Edit
+                  </Button>
+                </div>
+              </Tile>
+            );
+          })}
+          <Tile className="min-h-[10rem] items-center justify-center border-2 border-dashed">
+            <Button onClick={() => setEditing("new")} className={pillButton} data-testid="button-add-company">
+              <Plus className="mr-1 h-4 w-4" /> Add company
+            </Button>
+          </Tile>
+        </div>
+      )}
 
       {editing && (
         <CompanyFormDialog company={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
       )}
       {membersOf && <CompanyAccessDialog company={membersOf} onClose={() => setMembersOf(null)} />}
-    </Card>
+    </section>
   );
 }
 
