@@ -17,6 +17,7 @@ import { hasFullAccess } from "@shared/permissions";
 import { qbVendorChoiceSchema, withoutCoding } from "../quickbooksCoding";
 import { applyQbVendorChoice } from "../repositories/quickbooksSync";
 import { canCodeForQuickBooks } from "../quickbooksEditAccess";
+import { getCurrentCompany } from "../companies";
 
 export function registerRequisitionsRoutes(app: Express) {
   // Requisition routes
@@ -166,7 +167,8 @@ export function registerRequisitionsRoutes(app: Express) {
       }
 
       // Create the requisition
-      const { duplicate, ...requisition } = await storage.createRequisition(requisitionData, items);
+      const skipContractsApproval = !!(await getCurrentCompany())?.skipContractsApproval;
+      const { duplicate, ...requisition } = await storage.createRequisition(requisitionData, items, { skipContractsApproval });
       // An accidental double submit: hand back the original, with no second email or log.
       if (duplicate) return res.status(200).json(requisition);
 
@@ -187,7 +189,8 @@ export function registerRequisitionsRoutes(app: Express) {
             projectName: project?.name,
             supplierName: supplier?.name || subcontractor?.name,
             totalAmount: requisition.totalAmount,
-            itemCount: items.length
+            itemCount: items.length,
+            ...(skipContractsApproval && { contractsApprovalSkipped: true }),
           },
           ipAddress: req.ip || 'unknown',
           userAgent: req.headers['user-agent'] || undefined
@@ -198,14 +201,15 @@ export function registerRequisitionsRoutes(app: Express) {
       
       // Note: Removed automatic change tracking for business operations
       
-      // Tell the contracts managers there is a requisition waiting for them.
+      // Tell the next approvers there is a requisition waiting for them.
       try {
         const requesterName = `${req.user.firstName || ''} ${req.user.lastName || ''}`.trim() || req.user.email;
         await notificationService.notifyRequisitionApproval(
           requisition.id,
           requisition.requisitionNumber,
           requesterName,
-          parseFloat(requisition.totalAmount).toFixed(2)
+          parseFloat(requisition.totalAmount).toFixed(2),
+          skipContractsApproval ? 'financial_controller' : 'contracts_manager'
         );
       } catch (emailError) {
         console.error('Error sending contracts manager notification:', emailError);

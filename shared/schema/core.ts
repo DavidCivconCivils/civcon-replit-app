@@ -54,6 +54,8 @@ export const companies = pgTable("companies", {
   termsUrl: varchar("terms_url", { length: 500 }), // PO terms & conditions link
   logoFile: varchar("logo_file", { length: 255 }), // File name under /public; null = text header
   isActive: boolean("is_active").default(true).notNull(),
+  // Requisitions are auto-approved by whoever raises them at the Contracts Manager step.
+  skipContractsApproval: boolean("skip_contracts_approval").default(false).notNull(),
   // The QuickBooks file last connected (kept after a disconnect), so a reconnect to a different
   // file is noticed, and the outcome of the last "check QuickBooks" run. Both set by the server.
   qbRealmId: varchar("qb_realm_id", { length: 50 }),
@@ -166,6 +168,7 @@ export const insertCompanySchema = z.object({
   senderName: optionalText(255),
   termsUrl: z.union([z.string().trim().url("Invalid URL").max(500), z.literal("")]).optional().nullable().transform(v => v ? v : null),
   isActive: z.boolean().optional(),
+  skipContractsApproval: z.boolean().optional(),
 });
 // Code is fixed after creation: it is baked into existing REQ/PO/EPO numbers.
 export const updateCompanySchema = insertCompanySchema.omit({ code: true }).partial();

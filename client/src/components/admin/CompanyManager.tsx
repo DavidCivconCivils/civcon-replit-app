@@ -128,6 +128,7 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
     senderName: company?.senderName ?? "",
     termsUrl: company?.termsUrl ?? "",
     isActive: company?.isActive ?? true,
+    skipContractsApproval: company?.skipContractsApproval ?? false,
   }));
   const set = (key: keyof FormState, value: any) => setForm(prev => ({ ...prev, [key]: value }));
 
@@ -219,6 +220,15 @@ function CompanyFormDialog({ company, onClose }: { company: AdminCompany | null;
             </div>
           ))}
           {company && <SenderTest companyId={company.id} unsaved={(form.senderEmail ?? "") !== (company.senderEmail ?? "") || (form.senderName ?? "") !== (company.senderName ?? "")} />}
+          <div className="flex items-center justify-between gap-3 rounded-md border p-3">
+            <div>
+              <Label htmlFor="co-form-skip-contracts">Skip Contracts Manager approval</Label>
+              <p className="text-xs text-muted-foreground">
+                New requisitions are auto-approved by the person raising them and go straight to the Financial Controller. Ones already waiting still need approving.
+              </p>
+            </div>
+            <Switch id="co-form-skip-contracts" checked={form.skipContractsApproval} onCheckedChange={v => set("skipContractsApproval", v)} />
+          </div>
           {company && (
             <div className="flex items-center justify-between rounded-md border p-3">
               <div>

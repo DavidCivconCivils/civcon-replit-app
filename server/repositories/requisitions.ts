@@ -181,7 +181,7 @@ export class RequisitionStorage extends ProjectStorage {
     return undefined;
   }
 
-  async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[]): Promise<Requisition & { duplicate?: boolean }> {
+  async createRequisition(requisitionData: InsertRequisition, items: InsertRequisitionItem[], options: { skipContractsApproval?: boolean } = {}): Promise<Requisition & { duplicate?: boolean }> {
     try {
       await this.assertRequisitionReferences(requisitionData);
 
@@ -220,7 +220,15 @@ export class RequisitionStorage extends ProjectStorage {
           .values({
             ...withoutCompany(requisitionData),
             companyId: cid(),
-            requisitionNumber
+            requisitionNumber,
+            // The requester stands in for the Contracts Manager. now() is the same instant as
+            // created_at, which is how a skipped step is told apart from a real approval.
+            ...(options.skipContractsApproval && {
+              status: 'contracts_approved',
+              contractsApprovedById: requisitionData.requestedById,
+              contractsApprovedByName: requisitionData.requestedByName,
+              contractsApprovedAt: sql`now()`,
+            }),
           })
           .returning();
 

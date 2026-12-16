@@ -89,6 +89,11 @@ export type TimelineStep = {
   tookHours: number | null;
 };
 
+/** The requester stood in for the Contracts Manager: approved at the very instant of submitting. */
+export function contractsStepSkipped(submitted: Stamp, approved: Stamp): boolean {
+  return !!submitted && !!approved && new Date(submitted).getTime() === new Date(approved).getTime();
+}
+
 /** The steps one order went through, from submitting the requisition to raising its PO. */
 export function requisitionTimeline(requisition: TimelineRequisition, po: TimelinePurchaseOrder): TimelineStep[] {
   const date = (value: Stamp) => (value ? new Date(value) : null);
@@ -107,7 +112,10 @@ export function requisitionTimeline(requisition: TimelineRequisition, po: Timeli
 
   return [
     step(null, "Requisition submitted", requisition.requestedByName, submitted, null),
-    step("cmHours", "Contracts Manager approved", requisition.contractsApprovedByName, cmApproved, submitted),
+    contractsStepSkipped(requisition.createdAt, requisition.contractsApprovedAt)
+      // No wait to time or rate: nobody was asked.
+      ? step(null, "Contracts approval skipped (auto-approved)", requisition.contractsApprovedByName, cmApproved, null)
+      : step("cmHours", "Contracts Manager approved", requisition.contractsApprovedByName, cmApproved, submitted),
     step("fcHours", "Financial Controller approved", requisition.financialControllerApprovedByName, fcApproved, cmApproved),
     step("poHours", "Finance Team raised PO", raised ? po.issuedByName : null, raised, fcApproved),
   ];

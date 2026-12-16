@@ -66,6 +66,16 @@ test("the timeline leaves out waits that are unfinished or back-dated", () => {
   assert.equal(steps[3].at, null);
 });
 
+test("a skipped contracts step is shown as skipped, and the FC is timed from submission", () => {
+  const at = "2026-12-01T09:00:00Z";
+  const steps = requisitionTimeline(
+    { createdAt: at, contractsApprovedAt: at, contractsApprovedByName: "Sam", financialControllerApprovedAt: "2026-12-01T11:00:00Z" },
+    { status: "pending" },
+  );
+  assert.match(steps[1].label, /skipped/);
+  assert.deepEqual([steps[1].tookHours, steps[2].tookHours], [null, 2]);
+});
+
 test("waits read in minutes, hours or days", () => {
   assert.deepEqual([0.5, 1, 30].map(formatWait), ["30 minutes", "1 hour", "1.3 days"]);
 });

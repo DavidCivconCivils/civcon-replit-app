@@ -32,15 +32,18 @@ export class NotificationService {
   /**
    * Create notification for requisition approval request - now goes to contracts managers first
    */
-  async notifyRequisitionApproval(requisitionId: number, requisitionNumber: string, requestedByName: string, totalAmount: string) {
-    // Active contracts managers, or finance/admin when there are none
-    const targetUsers = approvalRecipients(await storage.getCompanyUsers(), ['contracts_manager']);
+  async notifyRequisitionApproval(requisitionId: number, requisitionNumber: string, requestedByName: string, totalAmount: string, approver: 'contracts_manager' | 'financial_controller' = 'contracts_manager') {
+    // Whoever approves next (finance/admin when there are none). Companies that skip the
+    // contracts step go straight to the Financial Controller.
+    const targetUsers = approvalRecipients(await storage.getCompanyUsers(), [approver]);
+    const stage = approver === 'financial_controller' ? 'Financial Controller' : 'Contracts Manager';
+    const shortStage = approver === 'financial_controller' ? 'Financial Controller' : 'Contracts';
 
     const notifications: InsertNotification[] = targetUsers.map(user => ({
       userId: user.id,
       type: 'requisition_approval',
-      title: `New Requisition Requires Contracts Approval`,
-      message: `${requestedByName} has submitted requisition ${requisitionNumber} for £${totalAmount} requiring contracts manager approval.`,
+      title: `New Requisition Requires ${shortStage} Approval`,
+      message: `${requestedByName} has submitted requisition ${requisitionNumber} for £${totalAmount} requiring ${stage} approval.`,
       entityType: 'requisition',
       entityId: requisitionId,
       actionUrl: `/requisitions`,
@@ -52,7 +55,7 @@ export class NotificationService {
       await storage.createNotification(notification);
     }
 
-    // Send emails to contracts managers
+    // Email the same people
     const reviewUrl = `${getAppBaseUrl()}/requisitions`;
     const name = escapeHtml(requestedByName);
     const number = escapeHtml(requisitionNumber);
@@ -62,10 +65,10 @@ export class NotificationService {
       const result = await sendEmail({
         to: user.email,
         subject: `New Requisition Requires Your Approval - ${requisitionNumber}`,
-        text: `Hello ${userName},\n\n${requestedByName} has submitted a new requisition that requires your approval:\n\nRequisition Number: ${requisitionNumber}\nSubmitted by: ${requestedByName}\nTotal Amount: £${totalAmount}\nStatus: Pending Contracts Manager Approval\n\nPlease review and approve this requisition so it can proceed to Finance for final approval.\n\nView at: ${reviewUrl}\n\nThis is an automated notification from Civcon Office Procurement System.`,
+        text: `Hello ${userName},\n\n${requestedByName} has submitted a new requisition that requires your approval:\n\nRequisition Number: ${requisitionNumber}\nSubmitted by: ${requestedByName}\nTotal Amount: £${totalAmount}\nStatus: Pending ${stage} Approval\n\nPlease review and approve this requisition so it can proceed to Finance for final approval.\n\nView at: ${reviewUrl}\n\nThis is an automated notification from Civcon Office Procurement System.`,
         html: `
             <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #2563eb;">New Requisition Requires Contracts Approval</h2>
+              <h2 style="color: #2563eb;">New Requisition Requires ${shortStage} Approval</h2>
               
               <p>Hello ${escapeHtml(userName)},</p>
               
@@ -75,7 +78,7 @@ export class NotificationService {
                 <p><strong>Requisition Number:</strong> ${number}</p>
                 <p><strong>Submitted by:</strong> ${name}</p>
                 <p><strong>Total Amount:</strong> £${amount}</p>
-                <p><strong>Status:</strong> Pending Contracts Manager Approval</p>
+                <p><strong>Status:</strong> Pending ${stage} Approval</p>
               </div>
               
               <p>Please review and approve this requisition so it can proceed to Finance for final approval.</p>

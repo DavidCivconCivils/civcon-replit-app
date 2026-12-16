@@ -25,6 +25,7 @@ async function listTurnaroundRows(period: TurnaroundPeriod, companyId: number | 
   const result = await db.execute(sql`
     SELECT r.requested_by_id AS requester_id, ${personName("u", sql`r.requested_by_name`)} AS requester_name,
            r.contracts_approved_by_id AS cm_id, ${personName("cm", sql`r.contracts_approved_by_name`)} AS cm_name,
+           r.contracts_approved_at = r.created_at AS cm_skipped,
            r.financial_controller_approved_by_id AS fc_id, ${personName("fc", sql`r.financial_controller_approved_by_name`)} AS fc_name,
            po.issued_by_id AS po_id, ${personName("pu", sql`po.issued_by_name`)} AS po_name,
            (r.delivery_date - r.created_at::date) AS lead_days,
@@ -55,7 +56,8 @@ async function listTurnaroundRows(period: TurnaroundPeriod, companyId: number | 
     financialController: person(row.fc_id, row.fc_name),
     poRaiser: person(row.po_id, row.po_name),
     leadDays: row.lead_days === null ? null : Number(row.lead_days),
-    cmHours: wait(row.cm_hours),
+    // A skipped contracts step isn't anyone's approval time.
+    cmHours: row.cm_skipped ? null : wait(row.cm_hours),
     fcHours: wait(row.fc_hours),
     poHours: wait(row.po_hours),
   }));

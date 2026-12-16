@@ -163,6 +163,8 @@ export async function ensureCatchUpSchema(): Promise<void> {
   // Per-company sender mailbox (Settings > Companies).
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_email" varchar(255)`);
   await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "sender_name" varchar(255)`);
+  // Per-company switch to skip the Contracts Manager step (migration 0020).
+  await db.execute(sql`ALTER TABLE "companies" ADD COLUMN IF NOT EXISTS "skip_contracts_approval" boolean DEFAULT false NOT NULL`);
   // QuickBooks PO sync columns (migration 0011). Additive and idempotent, so run every boot.
   for (const stmt of [
     sql`ALTER TABLE "suppliers" ADD COLUMN IF NOT EXISTS "qb_vendor_id" varchar(50)`,
