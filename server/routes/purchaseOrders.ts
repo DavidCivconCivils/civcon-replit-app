@@ -26,69 +26,6 @@ export function registerPurchaseOrdersRoutes(app: Express) {
       res.status(500).json({ message: "Failed to fetch purchase orders" });
     }
   });
-  // Get itemized export data for purchase orders - splits each PO into individual item rows
-  app.get('/api/purchase-orders/export-items', isAuthenticated, async (req: any, res) => {
-    try {
-      const enrichedOrders = await storage.getPurchaseOrdersEnriched();
-      
-      const authorizedOrders = await visiblePurchaseOrders(enrichedOrders, req.user);
-
-      const orderIds = typeof req.query.ids === 'string' && req.query.ids
-        ? req.query.ids.split(',').map((id: string) => parseInt(id)).filter((id: number) => !isNaN(id))
-        : null;
-      const filteredPOs = orderIds 
-        ? authorizedOrders.filter((po: any) => orderIds.includes(po.id))
-        : authorizedOrders;
-      
-      const requisitionIds = Array.from(new Set(filteredPOs.map((po: any) => po.requisitionId)));
-      const itemsPromises = requisitionIds.map(id => storage.getRequisitionItems(id));
-      const allItems = await Promise.all(itemsPromises);
-      const itemsMap = new Map(requisitionIds.map((id, idx) => [id, allItems[idx]]));
-      
-      const exportData: Array<{
-        poNumber: string;
-        poStatus: string;
-        issueDate: string;
-        projectName: string;
-        supplierName: string;
-        requisitionNumber: string;
-        itemDescription: string;
-        quantity: string;
-        unit: string;
-        unitPrice: string;
-        lineTotal: string;
-        poTotal: string;
-        approvedBy: string;
-      }> = [];
-      
-      for (const po of filteredPOs) {
-        const items = itemsMap.get(po.requisitionId) || [];
-        
-        for (const item of items) {
-          exportData.push({
-            poNumber: po.poNumber || '',
-            poStatus: po.status || '',
-            issueDate: po.issueDate || '',
-            projectName: po.project?.name || '',
-            supplierName: po.supplier?.name || '',
-            requisitionNumber: po.requisition?.requisitionNumber || '',
-            itemDescription: item.description || '',
-            quantity: String(item.quantity || ''),
-            unit: item.unit || '',
-            unitPrice: String(item.unitPrice || ''),
-            lineTotal: String(item.totalPrice || ''),
-            poTotal: String(po.totalAmount || ''),
-            approvedBy: po.approvedByName || ''
-          });
-        }
-      }
-      
-      res.json(exportData);
-    } catch (error) {
-      console.error("Error fetching itemized purchase order data:", error);
-      res.status(500).json({ message: "Failed to fetch itemized purchase order data" });
-    }
-  });
   // Get email delivery status for purchase orders - MUST be before :id route
   app.get('/api/purchase-orders/email-status', isAuthenticated, createCacheMiddleware({ maxAge: 120 }), async (req: any, res) => {
     try {
