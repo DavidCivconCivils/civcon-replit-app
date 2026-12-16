@@ -119,7 +119,7 @@ const CommandItem = React.forwardRef<
     className={cn(
       "relative flex cursor-default select-none items-center rounded-lg px-3 py-1.5 text-sm outline-none",
       "transition-colors duration-150 ease-out",
-      "aria-selected:bg-primary/10 aria-selected:text-primary hover:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "aria-selected:bg-primary/10 aria-selected:text-primary hover:bg-muted data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
       className
     )}
     {...props}
