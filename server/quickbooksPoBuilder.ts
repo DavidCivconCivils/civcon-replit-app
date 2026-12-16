@@ -65,6 +65,26 @@ function addressLines(address: string | null): Record<string, string> {
   return Object.fromEntries(parts.map((p, i) => [`Line${i + 1}`, p]));
 }
 
+/**
+ * The full update QuickBooks expects: what it holds now with the portal's changes on top, so
+ * things only set in QuickBooks (memo, other custom fields, accounts) survive.
+ */
+export function mergeQuickBooksPurchaseOrder(existing: any, changes: Record<string, any>): Record<string, unknown> {
+  const merged: Record<string, any> = { ...existing, ...changes, Id: existing.Id, SyncToken: existing.SyncToken, sparse: false };
+  if (existing.PrivateNote) merged.PrivateNote = existing.PrivateNote;
+  if (changes.CustomField) {
+    const ours = new Set(changes.CustomField.map((f: any) => f.DefinitionId));
+    merged.CustomField = [...(existing.CustomField ?? []).filter((f: any) => !ours.has(f.DefinitionId)), ...changes.CustomField];
+  }
+  // QuickBooks works the totals out again from the new lines.
+  if (changes.Line) {
+    delete merged.TxnTaxDetail;
+    delete merged.TotalAmt;
+  }
+  delete merged.MetaData;
+  return merged;
+}
+
 export function buildQuickBooksPurchaseOrder(input: PoBuildInput): PoBuildResult {
   const missing: string[] = [];
 

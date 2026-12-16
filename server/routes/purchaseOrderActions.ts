@@ -15,7 +15,8 @@ import { qbVendorChoiceSchema, withoutCoding, itemCodingSchema } from "../quickb
 import { applyQbVendorChoice, saveItemCoding } from "../repositories/quickbooksSync";
 import { canCodeForQuickBooks } from "../quickbooksEditAccess";
 import { syncPurchaseOrderToQuickBooks } from "../quickbooksPurchaseOrders";
-import { qbBlockResponse } from "../quickbooksReadiness";
+import { updateQuickBooksPurchaseOrder } from "../quickbooksPoUpdate";
+import { qbBlockResponse, qbEditedLinesBlock } from "../quickbooksReadiness";
 import { suggestNextPoNumber, poNumberUsedInQuickBooks } from "../quickbooksPoNumber";
 
 const qbCodeId = z.string().trim().min(1).max(50).nullable().optional();
@@ -343,6 +344,14 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       });
       const totalAmount = items ? sumItemTotals(items) : undefined;
 
+      // Don't let an edit leave a line QuickBooks would reject. Orders entered by hand are
+      // left alone, as is cancelling.
+      const goesToQuickBooks = purchaseOrder.qbSyncStatus !== 'manual' && validatedData.status !== 'cancelled';
+      if (items && goesToQuickBooks && currentRequisition) {
+        const notReady = await qbEditedLinesBlock(currentRequisition, items);
+        if (notReady) return res.status(400).json(notReady);
+      }
+
       const updatedOrder = await inTransaction(async () => {
         const requisitionUpdate: Partial<InsertRequisition> = {};
         if (projectChanged) {
@@ -403,7 +412,9 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
       invalidateCache('/api/requisitions');
       invalidateCache('/api/dashboard');
       if (validatedData.qbVendor?.linkSupplier || supplierChanged) invalidateCache('/api/suppliers');
-      res.json(updatedOrder);
+      // Waited for, so whoever saved hears at once if QuickBooks didn't take the change.
+      const quickbooksUpdate = updatedOrder.qbPoId ? await updateQuickBooksPurchaseOrder(updatedOrder.id) : undefined;
+      res.json({ ...updatedOrder, quickbooksUpdate });
 
       // An issued PO that isn't in QuickBooks yet is sent again with the fixes, in the
       // background, so a stale "rejected" flag clears itself (the list refreshes over the socket).

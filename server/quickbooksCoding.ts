@@ -2,6 +2,7 @@
 // matching portal suppliers to QuickBooks vendors, and keeping coding through edits.
 // No database or network access.
 import { z } from "zod";
+import { lineProblems, type QbActiveLists } from "../shared/qbReadiness";
 
 export interface CodedLine {
   itemId?: string | null;
@@ -105,6 +106,12 @@ export function codingForReplacement<N extends CodableItem>(previous: CodableIte
   const complete = next.every((i) =>
     [i.qbItemId, i.qbAccountId, i.qbClassId, i.qbTaxCodeId].every((v) => v !== undefined));
   return complete ? next : carryOverCoding(previous, next);
+}
+
+/** What QuickBooks would reject about a PO's lines once an edit replaces `previous` with `next`. */
+export function editedLineProblems(previous: CodableItem[], next: CodableItem[], lists: QbActiveLists): string[] {
+  return codingForReplacement(previous, next)
+    .flatMap((line, i) => lineProblems(line, lists).map((problem) => `Line ${i + 1} ${problem}`));
 }
 
 /** Removes coding keys, so a user without QuickBooks rights can't set them and existing coding is carried over. */

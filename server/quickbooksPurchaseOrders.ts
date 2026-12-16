@@ -10,7 +10,7 @@ import { fetchTaxCodes } from "./quickbooksLists";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField } from "./quickbooksPoBuilder";
 import { pickAdoptablePo } from "./quickbooksCoding";
 import { readableQbError } from "@shared/quickbooksFlag";
-import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
+import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type PoSyncContext, type QbSyncStatus } from "./repositories/quickbooksSync";
 
 export interface QbSyncResult {
   status: QbSyncStatus;
@@ -28,10 +28,46 @@ export function refreshAfterQuickBooksChange(): void {
 // Stops a double-click (or the create and issue hooks) sending the same PO twice at once.
 const inFlight = new Set<number>();
 
-function failureText(error: unknown): string {
+export function failureText(error: unknown): string {
   const d = describeQuickBooksError(error);
   // Only the extracted detail: the raw axios error carries bearer tokens.
   return [readableQbError(d.fault ?? d.message), d.hint].filter(Boolean).join(" — ").slice(0, 1000);
+}
+
+/** The QuickBooks form of a portal PO, or the reasons it can't be sent. */
+export async function buildPurchaseOrderPayload(ctx: PoSyncContext) {
+  // A project picked before project IDs were stored only has its QuickBooks name.
+  let customerId = ctx.project?.qbCustomerId ?? null;
+  if (ctx.project && !customerId && ctx.project.qbprojref) {
+    const wanted = ctx.project.qbprojref.trim().toLowerCase();
+    const found = (await fetchQuickBooksCustomers()).find((c) => c.fullName.trim().toLowerCase() === wanted);
+    if (found) {
+      customerId = found.id;
+      await setProjectQbCustomer(ctx.project.id, found.id);
+    }
+  }
+
+  // Fill a "requisition" PO custom field if this company has one. Never blocks the send.
+  let customFieldId: string | null = null;
+  try {
+    const prefs = await runQuery("SELECT * FROM Preferences");
+    customFieldId = findRequisitionCustomField(prefs?.QueryResponse?.Preferences?.[0]);
+  } catch (error) {
+    console.error("Could not read QuickBooks PO custom fields:", error instanceof Error ? error.message : error);
+  }
+
+  // If the VAT codes can't be read, leave it to QuickBooks to judge.
+  const taxCodes = await fetchTaxCodes().catch(() => []);
+
+  return buildQuickBooksPurchaseOrder({
+    requireVat: taxCodes.length > 0,
+    requisition: { number: ctx.requisitionNumber, customFieldId },
+    po: ctx.po,
+    items: ctx.items,
+    supplier: ctx.supplier,
+    project: ctx.project && { name: ctx.project.name, qbCustomerId: customerId },
+    deliveryAddress: ctx.deliveryAddress,
+  });
 }
 
 export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyncResult> {
@@ -60,38 +96,7 @@ export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyn
       return { status: "skipped", error };
     }
 
-    // A project picked before project IDs were stored only has its QuickBooks name.
-    let customerId = ctx.project?.qbCustomerId ?? null;
-    if (ctx.project && !customerId && ctx.project.qbprojref) {
-      const wanted = ctx.project.qbprojref.trim().toLowerCase();
-      const found = (await fetchQuickBooksCustomers()).find((c) => c.fullName.trim().toLowerCase() === wanted);
-      if (found) {
-        customerId = found.id;
-        await setProjectQbCustomer(ctx.project.id, found.id);
-      }
-    }
-
-    // Fill a "requisition" PO custom field if this company has one. Never blocks the send.
-    let customFieldId: string | null = null;
-    try {
-      const prefs = await runQuery("SELECT * FROM Preferences");
-      customFieldId = findRequisitionCustomField(prefs?.QueryResponse?.Preferences?.[0]);
-    } catch (error) {
-      console.error("Could not read QuickBooks PO custom fields:", error instanceof Error ? error.message : error);
-    }
-
-    // If the VAT codes can't be read, leave it to QuickBooks to judge.
-    const taxCodes = await fetchTaxCodes().catch(() => []);
-
-    const { payload, missing } = buildQuickBooksPurchaseOrder({
-      requireVat: taxCodes.length > 0,
-      requisition: { number: ctx.requisitionNumber, customFieldId },
-      po: ctx.po,
-      items: ctx.items,
-      supplier: ctx.supplier,
-      project: ctx.project && { name: ctx.project.name, qbCustomerId: customerId },
-      deliveryAddress: ctx.deliveryAddress,
-    });
+    const { payload, missing } = await buildPurchaseOrderPayload(ctx);
     if (!payload) {
       const error = missing.join("; ");
       await markPoQuickBooksSync(poId, { status: "failed", error });

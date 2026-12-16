@@ -321,3 +321,30 @@ test("buildQuickBooksPurchaseOrder holds back a line with no VAT code when the c
   assert.equal(payload, null);
   assert.deepEqual(missing, ["1 line has no VAT code"]);
 });
+
+test("editing a PO can't leave a line without a Product/Service or VAT code", async () => {
+  const { editedLineProblems } = await import("../server/quickbooksCoding");
+  const coded = { description: "Sand", unit: "bag", qbItemId: "1", qbAccountId: null, qbClassId: null, qbTaxCodeId: "2" };
+  const lists = { items: new Set(["1"]), taxCodes: new Set(["2"]), classes: new Set<string>() };
+  assert.deepEqual(editedLineProblems([coded], [{ description: "Sand", unit: "bag" }], lists), [], "coding carries over");
+  assert.deepEqual(
+    editedLineProblems([coded], [coded, { description: "Gravel", unit: "bag" }], lists),
+    ["Line 2 has no Product/Service", "Line 2 has no VAT code"],
+  );
+});
+
+test("an edit keeps what was set in QuickBooks and lets it recalculate the totals", async () => {
+  const { mergeQuickBooksPurchaseOrder } = await import("../server/quickbooksPoBuilder");
+  const existing = {
+    Id: "9", SyncToken: "3", PrivateNote: "Typed in QuickBooks", TotalAmt: 10, TxnTaxDetail: {}, MetaData: {},
+    APAccountRef: { value: "4" }, Line: [{ Id: "1" }], CustomField: [{ DefinitionId: "2", StringValue: "keep" }],
+  };
+  const merged = mergeQuickBooksPurchaseOrder(existing, {
+    Line: [{ Amount: 20 }], PrivateNote: "REQ-1", CustomField: [{ DefinitionId: "1", StringValue: "REQ-1" }],
+  }) as any;
+  assert.deepEqual([merged.Id, merged.SyncToken, merged.PrivateNote, merged.APAccountRef.value], ["9", "3", "Typed in QuickBooks", "4"]);
+  assert.deepEqual(merged.Line, [{ Amount: 20 }]);
+  assert.deepEqual(merged.CustomField.map((f: any) => f.DefinitionId), ["2", "1"]);
+  assert.equal("TotalAmt" in merged || "TxnTaxDetail" in merged || "MetaData" in merged, false);
+  assert.equal((mergeQuickBooksPurchaseOrder(existing, { POStatus: "Closed" }) as any).TotalAmt, 10, "closing leaves the lines alone");
+});

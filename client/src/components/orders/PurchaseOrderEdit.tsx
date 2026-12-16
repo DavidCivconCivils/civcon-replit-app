@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/components/requisitions/requisitionHelpers";
 import { purchaseOrderEditSchema, type PurchaseOrderEditFormValues } from "./purchaseOrderEditSchema";
 import { PurchaseOrderEditItems } from "./PurchaseOrderEditItems";
+import { purchaseOrderSavedToast } from "./purchaseOrderSavedToast";
 import PurchaseOrderSupplierCard from "./PurchaseOrderSupplierCard";
 import { deliveryDisplay } from "@shared/delivery";
 import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
@@ -169,11 +170,8 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
       
       return apiRequest('PUT', `/api/purchase-orders/${purchaseOrderId}`, updateData);
     },
-    onSuccess: () => {
-      toast({
-        title: "Success",
-        description: "Purchase order updated successfully",
-      });
+    onSuccess: async (response: Response) => {
+      toast(await purchaseOrderSavedToast(response));
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders'] });
       queryClient.invalidateQueries({ queryKey: ['/api/purchase-orders', purchaseOrderId] });
       queryClient.invalidateQueries({ queryKey: ['/api/requisitions'] });

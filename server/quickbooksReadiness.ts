@@ -8,7 +8,7 @@ import { fetchActiveLists } from "./quickbooksLists";
 import { txDb as db } from "./dbTransaction";
 import { eq, and } from "drizzle-orm";
 import { currentCompanyId as cid } from "./companyContext";
-import { effectiveQbVendorId } from "./quickbooksCoding";
+import { effectiveQbVendorId, editedLineProblems } from "./quickbooksCoding";
 
 export type CodingOverride = QbLine & { itemId: number };
 
@@ -56,4 +56,20 @@ export async function qbBlockResponse(requisition: Requisition, coding: CodingOv
     code: "QB_NOT_READY",
     missing: readiness.blocking,
   };
+}
+
+/**
+ * The same block for a PO edit, which replaces the lines after approval and issue have
+ * already checked them. Returns the 400 body, or null when the lines can be saved.
+ */
+export async function qbEditedLinesBlock(requisition: Requisition, items: Parameters<typeof editedLineProblems>[1]) {
+  // Subcontractor orders aren't sent to QuickBooks.
+  if (requisition.subcontractorId || !(await isConnected())) return null;
+  const [lists, previous] = await Promise.all([
+    fetchActiveLists(),
+    db.select().from(requisitionItems).where(eq(requisitionItems.requisitionId, requisition.id)).orderBy(requisitionItems.id),
+  ]);
+  const missing = editedLineProblems(previous, items, lists);
+  if (missing.length === 0) return null;
+  return { message: `This order can't be saved yet: ${missing.join("; ")}.`, code: "QB_NOT_READY", missing };
 }

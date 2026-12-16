@@ -9,7 +9,7 @@ import type { AttentionItem } from "@/lib/qbLineCoding";
 interface Props {
   /** null hides the checklist */
   items: AttentionItem[] | null;
-  /** The PO already exists in QuickBooks, which saving here doesn't change */
+  /** The PO already exists in QuickBooks, which saving here updates */
   alreadyInQuickBooks?: boolean;
   listsFailed?: boolean;
   loading?: boolean;
@@ -78,7 +78,7 @@ export default function QbEditLayout({ items, alreadyInQuickBooks, listsFailed, 
             )}
           </div>
           {alreadyInQuickBooks && (
-            <p className="text-xs text-muted-foreground">This PO is already in QuickBooks. Changes saved here don't update it there.</p>
+            <p className="text-xs text-muted-foreground">This PO is already in QuickBooks. Saving here updates it there too.</p>
           )}
           {listsFailed && (
             <p className="text-xs text-destructive" role="alert">Couldn't load some QuickBooks lists. Coding you don't change is kept.</p>
