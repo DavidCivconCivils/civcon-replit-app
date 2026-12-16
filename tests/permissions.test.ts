@@ -115,3 +115,8 @@ test("a requisition that already moved on is reported as such, not as missing pe
   assert.equal(requisitionAlreadyMovedOn("rejected", "pending"), null);
   assert.match(requisitionAlreadyMovedOn("rejected", "rejected") ?? "", /already rejected/);
 });
+
+test("only finance, the financial controller and full-access roles can move a PO to another project", () => {
+  const allowed = ROLES.filter((role) => isGrantedByDefault(role, "purchase_orders.change_project"));
+  assert.deepEqual([...allowed].sort(), ["admin", "developer", "finance", "financial_controller"]);
+});

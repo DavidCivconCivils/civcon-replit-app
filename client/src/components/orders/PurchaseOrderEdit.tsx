@@ -12,6 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { usePermissions } from "@/hooks/usePermissions";
 import { Save, X, ChevronDown, Check } from "lucide-react";
 import type { Project } from "@shared/schema";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -36,6 +37,8 @@ interface PurchaseOrderEditProps {
 
 export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: PurchaseOrderEditProps) {
   const { toast } = useToast();
+  const { can } = usePermissions();
+  const canChangeProject = can("purchase_orders.change_project");
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
   const [projectSearchTerm, setProjectSearchTerm] = useState("");
   const [supplierChoice, setSupplierChoice] = useState<SupplierChoice>(initialSupplierChoice(null));
@@ -338,8 +341,10 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
+                                type="button"
                                 variant="outline"
                                 role="combobox"
+                                disabled={!canChangeProject}
                                 className={cn(
                                   "w-full justify-between",
                                   !field.value && "text-muted-foreground"
@@ -403,6 +408,9 @@ export default function PurchaseOrderEdit({ purchaseOrderId, onClose }: Purchase
                             </Command>
                           </PopoverContent>
                         </Popover>
+                        {!canChangeProject && (
+                          <p className="text-xs text-muted-foreground">Only the Finance Team and Financial Controller can change the project.</p>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}

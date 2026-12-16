@@ -135,6 +135,7 @@ export const PERMISSIONS: PermissionDef[] = [
   { key: "purchase_orders.create", module: "Purchase orders", label: "Create purchase orders", description: "Create purchase orders.", defaults: FINANCE_SIDE },
   { key: "purchase_orders.issue", module: "Purchase orders", label: "Issue purchase orders", description: "Issue pending purchase orders.", defaults: FINANCE_SIDE },
   { key: "purchase_orders.edit", module: "Purchase orders", label: "Edit purchase orders", description: "Change purchase order details.", defaults: FINANCE_SIDE },
+  { key: "purchase_orders.change_project", module: "Purchase orders", label: "Change a PO's project", description: "Move a purchase order to a different project when editing it.", defaults: FINANCE_SIDE },
   { key: "purchase_orders.delete", module: "Purchase orders", label: "Delete purchase orders", description: "Permanently remove purchase orders.", defaults: ["admin", "financial_controller"] },
   { key: "purchase_orders.email", module: "Purchase orders", label: "Email purchase orders", description: "Send purchase orders to suppliers and see email status.", defaults: MANAGEMENT.concat("site_manager", "requester") },
   { key: "purchase_orders.export", module: "Purchase orders", label: "Export purchase orders", description: "Export item lists and WCS files.", defaults: MANAGEMENT },

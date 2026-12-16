@@ -33,6 +33,16 @@ export interface QbCheckSummary {
   realmChanged?: boolean;
 }
 
+/**
+ * Intuit puts the actual reason after a generic sentence, which pushes it out of sight.
+ * Drop the boilerplate so the reason comes first; keep it if there is nothing after it.
+ */
+export function readableQbError(error: string): string {
+  return error
+    .replace(/(?:\b\d+: )?A business validation error has occurred while processing your request: (?=\S)/gi, "")
+    .replace(/Business Validation Error: (?=\S)/gi, "");
+}
+
 export interface QbFlagInput {
   status?: string | null;
   qbPoId?: string | null;

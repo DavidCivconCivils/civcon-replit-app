@@ -324,6 +324,18 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
         return res.status(400).json({ message: "Subcontractor orders don't have a supplier to change." });
       }
 
+      // The edit screen always sends the project, so only a different one is a change.
+      const projectChanged = !!validatedData.projectId && validatedData.projectId !== currentRequisition?.projectId;
+      if (projectChanged) {
+        if (!(await can(req.user, 'purchase_orders.change_project'))) {
+          return res.status(403).json({ message: "Only the Finance Team and Financial Controller can change a purchase order's project." });
+        }
+        const project = await storage.getProject(validatedData.projectId!);
+        if (project && isProjectClosedForOrdering(project.status)) {
+          return res.status(400).json({ message: `Cannot move this purchase order: project "${project.name}" is completed.` });
+        }
+      }
+
       const canCode = await canCodeForQuickBooks(req.user);
       const items = validatedData.items?.map(item => {
         const line = { ...item, totalPrice: Math.round(item.quantity * item.unitPrice * 100) / 100 };
@@ -333,7 +345,7 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
 
       const updatedOrder = await inTransaction(async () => {
         const requisitionUpdate: Partial<InsertRequisition> = {};
-        if (validatedData.projectId) {
+        if (projectChanged) {
           requisitionUpdate.projectId = validatedData.projectId;
           // The old delivery address belongs to the old project.
           requisitionUpdate.projectDeliveryAddressId = null;
@@ -370,7 +382,8 @@ export function registerPurchaseOrderActionsRoutes(app: Express) {
           actionDetails: {
             previousTotal: purchaseOrder.totalAmount,
             newTotal: updated.totalAmount,
-            projectChanged: !!validatedData.projectId,
+            projectChanged,
+            ...(projectChanged && { previousProjectId: currentRequisition?.projectId ?? null, newProjectId: validatedData.projectId }),
             supplierChanged,
             ...(supplierChanged && { previousSupplierId: currentRequisition?.supplierId ?? null, newSupplierId: validatedData.supplierId }),
             itemsReplaced: !!items,

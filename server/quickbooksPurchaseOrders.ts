@@ -9,6 +9,7 @@ import { qbRequest, runQuery, qbString, fetchQuickBooksCustomers, describeQuickB
 import { fetchTaxCodes } from "./quickbooksLists";
 import { buildQuickBooksPurchaseOrder, qbDocNumber, findRequisitionCustomField } from "./quickbooksPoBuilder";
 import { pickAdoptablePo } from "./quickbooksCoding";
+import { readableQbError } from "@shared/quickbooksFlag";
 import { getPoSyncContext, markPoQuickBooksSync, setProjectQbCustomer, type QbSyncStatus } from "./repositories/quickbooksSync";
 
 export interface QbSyncResult {
@@ -30,7 +31,7 @@ const inFlight = new Set<number>();
 function failureText(error: unknown): string {
   const d = describeQuickBooksError(error);
   // Only the extracted detail: the raw axios error carries bearer tokens.
-  return [d.fault ?? d.message, d.hint].filter(Boolean).join(" — ").slice(0, 1000);
+  return [readableQbError(d.fault ?? d.message), d.hint].filter(Boolean).join(" — ").slice(0, 1000);
 }
 
 export async function syncPurchaseOrderToQuickBooks(poId: number): Promise<QbSyncResult> {

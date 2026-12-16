@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { QB_ATTENTION_LABEL, type QbAttention } from "@shared/quickbooksFlag";
+import { QB_ATTENTION_LABEL, readableQbError, type QbAttention } from "@shared/quickbooksFlag";
 import SupplierVendorPicker from "@/components/requisitions/SupplierVendorPicker";
 import { CheckCircle2, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
@@ -123,7 +123,9 @@ export function QuickBooksSyncBadge({ order, detailed = false }: Props) {
     : waiting
     ? "QuickBooks isn't connected. This will be checked and sent once it is."
     : status === "failed" || status === "skipped"
-      ? order.qbSyncError ?? (attention === "not_sent" ? "QuickBooks wasn't connected when this was issued." : null)
+      ? order.qbSyncError
+        ? readableQbError(order.qbSyncError) // errors saved before this was tidied at source
+        : attention === "not_sent" ? "QuickBooks wasn't connected when this was issued." : null
       : null;
 
   return (

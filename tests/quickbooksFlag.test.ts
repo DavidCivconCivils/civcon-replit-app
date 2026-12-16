@@ -37,3 +37,10 @@ test("a check's warnings flag even a linked PO", () => {
   assert.equal(qbAttention({ ...linked, qbReview: "possible_duplicate" }, true), "possible_duplicate");
   assert.equal(qbAttention({ ...linked, qbReview: null }, true), null);
 });
+
+test("a QuickBooks rejection leads with the reason, not Intuit's boilerplate", async () => {
+  const { readableQbError } = await import("../shared/quickbooksFlag");
+  const generic = "A business validation error has occurred while processing your request";
+  assert.equal(readableQbError(`6000: ${generic}: Business Validation Error: Select a VAT rate.`), "Select a VAT rate.");
+  assert.equal(readableQbError(`6000: ${generic}`), `6000: ${generic}`);
+});
