@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rateStage, summariseTurnaround, type TurnaroundRow } from "../shared/turnaround";
+import { formatWait, rateStage, requisitionTimeline, summariseTurnaround, type TurnaroundRow } from "../shared/turnaround";
 
 const row = (over: Partial<TurnaroundRow>): TurnaroundRow => ({
   requester: { id: "1", name: "Sam" },
@@ -43,4 +43,29 @@ test("ratings: more notice is better, less waiting is better", () => {
   assert.equal(rateStage("cmHours", 24).word, "OK");
   assert.equal(rateStage("poHours", 48).word, "Slow");
   assert.equal(rateStage("poHours", 500).fill, 8);
+});
+
+test("one order's timeline times each step from the one before", () => {
+  const steps = requisitionTimeline(
+    {
+      createdAt: "2026-12-01T09:00:00Z", requestedByName: "Sam",
+      contractsApprovedAt: "2026-12-01T12:00:00Z", financialControllerApprovedAt: "2026-12-03T12:00:00Z",
+    },
+    { status: "issued", issuedAt: "2026-12-03T12:30:00Z", issuedByName: "Fran" },
+  );
+  assert.deepEqual(steps.map((s) => s.tookHours), [null, 3, 48, 0.5]);
+  assert.deepEqual([steps[0].who, steps[3].who], ["Sam", "Fran"]);
+});
+
+test("the timeline leaves out waits that are unfinished or back-dated", () => {
+  const steps = requisitionTimeline(
+    { createdAt: "2026-12-02T09:00:00Z", contractsApprovedAt: "2026-12-01T09:00:00Z" },
+    { status: "pending", createdAt: "2026-12-02T10:00:00Z" },
+  );
+  assert.deepEqual(steps.map((s) => s.tookHours), [null, null, null, null]);
+  assert.equal(steps[3].at, null);
+});
+
+test("waits read in minutes, hours or days", () => {
+  assert.deepEqual([0.5, 1, 30].map(formatWait), ["30 minutes", "1 hour", "1.3 days"]);
 });

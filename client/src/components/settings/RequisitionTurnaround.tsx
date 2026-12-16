@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import {
-  TURNAROUND_STAGES, rateStage, type PersonStats, type TurnaroundPeriod,
+  TURNAROUND_STAGES, formatWait, rateStage, type PersonStats, type TurnaroundPeriod,
   type TurnaroundStage, type TurnaroundSummary,
 } from "@shared/turnaround";
 import { useCompanies } from "@/hooks/useCompanies";
@@ -27,9 +27,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function duration(stage: TurnaroundStage, value: number): string {
   if (stage === "leadDays") return plural(Math.round(value), "day");
-  if (value < 1) return plural(Math.max(1, Math.round(value * 60)), "minute");
-  if (value < 24) return plural(Math.round(value), "hour");
-  return plural(Math.round((value / 24) * 10) / 10, "day");
+  return formatWait(value);
 }
 
 function PersonCard({ stage, person }: { stage: TurnaroundStage; person: PersonStats }) {

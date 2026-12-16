@@ -7,6 +7,7 @@ import { User, PurchaseOrder, Requisition, Project, Supplier, RequisitionItem } 
 import { CompanyLogo } from "@/components/layout/CompanyLogo";
 import { DeliverySummary } from "@/components/requisitions/DeliverySummary";
 import { QuickBooksSyncBadge } from "./QuickBooksSyncBadge";
+import { RequisitionTimeline } from "./RequisitionTimeline";
 
 interface PurchaseOrderPreviewProps {
   data: PurchaseOrder & {
@@ -224,6 +225,8 @@ export default function PurchaseOrderPreview({ data, onExportPdf, onEmail, onExp
           </div>
         </div>
       </div>
+      
+      <RequisitionTimeline requisition={requisition} order={data} />
       
       {/* Action Buttons - Full width stacked on mobile, inline on desktop */}
       <div className="no-print flex flex-col sm:flex-row sm:justify-end gap-2 sm:gap-3 mt-6">

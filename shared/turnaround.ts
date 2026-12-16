@@ -53,6 +53,66 @@ const STAGE_ACTOR: Record<TurnaroundStage, (r: TurnaroundRow) => Person | null> 
   poHours: (r) => r.poRaiser,
 };
 
+/** A wait in words, e.g. "40 minutes", "3 hours", "2.5 days". */
+export function formatWait(hours: number): string {
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (hours < 1) return plural(Math.max(1, Math.round(hours * 60)), "minute");
+  if (hours < 24) return plural(Math.round(hours), "hour");
+  return plural(Math.round((hours / 24) * 10) / 10, "day");
+}
+
+type Stamp = Date | string | null | undefined;
+
+export type TimelineRequisition = {
+  createdAt?: Stamp;
+  requestedByName?: string | null;
+  contractsApprovedAt?: Stamp;
+  contractsApprovedByName?: string | null;
+  financialControllerApprovedAt?: Stamp;
+  financialControllerApprovedByName?: string | null;
+};
+
+export type TimelinePurchaseOrder = {
+  status?: string | null;
+  createdAt?: Stamp;
+  issuedAt?: Stamp;
+  issuedByName?: string | null;
+};
+
+export type TimelineStep = {
+  /** The turnaround stage this step is rated as; submitting the requisition has no wait. */
+  stage: "cmHours" | "fcHours" | "poHours" | null;
+  label: string;
+  who: string | null;
+  at: Date | null;
+  /** Hours since the step before; null unless both happened, in order. */
+  tookHours: number | null;
+};
+
+/** The steps one order went through, from submitting the requisition to raising its PO. */
+export function requisitionTimeline(requisition: TimelineRequisition, po: TimelinePurchaseOrder): TimelineStep[] {
+  const date = (value: Stamp) => (value ? new Date(value) : null);
+  const step = (stage: TimelineStep["stage"], label: string, who: string | null | undefined, at: Date | null, previous: Date | null): TimelineStep => {
+    const hours = at && previous ? (at.getTime() - previous.getTime()) / 3_600_000 : null;
+    // A negative gap means the record was back-dated or corrected, so it isn't a real wait.
+    return { stage, label, who: who || null, at, tookHours: hours === null || hours < 0 ? null : hours };
+  };
+
+  const submitted = date(requisition.createdAt);
+  const cmApproved = date(requisition.contractsApprovedAt);
+  const fcApproved = date(requisition.financialControllerApprovedAt);
+  // As in the Settings turnaround: a pending or cancelled PO hasn't been raised.
+  const raised = ["pending", "cancelled"].includes(po.status?.toLowerCase() ?? "")
+    ? null : date(po.issuedAt ?? po.createdAt);
+
+  return [
+    step(null, "Requisition submitted", requisition.requestedByName, submitted, null),
+    step("cmHours", "Contracts Manager approved", requisition.contractsApprovedByName, cmApproved, submitted),
+    step("fcHours", "Financial Controller approved", requisition.financialControllerApprovedByName, fcApproved, cmApproved),
+    step("poHours", "Finance Team raised PO", raised ? po.issuedByName : null, raised, fcApproved),
+  ];
+}
+
 function stats(values: number[]): StageStats {
   const count = values.length;
   if (!count) return { count, avg: null, median: null };
